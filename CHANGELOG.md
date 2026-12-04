@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.7.0] - 2026-12-04
+
+### Changed
+
+- **Sub-GHz: Multi-frequency receiver defaults** — Weather Station and TPMS now enable regional frequency hopping by default, while retaining fixed-frequency reception when hopping is disabled. Pager receivers keep their channel-specific timing and manual tuning behavior.
+
+### Fixed
+
+- **Infrared: Protocol reliability and Flipper compatibility** — Added host-tested RCA and Pioneer codecs, enabled Matsushita and Samsung48, fixed Sony 12/15/20-bit transmission and variant persistence, and corrected JVC decoder state handling. Added encode/decode round-trip coverage for all enabled IR codecs and their NEC, Samsung, Sony, RC5/RC6, Denon, JVC, Kaseikyo, Bose, and LG Air variants. Physical-remote compatibility still requires per-remote validation.
+- **NFC/RFID: Protocol reliability** — Audited all registered LF-RFID decoders and corrected framing, parity, credential extraction, long-buffer handling, and EM4100 batch safety. Improved PicoPass cryptography and authenticated emulation, fixed NTAG/MIFARE Classic/NFC-V/ST25TB dump validity and persistence, added FeliCa block reads and Type 4 NDEF reads, and corrected NFC listener routing and identity handling. Physical-card compatibility still requires per-card validation.
+- **NFC/RFID/Infrared: Frame and credential safety** — Rejected unknown MIFARE Classic key bytes during authentication, protected NTAG213 credential pages, removed decoder look-ahead from seven RFID emulation and T5577 write paths, bounded Manchester decoding at frame boundaries, and corrected Denon repeat buffer lengths while sharing production IR mark/space masks in host tests.
+- **NFC/RFID/Sub-GHz: Review hardening** — Preserved NFC-V block geometry and partially known Classic bytes, masked PicoPass key blocks during emulation, retained legacy RFID filenames, and corrected Gallagher, Jablotron, and InstaFob credential programming. Kept Weather and TPMS hopper retunes from overriding settings or discarding input events, preserved POCSAG partial-message status, and strengthened four-phase FLEX regression coverage.
+- **Sub-GHz: Pager decoder reliability** — POCSAG now tolerates up to two sync-word errors and preserves unrecoverable message words as explicit `?` erasures without losing later character alignment. Added host wire-format coverage for FLEX 3200/4 and 6400/4; hardware FLEX 4-FSK reception remains dependent on a validated Si4463 sampler and modem profile.
+- **Sub-GHz: Protocol coverage and saved-signal editing** — Added the Allstar Firefly decoder and Flipper-compatible protocol-name aliases, implemented Phoenix V2 button/counter editing, and added Nice FloR-S, CAME Atomo, Alutech AT-4N, and Phoenix V2 info renderers. Added waveform, upstream-vector, and registry regression coverage; physical-radio validation still requires the corresponding devices.
+
 ## [0.9.6.4] - 2026-11-22
 
 ### Added

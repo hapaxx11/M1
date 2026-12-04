@@ -1,1 +1,0 @@
-**Sub-GHz: Pager decoder reliability** — POCSAG now tolerates up to two sync-word errors and preserves unrecoverable message words as explicit `?` erasures without losing later character alignment. Added host wire-format coverage for FLEX 3200/4 and 6400/4; hardware FLEX 4-FSK reception remains dependent on a validated Si4463 sampler and modem profile.

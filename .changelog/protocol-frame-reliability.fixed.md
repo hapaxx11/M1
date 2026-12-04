@@ -1,1 +1,0 @@
-**NFC/RFID/Infrared: Frame and credential safety** — Rejected unknown MIFARE Classic key bytes during authentication, protected NTAG213 credential pages, removed decoder look-ahead from seven RFID emulation and T5577 write paths, bounded Manchester decoding at frame boundaries, and corrected Denon repeat buffer lengths while sharing production IR mark/space masks in host tests.

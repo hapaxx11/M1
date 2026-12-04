@@ -1,1 +1,0 @@
-**Sub-GHz: Multi-frequency receiver defaults** — Weather Station and TPMS now enable regional frequency hopping by default, while retaining fixed-frequency reception when hopping is disabled. Pager receivers keep their channel-specific timing and manual tuning behavior.
