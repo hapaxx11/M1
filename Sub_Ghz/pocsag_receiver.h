@@ -32,6 +32,7 @@ typedef struct {
     uint8_t codeword_index;
     uint8_t char_value;
     uint8_t char_bit_count;
+    bool char_erased;
     uint16_t text_length;
     uint8_t function;
     uint32_t ric;

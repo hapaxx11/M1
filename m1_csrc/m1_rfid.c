@@ -371,7 +371,7 @@ void rfid_125khz_read(void)
 /*
   * @brief  rfid_125khz_pet_scan
   *
-  * Pet Tag Scanner: reads a 125 kHz tag and presents ISO 11784/11785 FDX-B
+  * Pet Tag Scanner: sweeps the LF carriers and presents ISO 11784/11785 FDX-B
   * animal microchips in a pet-chip view (ID / Country / Animal).  Reuses the
   * standard read view pipeline with pet-scan rendering enabled.
   * @param  None

@@ -22,6 +22,7 @@
 
 #include "lfrfid.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -51,13 +52,13 @@ static inline bool keri_bit_get(const uint8_t *data, size_t bit_index)
 /*============================================================================*/
 static bool keri_can_be_decoded(const uint8_t *data)
 {
-    /* Check preamble: E001 pattern at bit offset 0 */
-    if (data[0] != 0xE0)
+    if (data[0] != 0xE0 || data[1] != 0x00 || data[2] != 0x00 ||
+        data[3] != 0x00 || (data[4] & 0x80) == 0)
         return false;
-    if (data[1] != 0x01)
+    if (data[8] != 0xE0 || data[9] != 0x00 || data[10] != 0x00 ||
+        data[11] != 0x00 || (data[12] & 0x80) == 0)
         return false;
-    /* Verify frame wraps: preamble also at bit 64 */
-    if (data[8] != 0xE0)
+    if (bl_get_bits_32(data, 32, 32) != bl_get_bits_32(data, 96, 32))
         return false;
     return true;
 }
@@ -68,12 +69,10 @@ static bool keri_feed_internal(bool polarity, uint32_t time, uint8_t *data)
     time += (KERI_US_PER_BIT / 2);
     size_t bit_count = time / KERI_US_PER_BIT;
 
-    if (bit_count < KERI_ENCODED_BIT_SIZE) {
-        for (size_t i = 0; i < bit_count; i++) {
-            keri_bit_push(data, KERI_ENCODED_DATA_SIZE, polarity);
-            if (keri_can_be_decoded(data))
-                return true;
-        }
+    for (size_t i = 0; i < bit_count; i++) {
+        keri_bit_push(data, KERI_ENCODED_DATA_SIZE, polarity);
+        if (keri_can_be_decoded(data))
+            return true;
     }
     return false;
 }
@@ -82,11 +81,7 @@ static bool keri_feed_internal(bool polarity, uint32_t time, uint8_t *data)
 static void keri_decode(const uint8_t *encoded, uint8_t *decoded)
 {
     memset(decoded, 0, KERI_DECODED_SIZE);
-    /* Extract 32-bit internal ID from encoded data */
-    decoded[0] = encoded[2];
-    decoded[1] = encoded[3];
-    decoded[2] = encoded[4];
-    decoded[3] = encoded[5];
+    bl_copy_bits(decoded, 0, 32, encoded, 32);
 }
 
 /*============================================================================*/
@@ -165,6 +160,29 @@ static void keri_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static void keri_encode_frame(const uint8_t *uid, uint8_t frame[8])
+{
+    memset(frame, 0, 8);
+    frame[0] = 0xE0;
+    bl_copy_bits(frame, 32, 32, uid, 0);
+    bl_set_bit(frame, 32, true);
+}
+
+static bool keri_encoder_begin(void *proto)
+{
+    uint8_t frame[8];
+    keri_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_psk_wave(frame, 64, false);
+}
+
+static bool keri_write_begin(void *proto, void *data)
+{
+    uint8_t frame[8];
+    keri_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_X_MODE | T5577_MOD_PSK1 | T5577_PSKCF_RF_2 |
+                        T5577_TRANS_BL_1_2 | (0xFU << 18), frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_keri = {
     .name = "Keri",
     .manufacturer = "Keri",
@@ -175,7 +193,7 @@ const LFRFIDProtocolBase protocol_keri = {
         .begin   = (lfrfidProtocolDecoderBegin)keri_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)keri_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = keri_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = keri_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)keri_render_data,
 };

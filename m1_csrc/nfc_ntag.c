@@ -24,6 +24,17 @@ uint16_t ntag_page_count_from_size(uint8_t size_byte)
     }
 }
 
+uint16_t ntag_dump_offset_after_read(uint16_t page_count, uint16_t next_page)
+{
+    if (next_page > page_count) next_page = page_count;
+    return (uint16_t)(next_page * 4U);
+}
+
+bool ntag_page_is_password(uint16_t page_count, uint16_t page)
+{
+    return page_count >= 135U && page >= (uint16_t)(page_count - 2U) && page < page_count;
+}
+
 /* =========================================================================
  * ntag_generate_amiibo_pwd  (was static in nfc_poller.c)
  * =========================================================================*/

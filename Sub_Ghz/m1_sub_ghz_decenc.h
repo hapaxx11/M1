@@ -320,6 +320,7 @@ enum {
 	FORD_V3,      /* structural validation (US/EU variants) */
 	VAG,          /* T12 prefix/type/button; optional AUT64/TEA field decode */
 	KIA_V6,       /* 144-bit Manchester AES-128 frame */
+	ALLSTAR_FIREFLY,
 };
 
 /* Weather station decoded data */

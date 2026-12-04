@@ -29,6 +29,8 @@ extern "C" {
 #define NFC_CLASSIFY_FAM_CLASSIC      0
 #define NFC_CLASSIFY_FAM_ULTRALIGHT   1
 #define NFC_CLASSIFY_FAM_DESFIRE      2
+#define NFC_CLASSIFY_FAM_T4T          5
+#define NFC_CLASSIFY_FAM_GENERIC      8
 
 /* Tech constants — same values as nfc_ctx.h M1NFC_TECH_* */
 #define NFC_CLASSIFY_TECH_A           0
@@ -45,7 +47,7 @@ extern "C" {
  */
 typedef struct {
     uint8_t tech;          /**< NFC_CLASSIFY_TECH_A (always 0 for NFC-A) */
-    uint8_t family;        /**< NFC_CLASSIFY_FAM_CLASSIC / ULTRALIGHT / DESFIRE */
+    uint8_t family;        /**< NFC_CLASSIFY_FAM_* */
     uint8_t uid[10];       /**< UID bytes (up to 10) */
     uint8_t uid_len;       /**< Actual UID length */
     uint8_t atqa[2];       /**< ATQA bytes */
@@ -65,8 +67,8 @@ typedef struct {
  *
  * @param sak   SAK (Select Acknowledge) byte.
  * @param atqa  2-byte ATQA array.
- * @return      Family code: NFC_CLASSIFY_FAM_CLASSIC / ULTRALIGHT / DESFIRE,
- *              or 0 (CLASSIC) as default for unrecognised SAK.
+ * @return      Family code: CLASSIC, ULTRALIGHT, T4T, or GENERIC for
+ *              an unrecognised SAK. DESFire requires a separate APDU probe.
  */
 uint8_t nfc_classify_family(uint8_t sak, const uint8_t atqa[2]);
 

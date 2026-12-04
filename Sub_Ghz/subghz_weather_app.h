@@ -8,10 +8,12 @@
 
 #include "subghz_weather_history.h"
 #include "subghz_weather_scan.h"
+#include "subghz_receiver_hopper.h"
 
 typedef struct {
     SubGhzWeatherHistory history;
     SubGhzWeatherScan scan;
+    SubGhzReceiverHopper hopper;
     uint32_t saved_custom_frequency_hz;
     uint32_t last_age_tick_ms;
     uint8_t saved_frequency_index;
@@ -20,6 +22,7 @@ typedef struct {
     uint8_t first_visible_sensor;
     bool detail_view;
     bool radio_active;
+    bool saved_hopping;
 } subghz_weather_app_state_t;
 
 #endif

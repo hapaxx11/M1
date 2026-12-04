@@ -340,6 +340,8 @@ bool lfrfid_write_verify(LFRFID_TAG_INFO* write, LFRFID_TAG_INFO* readback)
 	if(write->protocol == readback->protocol)
 	{
 		uint32_t data_size = protocol_get_data_size(write->protocol);
+		if(data_size > sizeof(write->uid) || data_size > sizeof(readback->uid))
+			return false;
 		if(memcmp(write->uid, readback->uid, data_size) == 0)
 		{
 			result = true;

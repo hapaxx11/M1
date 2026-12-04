@@ -65,6 +65,14 @@ extern "C" {
 void subghz_signal_format_keeloq_info(const SubGhzSignalView *view,
                                        char                   *buf,
                                        size_t                  buflen);
+void subghz_signal_format_nice_flor_s_info(const SubGhzSignalView *view,
+                                            char *buf, size_t buflen);
+void subghz_signal_format_came_atomo_info(const SubGhzSignalView *view,
+                                           char *buf, size_t buflen);
+void subghz_signal_format_alutech_at_4n_info(const SubGhzSignalView *view,
+                                              char *buf, size_t buflen);
+void subghz_signal_format_phoenix_v2_info(const SubGhzSignalView *view,
+                                           char *buf, size_t buflen);
 
 #ifdef __cplusplus
 }

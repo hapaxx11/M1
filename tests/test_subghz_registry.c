@@ -25,12 +25,19 @@
 
 #include "unity.h"
 #include "subghz_protocol_registry.h"
+#include "m1_sub_ghz_decenc.h"
+#include "subghz_signal_format.h"
 #include "subghz_freq_presets.h"
 #include <string.h>
 #include <stdio.h>
 
 void setUp(void) {}
 void tearDown(void) {}
+
+const uint8_t * const nice_flor_s_table_builtin = NULL;
+const uint32_t nice_flor_s_table_builtin_len = 0;
+const uint8_t * const alutech_at_4n_table_builtin = NULL;
+const uint32_t alutech_at_4n_table_builtin_len = 0;
 
 /* ===================================================================
  * subghz_protocol_find_by_name — exact match lookup
@@ -631,6 +638,18 @@ void test_find_firecracker(void)
 		"FireCracker must have at least one of 315/433 MHz flags");
 }
 
+void test_find_allstar_firefly(void)
+{
+	int16_t idx = subghz_protocol_find_by_name("Allstar Firefly");
+	TEST_ASSERT_GREATER_OR_EQUAL_INT16(0, idx);
+	const SubGhzProtocolDef *proto = subghz_protocol_get((uint16_t)idx);
+	TEST_ASSERT_NOT_NULL(proto);
+	TEST_ASSERT_EQUAL(SubGhzProtocolTypeStatic, proto->type);
+	TEST_ASSERT_EQUAL_UINT16(18, proto->timing.min_count_bit_for_found);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_315, proto->flags);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Send, proto->flags);
+}
+
 /* ===================================================================
  * Protocol flag consistency rules
  *
@@ -796,6 +815,7 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Nice FLO",        433920000UL, "EU gate" },
 	{ "KeeLoq",          433920000UL, "EU KeeLoq remotes" },
 	/* Magellan/GE/Interlogix NA security sensors */
+	{ "Allstar Firefly", 318000000UL, "Allstar 318ALD31K gate remote" },
 	{ "Magellan",        319500000UL, "NA security sensor (319.5 MHz)" },
 	{ "Magellan",        433920000UL, "EU security sensor" },
 	/* 868 MHz EU ISM */
@@ -842,6 +862,45 @@ void test_known_protocol_freqs_have_presets(void)
 		int preset_idx = registry_test_find_preset(e->freq_hz);
 		TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, preset_idx, msg);
 	}
+}
+
+void test_flipper_and_legacy_protocol_name_aliases(void)
+{
+	static const char *const pairs[][2] = {
+		{ "Acurite 592TXR", "Acurite_592TXR" },
+		{ "Ditec GOL4", "DITEC_GOL4" },
+		{ "Faac SLH", "FAAC SLH" },
+		{ "Ambient_Weather", "Ambient Weather" },
+		{ "ThermoPRO-TX4", "ThermoPro TX-4" },
+		{ "Oregon-v1", "Oregon_V1" },
+		{ "TX8300", "TX_8300" },
+		{ "EMOS E601x", "Emos_E601x" },
+		{ "Auriol HG06061", "Auriol_HG0601A" },
+		{ "inFactory-TH", "Infactory" },
+		{ "TX141THBv2", "LaCrosse_TX141THBv2" },
+		{ "Oregon2", "Oregon v2" },
+	};
+	for (uint32_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++)
+	{
+		int16_t canonical = subghz_protocol_find_by_name(pairs[i][0]);
+		int16_t legacy = subghz_protocol_find_by_name(pairs[i][1]);
+		TEST_ASSERT_GREATER_OR_EQUAL_INT16(0, canonical);
+		TEST_ASSERT_EQUAL_INT16(canonical, legacy);
+	}
+	TEST_ASSERT_EQUAL_INT16(HONEYWELL,
+		subghz_protocol_find_by_name("Honeywell Sec"));
+}
+
+void test_protocol_info_renderers_wired(void)
+{
+	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_nice_flor_s_info,
+		subghz_protocol_registry[NICE_FLOR_S].get_string);
+	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_came_atomo_info,
+		subghz_protocol_registry[CAME_ATOMO].get_string);
+	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_alutech_at_4n_info,
+		subghz_protocol_registry[ALUTECH_AT4N].get_string);
+	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_phoenix_v2_info,
+		subghz_protocol_registry[PHOENIX_V2].get_string);
 }
 
 int main(void)
@@ -906,6 +965,7 @@ int main(void)
 	RUN_TEST(test_find_acurite_606tx);
 	RUN_TEST(test_find_acurite_5n1);
 	RUN_TEST(test_find_firecracker);
+	RUN_TEST(test_find_allstar_firefly);
 
 	/* Protocol flag consistency rules */
 	RUN_TEST(test_static_protocols_have_send_flag);
@@ -917,6 +977,8 @@ int main(void)
 
 	/* Protocol-to-freq-preset coverage — prevents "missing frequency" bugs */
 	RUN_TEST(test_known_protocol_freqs_have_presets);
+	RUN_TEST(test_flipper_and_legacy_protocol_name_aliases);
+	RUN_TEST(test_protocol_info_renderers_wired);
 
 	return UNITY_END();
 }

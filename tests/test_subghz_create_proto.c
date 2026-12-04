@@ -178,7 +178,7 @@ static void test_alutech_metadata(void)
 static void test_ditec_gol4_metadata(void)
 {
     check_proto(SUBGHZ_CREATE_PROTO_DITEC_GOL4,
-                "DITEC_GOL4", 433920000U, 54U, 400U, "DitecGol4");
+                "Ditec GOL4", 433920000U, 54U, 400U, "DitecGol4");
 }
 
 static void test_kinggates_metadata(void)

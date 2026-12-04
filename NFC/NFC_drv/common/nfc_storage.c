@@ -281,12 +281,12 @@ static nfc_storage_result_t nfc_storage_parse_body(
 
     /* Parsing complete → set nfc_ctx.dump metadata */
     nfc_ctx_set_dump(meta.unit_size,
-                     meta.unit_count,
-                     0,             /* origin */
+                     meta.units_seen ? meta.max_seen_unit + 1 : 0,
+                     0,
                      dump_buf,
                      valid_bits,
                      meta.max_seen_unit,
-                     true);
+                     meta.units_seen > 0);
 
     return NFC_STORAGE_OK;
 }

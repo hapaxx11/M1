@@ -25,6 +25,7 @@
 #include "lfrfid.h"
 #include "lfrfid_manchester.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -38,18 +39,21 @@ static uint8_t g_viking_decoded[VIKING_DECODED_SIZE];
 /*============================================================================*/
 static bool viking_can_be_decoded(const uint8_t *data)
 {
-    /* Check 16-bit preamble at bit 0 and bit 64 */
+    /* Check the full 24-bit preamble at both positions */
     if (bl_get_bits_16(data, 0, 16) != 0xF200)
+        return false;
+    if (bl_get_bits(data, 16, 8) != 0x00)
         return false;
     if (bl_get_bits_16(data, 64, 16) != 0xF200)
         return false;
+    if (bl_get_bits(data, 80, 8) != 0x00)
+        return false;
 
-    /* XOR checksum: all 8 bytes from bit 24 to bit 87, XOR'd together,
-     * must equal 0xA8 */
-    uint8_t chk = 0;
+    /* XOR the complete 64-bit frame and 0xA8 */
+    uint8_t chk = 0xA8;
     for (int i = 0; i < 8; i++)
-        chk ^= bl_get_bits(data, 24 + i * 8, 8);
-    if (chk != 0xA8)
+        chk ^= bl_get_bits(data, i * 8, 8);
+    if (chk != 0)
         return false;
 
     return true;
@@ -109,6 +113,30 @@ static void viking_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static void viking_encode_frame(const uint8_t *uid, uint8_t frame[VIKING_ENCODED_SIZE])
+{
+    memset(frame, 0, VIKING_ENCODED_SIZE);
+    frame[0] = 0xF2;
+    bl_copy_bits(frame, 24, 32, uid, 0);
+    frame[7] = 0xF2 ^ 0xA8 ^ uid[0] ^ uid[1] ^ uid[2] ^ uid[3];
+    frame[8] = 0xF2;
+}
+
+static bool viking_encoder_begin(void *proto)
+{
+    uint8_t frame[VIKING_ENCODED_SIZE];
+    viking_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_manchester_wave(frame, 88, VIKING_HALF_BIT_US);
+}
+
+static bool viking_write_begin(void *proto, void *data)
+{
+    uint8_t frame[VIKING_ENCODED_SIZE];
+    viking_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_MANCHESTER | T5577_BITRATE_RF_32 |
+                        T5577_TRANS_BL_1_3, frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_viking = {
     .name = "Viking",
     .manufacturer = "Viking",
@@ -119,7 +147,7 @@ const LFRFIDProtocolBase protocol_viking = {
         .begin   = (lfrfidProtocolDecoderBegin)viking_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)viking_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = viking_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = viking_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)viking_render_data,
 };

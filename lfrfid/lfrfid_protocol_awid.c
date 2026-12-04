@@ -28,6 +28,7 @@
 
 #include "lfrfid.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -194,6 +195,33 @@ static void awid_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static void awid_encode_frame(const uint8_t *uid, uint8_t frame[AWID_ENCODED_SIZE])
+{
+    memset(frame, 0, AWID_ENCODED_SIZE);
+    frame[0] = 1;
+    for (size_t group = 0; group < 22; group++) {
+        uint8_t value = bl_get_bits(uid, group * 3, 3) << 1;
+        bool parity = bl_test_parity_32(value, 3);
+        bl_set_bits(frame, 8 + group * 4, value | (parity ? 0 : 1), 4);
+    }
+    frame[12] = 1;
+}
+
+static bool awid_encoder_begin(void *proto)
+{
+    uint8_t frame[AWID_ENCODED_SIZE];
+    awid_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_fsk_wave(frame, 104);
+}
+
+static bool awid_write_begin(void *proto, void *data)
+{
+    uint8_t frame[AWID_ENCODED_SIZE];
+    awid_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_FSK2a | T5577_BITRATE_RF_50 |
+                               T5577_TRANS_BL_1_3, frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_awid = {
     .name = "AWID",
     .manufacturer = "AWID",
@@ -204,7 +232,7 @@ const LFRFIDProtocolBase protocol_awid = {
         .begin   = (lfrfidProtocolDecoderBegin)awid_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)awid_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = awid_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = awid_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)awid_render_data,
 };

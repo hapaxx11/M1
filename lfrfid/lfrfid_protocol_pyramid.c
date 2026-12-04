@@ -28,6 +28,7 @@
 
 #include "lfrfid.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -259,6 +260,47 @@ static void pyramid_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static void pyramid_encode_frame(const uint8_t *uid, uint8_t frame[PYRAMID_ENCODED_SIZE])
+{
+    uint8_t pre[16] = {0};
+    memset(frame, 0, PYRAMID_ENCODED_SIZE);
+    bl_set_bit(frame, 15, true);
+    bl_set_bit(frame, 23, true);
+    bl_set_bit(frame, 143, true);
+    bl_set_bit(pre, 79, true);
+    bl_set_bit(pre, 80, bl_test_parity_32(bl_get_bits_32(uid, 8, 12), 12));
+    bl_copy_bits(pre, 81, 24, uid, 8);
+    bl_set_bit(pre, 105, !bl_test_parity_32(bl_get_bits_32(uid, 20, 12), 12));
+    for (size_t word = 0; word < 102; word += 7) {
+        size_t out = 8 + word + word / 7;
+        uint8_t parity = 0;
+        for (size_t bit = 0; bit < 7; bit++) {
+            bool value = bl_get_bit(pre, 8 + word + bit);
+            parity ^= value;
+            bl_set_bit(frame, out++, value);
+        }
+        bl_set_bit(frame, out, !parity);
+    }
+    uint8_t checksum_data[13];
+    for (size_t i = 0; i < 13; i++) checksum_data[i] = pyr_get_byte(frame, 16 + i * 8);
+    bl_set_bits(frame, 120, pyramid_crc8(checksum_data, 13), 8);
+}
+
+static bool pyramid_encoder_begin(void *proto)
+{
+    uint8_t frame[PYRAMID_ENCODED_SIZE];
+    pyramid_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_fsk_wave(frame, 152);
+}
+
+static bool pyramid_write_begin(void *proto, void *data)
+{
+    uint8_t frame[PYRAMID_ENCODED_SIZE];
+    pyramid_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_FSK2a | T5577_BITRATE_RF_50 |
+                               T5577_TRANS_BL_1_4, frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_pyramid = {
     .name = "Pyramid",
     .manufacturer = "Farpointe",
@@ -269,7 +311,7 @@ const LFRFIDProtocolBase protocol_pyramid = {
         .begin   = (lfrfidProtocolDecoderBegin)pyramid_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)pyramid_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = pyramid_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = pyramid_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)pyramid_render_data,
 };

@@ -209,8 +209,8 @@ bool picopass_listener_init(void)
         platformLog("[PP-EMU] No dump data for emulation\r\n");
         return false;
     }
-    if (c->head.family != M1NFC_FAM_ICLASS) {
-        platformLog("[PP-EMU] Not a PicoPass card\r\n");
+    if (c->head.family != M1NFC_FAM_ICLASS || c->dump.unit_count <= PICOPASS_AIA_BLOCK) {
+        platformLog("[PP-EMU] Incomplete PicoPass dump\r\n");
         return false;
     }
 
@@ -234,16 +234,13 @@ bool picopass_listener_init(void)
 
     /* Check security mode */
     uint8_t fuses = s_emu.cfg[7];
-    s_emu.secured = ((fuses & PICOPASS_FUSE_CRYPT10) == PICOPASS_FUSE_CRYPT1 ||
-                     (fuses & PICOPASS_FUSE_CRYPT10) == PICOPASS_FUSE_CRYPT10);
+    s_emu.secured = picopass_security_requires_auth(fuses);
 
-    /* If we have a diversified key stored (from the read), use it.
-     * The key is stored in the PicoPass dump context — block 3 (Kd) is
-     * always 0xFF in dumps, so we use the div_key saved during read. */
-    /* For now, use zeros — the reader must authenticate with us,
-     * and we need the key from the original read. This will be
-     * populated when file load parses the key. */
-    memset(s_emu.div_key, 0, 8);
+    memcpy(s_emu.div_key, s_emu.blocks[PICOPASS_KD_BLOCK].data, 8);
+    if (s_emu.secured && !picopass_diversified_key_present(s_emu.div_key)) {
+        platformLog("[PP-EMU] No authenticated key in dump\r\n");
+        return false;
+    }
 
     s_emu.state = PP_EMU_STATE_IDLE;
     s_emu.running = true;
@@ -262,9 +259,7 @@ bool picopass_listener_init(void)
         return false;
     }
 
-    platformLog("[PP-EMU] Ready. CSN=%02X%02X%02X%02X%02X%02X%02X%02X blocks=%u secured=%d\r\n",
-                s_emu.csn[0], s_emu.csn[1], s_emu.csn[2], s_emu.csn[3],
-                s_emu.csn[4], s_emu.csn[5], s_emu.csn[6], s_emu.csn[7],
+    platformLog("[PP-EMU] Ready. blocks=%u secured=%d\r\n",
                 s_emu.block_count, s_emu.secured);
 
     return true;

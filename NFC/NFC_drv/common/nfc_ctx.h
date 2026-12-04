@@ -43,6 +43,10 @@
 #define M1NFC_FAM_DESFIRE        2
 #define M1NFC_FAM_ICLASS         3
 #define M1NFC_FAM_15693          4
+#define M1NFC_FAM_T4T            5
+#define M1NFC_FAM_FELICA         6
+#define M1NFC_FAM_ST25TB         7
+#define M1NFC_FAM_GENERIC        8
 
 #define M1NFC_TECH_A    0
 #define M1NFC_TECH_B    1

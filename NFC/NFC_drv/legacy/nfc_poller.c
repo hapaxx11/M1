@@ -69,6 +69,7 @@
 #include "mfc_crypto1.h"
 #include "mfc_layout.h"
 #include "nfc_ntag.h"
+#include "nfc_felica.h"
 #include "picopass/picopass_poller.h"
 #include <stdio.h>
 
@@ -125,6 +126,7 @@ static ReturnCode GetVersion_Ntag(uint8_t *rxBuf, uint16_t rxBufLen, uint16_t *r
 static uint16_t LogParsedNtagVersion(const uint8_t *version, uint16_t len);
 static ReturnCode PwdAuth_Ntag(const uint8_t pwd[4], uint8_t pack[2]);
 static void m1_nfcv_read(const rfalNfcDevice *dev);
+static void m1_felica_read(const rfalNfcDevice *dev);
 static void m1_st25tb_read(const rfalNfcDevice *dev);
 static void m1_read_mifareclassic(const rfalNfcDevice *dev);
 static void mfc_get_layout_from_sak(uint8_t sak, uint16_t *outSectors, uint16_t *outBlocks);
@@ -193,6 +195,84 @@ static bool desfire_probe_iso_dep(const rfalNfcDevice* dev)
     }
 
     return false;
+}
+
+static ReturnCode t4t_apdu_transceive(const rfalNfcDevice *dev, const uint8_t *tx, uint16_t tx_len,
+                                      uint8_t *rx, uint16_t *rx_len)
+{
+    static rfalIsoDepApduBufFormat tx_apdu;
+    static rfalIsoDepApduBufFormat rx_apdu;
+    static rfalIsoDepBufFormat tmp_buf;
+    if (!dev || dev->rfInterface != RFAL_NFC_INTERFACE_ISODEP ||
+        !tx || !rx || !rx_len || tx_len > sizeof(tx_apdu.apdu))
+        return RFAL_ERR_PARAM;
+
+    memcpy(tx_apdu.apdu, tx, tx_len);
+    const rfalIsoDepInfo *info = &dev->proto.isoDep.info;
+    rfalIsoDepApduTxRxParam param = {
+        .txBuf = &tx_apdu,
+        .txBufLen = tx_len,
+        .rxBuf = &rx_apdu,
+        .rxLen = rx_len,
+        .tmpBuf = &tmp_buf,
+        .FWT = info->FWT,
+        .dFWT = info->dFWT,
+        .FSx = info->FSx,
+        .ourFSx = RFAL_ISODEP_DEFAULT_FSC,
+        .DID = info->supDID ? info->DID : RFAL_ISODEP_NO_DID,
+    };
+    ReturnCode err = rfalIsoDepStartApduTransceive(param);
+    if (err != RFAL_ERR_NONE) return err;
+    for (uint8_t i = 0; i < 100; i++) {
+        rfalNfcWorker();
+        err = rfalIsoDepGetApduTransceiveStatus();
+        if (err != RFAL_ERR_BUSY) break;
+    }
+    if (err == RFAL_ERR_NONE) memcpy(rx, rx_apdu.apdu, *rx_len);
+    return err;
+}
+
+static bool t4t_status_success(const uint8_t *rx, uint16_t rx_len)
+{
+    return rx_len >= 2 && rx[rx_len - 2] == 0x90 && rx[rx_len - 1] == 0x00;
+}
+
+static void m1_t4t_read_ndef(const rfalNfcDevice *dev)
+{
+    static const uint8_t select_app[] = {
+        0x00, 0xA4, 0x04, 0x00, 0x07, 0xD2, 0x76, 0x00, 0x00, 0x85, 0x01, 0x01,
+    };
+    static const uint8_t select_ndef[] = {0x00, 0xA4, 0x00, 0x00, 0x02, 0xE1, 0x04};
+    uint8_t rx[260];
+    uint16_t rx_len = 0;
+
+    if (t4t_apdu_transceive(dev, select_app, sizeof(select_app), rx, &rx_len) != RFAL_ERR_NONE ||
+        !t4t_status_success(rx, rx_len))
+        return;
+    if (t4t_apdu_transceive(dev, select_ndef, sizeof(select_ndef), rx, &rx_len) != RFAL_ERR_NONE ||
+        !t4t_status_success(rx, rx_len))
+        return;
+
+    const uint8_t read_len[] = {0x00, 0xB0, 0x00, 0x00, 0x02};
+    if (t4t_apdu_transceive(dev, read_len, sizeof(read_len), rx, &rx_len) != RFAL_ERR_NONE ||
+        rx_len < 4 || !t4t_status_success(rx, rx_len))
+        return;
+
+    uint16_t ndef_len = ((uint16_t)rx[0] << 8) | rx[1];
+    if (ndef_len > NFC_T2T_NDEF_MAX_LEN) ndef_len = NFC_T2T_NDEF_MAX_LEN;
+    uint16_t offset = 0;
+    while (offset < ndef_len) {
+        uint8_t read_cmd[] = {0x00, 0xB0, (uint8_t)(offset >> 8), (uint8_t)offset, 0x20};
+        uint16_t chunk = ndef_len - offset;
+        if (chunk > 32) chunk = 32;
+        read_cmd[4] = (uint8_t)chunk;
+        if (t4t_apdu_transceive(dev, read_cmd, sizeof(read_cmd), rx, &rx_len) != RFAL_ERR_NONE ||
+            rx_len != chunk + 2 || !t4t_status_success(rx, rx_len))
+            return;
+        memcpy(&g_nfc_dump_buf[offset], rx, chunk);
+        offset += chunk;
+    }
+    nfc_ctx_set_t2t_ndef(g_nfc_dump_buf, ndef_len);
 }
 
 /* Magic card (Gen1A) detection: Send backdoor command 0x40 then 0x43 */
@@ -292,8 +372,13 @@ static void nfc_a_fill_uid_and_family(const rfalNfcDevice *dev)
 
     /* 2) Type 4A / DESFire — SAK bit 5 set (0x20) */
     if (sak == 0x20 || t == RFAL_NFCA_T4T || t == RFAL_NFCA_T4T_NFCDEP) {
-        if (desfire_probe_iso_dep(dev)) SET_FAMILY("MIFARE DESFire (Type 4A)");
-        else                            SET_FAMILY("Type 4A (ISO-DEP)");
+        if (desfire_probe_iso_dep(dev)) {
+            SET_FAMILY("MIFARE DESFire (Type 4A)");
+            nfc_ctx_get()->head.family = M1NFC_FAM_DESFIRE;
+        } else {
+            SET_FAMILY("Type 4A (ISO-DEP)");
+            nfc_ctx_get()->head.family = M1NFC_FAM_T4T;
+        }
         return;
     }
 
@@ -411,12 +496,12 @@ void ReadCycle(void)
                             platformLog("NFC Type 2 Tag Read More\r\n");
                             m1_t2t_read_ntag(nfcDevice); // Improve to t2t
                         }
-                        else if (nfcDevice->dev.nfca.type == RFAL_NFCA_T4T)
+                        else if (nfcDevice->dev.nfca.type == RFAL_NFCA_T4T ||
+                                 nfcDevice->dev.nfca.type == RFAL_NFCA_T4T_NFCDEP) {
                             platformLog("NFC Type 4 Tag Read More\r\n");
-                        else if (nfcDevice->dev.nfca.type == RFAL_NFCA_NFCDEP)
+                            m1_t4t_read_ndef(nfcDevice);
+                        } else if (nfcDevice->dev.nfca.type == RFAL_NFCA_NFCDEP)
                             platformLog("NFC DEP Read More\r\n");
-                        else if (nfcDevice->dev.nfca.type == RFAL_NFCA_T4T_NFCDEP)
-                            platformLog("NFC Type 4 Tag DEP Read More\r\n");
                     }
 
 
@@ -426,9 +511,11 @@ void ReadCycle(void)
                 break;
                 /*******************************************************************************/
                 case RFAL_NFC_LISTEN_TYPE_NFCB:   /* ISO14443B / NFC-B */
+                    isNFCCardFound = true;
                     platformLog("ISO14443B/NFC-B TAG found. UID=%s\r\n",
                                 hex2Str(nfcDevice->nfcid, nfcDevice->nfcidLen));
                     strcpy(NFC_Type, "ISO14443B/NFC-B");
+                    SET_FAMILY("ISO14443-3B");
                     nfc_tx_type = NFC_TX_B;
                     notifyRead  = true;
                     break;
@@ -439,7 +526,9 @@ void ReadCycle(void)
                     platformLog("FeliCa/NFC-F TAG found. NFCID=%s\r\n",
                                 hex2Str(nfcDevice->nfcid, nfcDevice->nfcidLen));
                     strcpy(NFC_Type, "Felica/NFC-F");
+                    SET_FAMILY("FeliCa");
                     nfc_tx_type = NFC_TX_F;
+                    m1_felica_read(nfcDevice);
                     notifyRead  = true;
                     break;
 
@@ -506,6 +595,7 @@ void ReadCycle(void)
                 /*******************************************************************************/
                 case RFAL_NFC_LISTEN_TYPE_ST25TB:
                 {
+                    isNFCCardFound = true;
                     platformLog("ST25TB TAG found. UID=%s\r\n",
                                 hex2Str(nfcDevice->nfcid, nfcDevice->nfcidLen));
                     strcpy(NFC_Type, "ST25TB");
@@ -912,6 +1002,7 @@ static void m1_t2t_read_ntag(const rfalNfcDevice *dev)
 
     if (ver_ok) {
         max_page = LogParsedNtagVersion(version, rcvLen);
+        if (max_page == 0) max_page = 45U;
         nfc_ctx_set_t2t_version(version, (uint8_t)rcvLen);
         platformLog("GET_VER OK: %u pages\r\n", max_page);
     } else {
@@ -970,6 +1061,10 @@ static void m1_t2t_read_ntag(const rfalNfcDevice *dev)
             }
         }
     }
+
+    memset(g_nfc_valid_bits, 0, NFC_VALID_BITS_SIZE);
+    bool any_read = false;
+    uint16_t max_seen = 0;
 
     // Read blocks 0 ~ N (T2T READ reads 4 blocks at a time, so increment by 4)
     for (uint8_t blk = 0; blk < max_page; blk += 4) {  // Read 4 blocks at a time
@@ -1040,12 +1135,15 @@ static void m1_t2t_read_ntag(const rfalNfcDevice *dev)
                     uint8_t *src = &buf[i * 4];
                     uint8_t *dst = &dump[save_offset];
                     memcpy(dst, src, 4);
+                    g_nfc_valid_bits[page_idx >> 3] |= (uint8_t)(1U << (page_idx & 7));
+                    any_read = true;
+                    if (page_idx > max_seen) max_seen = page_idx;
                 }
             }
         }
         
         /* Update offset to next block position (regardless of success/failure) */
-        offset = (blk + 4) * 4;
+        offset = ntag_dump_offset_after_read(max_page, (uint16_t)blk + 4U);
         
         /* Log progress (every 16 blocks) */
         if ((blk + 4) % 16 == 0 || (blk + 4) >= max_page) {
@@ -1064,17 +1162,9 @@ static void m1_t2t_read_ntag(const rfalNfcDevice *dev)
         return;
     }
 
-    // Mark all pages as valid in valid_bits for now
-    memset(g_nfc_valid_bits, 0xFF, (num_pages + 7) / 8);
-
-    // Update context dump metadata
-    nfc_ctx_set_dump(4,                // unit_size: 4 bytes per page
-                     num_pages,        // unit_count
-                     0,                // origin
-                     g_nfc_dump_buf,   // data pointer
-                     g_nfc_valid_bits, // valid bits
-                     num_pages - 1,    // max_seen_unit
-                     true);            // has_dump = true
+    nfc_ctx_set_dump(4, max_page, 0,
+                     g_nfc_dump_buf, g_nfc_valid_bits,
+                     any_read ? max_seen : 0, any_read);
 
     // ---- TLV parsing (find NDEF) ----
     const uint8_t firstDataPage = 4;
@@ -1245,6 +1335,7 @@ static void m1_read_mifareclassic(const rfalNfcDevice *dev)
         if (firstBlock >= totalBlocks) break;
 
         bool sectorAuthed = false;
+        uint8_t auth_cmd = 0;
         uint8_t key[MFC_KEY_LEN];
 
         /* Rewind key iterator for each sector */
@@ -1256,6 +1347,7 @@ static void m1_read_mifareclassic(const rfalNfcDevice *dev)
             /* Try Key A */
             if (mfc_auth(&cstate, uid4, (uint8_t)firstBlock, MFC_AUTH_CMD_A, key)) {
                 sectorAuthed = true;
+                auth_cmd = MFC_AUTH_CMD_A;
                 platformLog("[MFC] sector %u auth OK KeyA\r\n", sector);
                 break;
             }
@@ -1263,6 +1355,7 @@ static void m1_read_mifareclassic(const rfalNfcDevice *dev)
             /* Try Key B */
             if (mfc_auth(&cstate, uid4, (uint8_t)firstBlock, MFC_AUTH_CMD_B, key)) {
                 sectorAuthed = true;
+                auth_cmd = MFC_AUTH_CMD_B;
                 platformLog("[MFC] sector %u auth OK KeyB\r\n", sector);
                 break;
             }
@@ -1289,6 +1382,15 @@ static void m1_read_mifareclassic(const rfalNfcDevice *dev)
                 platformLog("[MFC] read block %u failed\r\n", blockNo);
             }
         }
+
+        uint16_t trailer = firstBlock + blocksInSector - 1;
+        if (trailer < totalBlocks) {
+            uint8_t *key_slot = &g_nfc_dump_buf[trailer * MFC_BLOCK_SIZE];
+            if (auth_cmd == MFC_AUTH_CMD_A)
+                memcpy(key_slot, key, MFC_KEY_LEN);
+            else if (auth_cmd == MFC_AUTH_CMD_B)
+                memcpy(key_slot + 10, key, MFC_KEY_LEN);
+        }
     }
 
     mfc_key_iter_close(&iter);
@@ -1307,7 +1409,7 @@ static void m1_read_mifareclassic(const rfalNfcDevice *dev)
 
 static void m1_nfcv_read(const rfalNfcDevice *dev)
 {
-    uint8_t rxBuf[32];
+    uint8_t rxBuf[33];
     uint16_t rcvLen = 0;
 
     /* Get system information to determine block count and size */
@@ -1317,24 +1419,10 @@ static void m1_nfcv_read(const rfalNfcDevice *dev)
     uint16_t blockCount = 0;
     uint8_t  blockSize  = 4; /* default */
 
-    if (err == RFAL_ERR_NONE && rcvLen >= 12) {
-        /* System info response: flags(1) + DSFID + UID(8) + ... */
-        /* Per ISO15693: if INFO_FLAGS bit 0 set, includes block info */
-        uint8_t infoFlags = rxBuf[1]; /* After response flags byte */
-        /* Parse based on standard system info layout */
-        int offset = 10; /* skip flags(1) + infoFlags(1) + UID(8) */
-        if (infoFlags & 0x01) { /* DSFID present */
-            offset++;
-        }
-        if (infoFlags & 0x02) { /* AFI present */
-            offset++;
-        }
-        if (infoFlags & 0x04) { /* Memory size present */
-            if (offset + 2 <= (int)rcvLen) {
-                blockCount = (uint16_t)(rxBuf[offset] + 1); /* Number of blocks - 1 */
-                blockSize  = (uint8_t)(rxBuf[offset + 1] + 1); /* Block size - 1 */
-            }
-        }
+    nfcv_memory_info_t memory_info;
+    if (nfcv_parse_system_information(rxBuf, rcvLen, &memory_info)) {
+        blockCount = memory_info.block_count;
+        blockSize = memory_info.block_size;
         platformLog("[NFC-V] SysInfo: blocks=%u blockSize=%u\r\n", blockCount, blockSize);
     } else {
         /* Fallback: try reading blocks until failure */
@@ -1348,6 +1436,7 @@ static void m1_nfcv_read(const rfalNfcDevice *dev)
     memset(g_nfc_dump_buf, 0x00, NFC_DUMP_BUF_SIZE);
     memset(g_nfc_valid_bits, 0x00, NFC_VALID_BITS_SIZE);
     uint32_t maxSeen = 0;
+    bool any_read = false;
 
     for (uint16_t blk = 0; blk < blockCount; blk++) {
         rcvLen = 0;
@@ -1361,6 +1450,7 @@ static void m1_nfcv_read(const rfalNfcDevice *dev)
             if (offset_dst + blockSize <= NFC_DUMP_BUF_SIZE) {
                 memcpy(&g_nfc_dump_buf[offset_dst], &rxBuf[1], blockSize);
                 g_nfc_valid_bits[blk >> 3] |= (uint8_t)(1u << (blk & 7));
+                any_read = true;
                 if (blk > maxSeen) maxSeen = blk;
             }
         } else {
@@ -1370,11 +1460,57 @@ static void m1_nfcv_read(const rfalNfcDevice *dev)
         m1_wdt_reset();
     }
 
-    if (maxSeen > 0) {
+    if (any_read) {
         nfc_ctx_set_dump(blockSize, blockCount, 0,
                          g_nfc_dump_buf, g_nfc_valid_bits,
                          maxSeen, true);
         platformLog("[NFC-V] dump done: %u blocks\r\n", maxSeen + 1);
+    }
+}
+
+static void m1_felica_read(const rfalNfcDevice *dev)
+{
+    if (!dev || dev->nfcidLen < FELICA_IDM_SIZE) return;
+
+    static const uint16_t services[] = {0x000B, 0x0009};
+    uint8_t tx[FELICA_READ_COMMAND_SIZE];
+    uint8_t rx[FELICA_READ_RESPONSE_SIZE];
+
+    memset(g_nfc_dump_buf, 0, NFC_DUMP_BUF_SIZE);
+    memset(g_nfc_valid_bits, 0, NFC_VALID_BITS_SIZE);
+
+    uint16_t service = 0;
+    uint32_t max_seen = 0;
+    bool any_read = false;
+    for (uint8_t blk = 0; blk < 28; blk++) {
+        uint16_t rx_len = 0;
+        bool read_ok = false;
+        for (size_t i = 0; i < sizeof(services) / sizeof(services[0]); i++) {
+            if (service != 0 && services[i] != service) continue;
+            size_t tx_len = felica_build_read_without_encryption(
+                tx, sizeof(tx), dev->nfcid, services[i], blk);
+            rx_len = 0;
+            ReturnCode err = rfalTransceiveBlockingTxRx(
+                tx, tx_len, rx, sizeof(rx), &rx_len,
+                RFAL_TXRX_FLAGS_DEFAULT, rfalConvMsTo1fc(20));
+            if (err == RFAL_ERR_NONE &&
+                felica_parse_read_without_encryption(rx, rx_len, dev->nfcid,
+                                                     &g_nfc_dump_buf[blk * FELICA_BLOCK_SIZE])) {
+                service = services[i];
+                read_ok = true;
+                break;
+            }
+        }
+        if (!read_ok) break;
+        g_nfc_valid_bits[blk >> 3] |= (uint8_t)(1U << (blk & 7));
+        max_seen = blk;
+        any_read = true;
+        m1_wdt_reset();
+    }
+
+    if (any_read) {
+        nfc_ctx_set_dump(FELICA_BLOCK_SIZE, max_seen + 1, 0,
+                         g_nfc_dump_buf, g_nfc_valid_bits, max_seen, true);
     }
 }
 
@@ -1392,6 +1528,7 @@ static void m1_st25tb_read(const rfalNfcDevice *dev)
     memset(g_nfc_dump_buf, 0x00, NFC_DUMP_BUF_SIZE);
     memset(g_nfc_valid_bits, 0x00, NFC_VALID_BITS_SIZE);
     uint32_t maxSeen = 0;
+    bool any_read = false;
 
     for (uint16_t blk = 0; blk < blockCount; blk++) {
         ReturnCode err = rfalSt25tbPollerReadBlock((uint8_t)blk, &blockData);
@@ -1401,6 +1538,7 @@ static void m1_st25tb_read(const rfalNfcDevice *dev)
             if (offset + blockSize <= NFC_DUMP_BUF_SIZE) {
                 memcpy(&g_nfc_dump_buf[offset], blockData, blockSize);
                 g_nfc_valid_bits[blk >> 3] |= (uint8_t)(1u << (blk & 7));
+                any_read = true;
                 if (blk > maxSeen) maxSeen = blk;
             }
         } else {
@@ -1409,7 +1547,7 @@ static void m1_st25tb_read(const rfalNfcDevice *dev)
         m1_wdt_reset();
     }
 
-    if (maxSeen > 0) {
+    if (any_read) {
         nfc_ctx_set_dump(blockSize, maxSeen + 1, 0,
                          g_nfc_dump_buf, g_nfc_valid_bits,
                          maxSeen, true);

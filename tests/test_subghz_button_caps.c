@@ -110,7 +110,7 @@ static void test_alutech_and_kinggates(void)
 
 static void test_ditec_gol4(void)
 {
-    check_supported("DITEC_GOL4", 4);
+    check_supported("Ditec GOL4", 4);
 }
 
 static void test_scher_khan(void)
@@ -188,7 +188,7 @@ static void test_supports_cycling_implies_count_ge_2(void)
     const char *names[] = {
         "KeeLoq", "Jarolift", "Star Line", "Nice FloR-S",
         "CAME Atomo", "CAME TWEE", "Alutech AT-4N",
-        "KingGates Stylo4k", "DITEC_GOL4", "Scher-Khan", "Toyota",
+        "KingGates Stylo4k", "Ditec GOL4", "Scher-Khan", "Toyota",
     };
     for (size_t i = 0; i < sizeof(names)/sizeof(names[0]); ++i)
     {

@@ -67,7 +67,10 @@ static const char* family_to_title(uint8_t family)
     if (family == M1NFC_FAM_DESFIRE)    return "DESFire";
 #endif
 #ifdef M1NFC_FAM_FELICA
-    if (family == M1NFC_FAM_FELICA)     return "Felica";
+    if (family == M1NFC_FAM_FELICA)     return "FeliCa";
+#endif
+#ifdef M1NFC_FAM_ST25TB
+    if (family == M1NFC_FAM_ST25TB)     return "ST25TB";
 #endif
 #ifdef M1NFC_FAM_15693
     if (family == M1NFC_FAM_15693)      return "ISO15693";
@@ -375,10 +378,31 @@ uint8_t FillNfcContextFromDevice(const rfalNfcDevice* dev)
         }
 
         case RFAL_NFC_LISTEN_TYPE_NFCB:
+            c->head.tech = M1NFC_TECH_B;
+            c->head.family = M1NFC_FAM_GENERIC;
+            break;
         case RFAL_NFC_LISTEN_TYPE_NFCF:
+            c->head.tech = M1NFC_TECH_F;
+            c->head.family = M1NFC_FAM_FELICA;
+            break;
         case RFAL_NFC_LISTEN_TYPE_NFCV:
+            c->head.tech = M1NFC_TECH_V;
+            c->head.family = M1NFC_FAM_15693;
+            break;
+        case RFAL_NFC_LISTEN_TYPE_ST25TB:
+            c->head.tech = M1NFC_TECH_B;
+            c->head.family = M1NFC_FAM_ST25TB;
+            break;
         default:
             return 2;
+    }
+
+    if (dev->type != RFAL_NFC_LISTEN_TYPE_NFCA) {
+        uint8_t uid_len = dev->nfcidLen;
+        if (uid_len > sizeof(c->head.uid)) uid_len = sizeof(c->head.uid);
+        c->head.uid_len = uid_len;
+        if (uid_len > 0 && dev->nfcid)
+            memcpy(c->head.uid, dev->nfcid, uid_len);
     }
 
     nfc_ctx_refresh_ui();
@@ -452,8 +476,10 @@ void nfc_ctx_sync_emu(void)
 #endif
     }
 
-    /* Currently only NFCA is supported */
-    Emu_SetNfcA(c->head.uid, c->head.uid_len, atqa0, atqa1, sak);
+    if (c->head.tech == M1NFC_TECH_A)
+        Emu_SetNfcA(c->head.uid, c->head.uid_len, atqa0, atqa1, sak);
+    else if (c->head.family != M1NFC_FAM_ICLASS)
+        Emu_Clear();
 }
 
 

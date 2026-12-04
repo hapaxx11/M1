@@ -10,6 +10,7 @@ static pager_message_t captured[TEST_CAPTURE_CAPACITY];
 static uint8_t captured_count;
 static int test_vector_length_override = -1;
 static int test_message_start_override = -1;
+static uint16_t test_sync_code_override;
 
 void setUp(void)
 {
@@ -17,6 +18,7 @@ void setUp(void)
     captured_count = 0;
     test_vector_length_override = -1;
     test_message_start_override = -1;
+    test_sync_code_override = 0U;
 }
 
 void tearDown(void) { }
@@ -184,8 +186,10 @@ static void build_frame(test_frame_t *frame, uint16_t baud, uint32_t capcode,
 {
     static const uint8_t sync1_prefix[] = {0xAA, 0xAA, 0xAA, 0xAA};
     static const uint8_t sync2[] = {0xAE, 0xD8, 0x45, 0x12, 0x7B};
-    const uint8_t sync_high = baud == 1600U ? 0x87 : 0x7B;
-    const uint8_t sync_low = baud == 1600U ? 0x0C : 0x18;
+    const uint16_t sync_code = test_sync_code_override != 0U ? test_sync_code_override :
+        (baud == 1600U ? 0x870CU : 0x7B18U);
+    const uint8_t sync_high = (uint8_t)(sync_code >> 8);
+    const uint8_t sync_low = (uint8_t)sync_code;
     memset(frame, 0, sizeof(*frame));
     for (size_t i = 0; i < sizeof(sync1_prefix); ++i)
         add_byte(frame, sync1_prefix[i]);
@@ -267,6 +271,23 @@ static void feed_frame(flex_receiver_t *receiver, const test_frame_t *frame,
         const uint16_t period = i < 18U * 8U || baud == 1600U ? 625U : 313U;
         const bool level = i < 14U * 8U ? !wire_bit : wire_bit;
         flex_receiver_feed(receiver, level, period, now_ms);
+    }
+}
+
+static void feed_frame_4fsk(flex_receiver_t *receiver, const test_frame_t *frame,
+                            uint32_t now_ms)
+{
+    const size_t two_level_bits = 18U * 8U;
+    for (size_t i = 0; i < two_level_bits; ++i)
+    {
+        const bool wire_bit = ((frame->bytes[i / 8U] >> (7U - i % 8U)) & 1U) != 0U;
+        const bool level = i < 14U * 8U ? !wire_bit : wire_bit;
+        flex_receiver_feed_symbol(receiver, level ? 3U : 0U, now_ms);
+    }
+    for (size_t i = two_level_bits; i < frame->count * 8U; ++i)
+    {
+        const bool wire_bit = ((frame->bytes[i / 8U] >> (7U - i % 8U)) & 1U) != 0U;
+        flex_receiver_feed_symbol(receiver, wire_bit ? 3U : 0U, now_ms);
     }
 }
 
@@ -567,6 +588,42 @@ static void test_sequence_gap_marks_join_partial(void)
     TEST_ASSERT_EQUAL_STRING("AA[...]WORLD", captured[0].text);
 }
 
+static void test_alpha_3200_4fsk(void)
+{
+    flex_receiver_t receiver;
+    flex_receiver_init(&receiver, capture_message, NULL);
+    uint32_t page[8];
+    const uint8_t count = make_alpha_page("FOUR", 3U, false, 1U,
+                                          text_signature("FOUR"), page, 8U);
+    test_sync_code_override = 0xB068U;
+    test_frame_t frame;
+    build_frame(&frame, 1600U, 123456UL, false, 5U, page, count);
+    feed_frame_4fsk(&receiver, &frame, 1000U);
+
+    TEST_ASSERT_EQUAL_UINT8(1U, captured_count);
+    TEST_ASSERT_EQUAL_STRING("FOUR", captured[0].text);
+    TEST_ASSERT_EQUAL_UINT16(3200U, captured[0].baud);
+    TEST_ASSERT_EQUAL_UINT8(4U, captured[0].levels);
+}
+
+static void test_alpha_6400_4fsk(void)
+{
+    flex_receiver_t receiver;
+    flex_receiver_init(&receiver, capture_message, NULL);
+    uint32_t page[8];
+    const uint8_t count = make_alpha_page("FAST", 3U, false, 2U,
+                                          text_signature("FAST"), page, 8U);
+    test_sync_code_override = 0xDEA0U;
+    test_frame_t frame;
+    build_frame(&frame, 3200U, 123456UL, false, 5U, page, count);
+    feed_frame_4fsk(&receiver, &frame, 1000U);
+
+    TEST_ASSERT_EQUAL_UINT8(1U, captured_count);
+    TEST_ASSERT_EQUAL_STRING("FAST", captured[0].text);
+    TEST_ASSERT_EQUAL_UINT16(6400U, captured[0].baud);
+    TEST_ASSERT_EQUAL_UINT8(4U, captured[0].levels);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -584,5 +641,7 @@ int main(void)
     RUN_TEST(test_overcapacity_join_is_partial);
     RUN_TEST(test_expiry_preserves_late_continuation_without_poll);
     RUN_TEST(test_sequence_gap_marks_join_partial);
+    RUN_TEST(test_alpha_3200_4fsk);
+    RUN_TEST(test_alpha_6400_4fsk);
     return UNITY_END();
 }

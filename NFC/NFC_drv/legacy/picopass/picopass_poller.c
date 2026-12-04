@@ -258,6 +258,7 @@ static bool pp_try_auth_with_div(const uint8_t *div_key_in, uint8_t div_key_out[
 PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *out)
 {
     ReturnCode err;
+    (void)dev;
     memset(out, 0, sizeof(*out));
 
     platformLog("[PP] Starting PicoPass read...\r\n");
@@ -285,9 +286,7 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
         return PICOPASS_READ_ERR_SELECT;
     }
     memcpy(out->blocks[PICOPASS_CSN_BLOCK].data, out->csn, 8);
-    platformLog("[PP] Selected CSN: %02X%02X%02X%02X%02X%02X%02X%02X\r\n",
-                out->csn[0], out->csn[1], out->csn[2], out->csn[3],
-                out->csn[4], out->csn[5], out->csn[6], out->csn[7]);
+    platformLog("[PP] Card selected\r\n");
 
     /* ─── READ config blocks (1, 2, 5) ─── */
     err = pp_cmd_read_block(PICOPASS_CFG_BLOCK, out->cfg);
@@ -322,9 +321,7 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
     memset(aia_ff, 0xFF, 8);
     out->legacy = (memcmp(out->aia, aia_ff, 8) == 0);
 
-    if ((fuses & PICOPASS_FUSE_CRYPT10) == 0x00 ||
-        (fuses & PICOPASS_FUSE_CRYPT10) == PICOPASS_FUSE_CRYPT0) {
-        /* Non-secured or auth-disabled */
+    if (!picopass_security_requires_auth(fuses)) {
         out->secured = false;
         platformLog("[PP] Card is NOT secured (fuses=0x%02X)\r\n", fuses);
     } else {
@@ -390,6 +387,10 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
             platformLog("[PP] Read block %u failed: %d\r\n", blk, err);
             /* Don't fail — just skip this block */
         }
+    }
+
+    if (out->auth_success) {
+        memcpy(out->blocks[PICOPASS_KD_BLOCK].data, out->div_key, 8);
     }
 
     platformLog("[PP] PicoPass read complete: %u blocks, secured=%d, legacy=%d\r\n",

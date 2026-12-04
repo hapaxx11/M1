@@ -51,26 +51,26 @@ void test_family_ultralight(void)
 void test_family_desfire(void)
 {
     uint8_t atqa[] = {0x44, 0x03};
-    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_DESFIRE, nfc_classify_family(0x20, atqa));
+    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_T4T, nfc_classify_family(0x20, atqa));
 }
 
 void test_family_unknown_defaults_classic(void)
 {
     uint8_t atqa[] = {0x00, 0x00};
-    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_CLASSIC, nfc_classify_family(0x42, atqa));
+    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_GENERIC, nfc_classify_family(0x42, atqa));
 }
 
 void test_family_sak00_non_ntag(void)
 {
     /* SAK=0x00 but ATQA[0] != 0x44 → falls through to default (classic) */
     uint8_t atqa[] = {0x04, 0x00};
-    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_CLASSIC, nfc_classify_family(0x00, atqa));
+    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_GENERIC, nfc_classify_family(0x00, atqa));
 }
 
 void test_family_null_atqa(void)
 {
     /* SAK=0x00 with NULL atqa → can't match ultralight, falls to default */
-    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_CLASSIC, nfc_classify_family(0x00, NULL));
+    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_GENERIC, nfc_classify_family(0x00, NULL));
 }
 
 /* =========================================================================
@@ -121,7 +121,7 @@ void test_classify_nfca_desfire(void)
     nfc_classify_result_t r;
     nfc_classify_nfca(nfcid, 7, 0x44, 0x03, 0x20, &r);
 
-    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_DESFIRE, r.family);
+    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_T4T, r.family);
 }
 
 void test_classify_nfca_null_nfcid(void)

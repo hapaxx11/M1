@@ -50,7 +50,7 @@ uint8_t ir_map_flipper_protocol(const char *name)
 	if (strcmp(name, "LG") == 0)
 		return IRMP_LGAIR_PROTOCOL;
 	if (strcmp(name, "Pioneer") == 0)
-		return IRMP_NEC_PROTOCOL;
+		return IRMP_PIONEER_PROTOCOL;
 	if (strcmp(name, "Apple") == 0)
 		return IRMP_APPLE_PROTOCOL;
 	if (strcmp(name, "Bose") == 0)
@@ -58,7 +58,7 @@ uint8_t ir_map_flipper_protocol(const char *name)
 	if (strcmp(name, "Nokia") == 0)
 		return IRMP_NOKIA_PROTOCOL;
 	if (strcmp(name, "RCA") == 0)
-		return IRMP_RCCAR_PROTOCOL;
+		return IRMP_RCA_PROTOCOL;
 	if (strcmp(name, "RCMM") == 0)
 		return IRMP_RCMM32_PROTOCOL;
 

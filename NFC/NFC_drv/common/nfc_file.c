@@ -140,10 +140,13 @@ bool nfc_profile_save(const char *fp, PCNFC_RUN_CTX ctx)
 		if (ctx->head.a.ats_len > 0) devtype = "ISO14443-4A";
 		else if (ctx->head.family == M1NFC_FAM_CLASSIC) devtype = "Classic";
 		else if (ctx->head.family == M1NFC_FAM_ULTRALIGHT) devtype = "Ultralight/NTAG";
-		else if (ctx->head.family == M1NFC_FAM_DESFIRE) devtype = "DESFire";
+		else if (ctx->head.family == M1NFC_FAM_DESFIRE) devtype = "Mifare DESFire";
 		else devtype = "ISO14443A";
 		break;
-	case NFC_TX_B:  devtype = "ISO14443B";   break;
+	case NFC_TX_B:
+		if (ctx->head.family == M1NFC_FAM_ST25TB) devtype = "ST25TB";
+		else devtype = "ISO14443-3B";
+		break;
 	case NFC_TX_F:  devtype = "Felica";      break;
 	case NFC_TX_V:
 		if (ctx->head.family == M1NFC_FAM_ICLASS) devtype = "PicoPass";
@@ -256,13 +259,36 @@ bool nfc_profile_save(const char *fp, PCNFC_RUN_CTX ctx)
 			}
 			else
 			{
-				/* Write zeroed block for unreadable sectors (keep block numbering intact) */
+				/* Preserve unknown bytes without turning them into valid zero blocks. */
 				int p = snprintf(line, sizeof(line), "Block %lu:", (unsigned long)i);
 				for (uint8_t b = 0; b < 16; b++)
-					p += snprintf(line + p, sizeof(line) - p, " 00");
+					p += snprintf(line + p, sizeof(line) - p, " ??");
 				p += snprintf(line + p, sizeof(line) - p, "\r\n");
 				m1_fb_write_to_file(&nfc_file, line, strlen(line));
 			}
+		}
+	}
+
+	bool block_dump = ctx->dump.has_dump && ctx->dump.data &&
+		((ctx->head.tech == NFC_TX_V &&
+		  (ctx->head.family == M1NFC_FAM_15693 || ctx->head.family == M1NFC_FAM_ICLASS)) ||
+		 (ctx->head.tech == NFC_TX_B && ctx->head.family == M1NFC_FAM_ST25TB) ||
+		 (ctx->head.tech == NFC_TX_F && ctx->head.family == M1NFC_FAM_FELICA));
+	if (block_dump && ctx->dump.unit_size > 0 && ctx->dump.unit_size <= 16)
+	{
+		for (uint32_t i = 0; i < ctx->dump.unit_count; i++) {
+			const uint8_t *valid = ctx->dump.valid_bits;
+			bool is_valid = !valid || (valid[i >> 3] & (1U << (i & 7)));
+			const uint8_t *block = &ctx->dump.data[i * ctx->dump.unit_size];
+			int p = snprintf(line, sizeof(line), "Block %lu:", (unsigned long)i);
+			for (uint16_t b = 0; b < ctx->dump.unit_size; b++) {
+				if (is_valid)
+					p += snprintf(line + p, sizeof(line) - p, " %02X", block[b]);
+				else
+					p += snprintf(line + p, sizeof(line) - p, " ??");
+			}
+			p += snprintf(line + p, sizeof(line) - p, "\r\n");
+			m1_fb_write_to_file(&nfc_file, line, strlen(line));
 		}
 	}
 

@@ -70,6 +70,22 @@ typedef struct {
     uint8_t       div_key[8];        /* Diversified key (if auth succeeded) */
 } PicopassData;
 
+static inline bool picopass_security_requires_auth(uint8_t fuses)
+{
+    return (fuses & PICOPASS_FUSE_CRYPT10) != PICOPASS_FUSE_CRYPT0;
+}
+
+static inline bool picopass_diversified_key_present(const uint8_t key[8])
+{
+    bool has_nonzero = false;
+    bool has_non_ff = false;
+    for(uint8_t i = 0; i < 8; i++) {
+        has_nonzero |= key[i] != 0x00;
+        has_non_ff |= key[i] != 0xFF;
+    }
+    return has_nonzero && has_non_ff;
+}
+
 /* Key type selection */
 typedef enum {
     PICOPASS_KEY_KD = 0,

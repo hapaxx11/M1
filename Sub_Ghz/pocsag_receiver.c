@@ -12,6 +12,7 @@
 #define POCSAG_FRAME_WORDS     16U
 #define POCSAG_MAX_RUN_BITS    32U
 #define POCSAG_BCH_GENERATOR   0x769U
+#define POCSAG_SYNC_MAX_ERRORS 2U
 
 typedef struct {
     uint16_t period_us;
@@ -105,7 +106,6 @@ static void finish_message(pocsag_receiver_t *receiver)
         receiver->message.frequency_hz = 0U;
         receiver->message.protocol = PAGER_PROTOCOL_POCSAG;
         receiver->message.levels = 2U;
-        receiver->message.partial = false;
         receiver->message_ready = true;
         emitted = true;
     }
@@ -197,15 +197,36 @@ static void decode_alphanumeric_word(pocsag_receiver_t *receiver,
         receiver->char_bit_count++;
         if (receiver->char_bit_count == 7U)
         {
-            if (receiver->char_value == 0U)
+            if (receiver->char_value == 0U && !receiver->char_erased)
             {
                 finish_message(receiver);
                 return;
             }
-            append_char(receiver, receiver->char_value);
+            append_char(receiver, receiver->char_erased ? '?' : receiver->char_value);
             receiver->char_value = 0;
             receiver->char_bit_count = 0;
+            receiver->char_erased = false;
         }
+    }
+}
+
+static void decode_erasure(pocsag_receiver_t *receiver)
+{
+    receiver->message.partial = true;
+    if (receiver->function == 0U)
+    {
+        for (uint8_t i = 0; i < 5U; ++i)
+            append_char(receiver, '?');
+    }
+    else if (receiver->function == 2U || receiver->function == 3U)
+    {
+        const uint8_t bits = (uint8_t)(receiver->char_bit_count + 20U);
+        const uint8_t unknown = bits / 7U;
+        receiver->char_bit_count = bits % 7U;
+        receiver->char_value = 0;
+        receiver->char_erased = receiver->char_bit_count != 0U;
+        for (uint8_t i = 0; i < unknown; ++i)
+            append_char(receiver, '?');
     }
 }
 
@@ -218,7 +239,11 @@ static void process_codeword(pocsag_receiver_t *receiver, uint32_t word)
     }
 
     if (!correct_codeword(&word))
+    {
+        if (receiver->message_active)
+            decode_erasure(receiver);
         goto next_codeword;
+    }
 
     if (word == POCSAG_IDLE_WORD)
     {
@@ -231,9 +256,11 @@ static void process_codeword(pocsag_receiver_t *receiver, uint32_t word)
                         ((receiver->codeword_index >> 1) & 0x07U);
         receiver->function = (uint8_t)((word >> 11) & 0x03U);
         receiver->message_active = true;
+        receiver->message.partial = false;
         receiver->text_length = 0;
         receiver->char_value = 0;
         receiver->char_bit_count = 0;
+        receiver->char_erased = false;
     }
     else if (receiver->message_active)
     {
@@ -251,6 +278,19 @@ next_codeword:
         receiver->shift_register = 0;
         receiver->bit_count = 0;
     }
+}
+
+static bool sync_word_match(uint32_t word, bool *inverted)
+{
+    const uint8_t normal_errors = (uint8_t)__builtin_popcount(word ^ POCSAG_SYNC_WORD);
+    const uint8_t inverted_errors =
+        (uint8_t)__builtin_popcount(word ^ (uint32_t)~POCSAG_SYNC_WORD);
+    if (normal_errors > POCSAG_SYNC_MAX_ERRORS &&
+        inverted_errors > POCSAG_SYNC_MAX_ERRORS)
+        return false;
+    if (inverted != NULL)
+        *inverted = inverted_errors < normal_errors;
+    return true;
 }
 
 static void feed_bit(pocsag_receiver_t *receiver, bool bit)
@@ -282,17 +322,10 @@ static void feed_bit(pocsag_receiver_t *receiver, bool bit)
                 receiver->bit_count++;
             if (receiver->bit_count == POCSAG_CODEWORD_BITS)
             {
-                if (receiver->shift_register == POCSAG_SYNC_WORD)
+                bool inverted;
+                if (sync_word_match(receiver->shift_register, &inverted))
                 {
-                    receiver->inverted = false;
-                    receiver->state = POCSAG_RX_CODEWORDS;
-                    receiver->codeword = 0;
-                    receiver->bit_count = 0;
-                    receiver->codeword_index = 0;
-                }
-                else if (receiver->shift_register == (uint32_t)~POCSAG_SYNC_WORD)
-                {
-                    receiver->inverted = true;
+                    receiver->inverted = inverted;
                     receiver->state = POCSAG_RX_CODEWORDS;
                     receiver->codeword = 0;
                     receiver->bit_count = 0;
@@ -320,7 +353,7 @@ static void feed_bit(pocsag_receiver_t *receiver, bool bit)
             receiver->bit_count++;
             if (receiver->bit_count == POCSAG_CODEWORD_BITS)
             {
-                if (receiver->shift_register == POCSAG_SYNC_WORD)
+                if (sync_word_match(receiver->shift_register, NULL))
                 {
                     receiver->state = POCSAG_RX_CODEWORDS;
                     receiver->codeword_index = 0;

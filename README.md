@@ -53,7 +53,7 @@ project discussion, and related project resources:
 
 | Feature | Monstatek Stock (v0.8.1.0) | Hapax |
 |---------|---------------------------|-------|
-| Sub-GHz protocols | ~20 | **130** |
+| Sub-GHz protocols | ~20 | **131** |
 | LF-RFID protocols | ~10 | **26** |
 | Flipper `.sub`/`.rfid`/`.nfc`/`.ir` import | ✗ | ✓ |
 | Scene-based UI architecture | ✗ | ✓ (all modules) |
@@ -85,11 +85,11 @@ project discussion, and related project resources:
 - Furi compatibility layer for near-direct protocol porting from Flipper
 
 ### Sub-GHz Enhancements
-- **130 protocol decoders** — Princeton, CAME, Nice Flo, Keeloq, Security+ 1.0/2.0, Linear, Holtek, Hormann, Marantec, Somfy, Ansonic, BETT, Clemsa, Doitrand, FireFly, CAME Twee/Atomo, Nice Flor S, Alutech AT-4N, Centurion, Kinggates Stylo, Megacode, Mastercode, Chamberlain 7/8/9-bit, Liftmaster 10-bit, Dooya, Honeywell, Intertechno, Elro, Nord ICE, Acurite (incl. 592TXR/986), Bresser, Oregon v1/v2/v3, LaCrosse, Scher-Khan, Toyota, Auriol AHFL, GT-WT-02, Kedsum-TH, ThermoPro TX-4, LaCrosse TX141THBv2, Wendox W6726, DITEC GOL4, Honeywell WDB, X10, FireCracker/CM17A, TX-8300, POCSAG pager decode, and more
+- **131 protocol decoders** — Princeton, CAME, Nice Flo, Keeloq, Security+ 1.0/2.0, Linear, Holtek, Hormann, Marantec, Somfy, Ansonic, BETT, Clemsa, Doitrand, FireFly, Allstar Firefly, CAME Twee/Atomo, Nice Flor S, Alutech AT-4N, Centurion, Kinggates Stylo, Megacode, Mastercode, Chamberlain 7/8/9-bit, Liftmaster 10-bit, Dooya, Honeywell, Intertechno, Elro, Nord ICE, Acurite (incl. 592TXR/986), Bresser, Oregon v1/v2/v3, LaCrosse, Scher-Khan, Toyota, Auriol AHFL, GT-WT-02, Kedsum-TH, ThermoPro TX-4, LaCrosse TX141THBv2, Wendox W6726, DITEC GOL4, Honeywell WDB, X10, FireCracker/CM17A, TX-8300, POCSAG pager decode, and more
 - **Seven Flipper modulation profiles** — AM270, AM650, FM238, FM476, FM12K, MSK100K, and GFSK10K with complete WDS-generated SI4463 modem, BCR/decimation, raw-data, channel-filter, AGC, and synthesizer configurations
 - **Restaurant Pager app** — receive Princeton/SMC5326 restaurant pages; edit TD157/TD165/TD174 plus experimental L8R/L8S layouts; replay one pager or explicitly confirmed batches; save named stations by category; and configure pager limits and TX repeats. Uses the onboard SI4463.
-- **POCSAG/FLEX Pager app** — live POCSAG 512/1200/2400 and FLEX 1600/2 or 3200/2 reception with BCH correction, short/long capcodes, alphanumeric, numeric, tone and binary pages, fragmented-message joining, duplicate suppression, scrollable long-text details, and dedicated POCSAG/FLEX channel presets. FLEX 4-FSK modes are not currently supported.
-- **Weather Station** — non-blocking receiver with automatic OOK/FSK scanning, sensor history and readings, and frequency configuration; decodes Oregon v2, Acurite 606TX/609TXC/592TXR/986, LaCrosse TX141THBv2, Auriol, GT-WT-02, Kedsum-TH, ThermoPro TX-4, Solight TE44, Vauno EN8822C, Emos E601x sensors
+- **POCSAG/FLEX Pager app** — live POCSAG 512/1200/2400 and FLEX 1600/2 or 3200/2 reception with BCH correction, two-error sync tolerance, explicit erasures for unrecoverable message words, short/long capcodes, alphanumeric, numeric, tone and binary pages, fragmented-message joining, duplicate suppression, scrollable long-text details, and dedicated POCSAG/FLEX channel presets. FLEX 3200/4 and 6400/4 framing is covered by host wire-format tests, but the Si4463 4-FSK sampler is not currently supported on hardware.
+- **Weather Station** — non-blocking receiver with regional frequency hopping enabled by default, automatic OOK/FSK scanning, sensor history and readings, and fixed-frequency configuration when hopping is disabled; decodes Oregon v2, Acurite 606TX/609TXC/592TXR/986, LaCrosse TX141THBv2, Auriol, GT-WT-02, Kedsum-TH, ThermoPro TX-4, Solight TE44, Vauno EN8822C, Emos E601x sensors
 - **TPMS app** — M1-native receiver for Schrader GG4 and generic TPMS frames, with bounded sensor history, tire pressure/temperature readings when supported, reception details, and frequency configuration.
 - **Spectrum Analyzer** — visual RF spectrum display with zoom, pan, and peak detection
 - **RSSI Meter** — real-time signal strength with bar graph and peak tracking

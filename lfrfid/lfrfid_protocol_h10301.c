@@ -316,18 +316,14 @@ bool fsk_bit_feed(fsk_bit_state_t *st,
         else                 cnt0++;
     }
 
-    uint8_t total = st->count;
-
-    if (cnt1 >= 5 ||
-        (total >= 5 && cnt1 >= 4 && cnt0 <= 1))
+    if (cnt1 >= 5)
     {
         *out_bit = 1;
         st->count = 0;
         return true;
     }
 
-    if (cnt0 >= 6 ||
-        (total >= 6 && cnt0 >= 5 && cnt1 <= 1))
+    if (cnt0 >= 6)
     {
         *out_bit = 0;
         st->count = 0;

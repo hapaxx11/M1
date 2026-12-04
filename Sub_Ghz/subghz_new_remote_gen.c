@@ -56,7 +56,7 @@ static const ProtoSpec proto_specs[BW_PROTO_COUNT] = {
     },
     [BW_PROTO_DITEC_GOL4] = {
         .label       = "DITEC GOL4 433",
-        .proto_name  = "DITEC_GOL4",
+        .proto_name  = "Ditec GOL4",
         .freq_hz     = 433920000,
         .bit_count   = 54,
         .te          = 400,

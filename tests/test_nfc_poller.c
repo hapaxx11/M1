@@ -14,7 +14,7 @@
 #include <stdio.h>
 
 /* Production function under test — provided by nfc_poller_helpers.c */
-extern bool mfc_is_classic_sak(uint8_t sak);
+#include "nfc_poller_helpers.h"
 
 void setUp(void) { }
 void tearDown(void) { }
@@ -114,6 +114,30 @@ void test_exhaustive_sak_range(void)
     }
 }
 
+void test_nfcv_system_info_with_dsfid_and_afi(void)
+{
+    uint8_t response[15] = {0};
+    response[1] = 0x07;
+    response[12] = 63;
+    response[13] = 0xE3;
+    nfcv_memory_info_t info;
+    TEST_ASSERT_TRUE(nfcv_parse_system_information(response, sizeof(response), &info));
+    TEST_ASSERT_EQUAL_UINT16(64, info.block_count);
+    TEST_ASSERT_EQUAL_UINT8(4, info.block_size);
+}
+
+void test_nfcv_system_info_rejects_missing_or_short_memory_info(void)
+{
+    uint8_t response[12] = {0};
+    nfcv_memory_info_t info;
+    response[1] = 0x03;
+    TEST_ASSERT_FALSE(nfcv_parse_system_information(response, sizeof(response), &info));
+    response[1] = 0x04;
+    TEST_ASSERT_FALSE(nfcv_parse_system_information(response, 11, &info));
+    response[0] = 0x01;
+    TEST_ASSERT_FALSE(nfcv_parse_system_information(response, sizeof(response), &info));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -138,6 +162,8 @@ int main(void)
 
     /* Exhaustive */
     RUN_TEST(test_exhaustive_sak_range);
+    RUN_TEST(test_nfcv_system_info_with_dsfid_and_afi);
+    RUN_TEST(test_nfcv_system_info_rejects_missing_or_short_memory_info);
 
     return UNITY_END();
 }

@@ -87,6 +87,7 @@ typedef struct {
     uint16_t unit_size;        /**< Effective unit size used during parsing */
     uint32_t unit_count;       /**< Capacity in units (dump_buf_bytes / unit_size) */
     uint32_t max_seen_unit;    /**< Highest unit index actually stored */
+    uint32_t units_seen;       /**< Number of unit lines stored */
 } nfc_parse_body_meta_t;
 
 /* =========================================================================

@@ -14,6 +14,7 @@
 #include "subghz_nice_flor_s.h"
 #include "subghz_came_atomo.h"
 #include "subghz_alutech_at_4n.h"
+#include "subghz_blocks_math.h"
 
 #include <ctype.h>
 #include <stddef.h>
@@ -477,32 +478,112 @@ uint64_t subghz_signal_fields_alutech_at_4n_counter_encode(
 }
 
 /*============================================================================*/
+/* Phoenix V2 field extraction / counter edit                                  */
+/*============================================================================*/
+
+bool subghz_signal_fields_is_phoenix_v2(const char *protocol)
+{
+    return name_matches(protocol, "Phoenix_V2");
+}
+
+static uint16_t phoenix_v2_counter_decrypt(uint64_t full_key)
+{
+    uint16_t encrypted = (uint16_t)((full_key >> 40) & 0xFFFFU);
+    uint8_t byte1 = (uint8_t)(encrypted >> 8);
+    uint8_t byte2 = (uint8_t)encrypted;
+    uint8_t xor_key1 = (uint8_t)(full_key >> 24);
+    uint8_t xor_key2 = (uint8_t)((full_key >> 16) & 0xFFU);
+
+    for (uint8_t i = 0; i < 16; i++)
+    {
+        uint8_t msb_of_byte1 = byte1 & 0x80U;
+        uint8_t lsb_of_byte2 = byte2 & 1U;
+        byte2 = (uint8_t)((byte2 >> 1) | msb_of_byte1);
+        byte1 = (uint8_t)((byte1 << 1) | lsb_of_byte2);
+        if (msb_of_byte1 == 0)
+        {
+            byte1 ^= xor_key1;
+            byte2 = (uint8_t)((byte2 ^ xor_key2) & 0x7FU);
+        }
+    }
+    return (uint16_t)(((uint16_t)byte2 << 8) | byte1);
+}
+
+static uint16_t phoenix_v2_counter_encrypt(uint64_t full_key, uint16_t counter)
+{
+    uint8_t xor_key1 = (uint8_t)(full_key >> 24);
+    uint8_t xor_key2 = (uint8_t)((full_key >> 16) & 0xFFU);
+    uint8_t byte2 = (uint8_t)(counter >> 8);
+    uint8_t byte1 = (uint8_t)counter;
+
+    for (uint8_t i = 0; i < 16; i++)
+    {
+        uint8_t msb_of_prev_byte1 = byte2 & 0x80U;
+        if (msb_of_prev_byte1 == 0)
+        {
+            byte2 ^= xor_key2;
+            byte1 ^= xor_key1;
+        }
+        uint8_t lsb_of_current_byte1 = byte1 & 1U;
+        byte2 = (uint8_t)((byte2 << 1) | lsb_of_current_byte1);
+        byte1 = (uint8_t)((byte1 >> 1) | msb_of_prev_byte1);
+    }
+    return (uint16_t)(((uint16_t)byte1 << 8) | byte2);
+}
+
+bool subghz_signal_fields_phoenix_v2_extract(
+    uint64_t key, subghz_phoenix_v2_fields_t *out)
+{
+    if (!out)
+        return false;
+    uint64_t full_key = subghz_protocol_blocks_reverse_key(key, 56);
+    out->serial = (uint32_t)(full_key & 0xFFFFFFFFULL);
+    out->button = (uint8_t)((full_key >> 32) & 0x0FU);
+    out->counter = phoenix_v2_counter_decrypt(full_key);
+    return true;
+}
+
+bool subghz_signal_fields_phoenix_v2_assemble(
+    const subghz_phoenix_v2_fields_t *fields, uint64_t *key_out)
+{
+    if (!key_out)
+        return false;
+    *key_out = 0;
+    if (!fields)
+        return false;
+
+    uint64_t full_key = ((uint64_t)fields->button << 32) |
+                        (uint64_t)fields->serial;
+    uint16_t encrypted = phoenix_v2_counter_encrypt(full_key, fields->counter);
+    full_key |= (uint64_t)encrypted << 40;
+    *key_out = subghz_protocol_blocks_reverse_key(full_key, 56) &
+               0x000FFFFFFFFFFFFFULL;
+    return true;
+}
+
+uint16_t subghz_signal_fields_phoenix_v2_counter_decode(uint64_t key)
+{
+    subghz_phoenix_v2_fields_t fields;
+    (void)subghz_signal_fields_phoenix_v2_extract(key, &fields);
+    return fields.counter;
+}
+
+uint64_t subghz_signal_fields_phoenix_v2_counter_encode(
+    uint64_t key, uint16_t new_counter)
+{
+    subghz_phoenix_v2_fields_t fields;
+    (void)subghz_signal_fields_phoenix_v2_extract(key, &fields);
+    fields.counter = new_counter;
+    uint64_t new_key = 0;
+    (void)subghz_signal_fields_phoenix_v2_assemble(&fields, &new_key);
+    return new_key;
+}
+
+/*============================================================================*/
 /* Counter-edit capability probe                                               */
 /*============================================================================*/
 
-/* Static deferred-reason strings — pointed to by callers; never freed. */
-static const char SF_REASON_EMPTY[]      = "";
-static const char SF_REASON_PHOENIX_V2[] = "Phoenix V2: checksum recompute req.";
-
-/* Protocols listed here have a known counter field but still lack the
- * extract/substitute/re-encode path needed for editing.  Each entry cites
- * the concrete blocker:
- *
- *   - Phoenix V2     : Counter bit-field is at a known offset in the
- *                      52-bit code but the trailing discriminant /
- *                      checksum must be recomputed after editing.
- *
- * Nice FloR-S, CAME Atomo, and Alutech AT-4N are handled by the
- * supported paths above.
- */
-typedef struct {
-    const char *name;
-    const char *reason;
-} sf_deferred_entry_t;
-
-static const sf_deferred_entry_t SF_DEFERRED[] = {
-    { "Phoenix_V2",    SF_REASON_PHOENIX_V2 },
-};
+static const char SF_REASON_EMPTY[] = "";
 
 subghz_counter_edit_status_t
 subghz_signal_fields_counter_edit_status(const char  *protocol,
@@ -511,24 +592,12 @@ subghz_signal_fields_counter_edit_status(const char  *protocol,
     if (subghz_signal_fields_is_keeloq_family(protocol) ||
         subghz_signal_fields_is_nice_flor_s(protocol) ||
         subghz_signal_fields_is_came_atomo(protocol) ||
-        subghz_signal_fields_is_alutech_at_4n(protocol))
+        subghz_signal_fields_is_alutech_at_4n(protocol) ||
+        subghz_signal_fields_is_phoenix_v2(protocol))
     {
         if (out_reason)
             *out_reason = SF_REASON_EMPTY;
         return SUBGHZ_COUNTER_EDIT_SUPPORTED;
-    }
-
-    if (protocol)
-    {
-        for (size_t i = 0; i < sizeof(SF_DEFERRED) / sizeof(SF_DEFERRED[0]); ++i)
-        {
-            if (name_matches(protocol, SF_DEFERRED[i].name))
-            {
-                if (out_reason)
-                    *out_reason = SF_DEFERRED[i].reason;
-                return SUBGHZ_COUNTER_EDIT_DEFERRED;
-            }
-        }
     }
 
     if (out_reason)

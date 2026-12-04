@@ -355,10 +355,10 @@ M1-specific wrappers/adapters derived from the Flipper HAL contract.
 
 Source: `lib/subghz/protocols/` in `flipperzero-firmware` (GPLv3)
 
-The 132 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
+The 133 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
 the same RF timing specifications as Flipper (so `.sub` files remain compatible), but the M1
 code is not a copy of Flipper source.  The sole Flipper-direct exception is noted below.  The
-total of 132 comprises 131 named protocol decoders plus one utility file (`m1_bin_raw_decode.c`).
+total of 133 comprises 131 named protocol decoders plus utility files.
 
 **Exception — ProtoPirate provenance:** the 23 ProtoPirate automotive decoders
 (`m1_honda_static/v1/v2_decode.c`, `m1_ford_v0/v1/v2_decode.c`, `m1_kia_v0/v1/v2/v3/v4/v5/v6/v7_decode.c`
@@ -379,8 +379,9 @@ rather than as Flipper-origin files.
 | `Sub_Ghz/protocols/m1_oregon_v1_decode.c` | `lib/subghz/protocols/oregon_v1.c` | **Independent port** — Manchester, 32-bit, byte-sum checksum |
 | `Sub_Ghz/protocols/m1_oregon3_decode.c` | `lib/subghz/protocols/oregon3.c` | **Independent port** — Manchester inverted, 32-bit, nibble checksum |
 | `Sub_Ghz/protocols/m1_nord_ice_decode.c` | `lib/subghz/protocols/nord_ice.c` (Momentum) | **Independent port** — 33-bit PWM, 433 MHz gate/garage remote |
+| `Sub_Ghz/protocols/m1_allstar_firefly_decode.c` | `lib/subghz/protocols/allstar_firefly.c` (Momentum) | **Independent port** — 18-bit PWM, 318 MHz gate remote |
 
-**Subtotal:** 1 directly-copied file; 107 independent Flipper-spec ports + 23
+**Subtotal:** 1 directly-copied file; 108 independent Flipper-spec ports + 23
 ProtoPirate-derived ports (see above) (+ 1 bin_raw utility file)
 
 ---
@@ -421,10 +422,10 @@ documentation and `.sub`/`.rfid`/`.nfc`/`.ir` file samples.
 | Category | Files | Directly copied | Independent ports/writes |
 |----------|-------|-----------------|--------------------------|
 | LF-RFID protocols | 57 | 57 | 0 |
-| Sub-GHz decoders | 132 | 1 | 130 (+ 1 bin_raw) |
+| Sub-GHz decoders | 133 | 1 | 131 (+ 1 bin_raw) |
 | Furi HAL reference (docs) | 45 | 45 | — |
 | Flipper file parsers | 10 | 0 | 10 |
-| **Total** | **244** | **58 compiled + 45 docs** | **140** |
+| **Total** | **245** | **58 compiled + 45 docs** | **141** |
 
 The **directly-copied compiled files** total ~58, comfortably below the 80-file submodule
 threshold.  Continue monitoring this count as new LF-RFID protocols are ported.

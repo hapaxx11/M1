@@ -952,6 +952,12 @@ add_executable(test_subghz_registry
     ${M1_ROOT}/Sub_Ghz/subghz_protocol_registry.c
     ${M1_ROOT}/Sub_Ghz/subghz_decode_try_fn.c
     ${M1_ROOT}/Sub_Ghz/subghz_protocol_ignore.c
+    ${M1_ROOT}/Sub_Ghz/subghz_signal_format.c
+    ${M1_ROOT}/Sub_Ghz/subghz_signal_fields.c
+    ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s.c
+    ${M1_ROOT}/Sub_Ghz/subghz_came_atomo.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alutech_at_4n.c
     ${M1_ROOT}/m1_csrc/subghz_freq_presets.c
     ${STUBS_DIR}/subghz_decode_stubs.c
 )
@@ -961,6 +967,7 @@ target_include_directories(test_subghz_registry PRIVATE
     ${M1_ROOT}/Sub_Ghz
 )
 target_link_libraries(test_subghz_registry PRIVATE unity)
+target_compile_definitions(test_subghz_registry PRIVATE SUBGHZ_SIGNAL_FORMAT_REAL)
 if(TARGET sanitizers)
     target_link_libraries(test_subghz_registry PRIVATE sanitizers)
 endif()
@@ -1122,6 +1129,23 @@ if(TARGET sanitizers)
     target_link_libraries(test_subghz_protocol_decode PRIVATE sanitizers)
 endif()
 add_test(NAME subghz_protocol_decode COMMAND test_subghz_protocol_decode)
+
+add_executable(test_subghz_allstar_firefly
+    test_subghz_allstar_firefly.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_allstar_firefly_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_allstar_firefly PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_allstar_firefly PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_allstar_firefly PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_allstar_firefly COMMAND test_subghz_allstar_firefly)
 
 # ------------------------------------------------------------------
 # Module under test: m1_fiat_v2_decode (ProtoPirate Fiat V2 / FCA decoder)
@@ -2274,6 +2298,115 @@ endif()
 add_test(NAME pet_tag COMMAND test_pet_tag)
 
 # ------------------------------------------------------------------
+# LF-RFID wire-format regressions against Flipper-compatible waveforms.
+# ------------------------------------------------------------------
+add_executable(test_lfrfid_remaining
+    test_lfrfid_remaining.c
+    lfrfid_protocol_test_utils.c
+    lfrfid_protocol_test_stubs.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_em4100.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_h10301.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_indala26.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_awid.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_pyramid.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_paradox.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_ioprox.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_hid_ex.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_viking.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_electra.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_gallagher.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_jablotron.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_pac_stanley.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_securakey.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_gproxii.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_noralsy.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_idteck.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_keri.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_nexwatch.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_indala224.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_insta_fob.c
+    ${M1_ROOT}/lfrfid/lfrfid_manchester.c
+    ${M1_ROOT}/lfrfid/lfrfid_encoding.c
+)
+target_include_directories(test_lfrfid_remaining PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/lfrfid
+    ${M1_ROOT}/m1_csrc
+)
+target_compile_options(test_lfrfid_remaining PRIVATE
+    -include ${STUBS_DIR}/stm32h5xx_hal.h
+)
+target_link_libraries(test_lfrfid_remaining PRIVATE unity m)
+if(TARGET sanitizers)
+    target_link_libraries(test_lfrfid_remaining PRIVATE sanitizers)
+endif()
+add_test(NAME lfrfid_remaining COMMAND test_lfrfid_remaining)
+
+add_executable(test_lfrfid_fdx_a
+    test_lfrfid_fdx_a.c
+    lfrfid_protocol_test_stubs.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_fdx_a.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_h10301.c
+)
+target_include_directories(test_lfrfid_fdx_a PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/lfrfid
+)
+target_link_libraries(test_lfrfid_fdx_a PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_lfrfid_fdx_a PRIVATE sanitizers)
+endif()
+add_test(NAME lfrfid_fdx_a COMMAND test_lfrfid_fdx_a)
+
+add_executable(test_lfrfid_fdx_b
+    test_lfrfid_fdx_b.c
+    lfrfid_protocol_test_stubs.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_fdx_b.c
+)
+target_include_directories(test_lfrfid_fdx_b PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/lfrfid
+)
+target_link_libraries(test_lfrfid_fdx_b PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_lfrfid_fdx_b PRIVATE sanitizers)
+endif()
+add_test(NAME lfrfid_fdx_b COMMAND test_lfrfid_fdx_b)
+
+add_executable(test_lfrfid_hid_generic
+    test_lfrfid_hid_generic.c
+    lfrfid_protocol_test_stubs.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_hid_generic.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_h10301.c
+)
+target_include_directories(test_lfrfid_hid_generic PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/lfrfid
+)
+target_link_libraries(test_lfrfid_hid_generic PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_lfrfid_hid_generic PRIVATE sanitizers)
+endif()
+add_test(NAME lfrfid_hid_generic COMMAND test_lfrfid_hid_generic)
+
+# ------------------------------------------------------------------
+# PicoPass standard/elite KDF and authentication MAC reference vectors.
+# ------------------------------------------------------------------
+add_executable(test_picopass_cipher
+    test_picopass_cipher.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_cipher.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_des.c
+)
+target_include_directories(test_picopass_cipher PRIVATE
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
+)
+target_link_libraries(test_picopass_cipher PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_picopass_cipher PRIVATE sanitizers)
+endif()
+add_test(NAME picopass_cipher COMMAND test_picopass_cipher)
+
+# ------------------------------------------------------------------
 # lfrfid_uid_copy: pure clamp helper, no HAL/RTOS/FatFs deps at all.
 # ------------------------------------------------------------------
 add_executable(test_lfrfid_uid_copy
@@ -2735,6 +2868,31 @@ if(TARGET sanitizers)
     target_link_libraries(test_nfc_poller PRIVATE sanitizers)
 endif()
 add_test(NAME nfc_poller COMMAND test_nfc_poller)
+
+add_executable(test_nfc_listener
+    test_nfc_listener.c
+)
+target_include_directories(test_nfc_listener PRIVATE
+    ${M1_ROOT}/NFC/NFC_drv/legacy
+)
+target_link_libraries(test_nfc_listener PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_listener PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_listener COMMAND test_nfc_listener)
+
+add_executable(test_nfc_felica
+    test_nfc_felica.c
+    ${M1_ROOT}/m1_csrc/nfc_felica.c
+)
+target_include_directories(test_nfc_felica PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_nfc_felica PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_felica PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_felica COMMAND test_nfc_felica)
 # Module under test: m1_clock_util
 # Pure functions — leap year, days-in-month, timezone offset.
 # Compiles directly from production source (no hardware dependencies).
@@ -2973,6 +3131,7 @@ add_executable(test_subghz_signal_fields
 )
 target_include_directories(test_subghz_signal_fields PRIVATE
     ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/m1_csrc
     ${STUBS_DIR}
 )
 target_link_libraries(test_subghz_signal_fields PRIVATE unity)
@@ -3593,6 +3752,19 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME subghz_weather_scan COMMAND test_subghz_weather_scan)
 
+add_executable(test_subghz_receiver_hopper
+    test_subghz_receiver_hopper.c
+    ${M1_ROOT}/Sub_Ghz/subghz_receiver_hopper.c
+)
+target_include_directories(test_subghz_receiver_hopper PRIVATE
+    ${M1_ROOT}/Sub_Ghz
+)
+target_link_libraries(test_subghz_receiver_hopper PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_receiver_hopper PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_receiver_hopper COMMAND test_subghz_receiver_hopper)
+
 # ------------------------------------------------------------------
 # Module under test: subghz_weather_history (Flipper-style per-sensor
 # list for the Weather Station scene). Pure logic, no deps.
@@ -4099,6 +4271,21 @@ if(TARGET sanitizers)
     target_link_libraries(test_irmp_decode PRIVATE sanitizers)
 endif()
 add_test(NAME irmp_decode COMMAND test_irmp_decode)
+
+add_executable(test_ir_roundtrip
+    test_ir_roundtrip.c
+    ${M1_ROOT}/Infrared/irmp.c
+    ${M1_ROOT}/Infrared/irsnd.c
+)
+target_include_directories(test_ir_roundtrip PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/Infrared
+)
+target_link_libraries(test_ir_roundtrip PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_ir_roundtrip PRIVATE sanitizers)
+endif()
+add_test(NAME ir_roundtrip COMMAND test_ir_roundtrip)
 
 # ESP32-C6 idle auto power-off — pure-logic state machine
 add_executable(test_esp32_idle

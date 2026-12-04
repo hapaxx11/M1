@@ -112,6 +112,10 @@ int nfc_parse_hex_bytes(const char *s, uint8_t *out, size_t max, size_t *out_len
 #define FAM_DESFIRE      2
 #define FAM_ICLASS       3
 #define FAM_15693        4
+#define FAM_T4T          5
+#define FAM_FELICA       6
+#define FAM_ST25TB       7
+#define FAM_GENERIC      8
 
 int nfc_parse_device_type(const char *s, nfc_family_info_t *out)
 {
@@ -147,24 +151,50 @@ int nfc_parse_device_type(const char *s, nfc_family_info_t *out)
         return 0;
     }
 
-    /* Flipper format: "ISO14443-3A" — generic NFC-A, default to Ultralight */
     if (strncmp(s, "ISO14443-3A", 11) == 0) {
         out->tech = TECH_A; out->family = FAM_ULTRALIGHT; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "DESFire", 7) == 0) {
+    if (strncmp(s, "ISO14443A", 9) == 0) {
+        out->tech = TECH_A; out->family = FAM_GENERIC; out->unit_size = 4;
+        return 0;
+    }
+
+    if (strncmp(s, "DESFire", 7) == 0 || strncmp(s, "Mifare DESFire", 14) == 0) {
         out->tech = TECH_A; out->family = FAM_DESFIRE; out->unit_size = 16;
         return 0;
     }
 
-    if (strncmp(s, "ISO14443-4A", 11) == 0) {
-        out->tech = TECH_A; out->family = FAM_ULTRALIGHT; out->unit_size = 4;
+    if (strncmp(s, "Mifare Plus", 11) == 0 || strncmp(s, "ISO14443-4A", 11) == 0) {
+        out->tech = TECH_A; out->family = FAM_T4T; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "Felica", 6) == 0) {
-        out->tech = TECH_F; out->family = FAM_CLASSIC; out->unit_size = 16;
+    if (strncmp(s, "ISO14443-4B", 11) == 0) {
+        out->tech = TECH_B; out->family = FAM_T4T; out->unit_size = 4;
+        return 0;
+    }
+
+    if (strncmp(s, "ISO14443-3B", 11) == 0 || strncmp(s, "ISO14443B", 9) == 0) {
+        out->tech = TECH_B; out->family = FAM_GENERIC; out->unit_size = 4;
+        return 0;
+    }
+
+    if (strncmp(s, "FeliCa", 6) == 0 || strncmp(s, "Felica", 6) == 0 ||
+        strncmp(s, "Suica", 5) == 0 || strncmp(s, "PASMO", 5) == 0) {
+        out->tech = TECH_F; out->family = FAM_FELICA; out->unit_size = 16;
+        return 0;
+    }
+
+    if (strncmp(s, "ST25TB", 6) == 0 || strncmp(s, "SRI", 3) == 0 ||
+        strncmp(s, "SRi", 3) == 0) {
+        out->tech = TECH_B; out->family = FAM_ST25TB; out->unit_size = 4;
+        return 0;
+    }
+
+    if (strncmp(s, "SLI", 3) == 0) {
+        out->tech = TECH_V; out->family = FAM_15693; out->unit_size = 4;
         return 0;
     }
 
@@ -207,29 +237,49 @@ static void store_unit(
         uint32_t       *max_seen_unit,
         uint32_t        idx,
         const uint8_t  *src_bytes,
-        size_t          src_len)
+        size_t          src_len,
+        bool            unit_valid)
 {
     if (!dump_buf || unit_size == 0 || unit_count == 0) return;
 
-    if (src_len < unit_size) {
-        uint8_t tmp[32] = {0};
-        size_t copy = src_len;
-        if (copy > sizeof(tmp)) copy = sizeof(tmp);
-        memcpy(tmp, src_bytes, copy);
-
-        if (idx < unit_count) {
-            memcpy(dump_buf + idx * unit_size, tmp, unit_size);
-            mark_unit_valid(valid_bits, valid_bits_bytes, idx);
-            if (max_seen_unit && idx > *max_seen_unit) *max_seen_unit = idx;
-        }
-        return;
-    }
-
     if (idx >= unit_count) return;
 
-    memcpy(dump_buf + idx * unit_size, src_bytes, unit_size);
-    mark_unit_valid(valid_bits, valid_bits_bytes, idx);
+    uint8_t tmp[32] = {0};
+    size_t copy = src_len < unit_size ? src_len : unit_size;
+    if (copy > sizeof(tmp)) copy = sizeof(tmp);
+    memcpy(tmp, src_bytes, copy);
+    memcpy(dump_buf + idx * unit_size, tmp, unit_size);
+    if (unit_valid && src_len >= unit_size)
+        mark_unit_valid(valid_bits, valid_bits_bytes, idx);
     if (max_seen_unit && idx > *max_seen_unit) *max_seen_unit = idx;
+}
+
+static int parse_unit_with_unknown(const char *text, uint8_t *out, size_t capacity,
+                                   size_t *out_len, bool *complete)
+{
+    size_t count = 0;
+    *complete = true;
+    const char *p = text;
+    while (*p) {
+        p = skip_ws(p);
+        if (!*p) break;
+        if (count >= capacity) return 3;
+        if (p[0] == '?' && p[1] == '?') {
+            out[count++] = 0;
+            *complete = false;
+            p += 2;
+        } else {
+            int hi = hex_nibble(p[0]);
+            int lo = p[1] ? hex_nibble(p[1]) : -1;
+            if (hi < 0 || lo < 0) return 2;
+            out[count++] = (uint8_t)((hi << 4) | lo);
+            p += 2;
+        }
+        if (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
+            return 2;
+    }
+    *out_len = count;
+    return 0;
 }
 
 /* =========================================================================
@@ -259,6 +309,7 @@ nfc_parse_result_t nfc_parse_body(
         memset(valid_bits, 0, valid_bits_bytes);
 
     uint32_t max_seen = 0;
+    uint32_t units_seen = 0;
     char line_buf[256];
 
     while (1) {
@@ -282,13 +333,17 @@ nfc_parse_result_t nfc_parse_body(
             while (*data_str == ' ' || *data_str == '\t') data_str++;
             uint8_t bytes[32];
             size_t  len = 0;
-            int b = nfc_parse_hex_bytes(data_str, bytes, sizeof(bytes), &len);
+            bool complete = true;
+            int b = strchr(data_str, '?')
+                        ? parse_unit_with_unknown(data_str, bytes, sizeof(bytes), &len, &complete)
+                        : nfc_parse_hex_bytes(data_str, bytes, sizeof(bytes), &len);
             if (b != 0)
                 return NFC_PARSE_ERR_FORMAT;
             store_unit(dump_buf, unit_size, unit_count,
                        valid_bits, valid_bits_bytes,
                        &max_seen, (uint32_t)idx,
-                       bytes, len);
+                       bytes, len, complete);
+            units_seen++;
             continue;
         }
 
@@ -304,13 +359,17 @@ nfc_parse_result_t nfc_parse_body(
             while (*data_str == ' ' || *data_str == '\t') data_str++;
             uint8_t bytes[32];
             size_t  len = 0;
-            int b = nfc_parse_hex_bytes(data_str, bytes, sizeof(bytes), &len);
+            bool complete = true;
+            int b = strchr(data_str, '?')
+                        ? parse_unit_with_unknown(data_str, bytes, sizeof(bytes), &len, &complete)
+                        : nfc_parse_hex_bytes(data_str, bytes, sizeof(bytes), &len);
             if (b != 0)
                 return NFC_PARSE_ERR_FORMAT;
             store_unit(dump_buf, unit_size, unit_count,
                        valid_bits, valid_bits_bytes,
                        &max_seen, (uint32_t)idx,
-                       bytes, len);
+                       bytes, len, complete);
+            units_seen++;
             continue;
         }
     }
@@ -318,5 +377,6 @@ nfc_parse_result_t nfc_parse_body(
     meta->unit_size      = unit_size;
     meta->unit_count     = unit_count;
     meta->max_seen_unit  = max_seen;
+    meta->units_seen     = units_seen;
     return NFC_PARSE_OK;
 }

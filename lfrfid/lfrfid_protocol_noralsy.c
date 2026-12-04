@@ -25,6 +25,7 @@
 #include "lfrfid.h"
 #include "lfrfid_manchester.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -54,24 +55,10 @@ static bool noralsy_can_be_decoded(const manch_decoder_t *d)
     uint8_t cs1 = 0;
     uint8_t cs2 = 0;
 
-    /* Nibble positions for checksum 1 (even nibbles from data) */
-    cs1 ^= bl_get_bits(d->frame_buffer, 12, 4);
-    cs1 ^= bl_get_bits(d->frame_buffer, 20, 4);
-    cs1 ^= bl_get_bits(d->frame_buffer, 28, 4);
-    cs1 ^= bl_get_bits(d->frame_buffer, 36, 4);
-    cs1 ^= bl_get_bits(d->frame_buffer, 44, 4);
-    cs1 ^= bl_get_bits(d->frame_buffer, 52, 4);
-    cs1 ^= bl_get_bits(d->frame_buffer, 60, 4);
-    cs1 ^= bl_get_bits(d->frame_buffer, 68, 4);
-
-    /* Nibble positions for checksum 2 (odd nibbles from data) */
-    cs2 ^= bl_get_bits(d->frame_buffer, 16, 4);
-    cs2 ^= bl_get_bits(d->frame_buffer, 24, 4);
-    cs2 ^= bl_get_bits(d->frame_buffer, 32, 4);
-    cs2 ^= bl_get_bits(d->frame_buffer, 40, 4);
-    cs2 ^= bl_get_bits(d->frame_buffer, 48, 4);
-    cs2 ^= bl_get_bits(d->frame_buffer, 56, 4);
-    cs2 ^= bl_get_bits(d->frame_buffer, 64, 4);
+    for (size_t bit = 32; bit < 72; bit += 4)
+        cs1 ^= bl_get_bits(d->frame_buffer, bit, 4);
+    for (size_t bit = 0; bit < 76; bit += 4)
+        cs2 ^= bl_get_bits(d->frame_buffer, bit, 4);
 
     uint8_t stored_cs1 = bl_get_bits(d->frame_buffer, 72, 4);
     uint8_t stored_cs2 = bl_get_bits(d->frame_buffer, 76, 4);
@@ -124,6 +111,18 @@ static void noralsy_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static bool noralsy_encoder_begin(void *proto)
+{
+    return lfrfid_manchester_wave(((LFRFID_TAG_INFO *)proto)->uid, 96, NORALSY_HALF_BIT_US);
+}
+
+static bool noralsy_write_begin(void *proto, void *data)
+{
+    return lfrfid_write_blocks(data, T5577_MOD_MANCHESTER | T5577_BITRATE_RF_32 |
+                        T5577_TRANS_BL_1_3 | T5577_SST_TERM,
+                        ((LFRFID_TAG_INFO *)proto)->uid, NORALSY_DECODED_SIZE);
+}
+
 const LFRFIDProtocolBase protocol_noralsy = {
     .name = "Noralsy",
     .manufacturer = "Noralsy",
@@ -134,7 +133,7 @@ const LFRFIDProtocolBase protocol_noralsy = {
         .begin   = (lfrfidProtocolDecoderBegin)noralsy_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)noralsy_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = noralsy_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = noralsy_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)noralsy_render_data,
 };

@@ -56,7 +56,7 @@ static const subghz_group_map_t k_group_map[] = {
     { "CAME Atomo",        GB(SubGhzIgnoreGroupGates) },
     { "Nice FLO",          GB(SubGhzIgnoreGroupGates) },
     { "Nice FloR-S",       GB(SubGhzIgnoreGroupGates) },
-    { "FAAC SLH",          GB(SubGhzIgnoreGroupGates) },
+    { "Faac SLH",          GB(SubGhzIgnoreGroupGates) },
     { "Hormann HSM",       GB(SubGhzIgnoreGroupGates) },
     { "Hormann BiSecur",   GB(SubGhzIgnoreGroupGates) },
     { "Marantec",          GB(SubGhzIgnoreGroupGates) },
@@ -71,7 +71,7 @@ static const subghz_group_map_t k_group_map[] = {
     { "Nero Radio",        GB(SubGhzIgnoreGroupGates) },
     { "Nero Sketch",       GB(SubGhzIgnoreGroupGates) },
     { "Beninca ARC",       GB(SubGhzIgnoreGroupGates) },
-    { "DITEC_GOL4",        GB(SubGhzIgnoreGroupGates) },
+    { "Ditec GOL4",        GB(SubGhzIgnoreGroupGates) },
     { "GateTX",            GB(SubGhzIgnoreGroupGates) },
     { "Dooya",             GB(SubGhzIgnoreGroupGates) },
     { "Roger",             GB(SubGhzIgnoreGroupGates) },
@@ -82,6 +82,7 @@ static const subghz_group_map_t k_group_map[] = {
     { "Dickert_MAHS",      GB(SubGhzIgnoreGroupGates) },
     { "Elplast",           GB(SubGhzIgnoreGroupGates) },
     { "Phoenix_V2",        GB(SubGhzIgnoreGroupGates) },
+    { "Allstar Firefly",   GB(SubGhzIgnoreGroupGates) },
     { "Feron",             GB(SubGhzIgnoreGroupGates) },
     { "BETT",              GB(SubGhzIgnoreGroupGates) },
     { "MegaCode",          GB(SubGhzIgnoreGroupGates) },
@@ -94,7 +95,6 @@ static const subghz_group_map_t k_group_map[] = {
     /* ── Sensors — security / door / misc sensors ───────────────────────── */
     { "Magellan",          GB(SubGhzIgnoreGroupSensors) },
     { "Honeywell",         GB(SubGhzIgnoreGroupSensors) },
-    { "Honeywell_WDB",     GB(SubGhzIgnoreGroupSensors) },
     { "KeyFinder",         GB(SubGhzIgnoreGroupSensors) },
 
     /* ── Pagers — paging / powerline home automation ────────────────────── */

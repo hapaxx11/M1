@@ -718,6 +718,36 @@ typedef uint16_t     PAUSE_LEN;
 #define RCCAR_LSB                               1                               // LSB...MSB
 #define RCCAR_FLAGS                             0                               // flags
 
+#define RCA_START_BIT_PULSE_TIME                4000
+#define RCA_START_BIT_PAUSE_TIME                4000
+#define RCA_PULSE_TIME                           500
+#define RCA_1_PAUSE_TIME                        2000
+#define RCA_0_PAUSE_TIME                        1000
+#define RCA_FRAME_REPEAT_PAUSE_TIME             8000
+#define RCA_ADDRESS_OFFSET                       0
+#define RCA_ADDRESS_LEN                          0
+#define RCA_COMMAND_OFFSET                       0
+#define RCA_COMMAND_LEN                          0
+#define RCA_COMPLETE_DATA_LEN                   24
+#define RCA_STOP_BIT                             1
+#define RCA_LSB                                  1
+#define RCA_FLAGS                                0
+
+#define PIONEER_START_BIT_PULSE_TIME            8500
+#define PIONEER_START_BIT_PAUSE_TIME            4225
+#define PIONEER_PULSE_TIME                       500
+#define PIONEER_1_PAUSE_TIME                    1500
+#define PIONEER_0_PAUSE_TIME                     500
+#define PIONEER_FRAME_REPEAT_PAUSE_TIME        26000
+#define PIONEER_ADDRESS_OFFSET                   0
+#define PIONEER_ADDRESS_LEN                     16
+#define PIONEER_COMMAND_OFFSET                  16
+#define PIONEER_COMMAND_LEN                     16
+#define PIONEER_COMPLETE_DATA_LEN               32
+#define PIONEER_STOP_BIT                         1
+#define PIONEER_LSB                              1
+#define PIONEER_FLAGS                            0
+
 /*---------------------------------------------------------------------------------------------------------------------------------------------------
  * JVC:
  *---------------------------------------------------------------------------------------------------------------------------------------------------

@@ -28,6 +28,7 @@
 
 #include "lfrfid.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -139,8 +140,35 @@ static void hidex_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static void hidex_encode_frame(const uint8_t *uid, uint8_t frame[HID_EX_ENCODED_SIZE])
+{
+    memset(frame, 0, HID_EX_ENCODED_SIZE);
+    frame[0] = HID_EX_PREAMBLE;
+    for (size_t bit = 0; bit < 92; bit++) {
+        bool value = bl_get_bit(uid, bit);
+        bl_set_bit(frame, 8 + bit * 2, value);
+        bl_set_bit(frame, 8 + bit * 2 + 1, !value);
+    }
+    frame[24] = HID_EX_PREAMBLE;
+}
+
+static bool hidex_encoder_begin(void *proto)
+{
+    uint8_t frame[HID_EX_ENCODED_SIZE];
+    hidex_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_fsk_wave(frame, 200);
+}
+
+static bool hidex_write_begin(void *proto, void *data)
+{
+    uint8_t frame[HID_EX_ENCODED_SIZE];
+    hidex_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_FSK2a | T5577_BITRATE_RF_50 |
+                               T5577_TRANS_BL_1_7, frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_hid_ex = {
-    .name = "HID Ex Generic",
+    .name = "HIDExt",
     .manufacturer = "HID",
     .data_size = HID_EX_DECODED_SIZE,
     .features = LFRFIDFeatureASK,
@@ -149,7 +177,7 @@ const LFRFIDProtocolBase protocol_hid_ex = {
         .begin   = (lfrfidProtocolDecoderBegin)hidex_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)hidex_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = hidex_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = hidex_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)hidex_render_data,
 };

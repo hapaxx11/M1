@@ -57,7 +57,7 @@ static const SubGhzCreateProtoSpec s_proto_catalog[SUBGHZ_CREATE_PROTO_COUNT] = 
     },
     [SUBGHZ_CREATE_PROTO_DITEC_GOL4] = {
         .label       = "DITEC GOL4 433",
-        .proto_name  = "DITEC_GOL4",
+        .proto_name  = "Ditec GOL4",
         .freq_hz     = 433920000U,
         .bit_count   = 54U,
         .te          = 400U,

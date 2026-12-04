@@ -27,10 +27,12 @@ extern S_M1_SubGHz_Scan_Config subghz_scan_config;
 extern int16_t subghz_read_rssi_ext(void);
 extern uint32_t subghz_get_freq_hz_ext(uint8_t freq_idx);
 extern uint32_t subghz_get_user_custom_freq_ext(void);
+extern const uint32_t *subghz_get_hopper_freqs_ext(void);
 extern void subghz_set_user_custom_freq_ext(uint32_t frequency_hz);
 extern void subghz_apply_config_ext(uint8_t freq_idx, uint8_t mod_idx);
 extern void subghz_set_freq_idx_ext(uint8_t idx);
 extern void subghz_set_mod_idx_ext(uint8_t idx);
+extern void subghz_set_hopping_ext(bool enabled);
 extern void sub_ghz_rx_init_ext(void);
 extern void sub_ghz_rx_start_ext(void);
 extern void sub_ghz_rx_pause_ext(void);
@@ -38,8 +40,10 @@ extern void sub_ghz_rx_deinit_ext(void);
 extern void sub_ghz_set_opmode_ext(uint8_t opmode, uint8_t band,
                                    uint8_t channel, uint8_t tx_power);
 
-static void stop_rx(tpms_receiver_app_state_t *state)
+static void stop_rx(SubGhzApp *app)
 {
+    tpms_receiver_app_state_t *state = app->tpms_state;
+    app->hopper_active = false;
     if (state->radio_active)
     {
         sub_ghz_rx_pause_ext();
@@ -63,8 +67,13 @@ static void stop_activation(tpms_receiver_app_state_t *state)
 static void start_rx(SubGhzApp *app)
 {
     tpms_receiver_app_state_t *state = app->tpms_state;
-    uint32_t frequency_hz = subghz_get_freq_hz_ext(app->freq_idx);
-    stop_rx(state);
+    uint32_t frequency_hz = subghz_receiver_hopper_frequency(
+        &state->hopper, subghz_get_hopper_freqs_ext(), SUBGHZ_HOPPER_FREQ_COUNT,
+        subghz_get_freq_hz_ext(app->freq_idx));
+    stop_rx(app);
+    app->hopper_active = state->hopper.enabled;
+    app->hopper_idx = state->hopper.index;
+    app->hopper_freq = frequency_hz;
     subghz_record_mode_flag = 0;
     subghz_set_user_custom_freq_ext(frequency_hz);
     subghz_apply_config_ext(app->freq_idx, app->mod_idx);
@@ -105,11 +114,18 @@ static void scene_on_enter(SubGhzApp *app)
         state->saved_custom_frequency_hz = subghz_get_user_custom_freq_ext();
         state->saved_frequency_index = app->freq_idx;
         state->saved_modulation_index = app->mod_idx;
+        state->saved_hopping = app->hopping;
         subghz_set_user_custom_freq_ext(TPMS_DEFAULT_FREQUENCY_HZ);
         app->freq_idx = SUBGHZ_FREQ_PRESET_CUSTOM;
         app->mod_idx = TPMS_MODULATION_AM650;
+        app->hopping = true;
+        subghz_receiver_hopper_init(&state->hopper);
         state->selected_sensor = 0;
         state->detail_view = false;
+    }
+    else
+    {
+        state->hopper.enabled = app->hopping;
     }
 
     app->resume_from_child = false;
@@ -156,7 +172,7 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
 
         case SubGhzEventLeft:
             stop_activation(state);
-            stop_rx(state);
+            stop_rx(app);
             subghz_decenc_set_tpms_only(false);
             app->resume_from_child = true;
             app->config_filter_mode = SubGhzConfigFilterFullRegistry;
@@ -186,6 +202,16 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                 state->selected_sensor + 1U < state->history.count)
             {
                 state->selected_sensor++;
+                app->need_redraw = true;
+            }
+            return true;
+
+        case SubGhzEventHopperTick:
+            if (state->radio_active &&
+                subghz_receiver_hopper_next(&state->hopper,
+                                            SUBGHZ_HOPPER_FREQ_COUNT))
+            {
+                start_rx(app);
                 app->need_redraw = true;
             }
             return true;
@@ -248,7 +274,7 @@ static void scene_on_exit(SubGhzApp *app)
     if (state != NULL)
         stop_activation(state);
     if (state != NULL)
-        stop_rx(state);
+        stop_rx(app);
     subghz_decenc_set_tpms_only(false);
     if (state != NULL &&
         tpms_lfrfid_worker_deinit_needed(
@@ -263,8 +289,10 @@ static void scene_on_exit(SubGhzApp *app)
         subghz_set_user_custom_freq_ext(state->saved_custom_frequency_hz);
         app->freq_idx = state->saved_frequency_index;
         app->mod_idx = state->saved_modulation_index;
+        app->hopping = state->saved_hopping;
         subghz_set_freq_idx_ext(app->freq_idx);
         subghz_set_mod_idx_ext(app->mod_idx);
+        subghz_set_hopping_ext(app->hopping);
         subghz_apply_config_ext(app->freq_idx, app->mod_idx);
         settings_save_to_sd();
     }
@@ -340,7 +368,9 @@ static void draw(SubGhzApp *app)
             else if (state->history.count == 0U)
             {
                 u8g2_DrawStr(&m1_u8g2, 0, 32, "Listening for sensors");
-                u8g2_DrawStr(&m1_u8g2, 0, 42, "Default: 433.920 MHz");
+                u8g2_DrawStr(&m1_u8g2, 0, 42,
+                             state->hopper.enabled ? "Regional hopping: ON" :
+                                                    "Fixed: 433.920 MHz");
             }
             else
             {

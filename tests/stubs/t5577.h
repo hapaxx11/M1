@@ -8,9 +8,17 @@
 #define T5577_BLOCK_COUNT 8
 #define T5577_BLOCKS_IN_PAGE_0 8
 #define T5577_BLOCKS_IN_PAGE_1 4
+#define T5577_MAXBLOCK_SHIFT 5
+#define T5577_TRANS_BL_1_3 (3 << T5577_MAXBLOCK_SHIFT)
+#define T5577_TRANS_BL_1_4 (4 << T5577_MAXBLOCK_SHIFT)
+#define T5577_MOD_FSK2a (7 << 12)
+#define T5577_MOD_MANCHESTER (8 << 12)
+#define T5577_MOD_BIPHASE (9 << 12)
+#define T5577_BITRATE_RF_32 (2 << 18)
+#define T5577_BITRATE_RF_50 (4 << 18)
 
 typedef struct {
-    uint32_t bsrr;
+    uint16_t ctrl;
     uint16_t time;
 } LFRFIDT5577WriteCtrl;
 
@@ -30,5 +38,7 @@ typedef struct {
         LFRFIDT5577 t5577;
     };
 } LFRFIDProgram;
+
+void t5577_execute_write(LFRFIDProgram *data, int block);
 
 #endif /* T5577_H_ */

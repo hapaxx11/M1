@@ -6,6 +6,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "subghz_receiver_hopper.h"
+
 #define TPMS_HISTORY_CAPACITY 8U
 #define TPMS_ACTIVATION_DURATION_MS 3000U
 
@@ -35,12 +37,14 @@ typedef struct {
 
 typedef struct {
     tpms_history_t history;
+    SubGhzReceiverHopper hopper;
     uint32_t saved_custom_frequency_hz;
     uint8_t saved_frequency_index;
     uint8_t saved_modulation_index;
     uint8_t selected_sensor;
     bool detail_view;
     bool radio_active;
+    bool saved_hopping;
     bool lfrfid_worker_owned;
     uint32_t activation_started_ms;
     bool activation_active;

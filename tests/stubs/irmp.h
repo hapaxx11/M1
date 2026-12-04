@@ -11,6 +11,7 @@
 #define IRMP_SAMSUNG_PROTOCOL                    3
 #define IRMP_MATSUSHITA_PROTOCOL                 4
 #define IRMP_KASEIKYO_PROTOCOL                   5
+#define IRMP_ONKYO_PROTOCOL                     56
 #define IRMP_RECS80_PROTOCOL                     6
 #define IRMP_RC5_PROTOCOL                        7
 #define IRMP_DENON_PROTOCOL                      8
@@ -47,6 +48,12 @@
 #define IRMP_SPEAKER_PROTOCOL                   39
 #define IRMP_LGAIR_PROTOCOL                     40
 #define IRMP_SAMSUNG48_PROTOCOL                 41
+#define IRMP_RCA_PROTOCOL                       62
+#define IRMP_PIONEER_PROTOCOL                   63
+
+#define IRMP_FLAG_SIRC15                        0x20
+#define IRMP_FLAG_SIRC20                        0x40
+#define IRMP_FLAG_SIRC_VARIANT_MASK             (IRMP_FLAG_SIRC15 | IRMP_FLAG_SIRC20)
 
 /* Stub IRMP_DATA structure (not used by protocol mapping tests) */
 typedef struct {

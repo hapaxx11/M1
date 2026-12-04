@@ -53,8 +53,9 @@ static const ir_proto_map_t ir_proto_table[] = {
 	{ "SIRC15",     IRMP_SIRCS_PROTOCOL },        /* 1  (15-bit mode) */
 	{ "SIRC20",     IRMP_SIRCS_PROTOCOL },        /* 1  (20-bit mode) */
 	{ "Kaseikyo",   IRMP_KASEIKYO_PROTOCOL },     /* 5  */
-	{ "RCA",        IRMP_RCCAR_PROTOCOL },         /* 19 */
-	{ "Pioneer",    IRMP_NEC_PROTOCOL },           /* Pioneer uses NEC encoding */
+	{ "Matsushita", IRMP_MATSUSHITA_PROTOCOL },   /* 4  */
+	{ "RCA",        IRMP_RCA_PROTOCOL },          /* 62 */
+	{ "Pioneer",    IRMP_PIONEER_PROTOCOL },      /* 63 */
 	{ "Denon",      IRMP_DENON_PROTOCOL },         /* 8  */
 	{ "JVC",        IRMP_JVC_PROTOCOL },           /* 20 */
 	{ "Sharp",      IRMP_DENON_PROTOCOL },         /* 8  (Sharp uses same as Denon) */
@@ -208,6 +209,7 @@ bool flipper_ir_parse_block(const ir_block_reader_t *ops, void *ctx, flipper_ir_
 {
 	bool got_name = false;
 	bool got_type = false;
+	uint8_t sirc_flags = 0;
 	uint8_t hex_buf[4];
 	uint8_t hex_count;
 
@@ -262,6 +264,10 @@ bool flipper_ir_parse_block(const ir_block_reader_t *ops, void *ctx, flipper_ir_
 			if (ff_strcasecmp(ops->get_key(ctx), "protocol") == 0)
 			{
 				out->parsed.protocol = flipper_ir_proto_to_irmp(ops->get_value(ctx));
+				if (ff_strcasecmp(ops->get_value(ctx), "SIRC15") == 0)
+					sirc_flags = IRMP_FLAG_SIRC15;
+				else if (ff_strcasecmp(ops->get_value(ctx), "SIRC20") == 0)
+					sirc_flags = IRMP_FLAG_SIRC20;
 			}
 			else if (ff_strcasecmp(ops->get_key(ctx), "address") == 0)
 			{
@@ -272,7 +278,7 @@ bool flipper_ir_parse_block(const ir_block_reader_t *ops, void *ctx, flipper_ir_
 			{
 				hex_count = ir_parse_hex_bytes(ops->get_value(ctx), hex_buf, 4);
 				out->parsed.command = ff_hex_bytes_to_uint16_le(hex_buf, hex_count);
-				out->parsed.flags = 0;
+				out->parsed.flags = sirc_flags;
 				out->valid = true;
 				return true;  /* Parsed signal complete */
 			}
@@ -390,7 +396,15 @@ bool flipper_ir_write_signal(flipper_file_t *ctx, const flipper_ir_signal_t *sig
 		if (!ff_write_kv_str(ctx, "type", "parsed"))
 			return false;
 
-		if (!ff_write_kv_str(ctx, "protocol", flipper_ir_irmp_to_proto(sig->parsed.protocol)))
+		const char *protocol_name = flipper_ir_irmp_to_proto(sig->parsed.protocol);
+		if (sig->parsed.protocol == IRMP_SIRCS_PROTOCOL)
+		{
+			if (sig->parsed.flags & IRMP_FLAG_SIRC20)
+				protocol_name = "SIRC20";
+			else if (sig->parsed.flags & IRMP_FLAG_SIRC15)
+				protocol_name = "SIRC15";
+		}
+		if (!ff_write_kv_str(ctx, "protocol", protocol_name))
 			return false;
 
 		/* Convert uint16 address to 4-byte little-endian hex */
