@@ -208,29 +208,33 @@ static void test_preserves_message_when_next_address_terminates_it(void)
     append_word(bits, &count, TEST_SYNC_WORD);
     uint32_t words[16] = {
         protect_codeword(make_address_word(0x12340U, 0U)),
+        protect_codeword(make_numeric_word("99999")) ^
+            (1UL << 30) ^ (1UL << 29) ^ (1UL << 28),
         protect_codeword(make_numeric_word("12345")),
         protect_codeword(make_address_word(0x23450U, 0U)),
         protect_codeword(make_numeric_word("54321"))
     };
-    for (uint8_t i = 4U; i < 16U; ++i)
+    for (uint8_t i = 5U; i < 16U; ++i)
         words[i] = protect_codeword(TEST_IDLE_WORD);
     for (uint8_t i = 0; i < 16U; ++i)
     {
         append_word(bits, &count, words[i]);
-        if (i == 2U)
+        if (i == 3U)
             first_message_end = count;
     }
 
     TEST_ASSERT_TRUE(feed_stream(&receiver, bits, first_message_end, 833U));
     TEST_ASSERT_TRUE(pocsag_receiver_take_message(&receiver, &message));
     TEST_ASSERT_EQUAL_UINT32(0x12340U, message.ric);
-    TEST_ASSERT_EQUAL_STRING("12345", message.text);
+    TEST_ASSERT_EQUAL_STRING("?????12345", message.text);
+    TEST_ASSERT_TRUE(message.partial);
 
     TEST_ASSERT_TRUE(feed_stream(&receiver, bits + first_message_end,
                                  count - first_message_end, 833U));
     TEST_ASSERT_TRUE(pocsag_receiver_take_message(&receiver, &message));
     TEST_ASSERT_EQUAL_UINT32(0x23451U, message.ric);
     TEST_ASSERT_EQUAL_STRING("54321", message.text);
+    TEST_ASSERT_FALSE(message.partial);
 }
 
 static void test_tolerates_two_sync_errors(void)

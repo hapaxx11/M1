@@ -4715,22 +4715,10 @@ void sub_ghz_spectrum_analyzer(void)
  */
 #define WX_SCAN_DWELL_MS    60000U
 
-/*
- * (Re)arm the SI4463 RX input-capture chain for the given modulation on
- * requested frequency.  Mirrors the proven Read-scene startup sequence
- * (set_opmode -> rx_init -> rx_start) so the TIM1 capture ISR actually feeds
- * the pulse decoder — the previous weather monitor skipped this entirely and
- * therefore never decoded anything.
- */
-void sub_ghz_weather_rx_arm(SubGhzWeatherScanMod mod, uint32_t frequency_hz)
+static void subghz_discard_stale_rx_events(void);
+
+static void sub_ghz_weather_rx_configure(SubGhzWeatherScanMod mod, uint32_t frequency_hz)
 {
-    /* Tear down any capture already running (safe no-op on first call). */
-    sub_ghz_rx_pause();
-    sub_ghz_rx_deinit();
-
-    subghz_pulse_handler_reset();
-    subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
-
     if (mod == WX_SCAN_MOD_FSK)
     {
         /* 2FSK: the only modem config with 2FSK settings is the 915 config,
@@ -4755,7 +4743,27 @@ void sub_ghz_weather_rx_arm(SubGhzWeatherScanMod mod, uint32_t frequency_hz)
         if (band == SUB_GHZ_BAND_433_92)
             SI446x_Change_Modem_OOK_PDTC(SUB_GHZ_433_92_NEW_PDTC);
     }
+}
 
+void sub_ghz_weather_rx_arm(SubGhzWeatherScanMod mod, uint32_t frequency_hz)
+{
+    sub_ghz_rx_pause();
+    sub_ghz_rx_deinit();
+    subghz_pulse_handler_reset();
+    subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
+    sub_ghz_weather_rx_configure(mod, frequency_hz);
+    sub_ghz_rx_init();
+    sub_ghz_rx_start();
+}
+
+void sub_ghz_weather_rx_retune(SubGhzWeatherScanMod mod, uint32_t frequency_hz)
+{
+    sub_ghz_rx_pause();
+    sub_ghz_rx_deinit_impl(false);
+    subghz_discard_stale_rx_events();
+    subghz_pulse_handler_reset();
+    subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
+    sub_ghz_weather_rx_configure(mod, frequency_hz);
     sub_ghz_rx_init();
     sub_ghz_rx_start();
 }

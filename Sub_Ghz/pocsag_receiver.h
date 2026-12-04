@@ -41,6 +41,7 @@ typedef struct {
     bool inverted;
     bool message_active;
     bool message_ready;
+    bool message_partial;
     pocsag_message_t message;
 } pocsag_receiver_t;
 

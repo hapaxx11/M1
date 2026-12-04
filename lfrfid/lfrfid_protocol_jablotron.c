@@ -164,9 +164,9 @@ static void jablotron_encode_frame(const uint8_t *uid, uint8_t frame[JABLOTRON_E
     memset(frame, 0, JABLOTRON_ENCODED_SIZE);
     frame[0] = frame[1] = 0xFF;
     bl_copy_bits(frame, 16, 40, uid, 0);
-    uint8_t checksum = 0x3A;
+    uint8_t checksum = 0;
     for (size_t i = 0; i < 5; i++) checksum += uid[i];
-    frame[7] = checksum;
+    frame[7] = checksum ^ 0x3A;
     frame[8] = frame[9] = 0xFF;
 }
 

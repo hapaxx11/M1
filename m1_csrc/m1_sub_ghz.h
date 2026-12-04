@@ -156,6 +156,7 @@ void sub_ghz_frequency_reader(void);
 void sub_ghz_spectrum_analyzer(void);
 void sub_ghz_weather_station(void);
 void sub_ghz_weather_rx_arm(SubGhzWeatherScanMod mod, uint32_t frequency_hz);
+void sub_ghz_weather_rx_retune(SubGhzWeatherScanMod mod, uint32_t frequency_hz);
 void sub_ghz_weather_draw_detail(const SubGhzWeatherSensor *sensor,
                                 uint32_t now_ms);
 void sub_ghz_weather_draw_list(const SubGhzWeatherHistory *history,

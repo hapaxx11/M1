@@ -255,6 +255,20 @@ void test_manch_feed_alternating_pairs(void)
 	TEST_ASSERT_EQUAL_UINT16(4, d.bit_count);
 }
 
+void test_manch_feed_oversized_batch_is_rejected(void)
+{
+	manch_decoder_t d;
+	manch_init(&d, 256, 112);
+	lfrfid_evt_t events[FRAME_CHUNK_SIZE + 1];
+	for (size_t i = 0; i < FRAME_CHUNK_SIZE + 1; i++) {
+		events[i].t_us = 256;
+		events[i].edge = i & 1;
+	}
+	manch_feed_events(&d, events, FRAME_CHUNK_SIZE + 1);
+	TEST_ASSERT_EQUAL_UINT16(0, d.bit_count);
+	TEST_ASSERT_EQUAL_UINT8(0, d.edge_count);
+}
+
 void test_manch_feed_invalid_pair_resets(void)
 {
 	manch_decoder_t d;
@@ -324,6 +338,7 @@ int main(void)
 	RUN_TEST(test_manch_feed_simple_pair);
 	RUN_TEST(test_manch_feed_full_period_expansion);
 	RUN_TEST(test_manch_feed_alternating_pairs);
+	RUN_TEST(test_manch_feed_oversized_batch_is_rejected);
 	RUN_TEST(test_manch_feed_invalid_pair_resets);
 	RUN_TEST(test_manch_feed_overflow_resets);
 

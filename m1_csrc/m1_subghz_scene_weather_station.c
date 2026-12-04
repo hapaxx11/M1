@@ -65,15 +65,16 @@ static void start_rx(SubGhzApp *app)
     app->hopper_freq = frequency_hz;
 
     subghz_record_mode_flag = 0;
-    if (!state->radio_active)
+    if (state->radio_active)
     {
-        subghz_set_user_custom_freq_ext(frequency_hz);
-        subghz_apply_config_ext(app->freq_idx, app->mod_idx);
-        menu_sub_ghz_init();
+        sub_ghz_weather_rx_retune(state->scan.mod, frequency_hz);
     }
-
-    subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
-    sub_ghz_weather_rx_arm(state->scan.mod, frequency_hz);
+    else
+    {
+        menu_sub_ghz_init();
+        subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
+        sub_ghz_weather_rx_arm(state->scan.mod, frequency_hz);
+    }
     state->radio_active = true;
     app->current_freq_hz = frequency_hz;
 }

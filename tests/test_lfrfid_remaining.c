@@ -786,6 +786,37 @@ void test_awid_encoder_roundtrip_covers_high_group_values(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, sizeof(expected));
 }
 
+void test_gallagher_encoder_roundtrip_preserves_all_fields(void)
+{
+    const uint8_t expected[8] = {0xA5, 0x00, 0xBC, 0xDE, 0x00, 0xAB, 0xCD, 0xEF};
+    memcpy(lfrfid_tag_info.uid, expected, sizeof(expected));
+    TEST_ASSERT_TRUE(protocol_gallagher.encoder.begin(&lfrfid_tag_info));
+    wave_to_events(1);
+    size_t count = lfrfid_encoded_data.length;
+    protocol_gallagher.decoder.begin(NULL);
+    bool decoded = false;
+    for (size_t offset = 0; offset < count; offset += FRAME_CHUNK_SIZE)
+    {
+        size_t chunk = count - offset < FRAME_CHUNK_SIZE ?
+            count - offset : FRAME_CHUNK_SIZE;
+        decoded |= protocol_gallagher.decoder.execute(&s_events[offset], chunk);
+    }
+    TEST_ASSERT_TRUE(decoded);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, sizeof(expected));
+}
+
+void test_jablotron_encoder_roundtrip_uses_checksum_xor(void)
+{
+    const uint8_t expected[5] = {1, 2, 3, 4, 5};
+    memcpy(lfrfid_tag_info.uid, expected, sizeof(expected));
+    TEST_ASSERT_TRUE(protocol_jablotron.encoder.begin(&lfrfid_tag_info));
+    wave_to_events(1);
+    size_t count = lfrfid_encoded_data.length;
+    protocol_jablotron.decoder.begin(NULL);
+    TEST_ASSERT_TRUE(protocol_jablotron.decoder.execute(s_events, count));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, sizeof(expected));
+}
+
 void test_insta_fob_write_programs_all_configured_blocks(void)
 {
     const uint8_t credential[8] = {0x00, 0x10, 0x70, 0x60, 1, 2, 3, 4};
@@ -839,6 +870,8 @@ int main(void)
     RUN_TEST(test_pac_encoder_roundtrip);
     RUN_TEST(test_indala26_encoder_roundtrip);
     RUN_TEST(test_awid_encoder_roundtrip_covers_high_group_values);
+    RUN_TEST(test_gallagher_encoder_roundtrip_preserves_all_fields);
+    RUN_TEST(test_jablotron_encoder_roundtrip_uses_checksum_xor);
     RUN_TEST(test_insta_fob_write_programs_all_configured_blocks);
     RUN_TEST(test_native_hid_ex_generic_alias_remains_accepted);
     return UNITY_END();

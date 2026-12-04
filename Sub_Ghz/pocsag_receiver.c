@@ -106,6 +106,7 @@ static void finish_message(pocsag_receiver_t *receiver)
         receiver->message.frequency_hz = 0U;
         receiver->message.protocol = PAGER_PROTOCOL_POCSAG;
         receiver->message.levels = 2U;
+        receiver->message.partial = receiver->message_partial;
         receiver->message_ready = true;
         emitted = true;
     }
@@ -212,7 +213,7 @@ static void decode_alphanumeric_word(pocsag_receiver_t *receiver,
 
 static void decode_erasure(pocsag_receiver_t *receiver)
 {
-    receiver->message.partial = true;
+    receiver->message_partial = true;
     if (receiver->function == 0U)
     {
         for (uint8_t i = 0; i < 5U; ++i)
@@ -256,7 +257,7 @@ static void process_codeword(pocsag_receiver_t *receiver, uint32_t word)
                         ((receiver->codeword_index >> 1) & 0x07U);
         receiver->function = (uint8_t)((word >> 11) & 0x03U);
         receiver->message_active = true;
-        receiver->message.partial = false;
+        receiver->message_partial = false;
         receiver->text_length = 0;
         receiver->char_value = 0;
         receiver->char_bit_count = 0;

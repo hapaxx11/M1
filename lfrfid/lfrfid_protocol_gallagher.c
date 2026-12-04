@@ -113,15 +113,15 @@ static void gallagher_decode(const uint8_t *data, uint8_t *decoded)
 
     /* Extract fields per Flipper:
      * region(4 bits), issue_level(4 bits), FC(24 bits), card_number(32 bits) */
-    uint8_t region = (encoded_data[5] & 0x1E) >> 1;
-    uint8_t issue_level = encoded_data[9] & 0x0F;  /* note: encoded_data[9] is 0 here */
-    uint32_t fc = (uint32_t)((encoded_data[7] & 0x0F) << 12) |
-                  (uint32_t)(encoded_data[3] << 4) |
-                  (uint32_t)((encoded_data[9] >> 4) & 0x0F);  /* encoded_data[9] is 0 */
-    uint32_t card = (uint32_t)(encoded_data[2] << 16) |
-                    (uint32_t)((encoded_data[6] & 0x1F) << 11) |
-                    (uint32_t)(encoded_data[4] << 3) |
-                    (uint32_t)((encoded_data[5] & 0xE0) >> 5);
+    uint8_t region = (encoded_data[3] & 0x1E) >> 1;
+    uint8_t issue_level = encoded_data[7] & 0x0F;
+    uint32_t fc = (uint32_t)((encoded_data[5] & 0x0F) << 12) |
+                  (uint32_t)(encoded_data[1] << 4) |
+                  (uint32_t)((encoded_data[7] >> 4) & 0x0F);
+    uint32_t card = (uint32_t)(encoded_data[0] << 16) |
+                    (uint32_t)((encoded_data[4] & 0x1F) << 11) |
+                    (uint32_t)(encoded_data[2] << 3) |
+                    (uint32_t)((encoded_data[3] & 0xE0) >> 5);
 
     /* Store decoded: region(4), issue(4), FC(24), card(32) = 8 bytes */
     memset(decoded, 0, GALLAGHER_DECODED_SIZE);
