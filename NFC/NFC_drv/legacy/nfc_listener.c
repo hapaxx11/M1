@@ -65,9 +65,12 @@
 #include "nfc_driver.h"
 #include "nfc_listener.h"
 #include "common/nfc_ctx.h"
+#include "common/nfc_classic_key.h"
 #include "lfrfid.h"
 #include "rfal_nfc.h"
 #include "mfc_crypto1.h"
+#include "mfc_layout.h"
+#include "nfc_ntag.h"
 
 #define NOTINIT             0     
 #define IDLE                1     
@@ -397,8 +400,8 @@ static void ceT2TDirectLoop(const uint8_t *firstCmd, uint16_t firstCmdLen)
                     uint16_t p = (uint16_t)startPage + i;
                     if (pageCnt > 0 && p >= pageCnt) p = p % pageCnt;
                     if (!nfc_ctx_get_t2t_page(p, pg)) memset(pg, 0, 4);
-                    /* Mask PWD (page 133) and PACK (page 134) — write-only per NTAG spec */
-                    if (pageCnt >= 135 && (p == 133 || p == 134)) memset(pg, 0, 4);
+                    /* PWD and PACK are write-only on password-capable tags. */
+                    if (ntag_page_is_password(pageCnt, p)) memset(pg, 0, 4);
                     memcpy(&g_ceTxBuf[txLen], pg, 4);
                     txLen += 4;
                 }
@@ -418,7 +421,7 @@ static void ceT2TDirectLoop(const uint8_t *firstCmd, uint16_t firstCmdLen)
                     if (txLen + 4 > sizeof(g_ceTxBuf)) break;
                     if (!nfc_ctx_get_t2t_page(i, pg)) memset(pg, 0, 4);
                     /* Mask PWD/PACK pages */
-                    if (pageCnt >= 135 && (i == 133 || i == 134)) memset(pg, 0, 4);
+                    if (ntag_page_is_password(pageCnt, i)) memset(pg, 0, 4);
                     memcpy(&g_ceTxBuf[txLen], pg, 4);
                     txLen += 4;
                 }
@@ -440,7 +443,8 @@ static void ceT2TDirectLoop(const uint8_t *firstCmd, uint16_t firstCmdLen)
                 uint8_t pg[4];
                 g_ceTxBuf[0] = 0x00;
                 g_ceTxBuf[1] = 0x00;
-                if (nfc_ctx_get_t2t_page(134, pg)) {
+                uint16_t pack_page = (uint16_t)(nfc_ctx_get_t2t_page_count() - 2U);
+                if (nfc_ctx_get_t2t_page(pack_page, pg)) {
                     g_ceTxBuf[0] = pg[0];
                     g_ceTxBuf[1] = pg[1];
                 }
@@ -520,6 +524,8 @@ static bool ceMfc_GetKeyForBlock(uint8_t blockNo, uint8_t keyType, uint8_t key[6
     uint16_t trailer = ceMfc_TrailerOfSector(sector);
 
     if (trailer >= c->dump.unit_count) return false;
+    if (!nfc_classic_key_bytes_valid(&c->dump, trailer, keyType == MFC_CMD_AUTH_A))
+        return false;
 
     uint8_t *td = &c->dump.data[trailer * MFC_BLOCK_SIZE];
     if (keyType == MFC_CMD_AUTH_A)
@@ -866,7 +872,7 @@ static void CeApplyDiscParamToActiveDev( rfalNfcDevice *dev )
     dev->dev.nfca.sensRes.anticollisionInfo = discParam.lmConfigPA.SENS_RES[0];
     dev->dev.nfca.sensRes.platformInfo      = discParam.lmConfigPA.SENS_RES[1];
     dev->dev.nfca.selRes.sak                = discParam.lmConfigPA.SEL_RES;
-    dev->dev.nfca.type = (g_persona == EMU_PERSONA_RAW) ? RFAL_NFCA_T2T : RFAL_NFCA_T4T;
+    dev->dev.nfca.type = (g_persona == EMU_PERSONA_T4T) ? RFAL_NFCA_T4T : RFAL_NFCA_T2T;
     dev->dev.nfca.isSleep = false;
     platformLog("[CE] Applied Discovery Param to Active Dev\r\n");
 }
@@ -990,6 +996,8 @@ static ReturnCode CeBuildT2TReadResp(const uint8_t *rx, uint16_t rxBits)
             g_ceTxBuf[bufOffset + 2] = 0x00;
             g_ceTxBuf[bufOffset + 3] = 0x00;
         }
+        if (ntag_page_is_password(pageCnt, page))
+            memset(&g_ceTxBuf[bufOffset], 0, 4);
         txLen += 4;
     }
 
@@ -1048,7 +1056,10 @@ static bool CeHandleT2TCmdRx(const uint8_t *rx, uint16_t rxBits)
             uint8_t pageBuf[4];
             for (uint16_t i = 0; i < numPages; i++) {
                 if (txLen + 4U > sizeof(g_ceTxBuf)) break;
-                if (!nfc_ctx_get_t2t_page((uint16_t)startPage + i, pageBuf))
+                uint16_t page = (uint16_t)startPage + i;
+                if (!nfc_ctx_get_t2t_page(page, pageBuf))
+                    memset(pageBuf, 0, 4);
+                if (ntag_page_is_password(pageCnt, page))
                     memset(pageBuf, 0, 4);
                 memcpy(&g_ceTxBuf[txLen], pageBuf, 4);
                 txLen += 4;
@@ -1069,20 +1080,20 @@ static bool CeHandleT2TCmdRx(const uint8_t *rx, uint16_t rxBits)
             uint8_t wdata[4];
             memcpy(wdata, &rx[2], 4);
             nfc_ctx_set_t2t_page(rx[1], wdata);
-            g_ceTxBuf[0] = 0x0A;
-            return ceDirectTx(g_ceTxBuf, 1);
+            return ceDirectTxShort(0x0A);
         }
 
         case 0x1B: {
             /* PWD_AUTH: reader sends 4-byte password, we return 2-byte PACK */
             /* Capture the password the reader sent us */
-            if (rxBytes >= 6) { /* cmd(1) + addr/pad(1) + pwd(4) */
+            if (rxBytes >= 5) { /* cmd(1) + pwd(4) */
                 nfc_ctx_set_captured_pwd(&rx[1]);
             }
             uint8_t pageBuf[4];
             g_ceTxBuf[0] = 0x00;
             g_ceTxBuf[1] = 0x00;
-            if (nfc_ctx_get_t2t_page(134, pageBuf)) {
+            uint16_t pack_page = (uint16_t)(nfc_ctx_get_t2t_page_count() - 2U);
+            if (nfc_ctx_get_t2t_page(pack_page, pageBuf)) {
                 g_ceTxBuf[0] = pageBuf[0];
                 g_ceTxBuf[1] = pageBuf[1];
             }
@@ -1106,8 +1117,7 @@ static bool CeHandleT2TCmdRx(const uint8_t *rx, uint16_t rxBits)
         case 0x57:
         case 0xE0: {
             /* Misc: ACK */
-            g_ceTxBuf[0] = 0x0A;
-            return ceDirectTx(g_ceTxBuf, 1);
+            return ceDirectTxShort(0x0A);
         }
 
         default:
@@ -1219,7 +1229,6 @@ bool ListenIni(void)
                 /* Type 4A (ISO-DEP / DESFire series) */
                 g_persona = EMU_PERSONA_T4T;
                 platformLog("[CE] Persona=T4T ATQA=%02X%02X SAK=%02X\r\n", emuA.atqa[0], emuA.atqa[1], emuA.sak);
-                discParam.lmConfigPA.SEL_RES     = 0x00; // Force SAK 0x00 for T4T compatibility with common NFC readers (temporary)
             } else if (emuA.sak == 0x08 || emuA.sak == 0x18 || emuA.sak == 0x09 ||
                        emuA.sak == 0x01 || emuA.sak == 0x10 || emuA.sak == 0x11 ||
                        emuA.sak == 0x19 || emuA.sak == 0x28 || emuA.sak == 0x38) {
@@ -1229,12 +1238,10 @@ bool ListenIni(void)
                 memset(&s_mfcCe, 0, sizeof(s_mfcCe));
                 s_mfcCe.phase = MFC_CE_IDLE;
                 /* Store UID for crypto */
-                if (emuA.uid_len >= 7)
-                    s_mfcCe.uid32 = ((uint32_t)emuA.uid[3] << 24) | ((uint32_t)emuA.uid[4] << 16) |
-                                    ((uint32_t)emuA.uid[5] << 8)  | (uint32_t)emuA.uid[6];
-                else
-                    s_mfcCe.uid32 = ((uint32_t)emuA.uid[0] << 24) | ((uint32_t)emuA.uid[1] << 16) |
-                                    ((uint32_t)emuA.uid[2] << 8)  | (uint32_t)emuA.uid[3];
+                uint8_t uid4[4];
+                mfc_uid4_from_nfcid(emuA.uid, emuA.uid_len, uid4);
+                s_mfcCe.uid32 = ((uint32_t)uid4[0] << 24) | ((uint32_t)uid4[1] << 16) |
+                                ((uint32_t)uid4[2] << 8) | (uint32_t)uid4[3];
                 platformLog("[CE] Persona=MFC ATQA=%02X%02X SAK=%02X uid32=%08lX\r\n",
                             emuA.atqa[0], emuA.atqa[1], emuA.sak, (unsigned long)s_mfcCe.uid32);
             } else if (emuA.atqa[0] == 0x44 && emuA.atqa[1] == 0x00 && emuA.sak == 0x00) {
@@ -1387,6 +1394,18 @@ void ListenerCycle(void)
                 s_cePhase = CE_PHASE_WAIT_RX;
 
                 platformLog("[CE] DISCOVERY -> DATAEXCHANGE <T4T>\r\n");
+                break;
+            }
+
+            if (!nfc_listener_uses_t2t_direct_loop(Emu_GetPersona())) {
+                err = CeArmRx();
+                if (err != RFAL_ERR_NONE) {
+                    state = START_DISCOVERY;
+                    s_cePhase = CE_PHASE_IDLE;
+                } else {
+                    state = DATAEXCHANGE;
+                    s_cePhase = CE_PHASE_WAIT_RX;
+                }
                 break;
             }
 

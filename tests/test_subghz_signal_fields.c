@@ -26,6 +26,7 @@
 #include "subghz_nice_flor_s.h"
 #include "subghz_came_atomo.h"
 #include "subghz_alutech_at_4n.h"
+#include "subghz_blocks_math.h"
 
 #include <string.h>
 
@@ -483,19 +484,54 @@ static void test_counter_edit_status_keeloq_family_supported(void)
     TEST_ASSERT_EQUAL_STRING("", reason);
 }
 
-static void test_counter_edit_status_deferred_protocols(void)
+static void test_counter_edit_status_phoenix_v2_supported(void)
 {
     const char *reason = NULL;
-
-    /* Nice FloR-S is now SUPPORTED because its cipher is implemented. */
-    /* CAME Atomo is now SUPPORTED because its LFSR cipher is implemented. */
-    /* Alutech AT-4N is now SUPPORTED because its TEA cipher is implemented. */
-
-    reason = NULL;
-    TEST_ASSERT_EQUAL(SUBGHZ_COUNTER_EDIT_DEFERRED,
+    TEST_ASSERT_EQUAL(SUBGHZ_COUNTER_EDIT_SUPPORTED,
         subghz_signal_fields_counter_edit_status("Phoenix_V2", &reason));
     TEST_ASSERT_NOT_NULL(reason);
-    TEST_ASSERT_TRUE(strstr(reason, "Phoenix V2") != NULL);
+    TEST_ASSERT_EQUAL_STRING("", reason);
+}
+
+static void test_phoenix_v2_extract_matches_upstream_vector(void)
+{
+    const uint64_t full_key = 0xC63E01B9615720ULL;
+    const uint64_t key = subghz_protocol_blocks_reverse_key(full_key, 56) &
+                         0x000FFFFFFFFFFFFFULL;
+    subghz_phoenix_v2_fields_t fields;
+    TEST_ASSERT_TRUE(subghz_signal_fields_phoenix_v2_extract(key, &fields));
+    TEST_ASSERT_EQUAL_HEX32(0xB9615720U, fields.serial);
+    TEST_ASSERT_EQUAL_HEX8(0x01, fields.button);
+    TEST_ASSERT_EQUAL_HEX16(0x025C, fields.counter);
+
+    uint64_t reassembled = 0;
+    TEST_ASSERT_TRUE(subghz_signal_fields_phoenix_v2_assemble(&fields, &reassembled));
+    TEST_ASSERT_EQUAL_HEX64(key, reassembled);
+}
+
+static void test_phoenix_v2_counter_encode_matches_upstream_vector(void)
+{
+    const uint64_t key = subghz_protocol_blocks_reverse_key(0xC63E01B9615720ULL, 56) &
+                         0x000FFFFFFFFFFFFFULL;
+    const uint64_t expected = subghz_protocol_blocks_reverse_key(0xBCC101B9615720ULL, 56) &
+                              0x000FFFFFFFFFFFFFULL;
+    uint64_t edited = subghz_signal_fields_phoenix_v2_counter_encode(key, 0x025D);
+    TEST_ASSERT_EQUAL_HEX64(expected, edited);
+    TEST_ASSERT_EQUAL_HEX16(0x025D,
+        subghz_signal_fields_phoenix_v2_counter_decode(edited));
+
+    subghz_phoenix_v2_fields_t fields;
+    TEST_ASSERT_TRUE(subghz_signal_fields_phoenix_v2_extract(edited, &fields));
+    TEST_ASSERT_EQUAL_HEX32(0xB9615720U, fields.serial);
+    TEST_ASSERT_EQUAL_HEX8(0x01, fields.button);
+}
+
+static void test_phoenix_v2_rejects_null(void)
+{
+    subghz_phoenix_v2_fields_t fields = {0};
+    TEST_ASSERT_FALSE(subghz_signal_fields_phoenix_v2_extract(0, NULL));
+    TEST_ASSERT_FALSE(subghz_signal_fields_phoenix_v2_assemble(&fields, NULL));
+    TEST_ASSERT_FALSE(subghz_signal_fields_phoenix_v2_assemble(NULL, &(uint64_t){0}));
 }
 
 static void test_counter_edit_status_unsupported_protocols(void)
@@ -985,7 +1021,10 @@ int main(void)
 
     /* Counter-edit capability probe */
     RUN_TEST(test_counter_edit_status_keeloq_family_supported);
-    RUN_TEST(test_counter_edit_status_deferred_protocols);
+    RUN_TEST(test_counter_edit_status_phoenix_v2_supported);
+    RUN_TEST(test_phoenix_v2_extract_matches_upstream_vector);
+    RUN_TEST(test_phoenix_v2_counter_encode_matches_upstream_vector);
+    RUN_TEST(test_phoenix_v2_rejects_null);
     RUN_TEST(test_counter_edit_status_unsupported_protocols);
     RUN_TEST(test_counter_edit_status_null_protocol);
     RUN_TEST(test_counter_edit_status_null_out_reason_ok);

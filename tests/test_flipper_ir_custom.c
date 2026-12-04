@@ -310,6 +310,38 @@ void test_append_preserves_signal_data(void)
     TEST_ASSERT_EQUAL_UINT16(0x02, got.parsed.command);
 }
 
+void test_append_preserves_sirc_variants(void)
+{
+    const uint8_t variants[] = {IRMP_FLAG_SIRC15, IRMP_FLAG_SIRC20};
+    const char *names[] = {"SIRC15", "SIRC20"};
+    for (uint8_t i = 0; i < 2; i++)
+    {
+        write_test_file(g_tmppath, 0);
+        flipper_ir_signal_t sig = make_parsed_sig("Variant", 0x1234, 0x17);
+        sig.parsed.protocol = IRMP_SIRCS_PROTOCOL;
+        sig.parsed.flags = variants[i];
+        TEST_ASSERT_TRUE(flipper_ir_append_signal(g_tmppath, &sig));
+
+        flipper_file_t ff;
+        flipper_ir_signal_t got;
+        TEST_ASSERT_TRUE(flipper_ir_open(&ff, g_tmppath));
+        TEST_ASSERT_TRUE(flipper_ir_read_signal(&ff, &got));
+        ff_close(&ff);
+        TEST_ASSERT_EQUAL_HEX16(0x1234, got.parsed.address);
+        TEST_ASSERT_EQUAL_UINT8(variants[i], got.parsed.flags);
+
+        FILE *f = fopen(g_tmppath, "r");
+        TEST_ASSERT_NOT_NULL(f);
+        char content[512] = {0};
+        size_t count = fread(content, 1, sizeof(content) - 1, f);
+        fclose(f);
+        TEST_ASSERT_GREATER_THAN_UINT(0, count);
+        char expected[32];
+        snprintf(expected, sizeof(expected), "protocol: %s", names[i]);
+        TEST_ASSERT_NOT_NULL(strstr(content, expected));
+    }
+}
+
 void test_append_null_path_returns_false(void)
 {
     flipper_ir_signal_t sig = make_parsed_sig("X", 0, 0);
@@ -500,6 +532,7 @@ int main(void)
     RUN_TEST(test_append_to_empty_file);
     RUN_TEST(test_append_to_existing_file);
     RUN_TEST(test_append_preserves_signal_data);
+    RUN_TEST(test_append_preserves_sirc_variants);
     RUN_TEST(test_append_null_path_returns_false);
     RUN_TEST(test_append_null_sig_returns_false);
     RUN_TEST(test_append_invalid_sig_returns_false);

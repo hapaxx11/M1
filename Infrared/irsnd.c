@@ -22,6 +22,7 @@
  */
 
 #include "irsnd.h"
+#include "irmp.h"
 
 #define IRMP_NEC_REPETITION_PROTOCOL                0xFF            // pseudo protocol: NEC repetition frame
 
@@ -671,35 +672,38 @@ uint8_t irsnd_generate_tx_data(IRMP_DATA irmp_data)
     {
 #if IRSND_SUPPORT_SIRCS_PROTOCOL==1
         case IRMP_SIRCS_PROTOCOL:
-            // uint8_t  sircs_additional_command_len;
-            uint8_t  sircs_additional_address_len;
+        {
+            uint8_t frame_len;
+            uint8_t address_len;
+            uint32_t frame;
 
-            sircs_additional_bitlen = (irmp_data.address & 0xFF00) >> 8; // additional bitlen
-
-            if (sircs_additional_bitlen > 15 - SIRCS_MINIMUM_DATA_LEN)
-            {
-   // sircs_additional_command_len = 15 - SIRCS_MINIMUM_DATA_LEN;
-                sircs_additional_address_len = sircs_additional_bitlen - (15 - SIRCS_MINIMUM_DATA_LEN);
-            }
+            if (irmp_data.flags & IRMP_FLAG_SIRC20)
+                sircs_additional_bitlen = 8;
+            else if (irmp_data.flags & IRMP_FLAG_SIRC15)
+                sircs_additional_bitlen = 3;
             else
+                sircs_additional_bitlen = (irmp_data.address & 0xFF00) >> 8;
+
+            if (sircs_additional_bitlen != 3 && sircs_additional_bitlen != 8)
+                sircs_additional_bitlen = 0;
+
+            frame_len = SIRCS_MINIMUM_DATA_LEN + sircs_additional_bitlen;
+            address_len = frame_len - 7;
+            address = irmp_data.address;
+            if (!(irmp_data.flags & IRMP_FLAG_SIRC_VARIANT_MASK) && sircs_additional_bitlen)
+                address &= 0x00FF;
+
+            frame = ((uint32_t)bitsreverse(irmp_data.command & 0x7F, 7) << address_len) |
+                    bitsreverse(address, address_len);
+            for (uint8_t i = 0; i < 3; i++)
             {
-   // sircs_additional_command_len = sircs_additional_bitlen;
-                sircs_additional_address_len = 0;
-            }
-
-            command = bitsreverse (irmp_data.command, 15);
-
-            ir_tx_buffer[0] = (command & 0x7F80) >> 7; // CCCCCCCC
-            ir_tx_buffer[1] = (command & 0x007F) << 1; // CCCC****
-
-            if (sircs_additional_address_len > 0)
-            {
-                address = bitsreverse (irmp_data.address, 5);
-                ir_tx_buffer[1] |= (address & 0x0010) >> 4;
-                ir_tx_buffer[2] =  (address & 0x000F) << 4;
+                uint8_t shift = frame_len - 8 * (i + 1);
+                ir_tx_buffer[i] = (frame_len >= 8 * (i + 1)) ?
+                    (frame >> shift) : (frame << (8 * (i + 1) - frame_len));
             }
             ir_tx_active = TRUE;
             break;
+        }
 #endif
 #if IRSND_SUPPORT_NEC_PROTOCOL==1
         case IRMP_APPLE_PROTOCOL:
@@ -1169,6 +1173,35 @@ uint8_t irsnd_generate_tx_data(IRMP_DATA irmp_data)
             ir_tx_buffer[0] = ((command & 0x06) << 5) | ((address & 0x0003) << 4) | ((command & 0x0780) >> 7);  //          C0 C1 A0 A1 D0 D1 D2 D3
             ir_tx_buffer[1] = ((command & 0x78) << 1) | ((command & 0x0001) << 3);             //          D4 D5 D6 D7 V  0  0  0
 
+            ir_tx_active = TRUE;
+            break;
+        }
+#endif
+#if IRSND_SUPPORT_RCA_PROTOCOL==1
+        case IRMP_RCA_PROTOCOL:
+        {
+            uint32_t frame = (irmp_data.address & 0x0F) |
+                             ((uint32_t)(irmp_data.command & 0xFF) << 4) |
+                             ((uint32_t)((~irmp_data.address) & 0x0F) << 12) |
+                             ((uint32_t)((~irmp_data.command) & 0xFF) << 16);
+            ir_tx_buffer[0] = bitsreverse(frame & 0xFF, 8);
+            ir_tx_buffer[1] = bitsreverse((frame >> 8) & 0xFF, 8);
+            ir_tx_buffer[2] = bitsreverse((frame >> 16) & 0xFF, 8);
+            ir_tx_active = TRUE;
+            break;
+        }
+#endif
+#if IRSND_SUPPORT_PIONEER_PROTOCOL==1
+        case IRMP_PIONEER_PROTOCOL:
+        {
+            uint32_t frame = (irmp_data.address & 0xFF) |
+                             ((uint32_t)((~irmp_data.address) & 0xFF) << 8) |
+                             ((uint32_t)(irmp_data.command & 0xFF) << 16) |
+                             ((uint32_t)((~irmp_data.command) & 0xFF) << 24);
+            ir_tx_buffer[0] = bitsreverse(frame & 0xFF, 8);
+            ir_tx_buffer[1] = bitsreverse((frame >> 8) & 0xFF, 8);
+            ir_tx_buffer[2] = bitsreverse((frame >> 16) & 0xFF, 8);
+            ir_tx_buffer[3] = bitsreverse((frame >> 24) & 0xFF, 8);
             ir_tx_active = TRUE;
             break;
         }
@@ -1868,6 +1901,38 @@ void m1_make_ir_ota_bit_times(void)
             irsnd_set_freq (IRSND_FREQ_38_KHZ);
             break;
 #endif
+#if IRSND_SUPPORT_RCA_PROTOCOL==1
+        case IRMP_RCA_PROTOCOL:
+            startbit_pulse_len          = RCA_START_BIT_PULSE_TIME;
+            startbit_space_len          = RCA_START_BIT_PAUSE_TIME - 1;
+            complete_data_len           = RCA_COMPLETE_DATA_LEN;
+            pulse_1_len                 = RCA_PULSE_TIME;
+            space_1_len                 = RCA_1_PAUSE_TIME - 1;
+            pulse_0_len                 = RCA_PULSE_TIME;
+            space_0_len                 = RCA_0_PAUSE_TIME - 1;
+            ir_has_stop_bit             = RCA_STOP_BIT;
+            n_auto_repetitions          = 1;
+            auto_repetition_space_len   = 0;
+            repeat_frame_space_len      = RCA_FRAME_REPEAT_PAUSE_TIME;
+            irsnd_set_freq (IRSND_FREQ_38_KHZ);
+            break;
+#endif
+#if IRSND_SUPPORT_PIONEER_PROTOCOL==1
+        case IRMP_PIONEER_PROTOCOL:
+            startbit_pulse_len          = PIONEER_START_BIT_PULSE_TIME;
+            startbit_space_len          = PIONEER_START_BIT_PAUSE_TIME - 1;
+            complete_data_len           = PIONEER_COMPLETE_DATA_LEN;
+            pulse_1_len                 = PIONEER_PULSE_TIME;
+            space_1_len                 = PIONEER_1_PAUSE_TIME - 1;
+            pulse_0_len                 = PIONEER_PULSE_TIME;
+            space_0_len                 = PIONEER_0_PAUSE_TIME - 1;
+            ir_has_stop_bit             = PIONEER_STOP_BIT;
+            n_auto_repetitions          = 2;
+            auto_repetition_space_len   = PIONEER_FRAME_REPEAT_PAUSE_TIME;
+            repeat_frame_space_len      = PIONEER_FRAME_REPEAT_PAUSE_TIME;
+            irsnd_set_freq (IRSND_FREQ_40_KHZ);
+            break;
+#endif
 #if IRSND_SUPPORT_JVC_PROTOCOL==1
         case IRMP_JVC_PROTOCOL:
             if (repeat_counter != 0)           // skip start bit if repetition frame
@@ -2097,6 +2162,12 @@ uint8_t m1_make_ir_ota_frame(void)
 #if IRSND_SUPPORT_RCCAR_PROTOCOL==1
 		case IRMP_RCCAR_PROTOCOL:
 #endif
+#if IRSND_SUPPORT_RCA_PROTOCOL==1
+		case IRMP_RCA_PROTOCOL:
+#endif
+#if IRSND_SUPPORT_PIONEER_PROTOCOL==1
+		case IRMP_PIONEER_PROTOCOL:
+#endif
 #if IRSND_SUPPORT_JVC_PROTOCOL==1
 		case IRMP_JVC_PROTOCOL:
 #endif
@@ -2129,7 +2200,8 @@ uint8_t m1_make_ir_ota_frame(void)
 	    IRSND_SUPPORT_FDC_PROTOCOL==1 || IRSND_SUPPORT_RCCAR_PROTOCOL==1 || IRSND_SUPPORT_JVC_PROTOCOL==1 || IRSND_SUPPORT_NIKON_PROTOCOL==1 || \
 	    IRSND_SUPPORT_LEGO_PROTOCOL==1 || IRSND_SUPPORT_THOMSON_PROTOCOL==1 || IRSND_SUPPORT_ROOMBA_PROTOCOL==1 || IRSND_SUPPORT_TELEFUNKEN_PROTOCOL==1 || \
 	    IRSND_SUPPORT_PENTAX_PROTOCOL==1 || IRSND_SUPPORT_ACP24_PROTOCOL==1 || IRSND_SUPPORT_PANASONIC_PROTOCOL==1 || IRSND_SUPPORT_BOSE_PROTOCOL==1 || \
-	    IRSND_SUPPORT_MITSU_HEAVY_PROTOCOL==1 || IRSND_SUPPORT_IRMP16_PROTOCOL==1 || IRSND_SUPPORT_MELINERA_PROTOCOL
+	    IRSND_SUPPORT_MITSU_HEAVY_PROTOCOL==1 || IRSND_SUPPORT_IRMP16_PROTOCOL==1 || IRSND_SUPPORT_MELINERA_PROTOCOL || \
+	    IRSND_SUPPORT_RCA_PROTOCOL==1 || IRSND_SUPPORT_PIONEER_PROTOCOL==1
 
 	// Start building tx packet by constructing a buffer of bits
 	/*
@@ -2144,7 +2216,7 @@ uint8_t m1_make_ir_ota_frame(void)
 				ir_ota_frame_len++;
 			} // if ( ir_has_start_bit )
 
-			ir_ota_frame_len += complete_data_len;
+			ir_ota_frame_len += complete_data_len - ir_frame_current_bit;
 
 			if (ir_has_stop_bit)
 				ir_ota_frame_len++;
@@ -2575,6 +2647,12 @@ uint8_t m1_ir_ota_frame_post_process(uint8_t ir_protocol)
 #endif
 #if IRSND_SUPPORT_RCCAR_PROTOCOL==1
 		case IRMP_RCCAR_PROTOCOL:
+#endif
+#if IRSND_SUPPORT_RCA_PROTOCOL==1
+		case IRMP_RCA_PROTOCOL:
+#endif
+#if IRSND_SUPPORT_PIONEER_PROTOCOL==1
+		case IRMP_PIONEER_PROTOCOL:
 #endif
 #if IRSND_SUPPORT_JVC_PROTOCOL==1
 		case IRMP_JVC_PROTOCOL:

@@ -25,4 +25,12 @@
  */
 bool mfc_is_classic_sak(uint8_t sak);
 
+typedef struct {
+    uint16_t block_count;
+    uint8_t block_size;
+} nfcv_memory_info_t;
+
+bool nfcv_parse_system_information(const uint8_t *response, uint16_t length,
+                                   nfcv_memory_info_t *out);
+
 #endif /* NFC_POLLER_HELPERS_H_ */

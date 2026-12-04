@@ -4,7 +4,7 @@
 
 #define KERI_US_PER_BIT          255
 #define KERI_ENCODED_BIT_SIZE    64
-#define KERI_ENCODED_DATA_SIZE   (((KERI_ENCODED_BIT_SIZE) / 8) + 5)
+#define KERI_ENCODED_DATA_SIZE   16
 #define KERI_DECODED_SIZE        4
 
 extern const LFRFIDProtocolBase protocol_keri;

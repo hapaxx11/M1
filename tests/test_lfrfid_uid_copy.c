@@ -2,11 +2,9 @@
 
 /*
  * test_lfrfid_uid_copy.c — regression test for the .rfid "HData" clamp bug:
- * lfrfid_profile_load() used to memcpy() the full decoded hex length straight
- * into LFRFIDTagInfo.uid[5] without checking it against the buffer size, so any
- * .rfid file with more than 5 data bytes (HID=6, AWID=9, FDX-B=11, GProxII=12,
- * ...) overflowed into adjacent struct fields / .bss. lfrfid_uid_copy_len()
- * is the extracted clamp that fixes it.
+ * lfrfid_profile_load() must clamp untrusted decoded hex to the credential
+ * buffer's actual capacity. lfrfid_uid_copy_len() is the extracted clamp;
+ * protocol credentials up to LFRFID_TAG_DATA_MAX_SIZE are preserved in full.
  */
 
 #include "unity.h"
@@ -24,7 +22,7 @@ void test_uid_copy_len_within_capacity_is_unchanged(void)
 
 void test_uid_copy_len_over_capacity_is_clamped(void)
 {
-    /* Regression case: HID (6 bytes) and larger protocols into uid[5]. */
+    /* The helper remains defensive when given a smaller destination. */
     TEST_ASSERT_EQUAL_UINT(5, lfrfid_uid_copy_len(6, 5));
     TEST_ASSERT_EQUAL_UINT(5, lfrfid_uid_copy_len(12, 5));
     TEST_ASSERT_EQUAL_UINT(5, lfrfid_uid_copy_len(200, 5));

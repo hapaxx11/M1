@@ -17,19 +17,28 @@
 
 uint8_t nfc_classify_family(uint8_t sak, const uint8_t atqa[2])
 {
-    /* MIFARE Classic variants */
-    if (sak == 0x08 || sak == 0x18 || sak == 0x09)
+    switch (sak) {
+    case 0x01:
+    case 0x08:
+    case 0x09:
+    case 0x10:
+    case 0x11:
+    case 0x18:
+    case 0x19:
+    case 0x28:
+    case 0x38:
         return NFC_CLASSIFY_FAM_CLASSIC;
+    default:
+        break;
+    }
 
-    /* Ultralight / NTAG: SAK 00 + ATQA[0] 44 */
     if (sak == 0x00 && atqa && atqa[0] == 0x44)
         return NFC_CLASSIFY_FAM_ULTRALIGHT;
 
-    /* DESFire */
     if (sak == 0x20)
-        return NFC_CLASSIFY_FAM_DESFIRE;
+        return NFC_CLASSIFY_FAM_T4T;
 
-    return NFC_CLASSIFY_FAM_CLASSIC; /* default fallback */
+    return NFC_CLASSIFY_FAM_GENERIC;
 }
 
 /* =========================================================================

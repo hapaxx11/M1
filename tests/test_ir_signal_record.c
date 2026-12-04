@@ -105,10 +105,9 @@ void test_protocol_lg(void)
 	TEST_ASSERT_EQUAL_UINT8(IRMP_LGAIR_PROTOCOL, ir_map_flipper_protocol("LG"));
 }
 
-void test_protocol_pioneer_maps_to_nec(void)
+void test_protocol_pioneer(void)
 {
-	/* Pioneer uses NEC encoding in Flipper's database */
-	TEST_ASSERT_EQUAL_UINT8(IRMP_NEC_PROTOCOL, ir_map_flipper_protocol("Pioneer"));
+	TEST_ASSERT_EQUAL_UINT8(IRMP_PIONEER_PROTOCOL, ir_map_flipper_protocol("Pioneer"));
 }
 
 void test_protocol_apple(void)
@@ -128,7 +127,7 @@ void test_protocol_nokia(void)
 
 void test_protocol_rca(void)
 {
-	TEST_ASSERT_EQUAL_UINT8(IRMP_RCCAR_PROTOCOL, ir_map_flipper_protocol("RCA"));
+	TEST_ASSERT_EQUAL_UINT8(IRMP_RCA_PROTOCOL, ir_map_flipper_protocol("RCA"));
 }
 
 void test_protocol_rcmm(void)
@@ -424,7 +423,7 @@ int main(void)
 	RUN_TEST(test_protocol_denon);
 	RUN_TEST(test_protocol_jvc);
 	RUN_TEST(test_protocol_lg);
-	RUN_TEST(test_protocol_pioneer_maps_to_nec);
+	RUN_TEST(test_protocol_pioneer);
 	RUN_TEST(test_protocol_apple);
 	RUN_TEST(test_protocol_bose);
 	RUN_TEST(test_protocol_nokia);

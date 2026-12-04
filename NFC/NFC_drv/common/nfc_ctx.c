@@ -42,6 +42,7 @@ uint16_t g_nfc_ntag_page_count = 0; // NTAG total page count
 
 uint8_t g_nfc_dump_buf[NFC_DUMP_BUF_SIZE];
 uint8_t g_nfc_valid_bits[NFC_VALID_BITS_SIZE];
+uint8_t g_nfc_byte_valid_bits[NFC_BYTE_VALID_BITS_SIZE];
 
 /* --------- Internal utilities --------- */
 /*============================================================================*/
@@ -67,7 +68,10 @@ static const char* family_to_title(uint8_t family)
     if (family == M1NFC_FAM_DESFIRE)    return "DESFire";
 #endif
 #ifdef M1NFC_FAM_FELICA
-    if (family == M1NFC_FAM_FELICA)     return "Felica";
+    if (family == M1NFC_FAM_FELICA)     return "FeliCa";
+#endif
+#ifdef M1NFC_FAM_ST25TB
+    if (family == M1NFC_FAM_ST25TB)     return "ST25TB";
 #endif
 #ifdef M1NFC_FAM_15693
     if (family == M1NFC_FAM_15693)      return "ISO15693";
@@ -256,6 +260,7 @@ void nfc_ctx_clear_dump(void)
     g_nfc_ctx.dump.origin        = 0;
     g_nfc_ctx.dump.data          = NULL;
     g_nfc_ctx.dump.valid_bits    = NULL;
+    g_nfc_ctx.dump.byte_valid_bits = NULL;
     g_nfc_ctx.dump.max_seen_unit = 0;
     g_nfc_ctx.dump.has_dump      = false;
     nfc_ctx_unlock();
@@ -286,6 +291,7 @@ void nfc_ctx_set_dump(uint16_t unit_size, uint32_t unit_count, uint32_t origin,
     g_nfc_ctx.dump.origin        = origin;
     g_nfc_ctx.dump.data          = data;
     g_nfc_ctx.dump.valid_bits    = valid_bits;
+    g_nfc_ctx.dump.valid_bits_bytes = NFC_VALID_BITS_SIZE;
     g_nfc_ctx.dump.max_seen_unit = max_seen_unit;
     g_nfc_ctx.dump.has_dump      = has_dump;
     nfc_ctx_unlock();
@@ -304,6 +310,13 @@ void nfc_ctx_set_dump(uint16_t unit_size, uint32_t unit_count, uint32_t origin,
  * @retval Family code (M1NFC_FAM_*), 0 if unknown
  */
 /*============================================================================*/
+void nfc_ctx_set_byte_valid_bits(uint8_t *valid_bits)
+{
+    nfc_ctx_lock();
+    g_nfc_ctx.dump.byte_valid_bits = valid_bits;
+    nfc_ctx_unlock();
+}
+
 uint8_t nfc_classify_family_from_nfca(uint8_t sak, const uint8_t atqa[2])
 {
     /* Delegate to the extracted pure-logic classifier (nfc_classify.c).
@@ -375,10 +388,31 @@ uint8_t FillNfcContextFromDevice(const rfalNfcDevice* dev)
         }
 
         case RFAL_NFC_LISTEN_TYPE_NFCB:
+            c->head.tech = M1NFC_TECH_B;
+            c->head.family = M1NFC_FAM_GENERIC;
+            break;
         case RFAL_NFC_LISTEN_TYPE_NFCF:
+            c->head.tech = M1NFC_TECH_F;
+            c->head.family = M1NFC_FAM_FELICA;
+            break;
         case RFAL_NFC_LISTEN_TYPE_NFCV:
+            c->head.tech = M1NFC_TECH_V;
+            c->head.family = M1NFC_FAM_15693;
+            break;
+        case RFAL_NFC_LISTEN_TYPE_ST25TB:
+            c->head.tech = M1NFC_TECH_B;
+            c->head.family = M1NFC_FAM_ST25TB;
+            break;
         default:
             return 2;
+    }
+
+    if (dev->type != RFAL_NFC_LISTEN_TYPE_NFCA) {
+        uint8_t uid_len = dev->nfcidLen;
+        if (uid_len > sizeof(c->head.uid)) uid_len = sizeof(c->head.uid);
+        c->head.uid_len = uid_len;
+        if (uid_len > 0 && dev->nfcid)
+            memcpy(c->head.uid, dev->nfcid, uid_len);
     }
 
     nfc_ctx_refresh_ui();
@@ -452,8 +486,10 @@ void nfc_ctx_sync_emu(void)
 #endif
     }
 
-    /* Currently only NFCA is supported */
-    Emu_SetNfcA(c->head.uid, c->head.uid_len, atqa0, atqa1, sak);
+    if (c->head.tech == M1NFC_TECH_A)
+        Emu_SetNfcA(c->head.uid, c->head.uid_len, atqa0, atqa1, sak);
+    else if (c->head.family != M1NFC_FAM_ICLASS)
+        Emu_Clear();
 }
 
 

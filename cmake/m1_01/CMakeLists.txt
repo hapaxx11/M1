@@ -314,6 +314,8 @@ target_sources(m1_01 INTERFACE
     ../../NFC/Middlewares/ST/rfal/Src/rfal_t4t.c
     ../../NFC/NFC_drv/common/nfc_ctx.c
     ../../NFC/NFC_drv/common/nfc_file.c
+    ../../NFC/NFC_drv/common/nfc_dump_format.c
+    ../../NFC/NFC_drv/common/nfc_classic_key.c
     ../../NFC/NFC_drv/common/nfc_fileio.c
     ../../NFC/NFC_drv/common/nfc_storage.c
     ../../NFC/NFC_drv/legacy/nfc_driver.c
@@ -323,8 +325,10 @@ target_sources(m1_01 INTERFACE
     ../../NFC/NFC_drv/legacy/mfc_crypto1.c
     ../../NFC/NFC_drv/legacy/mfkey32.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_cipher.c
+    ../../NFC/NFC_drv/legacy/picopass/picopass_des.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_poller.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_listener.c
+    ../../NFC/NFC_drv/legacy/picopass/picopass_listener_blocks.c
     ../../NFC/amiibo/amiibo.c
     ../../NFC/amiibo/keygen.c
     ../../NFC/amiibo/drbg.c
@@ -396,6 +400,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_saved_match.c
     ../../Sub_Ghz/subghz_raw_pairs_writer.c
     ../../Sub_Ghz/subghz_weather_scan.c
+    ../../Sub_Ghz/subghz_receiver_hopper.c
     ../../Sub_Ghz/subghz_weather_parse.c
     ../../Sub_Ghz/subghz_weather_history.c
     ../../Sub_Ghz/tpms_receiver.c
@@ -540,6 +545,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_aut64.c
     ../../Sub_Ghz/protocols/m1_vag_decode.c
     ../../Sub_Ghz/protocols/m1_kia_v6_decode.c
+    ../../Sub_Ghz/protocols/m1_allstar_firefly_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c
@@ -564,6 +570,7 @@ target_sources(m1_01 INTERFACE
     ../../lfrfid/lfrfid_protocol_hid_generic.c
     ../../lfrfid/lfrfid_protocol_indala26.c
     ../../lfrfid/lfrfid_manchester.c
+    ../../lfrfid/lfrfid_encoding.c
     ../../lfrfid/lfrfid_protocol_awid.c
     ../../lfrfid/lfrfid_protocol_pyramid.c
     ../../lfrfid/lfrfid_protocol_paradox.c
@@ -649,6 +656,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/nfc_card_info.c
     ../../m1_csrc/nfc_classify.c
     ../../m1_csrc/nfc_file_parse.c
+    ../../m1_csrc/nfc_felica.c
     ../../m1_csrc/nfc_ndef_encode.c
     ../../m1_csrc/nfc_ndef_authoring.c
     ../../m1_csrc/nfc_ndef_parse.c

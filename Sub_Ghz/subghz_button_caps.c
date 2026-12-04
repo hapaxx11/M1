@@ -62,7 +62,7 @@ static const button_caps_entry_t s_table[] = {
     { "KingGates Stylo4k", 4 },
 
     /* DITEC_GOL4 — 2-bit button code, OOK PWM. */
-    { "DITEC_GOL4",     4 },
+    { "Ditec GOL4",     4 },
 
     /* Scher-Khan (Magicar / Logicar variants share the same name
      * in the registry).  4 buttons. */

@@ -25,6 +25,7 @@
 #include "lfrfid.h"
 #include "lfrfid_manchester.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** D E F I N E S **********************************/
 
@@ -105,13 +106,13 @@ static bool electra_can_be_decoded(void)
             return false;
     }
 
-    /* Epilogue filler check: all bytes except last 3 must be same value */
+    /* The third epilogue byte selects the filler used by the final five. */
     uint8_t epi_bytes[8];
     for (int i = 0; i < 8; i++)
         epi_bytes[i] = (uint8_t)(g_electra_epilogue >> (56 - i * 8));
 
-    uint8_t filler = epi_bytes[0];
-    for (int i = 1; i < 5; i++) {
+    uint8_t filler = epi_bytes[2];
+    for (int i = 3; i < 8; i++) {
         if (epi_bytes[i] != filler)
             return false;
     }
@@ -139,10 +140,10 @@ static void electra_decode(void)
             g_electra_decoded[row / 2] = (uint8_t)(nibble << 4);
     }
 
-    /* Epilogue: last 3 bytes */
-    g_electra_decoded[5] = (uint8_t)(g_electra_epilogue >> 16);
-    g_electra_decoded[6] = (uint8_t)(g_electra_epilogue >> 8);
-    g_electra_decoded[7] = (uint8_t)(g_electra_epilogue);
+    /* Epilogue: first 3 bytes */
+    g_electra_decoded[5] = (uint8_t)(g_electra_epilogue >> 56);
+    g_electra_decoded[6] = (uint8_t)(g_electra_epilogue >> 48);
+    g_electra_decoded[7] = (uint8_t)(g_electra_epilogue >> 40);
 }
 
 /*============================================================================*/
@@ -224,6 +225,29 @@ static void electra_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static void electra_encode_frame(const uint8_t *uid, uint8_t frame[16])
+{
+    em4100_build_frame8_from_uid(frame, uid, 5);
+    frame[8] = uid[5];
+    frame[9] = uid[6];
+    for (size_t i = 10; i < 16; i++) frame[i] = uid[7];
+}
+
+static bool electra_encoder_begin(void *proto)
+{
+    uint8_t frame[16];
+    electra_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_manchester_wave(frame, 128, 256);
+}
+
+static bool electra_write_begin(void *proto, void *data)
+{
+    uint8_t frame[16];
+    electra_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_MANCHESTER | T5577_BITRATE_RF_64 |
+                               T5577_TRANS_BL_1_4, frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_electra = {
     .name = "Electra",
     .manufacturer = "Electra",
@@ -234,7 +258,7 @@ const LFRFIDProtocolBase protocol_electra = {
         .begin   = (lfrfidProtocolDecoderBegin)electra_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)electra_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = electra_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = electra_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)electra_render_data,
 };

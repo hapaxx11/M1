@@ -356,9 +356,70 @@ void test_modulation_custom_path_decision_covers_all_profiles(void)
     TEST_ASSERT_FALSE(subghz_radio_force_custom_config(true, true));
 }
 
+void test_tpms_hopping_retunes_computed_frequency_without_queue_reset(void)
+{
+    char *content = read_file("m1_csrc/m1_subghz_scene_tpms.c");
+    char *start = slice_between(content, "static void start_rx(SubGhzApp *app)\n{",
+                                "static void scene_on_enter(SubGhzApp *app)\n{");
+    TEST_ASSERT_NOT_NULL(strstr(start,
+        "subghz_apply_custom_config_ext(frequency_hz, app->mod_idx)"));
+    TEST_ASSERT_NOT_NULL(strstr(start,
+        "subghz_retune_custom_config_ext(frequency_hz, app->mod_idx)"));
+    TEST_ASSERT_NULL(strstr(start, "stop_rx(app);"));
+    TEST_ASSERT_NULL(strstr(start,
+        "subghz_apply_config_ext(app->freq_idx, app->mod_idx)"));
+    free(start);
+
+    char *hop = slice_between(content, "case SubGhzEventHopperTick:",
+                              "case SubGhzEventRxData:");
+    TEST_ASSERT_NOT_NULL(strstr(hop, "start_rx(app);"));
+    free(hop);
+    free(content);
+}
+
+void test_weather_hopping_preserves_custom_frequency_modulation_and_events(void)
+{
+    char *scene = read_file("m1_csrc/m1_subghz_scene_weather_station.c");
+    char *start = slice_between(scene, "static void start_rx(SubGhzApp *app)\n{",
+                                "static void scene_on_enter(SubGhzApp *app)\n{");
+    TEST_ASSERT_NULL(strstr(start, "subghz_set_user_custom_freq_ext(frequency_hz)"));
+    TEST_ASSERT_NULL(strstr(start, "subghz_apply_config_ext(app->freq_idx"));
+    char *retune_call = strstr(start,
+        "sub_ghz_weather_rx_retune(state->scan.mod, frequency_hz)");
+    char *arm_call = strstr(start,
+        "sub_ghz_weather_rx_arm(state->scan.mod, frequency_hz)");
+    TEST_ASSERT_NOT_NULL(retune_call);
+    TEST_ASSERT_NOT_NULL(arm_call);
+    TEST_ASSERT_TRUE(retune_call < arm_call);
+    free(start);
+    free(scene);
+
+    char *radio = read_file("m1_csrc/m1_sub_ghz.c");
+    char *retune = slice_between(radio,
+        "void sub_ghz_weather_rx_retune(SubGhzWeatherScanMod mod, uint32_t frequency_hz)\n{",
+        "/* Rows visible at once in the sensor list. */");
+    TEST_ASSERT_NOT_NULL(strstr(retune, "sub_ghz_rx_deinit_impl(false)"));
+    TEST_ASSERT_NOT_NULL(strstr(retune, "subghz_discard_stale_rx_events()"));
+    TEST_ASSERT_NOT_NULL(strstr(retune,
+        "sub_ghz_weather_rx_configure(mod, frequency_hz)"));
+    TEST_ASSERT_NULL(strstr(retune, "sub_ghz_rx_deinit();"));
+    free(retune);
+
+    char *configure = slice_between(radio,
+        "static void sub_ghz_weather_rx_configure(SubGhzWeatherScanMod mod, uint32_t frequency_hz)\n{",
+        "void sub_ghz_weather_rx_arm(SubGhzWeatherScanMod mod, uint32_t frequency_hz)");
+    TEST_ASSERT_NOT_NULL(strstr(configure, "if (mod == WX_SCAN_MOD_FSK)"));
+    TEST_ASSERT_NOT_NULL(strstr(configure, "MODULATION_FSK"));
+    TEST_ASSERT_NOT_NULL(strstr(configure, "MODULATION_OOK"));
+    free(configure);
+    free(radio);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_weather_hopping_preserves_custom_frequency_modulation_and_events);
+    RUN_TEST(test_tpms_hopping_retunes_computed_frequency_without_queue_reset);
     RUN_TEST(test_modulation_custom_path_decision_covers_all_profiles);
     RUN_TEST(test_345mhz_header_name_matches_its_wds_bandwidth);
     RUN_TEST(test_raw_partial_flush_reaches_displayed_sample_count);

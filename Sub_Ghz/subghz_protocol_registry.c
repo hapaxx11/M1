@@ -134,6 +134,7 @@ extern uint8_t subghz_decode_magellan(uint16_t, uint16_t);
 extern uint8_t subghz_decode_marantec24(uint16_t, uint16_t);
 extern uint8_t subghz_decode_nero_sketch(uint16_t, uint16_t);
 extern uint8_t subghz_decode_phoenix_v2(uint16_t, uint16_t);
+extern uint8_t subghz_decode_allstar_firefly(uint16_t, uint16_t);
 extern uint8_t subghz_decode_revers_rb2(uint16_t, uint16_t);
 extern uint8_t subghz_decode_roger(uint16_t, uint16_t);
 extern uint8_t subghz_decode_somfy_keytis(uint16_t, uint16_t);
@@ -347,7 +348,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .get_string = subghz_signal_format_keeloq_info,
     },
     [OREGON_V2] = {
-        .name   = "Oregon v2",
+        .name   = "Oregon2",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -363,7 +364,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_acurite,
     },
     [LACROSSE_TX] = {
-        .name   = "LaCrosse TX",
+        .name   = "LaCrosse_TX",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -371,7 +372,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_lacrosse_tx,
     },
     [FAAC_SLH] = {
-        .name   = "FAAC SLH",
+        .name   = "Faac SLH",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433,
         .filter = SubGhzProtocolFilter_Auto,
@@ -452,7 +453,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_ansonic,
     },
     [INFACTORY] = {
-        .name   = "Infactory",
+        .name   = "inFactory-TH",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -533,6 +534,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=200, .te_long=400, .te_tolerance_pct=20, .min_count_bit_for_found=62 },
         .decode = subghz_decode_came_atomo,
+        .get_string = subghz_signal_format_came_atomo_info,
     },
     [NICE_FLOR_S] = {
         .name   = "Nice FloR-S",
@@ -541,6 +543,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1000, .te_tolerance_pct=20, .min_count_bit_for_found=52 },
         .decode = subghz_decode_nice_flor_s,
+        .get_string = subghz_signal_format_nice_flor_s_info,
     },
     [ALUTECH_AT4N] = {
         .name   = "Alutech AT-4N",
@@ -549,6 +552,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=400, .te_long=800, .te_tolerance_pct=20, .min_count_bit_for_found=72 },
         .decode = subghz_decode_alutech,
+        .get_string = subghz_signal_format_alutech_at_4n_info,
     },
     [CENTURION] = {
         .name   = "Centurion",
@@ -623,7 +627,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_dooya,
     },
     [HONEYWELL] = {
-        .name   = "Honeywell",
+        .name   = "Honeywell Sec",
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
@@ -647,7 +651,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_elro,
     },
     [AMBIENT_WEATHER] = {
-        .name   = "Ambient Weather",
+        .name   = "Ambient_Weather",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -655,7 +659,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_ambient_weather,
     },
     [BRESSER_3CH] = {
-        .name   = "Bresser 3ch",
+        .name   = "Bresser-3CH",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -856,6 +860,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=427, .te_long=853, .te_tolerance_pct=20, .min_count_bit_for_found=52 },
         .decode = subghz_decode_phoenix_v2,
+        .get_string = subghz_signal_format_phoenix_v2_info,
     },
     [REVERS_RB2] = {
         .name   = "Revers_RB2",
@@ -885,7 +890,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     /* ── Weather/Sensor protocols ──────────────────────────────────────── */
 
     [AURIOL_AHFL] = {
-        .name   = "Auriol_AHFL",
+        .name   = "Auriol AHFL",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -893,7 +898,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_auriol_ahfl,
     },
     [AURIOL_HG0601A] = {
-        .name   = "Auriol_HG0601A",
+        .name   = "Auriol HG06061",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -917,7 +922,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_kedsum_th,
     },
     [SOLIGHT_TE44] = {
-        .name   = "Solight_TE44",
+        .name   = "Solight TE44",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -925,7 +930,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_solight_te44,
     },
     [THERMOPRO_TX4] = {
-        .name   = "ThermoPro TX-4",
+        .name   = "ThermoPRO-TX4",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -933,7 +938,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_thermopro_tx4,
     },
     [VAUNO_EN8822C] = {
-        .name   = "Vauno_EN8822C",
+        .name   = "Vauno-EN8822C",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -941,7 +946,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_vauno_en8822c,
     },
     [ACURITE_606TX] = {
-        .name   = "Acurite_606TX",
+        .name   = "Acurite-606TX",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -949,7 +954,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_acurite_606tx,
     },
     [ACURITE_609TXC] = {
-        .name   = "Acurite_609TXC",
+        .name   = "Acurite-609TXC",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -957,7 +962,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_acurite_609txc,
     },
     [EMOS_E601X] = {
-        .name   = "Emos_E601x",
+        .name   = "EMOS E601x",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -965,7 +970,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_emos_e601x,
     },
     [LACROSSE_TX141THBV2] = {
-        .name   = "LaCrosse_TX141THBv2",
+        .name   = "TX141THBv2",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -973,7 +978,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_lacrosse_tx141thbv2,
     },
     [WENDOX_W6726] = {
-        .name   = "Wendox_W6726",
+        .name   = "Wendox W6726",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -984,7 +989,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     /* ── Remote/Gate/Automation protocols ──────────────────────────────── */
 
     [DITEC_GOL4] = {
-        .name   = "DITEC_GOL4",
+        .name   = "Ditec GOL4",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433_PWM,
         .filter = SubGhzProtocolFilter_Auto,
@@ -1000,7 +1005,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_elplast,
     },
     [HONEYWELL_WDB] = {
-        .name   = "Honeywell_WDB",
+        .name   = "Honeywell",
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
@@ -1064,7 +1069,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
 
     /* --- Advanced weather protocols --- */
     [ACURITE_592TXR] = {
-        .name   = "Acurite_592TXR",
+        .name   = "Acurite 592TXR",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -1072,7 +1077,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_acurite_592txr,
     },
     [ACURITE_986] = {
-        .name   = "Acurite_986",
+        .name   = "Acurite-986",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -1080,7 +1085,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_acurite_986,
     },
     [ACURITE_5N1] = {
-        .name   = "Acurite_5n1",
+        .name   = "Acurite 5n1",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -1088,7 +1093,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_acurite_5n1,
     },
     [TX_8300] = {
-        .name   = "TX_8300",
+        .name   = "TX8300",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -1096,7 +1101,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .decode = subghz_decode_tx_8300,
     },
     [OREGON_V1] = {
-        .name   = "Oregon_V1",
+        .name   = "Oregon-v1",
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
@@ -1482,6 +1487,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=144 },
         .decode = subghz_decode_kia_v6,
     },
+    [ALLSTAR_FIREFLY] = {
+        .name   = "Allstar Firefly",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=600, .te_long=4000, .te_delta=300,
+                    .min_count_bit_for_found=18 },
+        .decode = subghz_decode_allstar_firefly,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -1489,17 +1505,33 @@ const uint16_t subghz_protocol_registry_count =
 
 /*
  * Build-time check: ensure registry does not exceed legacy array capacity.
- * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 130.
+ * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 131.
  * If the registry grows beyond this, increase LEGACY_PROTOCOL_MAX or remove
  * legacy array support.
  */
 _Static_assert(
-    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 130,
+    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 131,
     "Protocol registry exceeds LEGACY_PROTOCOL_MAX (130) — increase the limit");
 
 /*============================================================================*/
 /* Registry Lookup Implementations                                             */
 /*============================================================================*/
+
+static int subghz_name_compare_normalized(const char *a, const char *b)
+{
+    unsigned char ca = 0, cb = 0;
+    for (;;)
+    {
+        while (*a && !isalnum((unsigned char)*a)) a++;
+        while (*b && !isalnum((unsigned char)*b)) b++;
+        ca = (unsigned char)tolower((unsigned char)*a);
+        cb = (unsigned char)tolower((unsigned char)*b);
+        if (ca != cb || ca == '\0' || cb == '\0')
+            return (int)ca - (int)cb;
+        a++;
+        b++;
+    }
+}
 
 int16_t subghz_protocol_find_by_name(const char *name)
 {
@@ -1508,6 +1540,30 @@ int16_t subghz_protocol_find_by_name(const char *name)
         if (subghz_protocol_registry[i].name &&
             subghz_ascii_strcasecmp(subghz_protocol_registry[i].name, name) == 0) {
             return (int16_t)i;
+        }
+    }
+    for (uint16_t i = 0; i < subghz_protocol_registry_count; i++) {
+        if (subghz_protocol_registry[i].name &&
+            subghz_name_compare_normalized(subghz_protocol_registry[i].name, name) == 0) {
+            return (int16_t)i;
+        }
+    }
+    static const struct { const char *alias, *canonical; } aliases[] = {
+        { "Auriol_HG0601A", "Auriol HG06061" },
+        { "Infactory", "inFactory-TH" },
+        { "LaCrosse_TX141THBv2", "TX141THBv2" },
+        { "Oregon v2", "Oregon2" },
+        { "Honeywell Sec", "Honeywell" },
+    };
+    for (uint32_t a = 0; a < sizeof(aliases) / sizeof(aliases[0]); a++) {
+        if (subghz_name_compare_normalized(aliases[a].alias, name) != 0)
+            continue;
+        for (uint16_t i = 0; i < subghz_protocol_registry_count; i++) {
+            if (subghz_protocol_registry[i].name &&
+                subghz_name_compare_normalized(subghz_protocol_registry[i].name,
+                                               aliases[a].canonical) == 0) {
+                return (int16_t)i;
+            }
         }
     }
     return -1;

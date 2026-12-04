@@ -21,6 +21,7 @@
 #include "lfrfid.h"
 #include "lfrfid_manchester.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 static manch_decoder_t g_fob_dec;
 static uint8_t         g_fob_dec_data[INSTAFOB_DECODED_DATA_SIZE];
@@ -53,7 +54,7 @@ static void fob_extract(const uint8_t *enc, uint8_t *dec) {
 }
 
 static void fob_begin(void) {
-    manch_init(&g_fob_dec, INSTAFOB_HALF_BIT_US, INSTAFOB_ENCODED_BITS);
+    manch_init(&g_fob_dec, INSTAFOB_HALF_BIT_US, INSTAFOB_ENCODED_BYTES * 8);
     memset(g_fob_dec_data, 0, sizeof(g_fob_dec_data));
 }
 
@@ -80,6 +81,20 @@ static void fob_render(void *p, char *r) {
     sprintf(r, "Blk1: %08lX\nBlk2: %08lX", (unsigned long)b1, (unsigned long)b2);
 }
 
+static bool fob_encoder_begin(void *proto)
+{
+    return lfrfid_manchester_wave(((LFRFID_TAG_INFO *)proto)->uid, 64, INSTAFOB_HALF_BIT_US);
+}
+
+static bool fob_write_begin(void *proto, void *data)
+{
+    uint8_t frame[7 * 4] = {0};
+    memcpy(frame, ((LFRFID_TAG_INFO *)proto)->uid, INSTAFOB_DECODED_DATA_SIZE);
+    return lfrfid_write_blocks(data, T5577_MOD_MANCHESTER | T5577_BITRATE_RF_32 |
+                        T5577_SST_TERM | T5577_TRANS_BL_1_7,
+                        frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_insta_fob = {
     .name        = "InstaFob",
     .manufacturer= "Hillman",
@@ -88,7 +103,7 @@ const LFRFIDProtocolBase protocol_insta_fob = {
     .get_data    = (lfrfidProtocolGetData)fob_get_data,
     .decoder     = { .begin   = (lfrfidProtocolDecoderBegin)fob_begin,
                      .execute = (lfrfidProtocolDecoderExecute)fob_execute },
-    .encoder     = { .begin = NULL, .send = NULL },
-    .write       = { .begin = NULL, .send = NULL },
+    .encoder     = { .begin = fob_encoder_begin, .send = lfrfid_encoding_send },
+    .write       = { .begin = fob_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)fob_render,
 };

@@ -414,6 +414,28 @@
 #define RCCAR_0_PAUSE_LEN_MIN                   ((uint16_t)(RCCAR_0_PAUSE_TIME * MIN_TOLERANCE_30 + 0.5) - 1)
 #define RCCAR_0_PAUSE_LEN_MAX                   ((uint16_t)(RCCAR_0_PAUSE_TIME * MAX_TOLERANCE_30 + 0.5) + 1)
 
+#define RCA_START_BIT_PULSE_LEN_MIN             ((uint16_t)(RCA_START_BIT_PULSE_TIME * MIN_TOLERANCE_20 + 0.5) - 1)
+#define RCA_START_BIT_PULSE_LEN_MAX             ((uint16_t)(RCA_START_BIT_PULSE_TIME * MAX_TOLERANCE_20 + 0.5) + 1)
+#define RCA_START_BIT_PAUSE_LEN_MIN             ((uint16_t)(RCA_START_BIT_PAUSE_TIME * MIN_TOLERANCE_20 + 0.5) - 1)
+#define RCA_START_BIT_PAUSE_LEN_MAX             ((uint16_t)(RCA_START_BIT_PAUSE_TIME * MAX_TOLERANCE_20 + 0.5) + 1)
+#define RCA_PULSE_LEN_MIN                       ((uint16_t)(RCA_PULSE_TIME * MIN_TOLERANCE_20 + 0.5) - 1)
+#define RCA_PULSE_LEN_MAX                       ((uint16_t)(RCA_PULSE_TIME * MAX_TOLERANCE_20 + 0.5) + 1)
+#define RCA_1_PAUSE_LEN_MIN                     ((uint16_t)(RCA_1_PAUSE_TIME * MIN_TOLERANCE_20 + 0.5) - 1)
+#define RCA_1_PAUSE_LEN_MAX                     ((uint16_t)(RCA_1_PAUSE_TIME * MAX_TOLERANCE_20 + 0.5) + 1)
+#define RCA_0_PAUSE_LEN_MIN                     ((uint16_t)(RCA_0_PAUSE_TIME * MIN_TOLERANCE_20 + 0.5) - 1)
+#define RCA_0_PAUSE_LEN_MAX                     ((uint16_t)(RCA_0_PAUSE_TIME * MAX_TOLERANCE_20 + 0.5) + 1)
+
+#define PIONEER_START_BIT_PULSE_LEN_MIN         ((uint16_t)(PIONEER_START_BIT_PULSE_TIME * MIN_TOLERANCE_05 + 0.5) - 1)
+#define PIONEER_START_BIT_PULSE_LEN_MAX         ((uint16_t)(PIONEER_START_BIT_PULSE_TIME * MAX_TOLERANCE_05 + 0.5) + 1)
+#define PIONEER_START_BIT_PAUSE_LEN_MIN         ((uint16_t)(PIONEER_START_BIT_PAUSE_TIME * MIN_TOLERANCE_05 + 0.5) - 1)
+#define PIONEER_START_BIT_PAUSE_LEN_MAX         ((uint16_t)(PIONEER_START_BIT_PAUSE_TIME * MAX_TOLERANCE_05 + 0.5) + 1)
+#define PIONEER_PULSE_LEN_MIN                   ((uint16_t)(PIONEER_PULSE_TIME * MIN_TOLERANCE_30 + 0.5) - 1)
+#define PIONEER_PULSE_LEN_MAX                   ((uint16_t)(PIONEER_PULSE_TIME * MAX_TOLERANCE_30 + 0.5) + 1)
+#define PIONEER_1_PAUSE_LEN_MIN                 ((uint16_t)(PIONEER_1_PAUSE_TIME * MIN_TOLERANCE_30 + 0.5) - 1)
+#define PIONEER_1_PAUSE_LEN_MAX                 ((uint16_t)(PIONEER_1_PAUSE_TIME * MAX_TOLERANCE_30 + 0.5) + 1)
+#define PIONEER_0_PAUSE_LEN_MIN                 ((uint16_t)(PIONEER_0_PAUSE_TIME * MIN_TOLERANCE_30 + 0.5) - 1)
+#define PIONEER_0_PAUSE_LEN_MAX                 ((uint16_t)(PIONEER_0_PAUSE_TIME * MAX_TOLERANCE_30 + 0.5) + 1)
+
 #define JVC_START_BIT_PULSE_LEN_MIN             ((uint16_t)(JVC_START_BIT_PULSE_TIME * MIN_TOLERANCE_40 + 0.5) - 1)
 #define JVC_START_BIT_PULSE_LEN_MAX             ((uint16_t)(JVC_START_BIT_PULSE_TIME * MAX_TOLERANCE_40 + 0.5) + 1)
 #define JVC_REPEAT_START_BIT_PAUSE_LEN_MIN      ((uint16_t)((JVC_FRAME_REPEAT_PAUSE_TIME - IRMP_TIMEOUT_TIME) * MIN_TOLERANCE_40 + 0.5) - 1)  // HACK!
@@ -1542,6 +1564,56 @@ static const IRMP_PARAMETER rccar_param =
 
 #endif
 
+#if IRMP_SUPPORT_PIONEER_PROTOCOL==1
+
+static const IRMP_PARAMETER pioneer_param =
+{
+    IRMP_PIONEER_PROTOCOL,
+    PIONEER_PULSE_LEN_MIN,
+    PIONEER_PULSE_LEN_MAX,
+    PIONEER_1_PAUSE_LEN_MIN,
+    PIONEER_1_PAUSE_LEN_MAX,
+    PIONEER_PULSE_LEN_MIN,
+    PIONEER_PULSE_LEN_MAX,
+    PIONEER_0_PAUSE_LEN_MIN,
+    PIONEER_0_PAUSE_LEN_MAX,
+    PIONEER_ADDRESS_OFFSET,
+    PIONEER_ADDRESS_OFFSET + PIONEER_ADDRESS_LEN,
+    PIONEER_COMMAND_OFFSET,
+    PIONEER_COMMAND_OFFSET + PIONEER_COMMAND_LEN,
+    PIONEER_COMPLETE_DATA_LEN,
+    PIONEER_STOP_BIT,
+    PIONEER_LSB,
+    PIONEER_FLAGS
+};
+
+#endif
+
+#if IRMP_SUPPORT_RCA_PROTOCOL==1
+
+static const IRMP_PARAMETER rca_param =
+{
+    IRMP_RCA_PROTOCOL,
+    RCA_PULSE_LEN_MIN,
+    RCA_PULSE_LEN_MAX,
+    RCA_1_PAUSE_LEN_MIN,
+    RCA_1_PAUSE_LEN_MAX,
+    RCA_PULSE_LEN_MIN,
+    RCA_PULSE_LEN_MAX,
+    RCA_0_PAUSE_LEN_MIN,
+    RCA_0_PAUSE_LEN_MAX,
+    RCA_ADDRESS_OFFSET,
+    RCA_ADDRESS_OFFSET + RCA_ADDRESS_LEN,
+    RCA_COMMAND_OFFSET,
+    RCA_COMMAND_OFFSET + RCA_COMMAND_LEN,
+    RCA_COMPLETE_DATA_LEN,
+    RCA_STOP_BIT,
+    RCA_LSB,
+    RCA_FLAGS
+};
+
+#endif
+
 #if IRMP_SUPPORT_NIKON_PROTOCOL==1
 
 static const IRMP_PARAMETER nikon_param =
@@ -2142,13 +2214,13 @@ uint8_t irmp_get_data(IRMP_DATA *irmp_data_p)
         	    {
         	    	ir_decoded_address = (irmp_last_raw_data[0] >> 7) & 0xFF;
         	        ir_decoded_command = irmp_last_raw_data[0] & 0x7F;
-        	        //ir_decoded_protocol = IRMP_SIRCS_PROTOCOL15;
+                    irmp_flags |= IRMP_FLAG_SIRC15;
         	    }
         	    else if ( ir_rx_bit_count==20 )
         	    {
         	    	ir_decoded_address = (irmp_last_raw_data[0] >> 7) & 0x1FFF;
         	        ir_decoded_command = irmp_last_raw_data[0] & 0x7F;
-        	        //ir_decoded_protocol = IRMP_SIRCS_PROTOCOL20;
+                    irmp_flags |= IRMP_FLAG_SIRC20;
         	    }
         	    else
         	    {
@@ -2172,6 +2244,18 @@ uint8_t irmp_get_data(IRMP_DATA *irmp_data_p)
                 rtc = TRUE;
                 break;
 #endif
+#endif
+
+#if IRMP_SUPPORT_PIONEER_PROTOCOL==1
+            case IRMP_PIONEER_PROTOCOL:
+                if (((ir_decoded_address >> 8) == ((~ir_decoded_address) & 0x00FF)) &&
+                    ((ir_decoded_command >> 8) == ((~ir_decoded_command) & 0x00FF)))
+                {
+                    ir_decoded_address &= 0x00FF;
+                    ir_decoded_command &= 0x00FF;
+                    rtc = TRUE;
+                }
+                break;
 #endif
 
 #if IRMP_SUPPORT_NEC_PROTOCOL==1
@@ -2280,6 +2364,22 @@ uint8_t irmp_get_data(IRMP_DATA *irmp_data_p)
                     M1_LOG_D(M1_LOGDB_TAG, "Info IR60: got start instruction frame\r\n");
                 }
                 break;
+#endif
+#if IRMP_SUPPORT_RCA_PROTOCOL==1
+            case IRMP_RCA_PROTOCOL:
+            {
+                uint32_t raw = irmp_last_raw_data[0];
+                uint8_t address = raw & 0x0F;
+                uint8_t command = (raw >> 4) & 0xFF;
+                if (((raw >> 12) & 0x0F) == ((~address) & 0x0F) &&
+                    ((raw >> 16) & 0xFF) == ((~command) & 0xFF))
+                {
+                    ir_decoded_address = address;
+                    ir_decoded_command = command;
+                    rtc = TRUE;
+                }
+                break;
+            }
 #endif
 #if IRMP_SUPPORT_RCCAR_PROTOCOL==1
             case IRMP_RCCAR_PROTOCOL:
@@ -2746,6 +2846,13 @@ void irmp_data_sampler(uint32_t pulse_len, uint8_t rx_logic_high)
             } // if (!rx_logic_high)
             else // Rising edge detected for start pulse
             {                                                 // no...
+#if IRMP_SUPPORT_JVC_PROTOCOL==1
+                if (ir_data_pulse_time==JVC_START_BIT_PULSE_TIME &&
+                    pulse_len>=JVC_START_BIT_PULSE_LEN_MIN && pulse_len<=JVC_START_BIT_PULSE_LEN_MAX)
+                {
+                    ir_data_pulse_time = 0;
+                }
+#endif
             	ir_data_pulse_time += pulse_len; // update real pulse counter when the edge changes from falling to rising
             	if (ir_data_pulse_time)                       // it's dark....
                 {                                             // set flags for counting the time of darkness...
@@ -2893,6 +3000,15 @@ void irmp_data_sampler(uint32_t pulse_len, uint8_t rx_logic_high)
                     }
                     else
 #endif // IRMP_SUPPORT_JVC_PROTOCOL==1
+
+#if IRMP_SUPPORT_PIONEER_PROTOCOL==1
+                    if (ir_data_pulse_time >= PIONEER_START_BIT_PULSE_LEN_MIN && ir_data_pulse_time <= PIONEER_START_BIT_PULSE_LEN_MAX &&
+                        ir_data_space_time >= PIONEER_START_BIT_PAUSE_LEN_MIN && ir_data_space_time <= PIONEER_START_BIT_PAUSE_LEN_MAX)
+                    {
+                        irmp_param_p = (IRMP_PARAMETER *) &pioneer_param;
+                    }
+                    else
+#endif
 
 #if IRMP_SUPPORT_NEC_PROTOCOL==1
                     if (ir_data_pulse_time >= NEC_START_BIT_PULSE_LEN_MIN && ir_data_pulse_time <= NEC_START_BIT_PULSE_LEN_MAX &&
@@ -4088,6 +4204,15 @@ void irmp_data_sampler(uint32_t pulse_len, uint8_t rx_logic_high)
 
                 if (got_light)
                 {
+#if IRMP_SUPPORT_RCA_PROTOCOL==1 && IRMP_SUPPORT_MATSUSHITA_PROTOCOL==1
+                    if (irmp_param.protocol==IRMP_MATSUSHITA_PROTOCOL && ir_rx_bit_count==0 &&
+                        ir_data_pulse_time>=RCA_PULSE_LEN_MIN && ir_data_pulse_time<=RCA_PULSE_LEN_MAX &&
+                        ((ir_data_space_time>=RCA_1_PAUSE_LEN_MIN && ir_data_space_time<=RCA_1_PAUSE_LEN_MAX) ||
+                         (ir_data_space_time>=RCA_0_PAUSE_LEN_MIN && ir_data_space_time<=RCA_0_PAUSE_LEN_MAX)))
+                    {
+                        memcpy_P(&irmp_param, &rca_param, sizeof(IRMP_PARAMETER));
+                    }
+#endif
                     M1_LOG_D(M1_LOGDB_TAG, "[bit %2d: pulse = %3d, space = %3d] ", ir_rx_bit_count, ir_data_pulse_time, ir_data_space_time);
 
 #if IRMP_SUPPORT_MANCHESTER==1

@@ -48,7 +48,7 @@
 static flipper_subghz_signal_t s_signal;
 /** Extracted plaintext fields (valid only when s_supported == true and
  *  s_is_nice_flor_s == false and s_is_came_atomo == false and
- *  s_is_alutech_at_4n == false). */
+ *  s_is_alutech_at_4n == false and s_is_phoenix_v2 == false). */
 static subghz_keeloq_fields_t  s_fields;
 /** True when the loaded protocol is a recognised supported member. */
 static bool                    s_supported;
@@ -64,6 +64,8 @@ static subghz_came_atomo_fields_t s_atomo_fields;
 static bool                    s_is_alutech_at_4n;
 /** Extracted Alutech AT-4N fields (valid only when s_is_alutech_at_4n). */
 static subghz_alutech_at_4n_fields_t s_alutech_fields;
+static bool                    s_is_phoenix_v2;
+static subghz_phoenix_v2_fields_t s_phoenix_v2_fields;
 /** True when the file load itself succeeded — drives the error placeholder. */
 static bool                    s_loaded;
 /** True when the loaded file's manufacturer key was resolved and the
@@ -189,6 +191,7 @@ static void scene_on_enter(SubGhzApp *app)
     s_is_nice_flor_s  = false;
     s_is_came_atomo   = false;
     s_is_alutech_at_4n = false;
+    s_is_phoenix_v2   = false;
     s_has_counter     = false;
     s_counter         = 0U;
     s_device_key      = 0U;
@@ -198,6 +201,7 @@ static void scene_on_enter(SubGhzApp *app)
     memset(&s_nfs_fields, 0, sizeof(s_nfs_fields));
     memset(&s_atomo_fields, 0, sizeof(s_atomo_fields));
     memset(&s_alutech_fields, 0, sizeof(s_alutech_fields));
+    memset(&s_phoenix_v2_fields, 0, sizeof(s_phoenix_v2_fields));
     s_saved_full_path[0] = '\0';
 
     if (app->saved_filepath[0] == '\0')
@@ -305,6 +309,17 @@ static void scene_on_enter(SubGhzApp *app)
             /* Table not available — mark as supported for UI display
              * but counter/serial will show "table?" placeholders. */
             s_supported = true;
+        }
+    }
+    else if (subghz_signal_fields_is_phoenix_v2(s_signal.protocol))
+    {
+        s_supported = subghz_signal_fields_phoenix_v2_extract(
+                          s_signal.key, &s_phoenix_v2_fields);
+        s_is_phoenix_v2 = s_supported;
+        if (s_supported)
+        {
+            s_counter = s_phoenix_v2_fields.counter;
+            s_has_counter = true;
         }
     }
 
@@ -550,6 +565,32 @@ static void draw_came_atomo_fields(void)
     u8g2_DrawStr(&m1_u8g2, 2, 62, line);
 }
 
+static void draw_phoenix_v2_fields(void)
+{
+    char line[40];
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+
+    snprintf(line, sizeof(line), "Proto: %s", s_signal.protocol);
+    u8g2_DrawStr(&m1_u8g2, 2, 22, line);
+    snprintf(line, sizeof(line), "Serial : %08lX",
+             (unsigned long)s_phoenix_v2_fields.serial);
+    u8g2_DrawStr(&m1_u8g2, 2, 32, line);
+
+    const char button_marker = (s_cursor == SIG_CURSOR_BUTTON) ? '>' : ' ';
+    const char cmode_marker = (s_cursor == SIG_CURSOR_COUNTER_MODE) ? '>' : ' ';
+    const char counter_marker = (s_cursor == SIG_CURSOR_COUNTER) ? '>' : ' ';
+    snprintf(line, sizeof(line), "%c Button : 0x%X", button_marker,
+             (unsigned)(s_phoenix_v2_fields.button & 0x0F));
+    u8g2_DrawStr(&m1_u8g2, 2, 42, line);
+    snprintf(line, sizeof(line), "%c CntMode: %s", cmode_marker,
+             (s_signal.counter_mode == FLIPPER_SUBGHZ_COUNTER_MODE_STATIC)
+             ? "Static" : "Increment");
+    u8g2_DrawStr(&m1_u8g2, 2, 52, line);
+    snprintf(line, sizeof(line), "%c Counter: %u", counter_marker,
+             (unsigned)s_counter);
+    u8g2_DrawStr(&m1_u8g2, 2, 62, line);
+}
+
 static void draw_alutech_at_4n_fields(void)
 {
     char line[40];
@@ -620,10 +661,8 @@ static void draw(SubGhzApp *app)
         u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
         u8g2_DrawStr(&m1_u8g2, 2, 22, line);
 
-        /* Show the documented deferred-implementation reason
-         * for CAME Atomo / Alutech AT-4N / Phoenix V2 so the user can
-         * distinguish a deferred protocol from a wholly unsupported one.
-         * Nice FloR-S has been promoted to SUPPORTED (P3). */
+        /* Show any deferred-implementation reason so the user can
+         * distinguish a deferred protocol from a wholly unsupported one. */
         const char *reason = NULL;
         const subghz_counter_edit_status_t st =
             subghz_signal_fields_counter_edit_status(s_signal.protocol, &reason);
@@ -663,6 +702,8 @@ static void draw(SubGhzApp *app)
             draw_came_atomo_fields();
         else if (s_is_alutech_at_4n)
             draw_alutech_at_4n_fields();
+        else if (s_is_phoenix_v2)
+            draw_phoenix_v2_fields();
         else
             draw_keeloq_fields();
     }
@@ -694,6 +735,8 @@ uint8_t subghz_signal_settings_get_button(void)
         return (uint8_t)(s_atomo_fields.button & 0x0FU);
     if (s_is_alutech_at_4n)
         return s_alutech_fields.button;
+    if (s_is_phoenix_v2)
+        return (uint8_t)(s_phoenix_v2_fields.button & 0x0FU);
     return (uint8_t)(s_fields.button & 0x0FU);
 }
 
@@ -772,6 +815,26 @@ bool subghz_signal_settings_apply_button(uint8_t new_button)
         if (!ok)
             return false;
         s_alutech_fields = updated;
+        s_signal.key = new_key;
+        return true;
+    }
+    else if (s_is_phoenix_v2)
+    {
+        subghz_phoenix_v2_fields_t updated = s_phoenix_v2_fields;
+        updated.button = (uint8_t)(new_button & 0x0FU);
+        if (!subghz_signal_fields_phoenix_v2_assemble(&updated, &new_key))
+            return false;
+        if (!flipper_subghz_save_key_full(s_saved_full_path,
+                                          s_signal.frequency,
+                                          s_signal.preset,
+                                          s_signal.protocol,
+                                          s_signal.bit_count,
+                                          new_key,
+                                          s_signal.te,
+                                          s_signal.manufacture,
+                                          s_signal.counter_mode))
+            return false;
+        s_phoenix_v2_fields = updated;
         s_signal.key = new_key;
         return true;
     }
@@ -912,6 +975,27 @@ bool subghz_signal_settings_apply_counter(uint16_t new_counter)
         s_alutech_fields = updated;
         s_signal.key     = new_key;
         s_counter        = new_counter;
+        return true;
+    }
+    else if (s_is_phoenix_v2)
+    {
+        new_key = subghz_signal_fields_phoenix_v2_counter_encode(
+            s_signal.key, new_counter);
+        subghz_phoenix_v2_fields_t updated;
+        (void)subghz_signal_fields_phoenix_v2_extract(new_key, &updated);
+        if (!flipper_subghz_save_key_full(s_saved_full_path,
+                                          s_signal.frequency,
+                                          s_signal.preset,
+                                          s_signal.protocol,
+                                          s_signal.bit_count,
+                                          new_key,
+                                          s_signal.te,
+                                          s_signal.manufacture,
+                                          s_signal.counter_mode))
+            return false;
+        s_phoenix_v2_fields = updated;
+        s_signal.key = new_key;
+        s_counter = new_counter;
         return true;
     }
 

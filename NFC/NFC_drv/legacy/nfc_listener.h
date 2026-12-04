@@ -30,6 +30,11 @@ typedef enum {
     EMU_PERSONA_RAW,    /* Use ATQA/SAK from read card as-is */
 } EmuPersona_t;
 
+static inline bool nfc_listener_uses_t2t_direct_loop(EmuPersona_t persona)
+{
+    return persona == EMU_PERSONA_T2T || persona == EMU_PERSONA_RAW;
+}
+
 /**
  * @brief Emu_SetPersona - Set emulation persona
  * 

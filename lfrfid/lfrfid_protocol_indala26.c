@@ -33,6 +33,7 @@
 #include "uiView.h"
 
 #include "lfrfid.h"
+#include "lfrfid_encoding.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -140,14 +141,11 @@ static bool indala26_feed_internal(bool polarity, uint32_t time, uint8_t *data)
 
     size_t bit_count = time / INDALA26_US_PER_BIT;
 
-    if (bit_count < INDALA26_ENCODED_BIT_SIZE)
+    for (size_t i = 0; i < bit_count; i++)
     {
-        for (size_t i = 0; i < bit_count; i++)
-        {
-            bit_push(data, INDALA26_ENCODED_DATA_SIZE, polarity);
-            if (indala26_can_be_decoded(data))
-                return true;
-        }
+        bit_push(data, INDALA26_ENCODED_DATA_SIZE, polarity);
+        if (indala26_can_be_decoded(data))
+            return true;
     }
 
     return false;
@@ -330,6 +328,31 @@ static void indala26_render_data(void *proto, char *result)
  * @brief Protocol definition table entry
  */
 /*============================================================================*/
+static void indala26_encode_frame(const uint8_t *uid, uint8_t frame[8])
+{
+    memset(frame, 0, 8);
+    frame[0] = 0xA0;
+    bit_set(frame, 32, true);
+    bit_copy(frame, 33, uid, 0, 22);
+    bit_copy(frame, 55, uid, 22, 5);
+    bit_copy(frame, 62, uid, 27, 2);
+}
+
+static bool indala26_encoder_begin(void *proto)
+{
+    uint8_t frame[8];
+    indala26_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_psk_wave(frame, 64, false);
+}
+
+static bool indala26_write_begin(void *proto, void *data)
+{
+    uint8_t frame[8];
+    indala26_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_PSK1 | T5577_BITRATE_RF_32 |
+                               T5577_TRANS_BL_1_2, frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_indala26 = {
     .name = "Indala26",
     .manufacturer = "Motorola",
@@ -341,15 +364,7 @@ const LFRFIDProtocolBase protocol_indala26 = {
         .begin   = (lfrfidProtocolDecoderBegin)indala26_decoder_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)indala26_decoder_execute_impl,
     },
-    .encoder =
-    {
-        .begin = NULL,
-        .send  = NULL,
-    },
-    .write =
-    {
-        .begin = NULL,
-        .send  = NULL,
-    },
+    .encoder = { .begin = indala26_encoder_begin, .send = lfrfid_encoding_send },
+    .write = { .begin = indala26_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)indala26_render_data,
 };

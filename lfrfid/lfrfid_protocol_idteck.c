@@ -23,6 +23,7 @@
 
 #include "lfrfid.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -70,9 +71,7 @@ static bool idteck_feed_internal(bool polarity, uint32_t time, uint8_t *data)
 /*============================================================================*/
 static void idteck_decode(const uint8_t *encoded, uint8_t *decoded)
 {
-    memset(decoded, 0, IDTECK_DECODED_SIZE);
-    /* Data follows the 4-byte preamble: bytes 4-11 */
-    memcpy(decoded, &encoded[4], IDTECK_DECODED_SIZE);
+    bl_copy_bits(decoded, 0, 64, encoded, 0);
 }
 
 /*============================================================================*/
@@ -147,6 +146,18 @@ static void idteck_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static bool idteck_encoder_begin(void *proto)
+{
+    return lfrfid_psk_wave(((LFRFID_TAG_INFO *)proto)->uid, 64, false);
+}
+
+static bool idteck_write_begin(void *proto, void *data)
+{
+    return lfrfid_write_blocks(data, T5577_MOD_PSK1 | T5577_BITRATE_RF_32 |
+                        T5577_TRANS_BL_1_2,
+                        ((LFRFID_TAG_INFO *)proto)->uid, IDTECK_DECODED_SIZE);
+}
+
 const LFRFIDProtocolBase protocol_idteck = {
     .name = "Idteck",
     .manufacturer = "Idteck",
@@ -157,7 +168,7 @@ const LFRFIDProtocolBase protocol_idteck = {
         .begin   = (lfrfidProtocolDecoderBegin)idteck_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)idteck_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = idteck_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = idteck_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)idteck_render_data,
 };

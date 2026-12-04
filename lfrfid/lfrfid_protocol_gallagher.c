@@ -26,6 +26,7 @@
 #include "lfrfid.h"
 #include "lfrfid_manchester.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -112,15 +113,15 @@ static void gallagher_decode(const uint8_t *data, uint8_t *decoded)
 
     /* Extract fields per Flipper:
      * region(4 bits), issue_level(4 bits), FC(24 bits), card_number(32 bits) */
-    uint8_t region = (encoded_data[5] & 0x1E) >> 1;
-    uint8_t issue_level = encoded_data[9] & 0x0F;  /* note: encoded_data[9] is 0 here */
-    uint32_t fc = (uint32_t)((encoded_data[7] & 0x0F) << 12) |
-                  (uint32_t)(encoded_data[3] << 4) |
-                  (uint32_t)((encoded_data[9] >> 4) & 0x0F);  /* encoded_data[9] is 0 */
-    uint32_t card = (uint32_t)(encoded_data[2] << 16) |
-                    (uint32_t)((encoded_data[6] & 0x1F) << 11) |
-                    (uint32_t)(encoded_data[4] << 3) |
-                    (uint32_t)((encoded_data[5] & 0xE0) >> 5);
+    uint8_t region = (encoded_data[3] & 0x1E) >> 1;
+    uint8_t issue_level = encoded_data[7] & 0x0F;
+    uint32_t fc = (uint32_t)((encoded_data[5] & 0x0F) << 12) |
+                  (uint32_t)(encoded_data[1] << 4) |
+                  (uint32_t)((encoded_data[7] >> 4) & 0x0F);
+    uint32_t card = (uint32_t)(encoded_data[0] << 16) |
+                    (uint32_t)((encoded_data[4] & 0x1F) << 11) |
+                    (uint32_t)(encoded_data[2] << 3) |
+                    (uint32_t)((encoded_data[3] & 0xE0) >> 5);
 
     /* Store decoded: region(4), issue(4), FC(24), card(32) = 8 bytes */
     memset(decoded, 0, GALLAGHER_DECODED_SIZE);
@@ -185,6 +186,57 @@ static void gallagher_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static uint8_t gallagher_scramble_byte(uint8_t value)
+{
+    for (uint16_t i = 0; i < 256; i++) {
+        if (gallagher_descramble_table[i] == value) return (uint8_t)i;
+    }
+    return 0;
+}
+
+static void gallagher_encode_frame(const uint8_t *uid, uint8_t frame[GALLAGHER_ENCODED_SIZE])
+{
+    uint8_t rc = bl_get_bits(uid, 0, 4);
+    uint8_t il = bl_get_bits(uid, 4, 4);
+    uint32_t fc = bl_get_bits_32(uid, 8, 24);
+    uint32_t cn = bl_get_bits_32(uid, 32, 32);
+    uint8_t payload[8] = {0};
+    payload[0] = (cn & 0xFFFFFF) >> 16;
+    payload[1] = (fc & 0xFFF) >> 4;
+    payload[2] = (cn & 0x7FF) >> 3;
+    payload[3] = ((cn & 7) << 5) | ((rc & 0x0F) << 1);
+    payload[4] = (cn & 0xFFFF) >> 11;
+    payload[5] = (fc & 0xFFFF) >> 12;
+    payload[7] = ((fc & 0x0F) << 4) | (il & 0x0F);
+    for (size_t i = 0; i < 8; i++) payload[i] = gallagher_scramble_byte(payload[i]);
+
+    memset(frame, 0, GALLAGHER_ENCODED_SIZE);
+    frame[0] = 0x7F;
+    frame[1] = 0xEA;
+    for (size_t i = 0; i < 8; i++) {
+        bl_set_bits(frame, 16 + i * 9, payload[i], 8);
+        bl_set_bit(frame, 16 + i * 9 + 8, !(payload[i] & 1));
+    }
+    bl_set_bits(frame, 88, bl_crc8(payload, 8, 0x07, 0x2C, false, false, 0), 8);
+    frame[12] = 0x7F;
+    frame[13] = 0xEA;
+}
+
+static bool gallagher_encoder_begin(void *proto)
+{
+    uint8_t frame[GALLAGHER_ENCODED_SIZE];
+    gallagher_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_manchester_wave(frame, GALLAGHER_ENCODED_BIT_SIZE, GALLAGHER_HALF_BIT_US);
+}
+
+static bool gallagher_write_begin(void *proto, void *data)
+{
+    uint8_t frame[GALLAGHER_ENCODED_SIZE];
+    gallagher_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_MANCHESTER | T5577_BITRATE_RF_32 |
+                               T5577_TRANS_BL_1_3, frame, GALLAGHER_ENCODED_BIT_SIZE / 8);
+}
+
 const LFRFIDProtocolBase protocol_gallagher = {
     .name = "Gallagher",
     .manufacturer = "Gallagher",
@@ -195,7 +247,7 @@ const LFRFIDProtocolBase protocol_gallagher = {
         .begin   = (lfrfidProtocolDecoderBegin)gallagher_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)gallagher_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = gallagher_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = gallagher_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)gallagher_render_data,
 };

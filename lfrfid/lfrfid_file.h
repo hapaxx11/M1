@@ -7,6 +7,8 @@
 #ifndef LFRFID_FILE_H_
 #define LFRFID_FILE_H_
 
+typedef struct S_M1_file_info S_M1_file_info;
+
 bool lfrfid_profile_load(const S_M1_file_info *f, const char* ext);
 bool lfrfid_profile_save(const char *fp, const PLFRFID_TAG_INFO data);
 LFRFIDProtocol lfrfid_get_protocol_by_name(const char* name);

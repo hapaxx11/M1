@@ -41,6 +41,9 @@ extern "C" {
  */
 uint16_t ntag_page_count_from_size(uint8_t size_byte);
 
+uint16_t ntag_dump_offset_after_read(uint16_t page_count, uint16_t next_page);
+bool ntag_page_is_password(uint16_t page_count, uint16_t page);
+
 /* =========================================================================
  * Amiibo password derivation
  * =========================================================================*/

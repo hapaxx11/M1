@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+uint8_t subghz_decode_allstar_firefly(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_592txr(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_606tx(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
@@ -169,17 +170,41 @@ uint16_t get_diff(uint16_t n_a, uint16_t n_b)
 
 bool subghz_decenc_read(SubGHz_Dec_Info_t *out, bool raw) { (void)out; (void)raw; return false; }
 
-/* subghz_protocol_registry.c references the polymorphic Info
- * renderer via .get_string slots on the KeeLoq family entries.
- * Registry-only tests don't exercise the rendering path; provide a
- * no-op stub so they don't have to pull in subghz_signal_format.c +
- * subghz_signal_fields.c + subghz_keeloq.c just to link the registry. */
+#ifndef SUBGHZ_SIGNAL_FORMAT_REAL
 #include <stddef.h>
 #include "subghz_protocol_registry.h"
 void subghz_signal_format_keeloq_info(const SubGhzSignalView *view,
-                                       char                   *buf,
-                                       size_t                  buflen)
+                                       char *buf, size_t buflen)
 {
     (void)view;
     if (buf && buflen > 0) buf[0] = '\0';
 }
+
+void subghz_signal_format_nice_flor_s_info(const SubGhzSignalView *view,
+                                            char *buf, size_t buflen)
+{
+    (void)view;
+    if (buf && buflen > 0) buf[0] = '\0';
+}
+
+void subghz_signal_format_came_atomo_info(const SubGhzSignalView *view,
+                                           char *buf, size_t buflen)
+{
+    (void)view;
+    if (buf && buflen > 0) buf[0] = '\0';
+}
+
+void subghz_signal_format_alutech_at_4n_info(const SubGhzSignalView *view,
+                                              char *buf, size_t buflen)
+{
+    (void)view;
+    if (buf && buflen > 0) buf[0] = '\0';
+}
+
+void subghz_signal_format_phoenix_v2_info(const SubGhzSignalView *view,
+                                           char *buf, size_t buflen)
+{
+    (void)view;
+    if (buf && buflen > 0) buf[0] = '\0';
+}
+#endif

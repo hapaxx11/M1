@@ -143,6 +143,8 @@ bool lfrfid_profile_save(const char *fp, const PLFRFID_TAG_INFO data)
     char szString[LFRFID_TAG_DATA_MAX_SIZE * 3];
 
     int uid_size = protocol_get_data_size(data->protocol);
+    if(uid_size > (int)sizeof(data->uid))
+        uid_size = sizeof(data->uid);
     const char *protocol = protocol_get_name(data->protocol);
     sprintf(szString, "%s", protocol);
 
@@ -166,24 +168,6 @@ bool lfrfid_profile_save(const char *fp, const PLFRFID_TAG_INFO data)
         return false;
 
     return true;
-}
-
-
-/*============================================================================*/
-/**
-  * @brief
-  * @param
-  * @retval
-  */
-/*============================================================================*/
-LFRFIDProtocol lfrfid_get_protocol_by_name(const char* name)
-{
-    for(size_t i = 0; i < LFRFIDProtocolMax; i++) {
-        if(strcmp(name, protocol_get_name(i)) == 0) {
-            return i;
-        }
-    }
-    return PROTOCOL_NO;
 }
 
 

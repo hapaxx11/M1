@@ -139,6 +139,9 @@ static bool manch_bit_from_pair(const lfrfid_evt_t *e1,
 /*============================================================================*/
 bool manch_feed_events(manch_decoder_t *d, const lfrfid_evt_t *events, uint8_t count)
 {
+    if (d == NULL || events == NULL || count > FRAME_CHUNK_SIZE || manch_is_full(d))
+        return false;
+
     lfrfid_evt_t temp[FRAME_CHUNK_SIZE * 2];
     uint8_t norm_count;
 
@@ -156,7 +159,7 @@ bool manch_feed_events(manch_decoder_t *d, const lfrfid_evt_t *events, uint8_t c
 
     uint8_t consumed = 0;
 
-    while (d->edge_count - consumed >= 2) {
+    while (d->edge_count - consumed >= 2 && !manch_is_full(d)) {
         lfrfid_evt_t *e1 = &d->edge_buffer[consumed];
         lfrfid_evt_t *e2 = &d->edge_buffer[consumed + 1];
         consumed += 2;

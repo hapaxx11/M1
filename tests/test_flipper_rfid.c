@@ -316,6 +316,12 @@ void test_rfid_case_mixed(void)
 		flipper_rfid_parse_protocol("kErI"));
 }
 
+void test_rfid_full_credential_capacity(void)
+{
+	TEST_ASSERT_EQUAL_INT(LFRFID_TAG_DATA_MAX_SIZE,
+		sizeof(((flipper_rfid_tag_t *)0)->data));
+}
+
 /* ===================================================================
  * Runner
  * =================================================================== */
@@ -377,6 +383,7 @@ int main(void)
 	RUN_TEST(test_rfid_null_input);
 	RUN_TEST(test_rfid_empty_string);
 	RUN_TEST(test_rfid_case_mixed);
+	RUN_TEST(test_rfid_full_credential_capacity);
 
 	return UNITY_END();
 }

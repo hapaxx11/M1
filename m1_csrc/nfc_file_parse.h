@@ -87,6 +87,7 @@ typedef struct {
     uint16_t unit_size;        /**< Effective unit size used during parsing */
     uint32_t unit_count;       /**< Capacity in units (dump_buf_bytes / unit_size) */
     uint32_t max_seen_unit;    /**< Highest unit index actually stored */
+    uint32_t units_seen;       /**< Number of unit lines stored */
 } nfc_parse_body_meta_t;
 
 /* =========================================================================
@@ -104,6 +105,7 @@ typedef struct {
  * @return 0 on success, -1 if the string is unrecognised.
  */
 int nfc_parse_device_type(const char *s, nfc_family_info_t *out);
+int nfc_parse_block_size(const char *s, uint16_t *out);
 
 /**
  * Parse hex byte sequence from a string.
@@ -147,6 +149,18 @@ nfc_parse_result_t nfc_parse_body(
         uint32_t                 dump_buf_bytes,
         uint8_t                 *valid_bits,
         uint32_t                 valid_bits_bytes,
+        nfc_parse_body_meta_t   *meta);
+
+nfc_parse_result_t nfc_parse_body_with_validity(
+        const nfc_line_reader_t *ops,
+        void                    *ctx,
+        uint16_t                 unit_size,
+        uint8_t                 *dump_buf,
+        uint32_t                 dump_buf_bytes,
+        uint8_t                 *valid_bits,
+        uint32_t                 valid_bits_bytes,
+        uint8_t                 *byte_valid_bits,
+        uint32_t                 byte_valid_bits_bytes,
         nfc_parse_body_meta_t   *meta);
 
 #ifdef __cplusplus

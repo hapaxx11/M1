@@ -21,7 +21,7 @@
 
 #define INDALA26_US_PER_BIT          255
 #define INDALA26_ENCODED_BIT_SIZE    64
-#define INDALA26_ENCODED_DATA_SIZE   (((INDALA26_ENCODED_BIT_SIZE) / 8) + 5)  /* 8 + 5 preamble */
+#define INDALA26_ENCODED_DATA_SIZE   16  /* Two complete 64-bit frames */
 #define INDALA26_DECODED_DATA_SIZE   4
 
 extern const LFRFIDProtocolBase protocol_indala26;

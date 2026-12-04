@@ -6,7 +6,8 @@
  * Pure, hardware-independent dwell state machine for the Momentum-style
  * Weather Station RX scan loop.
  *
- * Weather stations transmit in one of two modulations at 433.92 MHz:
+ * Weather stations transmit in one of two modulations across the regional
+ * hopper channels:
  *   - OOK / AM650  (Oregon v1/v2/v3, Acurite, Nexus-TH, Auriol, GT-WT02,
  *                   LaCrosse TX / TX141TH-Bv2, ...) — the large majority
  *   - 2FSK         (Bresser 5-in-1 / 6-in-1 and Fine Offset derivatives)

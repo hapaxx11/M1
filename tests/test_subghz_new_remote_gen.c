@@ -135,7 +135,7 @@ void test_gen_ditec_gol4_basic(void)
     NewRemoteParams p;
     TEST_ASSERT_TRUE(subghz_new_remote_gen(BW_PROTO_DITEC_GOL4, 0x7777UL, &p));
 
-    TEST_ASSERT_EQUAL_STRING("DITEC_GOL4", p.proto_name);
+    TEST_ASSERT_EQUAL_STRING("Ditec GOL4", p.proto_name);
     TEST_ASSERT_EQUAL_UINT32(433920000, p.freq_hz);
     TEST_ASSERT_EQUAL_UINT32(54, p.bit_count);
     TEST_ASSERT_EQUAL_UINT16(400, p.te);

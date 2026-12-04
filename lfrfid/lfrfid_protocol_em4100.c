@@ -481,7 +481,7 @@ bool em4100_is_valid(const EM4100_Decoder_t *dec)
 /*============================================================================*/
 bool em4100_decoder_execute(void* proto, uint16_t size, void* dec)
 {
-	lfrfid_evt_t temp_stream[FRAME_CHUNK_SIZE];
+	lfrfid_evt_t temp_stream[FRAME_CHUNK_SIZE * 2];
     uint8_t normalized_count;
     lfrfid_evt_t* new_stream = (lfrfid_evt_t*)proto;
     EM4100_Decoder_t *pdec = (EM4100_Decoder_t*)dec;
@@ -548,28 +548,12 @@ bool em4100_decoder_execute(void* proto, uint16_t size, void* dec)
         }
     } // end while
 
-#if 1
-    uint8_t remaining_edges;
-    if(pdec->edge_count && (pdec->edge_count >= consumed_idx))
-    {
-    	remaining_edges = pdec->edge_count - consumed_idx;
-
-		if (consumed_idx > 0) {
-
-			if((FRAME_CHUNK_SIZE-consumed_idx) > remaining_edges)
-			{
-				//M1_LOG_I(M1_LOGDB_TAG, "1->edge_count=%d, consumed_idx=%d, remaining_edges=%d normalized_count=%d\r\n", g_decoder.edge_count,consumed_idx,remaining_edges,normalized_count);
-
-				memmove(pdec->edge_buffer, &pdec->edge_buffer[consumed_idx], remaining_edges * sizeof(lfrfid_evt_t));
-				pdec->edge_count = remaining_edges;
-			}
-		}
-	}
-    else
-    {
-    	//M1_LOG_I(M1_LOGDB_TAG, "2->edge_count=%d, consumed_idx=%d, remaining_edges=%d normalized_count=%d\r\n", g_decoder.edge_count,consumed_idx,remaining_edges,normalized_count);
+    uint8_t remaining_edges = pdec->edge_count - consumed_idx;
+    if (consumed_idx > 0 && remaining_edges > 0) {
+        memmove(pdec->edge_buffer, &pdec->edge_buffer[consumed_idx],
+                remaining_edges * sizeof(lfrfid_evt_t));
     }
-#endif
+    pdec->edge_count = remaining_edges;
     return false;
 }
 

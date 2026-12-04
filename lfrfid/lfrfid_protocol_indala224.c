@@ -20,6 +20,8 @@
 #include "main.h"
 #include "uiView.h"
 #include "lfrfid.h"
+#include "lfrfid_encoding.h"
+#include "lfrfid_bit_lib.h"
 
 /*---------------------------------------------------------------------------*/
 /* Local bit helpers (same style as indala26 to avoid name clashes)          */
@@ -55,15 +57,14 @@ static bool check_inv_preamble(const uint8_t *d, size_t off) {
     return true;
 }
 static bool can_decode(const uint8_t *d) {
-    if (!check_preamble(d, 0)) return false;
-    if (!check_preamble(d, INDALA224_ENCODED_BIT_SIZE) &&
-        !check_inv_preamble(d, INDALA224_ENCODED_BIT_SIZE)) return false;
-    return true;
+    bool first = check_preamble(d, 0);
+    bool second = check_preamble(d, INDALA224_ENCODED_BIT_SIZE) ||
+                  check_inv_preamble(d, INDALA224_ENCODED_BIT_SIZE);
+    return first && second;
 }
 static bool feed_buf(bool pol, uint32_t t, uint8_t *d) {
     t += INDALA224_US_PER_BIT / 2;
     size_t n = t / INDALA224_US_PER_BIT;
-    if (n >= INDALA224_ENCODED_BIT_SIZE) return false;
     for (size_t i = 0; i < n; i++) {
         i224_push(d, INDALA224_ENCODED_DATA_SIZE, pol);
         if (can_decode(d)) return true;
@@ -106,6 +107,18 @@ static void indala224_render(void *p, char *r) {
         g_dec[4], g_dec[5], g_dec[6], g_dec[7]);
 }
 
+static bool indala224_encoder_begin(void *proto)
+{
+    return lfrfid_psk_wave(((LFRFID_TAG_INFO *)proto)->uid, INDALA224_DECODED_DATA_SIZE * 8, true);
+}
+
+static bool indala224_write_begin(void *proto, void *data)
+{
+    return lfrfid_write_blocks(data, T5577_MOD_PSK2 | T5577_BITRATE_RF_32 |
+                        T5577_TRANS_BL_1_7,
+                        ((LFRFID_TAG_INFO *)proto)->uid, INDALA224_DECODED_DATA_SIZE);
+}
+
 const LFRFIDProtocolBase protocol_indala224 = {
     .name        = "Indala224",
     .manufacturer= "Motorola",
@@ -114,7 +127,7 @@ const LFRFIDProtocolBase protocol_indala224 = {
     .get_data    = (lfrfidProtocolGetData)indala224_get_data,
     .decoder     = { .begin   = (lfrfidProtocolDecoderBegin)indala224_begin,
                      .execute = (lfrfidProtocolDecoderExecute)indala224_execute },
-    .encoder     = { .begin = NULL, .send = NULL },
-    .write       = { .begin = NULL, .send = NULL },
+    .encoder     = { .begin = indala224_encoder_begin, .send = lfrfid_encoding_send },
+    .write       = { .begin = indala224_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)indala224_render,
 };

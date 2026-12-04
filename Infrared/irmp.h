@@ -236,6 +236,9 @@ void irmp_register_complete_callback_function(void (*aCompleteCallbackFunction)(
 
 #define IRMP_FLAG_REPETITION            0x01
 #define IRMP_FLAG_RELEASE               0x02                                    // see IRMP_ENABLE_RELEASE_DETECTION in irmpconfig.h
+#define IRMP_FLAG_SIRC15                0x20
+#define IRMP_FLAG_SIRC20                0x40
+#define IRMP_FLAG_SIRC_VARIANT_MASK     (IRMP_FLAG_SIRC15 | IRMP_FLAG_SIRC20)
 
 #ifdef __cplusplus
 extern "C"

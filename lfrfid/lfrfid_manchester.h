@@ -22,7 +22,7 @@
 #include <string.h>
 
 /* Maximum frame size for Manchester-decoded protocols */
-#define MANCH_MAX_FRAME_BYTES   16
+#define MANCH_MAX_FRAME_BYTES   32
 #define MANCH_MAX_FRAME_BITS    (MANCH_MAX_FRAME_BYTES * 8)
 
 /*============================================================================*/

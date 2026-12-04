@@ -28,6 +28,7 @@
 
 #include "lfrfid.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** V A R I A B L E S ******************************/
 
@@ -146,6 +147,33 @@ static void paradox_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static void paradox_encode_frame(const uint8_t *uid, uint8_t frame[PARADOX_ENCODED_SIZE])
+{
+    memset(frame, 0, PARADOX_ENCODED_SIZE);
+    frame[0] = 0x0F;
+    for (size_t bit = 0; bit < 44; bit++) {
+        bool value = bl_get_bit(uid, bit);
+        bl_set_bit(frame, 8 + bit * 2, value);
+        bl_set_bit(frame, 8 + bit * 2 + 1, !value);
+    }
+    frame[12] = 0x0F;
+}
+
+static bool paradox_encoder_begin(void *proto)
+{
+    uint8_t frame[PARADOX_ENCODED_SIZE];
+    paradox_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_fsk_wave(frame, PARADOX_ENCODED_BIT_SIZE);
+}
+
+static bool paradox_write_begin(void *proto, void *data)
+{
+    uint8_t frame[PARADOX_ENCODED_SIZE];
+    paradox_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_FSK2a | T5577_BITRATE_RF_50 |
+                               T5577_TRANS_BL_1_3, frame, PARADOX_ENCODED_BIT_SIZE / 8);
+}
+
 const LFRFIDProtocolBase protocol_paradox = {
     .name = "Paradox",
     .manufacturer = "Paradox",
@@ -156,7 +184,7 @@ const LFRFIDProtocolBase protocol_paradox = {
         .begin   = (lfrfidProtocolDecoderBegin)paradox_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)paradox_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = paradox_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = paradox_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)paradox_render_data,
 };

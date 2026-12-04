@@ -186,6 +186,12 @@ void test_ir_sirc20(void)
 		flipper_ir_proto_to_irmp("SIRC20"));
 }
 
+void test_ir_matsushita(void)
+{
+	TEST_ASSERT_EQUAL_UINT8(IRMP_MATSUSHITA_PROTOCOL,
+		flipper_ir_proto_to_irmp("Matsushita"));
+}
+
 void test_ir_kaseikyo(void)
 {
 	TEST_ASSERT_EQUAL_UINT8(IRMP_KASEIKYO_PROTOCOL,
@@ -194,14 +200,13 @@ void test_ir_kaseikyo(void)
 
 void test_ir_rca(void)
 {
-	TEST_ASSERT_EQUAL_UINT8(IRMP_RCCAR_PROTOCOL,
+	TEST_ASSERT_EQUAL_UINT8(IRMP_RCA_PROTOCOL,
 		flipper_ir_proto_to_irmp("RCA"));
 }
 
 void test_ir_pioneer(void)
 {
-	/* Pioneer uses NEC encoding */
-	TEST_ASSERT_EQUAL_UINT8(IRMP_NEC_PROTOCOL,
+	TEST_ASSERT_EQUAL_UINT8(IRMP_PIONEER_PROTOCOL,
 		flipper_ir_proto_to_irmp("Pioneer"));
 }
 
@@ -442,6 +447,32 @@ void test_parse_block_nec_basic(void)
 	TEST_ASSERT_EQUAL_UINT16(0x0007, sig.parsed.address);
 	TEST_ASSERT_EQUAL_UINT16(0x0002, sig.parsed.command);
 	TEST_ASSERT_EQUAL_UINT8(0, sig.parsed.flags);
+}
+
+void test_parse_block_sirc15_preserves_variant(void)
+{
+	static const char * const lines[] = {
+		"name: Mode", "type: parsed", "protocol: SIRC15",
+		"address: A5 00 00 00", "command: 16 00 00 00", NULL
+	};
+	flipper_ir_signal_t sig;
+	TEST_ASSERT_TRUE(FIR_PARSE_RET(lines, &sig));
+	TEST_ASSERT_EQUAL_UINT8(IRMP_SIRCS_PROTOCOL, sig.parsed.protocol);
+	TEST_ASSERT_EQUAL_HEX16(0x00A5, sig.parsed.address);
+	TEST_ASSERT_EQUAL_UINT8(IRMP_FLAG_SIRC15, sig.parsed.flags);
+}
+
+void test_parse_block_sirc20_preserves_variant_and_address(void)
+{
+	static const char * const lines[] = {
+		"name: Mode", "type: parsed", "protocol: SIRC20",
+		"address: 34 12 00 00", "command: 17 00 00 00", NULL
+	};
+	flipper_ir_signal_t sig;
+	TEST_ASSERT_TRUE(FIR_PARSE_RET(lines, &sig));
+	TEST_ASSERT_EQUAL_UINT8(IRMP_SIRCS_PROTOCOL, sig.parsed.protocol);
+	TEST_ASSERT_EQUAL_HEX16(0x1234, sig.parsed.address);
+	TEST_ASSERT_EQUAL_UINT8(IRMP_FLAG_SIRC20, sig.parsed.flags);
 }
 
 void test_parse_block_rc5_basic(void)
@@ -734,6 +765,7 @@ int main(void)
 	RUN_TEST(test_ir_sirc);
 	RUN_TEST(test_ir_sirc15);
 	RUN_TEST(test_ir_sirc20);
+	RUN_TEST(test_ir_matsushita);
 	RUN_TEST(test_ir_kaseikyo);
 	RUN_TEST(test_ir_rca);
 	RUN_TEST(test_ir_pioneer);
@@ -781,6 +813,8 @@ int main(void)
 
 	/* flipper_ir_parse_block — parsed signals */
 	RUN_TEST(test_parse_block_nec_basic);
+	RUN_TEST(test_parse_block_sirc15_preserves_variant);
+	RUN_TEST(test_parse_block_sirc20_preserves_variant_and_address);
 	RUN_TEST(test_parse_block_rc5_basic);
 	RUN_TEST(test_parse_block_samsung32_basic);
 	RUN_TEST(test_parse_block_address_single_byte);

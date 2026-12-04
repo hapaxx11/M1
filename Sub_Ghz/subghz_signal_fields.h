@@ -449,6 +449,25 @@ uint64_t subghz_signal_fields_alutech_at_4n_counter_encode(
     const uint8_t  table[32]);
 
 /*============================================================================*/
+/* Phoenix V2 field extraction / counter edit                                  */
+/*============================================================================*/
+
+typedef struct {
+    uint32_t serial;
+    uint16_t counter;
+    uint8_t  button;
+} subghz_phoenix_v2_fields_t;
+
+bool subghz_signal_fields_is_phoenix_v2(const char *protocol);
+bool subghz_signal_fields_phoenix_v2_extract(
+    uint64_t key, subghz_phoenix_v2_fields_t *out);
+bool subghz_signal_fields_phoenix_v2_assemble(
+    const subghz_phoenix_v2_fields_t *fields, uint64_t *key_out);
+uint16_t subghz_signal_fields_phoenix_v2_counter_decode(uint64_t key);
+uint64_t subghz_signal_fields_phoenix_v2_counter_encode(
+    uint64_t key, uint16_t new_counter);
+
+/*============================================================================*/
 /* Counter-edit capability probe                                               */
 /*============================================================================*/
 
@@ -464,7 +483,7 @@ typedef enum {
     /**
      * The protocol has a fully-implemented counter decode/encode path
      * (currently: KeeLoq, Star Line, Jarolift, Nice FloR-S,
-     * CAME Atomo, and Alutech AT-4N).
+     * CAME Atomo, Alutech AT-4N, and Phoenix V2).
      */
     SUBGHZ_COUNTER_EDIT_SUPPORTED = 0,
 
@@ -501,7 +520,7 @@ typedef enum {
  *   - "Nice FloR-S"                               → SUPPORTED
  *   - "CAME Atomo"                                → SUPPORTED
  *   - "Alutech AT-4N"                             → SUPPORTED (with rainbow table)
- *   - "Phoenix_V2"                                → DEFERRED ("Phoenix V2: checksum recompute req.")
+ *   - "Phoenix_V2"                                → SUPPORTED
  *   - everything else (incl. NULL)                → UNSUPPORTED ("" — empty string)
  *
  * Protocol-name matching follows the same case-insensitive

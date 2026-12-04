@@ -23,10 +23,12 @@ extern S_M1_SubGHz_Scan_Config subghz_scan_config;
 extern int16_t subghz_read_rssi_ext(void);
 extern uint32_t subghz_get_freq_hz_ext(uint8_t freq_idx);
 extern uint32_t subghz_get_user_custom_freq_ext(void);
+extern const uint32_t *subghz_get_hopper_freqs_ext(void);
 extern void subghz_set_user_custom_freq_ext(uint32_t frequency_hz);
 extern void subghz_apply_config_ext(uint8_t freq_idx, uint8_t mod_idx);
 extern void subghz_set_freq_idx_ext(uint8_t idx);
 extern void subghz_set_mod_idx_ext(uint8_t idx);
+extern void subghz_set_hopping_ext(bool enabled);
 extern void sub_ghz_rx_pause_ext(void);
 extern void sub_ghz_rx_deinit_ext(void);
 extern void sub_ghz_set_opmode_ext(uint8_t opmode, uint8_t band,
@@ -37,8 +39,10 @@ static uint32_t current_time_ms(void)
     return HAL_GetTick();
 }
 
-static void stop_rx(subghz_weather_app_state_t *state)
+static void stop_rx(SubGhzApp *app)
 {
+    subghz_weather_app_state_t *state = app->weather_state;
+    app->hopper_active = false;
     if (state->radio_active)
     {
         sub_ghz_rx_pause_ext();
@@ -53,18 +57,24 @@ static void stop_rx(subghz_weather_app_state_t *state)
 static void start_rx(SubGhzApp *app)
 {
     subghz_weather_app_state_t *state = app->weather_state;
-    uint32_t frequency_hz = subghz_get_freq_hz_ext(app->freq_idx);
+    uint32_t frequency_hz = subghz_receiver_hopper_frequency(
+        &state->hopper, subghz_get_hopper_freqs_ext(), SUBGHZ_HOPPER_FREQ_COUNT,
+        subghz_get_freq_hz_ext(app->freq_idx));
+    app->hopper_active = state->hopper.enabled;
+    app->hopper_idx = state->hopper.index;
+    app->hopper_freq = frequency_hz;
 
     subghz_record_mode_flag = 0;
-    if (!state->radio_active)
+    if (state->radio_active)
     {
-        subghz_set_user_custom_freq_ext(frequency_hz);
-        subghz_apply_config_ext(app->freq_idx, app->mod_idx);
-        menu_sub_ghz_init();
+        sub_ghz_weather_rx_retune(state->scan.mod, frequency_hz);
     }
-
-    subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
-    sub_ghz_weather_rx_arm(state->scan.mod, frequency_hz);
+    else
+    {
+        menu_sub_ghz_init();
+        subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
+        sub_ghz_weather_rx_arm(state->scan.mod, frequency_hz);
+    }
     state->radio_active = true;
     app->current_freq_hz = frequency_hz;
 }
@@ -90,11 +100,18 @@ static void scene_on_enter(SubGhzApp *app)
         state->saved_custom_frequency_hz = subghz_get_user_custom_freq_ext();
         state->saved_frequency_index = app->freq_idx;
         state->saved_modulation_index = app->mod_idx;
+        state->saved_hopping = app->hopping;
         subghz_set_user_custom_freq_ext(WX_DEFAULT_FREQUENCY_HZ);
         app->freq_idx = SUBGHZ_FREQ_PRESET_CUSTOM;
+        app->hopping = true;
+        subghz_receiver_hopper_init(&state->hopper);
         state->selected_sensor = 0;
         state->first_visible_sensor = 0;
         state->detail_view = false;
+    }
+    else
+    {
+        state->hopper.enabled = app->hopping;
     }
 
     app->resume_from_child = false;
@@ -142,7 +159,7 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             return true;
 
         case SubGhzEventLeft:
-            stop_rx(state);
+            stop_rx(app);
             subghz_decenc_set_weather_only(false);
             app->resume_from_child = true;
             app->config_filter_mode = SubGhzConfigFilterFullRegistry;
@@ -168,6 +185,16 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                     state->first_visible_sensor + WX_HISTORY_ROWS)
                     state->first_visible_sensor =
                         state->selected_sensor - WX_HISTORY_ROWS + 1U;
+                app->need_redraw = true;
+            }
+            return true;
+
+        case SubGhzEventHopperTick:
+            if (state->radio_active &&
+                subghz_receiver_hopper_next(&state->hopper,
+                                            SUBGHZ_HOPPER_FREQ_COUNT))
+            {
+                start_rx(app);
                 app->need_redraw = true;
             }
             return true;
@@ -248,7 +275,7 @@ static void scene_on_exit(SubGhzApp *app)
 {
     subghz_weather_app_state_t *state = app->weather_state;
     if (state != NULL)
-        stop_rx(state);
+        stop_rx(app);
     subghz_decenc_set_weather_only(false);
 
     if (!app->resume_from_child && state != NULL)
@@ -256,8 +283,10 @@ static void scene_on_exit(SubGhzApp *app)
         subghz_set_user_custom_freq_ext(state->saved_custom_frequency_hz);
         app->freq_idx = state->saved_frequency_index;
         app->mod_idx = state->saved_modulation_index;
+        app->hopping = state->saved_hopping;
         subghz_set_freq_idx_ext(app->freq_idx);
         subghz_set_mod_idx_ext(app->mod_idx);
+        subghz_set_hopping_ext(app->hopping);
         subghz_apply_config_ext(app->freq_idx, app->mod_idx);
         settings_save_to_sd();
     }

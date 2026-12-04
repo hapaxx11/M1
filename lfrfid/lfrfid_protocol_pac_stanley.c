@@ -23,6 +23,7 @@
 
 #include "lfrfid.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** C O N S T A N T S ******************************/
 
@@ -85,7 +86,7 @@ static bool pac_can_be_decoded(const uint8_t *data)
 
         /* Check odd parity: MSB of reversed byte is parity bit */
         uint8_t parity_bit = (byte_val >> 7) & 1;
-        uint8_t calc_parity = bl_test_parity_32((uint32_t)stripped_byte, 7) ? 1 : 0;
+        uint8_t calc_parity = bl_test_parity_32((uint32_t)stripped_byte, 7) ? 0 : 1;
         if (parity_bit != calc_parity)
             return false;
 
@@ -162,24 +163,22 @@ static bool pac_execute_impl(void *proto, uint16_t size)
             g_pac_got_preamble = true;
             g_pac_inverted = !level;
         } else if (pulses >= 9 && g_pac_got_preamble) {
-            /* Second long pulse after preamble: reset */
             g_pac_got_preamble = false;
-            continue;
         } else if (pulses == 0 && dur > 60) {
             /* Short pulse that rounded to 0 but is real: treat as 1 */
             pulses = 1;
         }
 
         if (pulses) {
-            for (uint8_t j = 0; j < pulses; j++)
+            for (uint8_t j = 0; j < pulses; j++) {
                 bl_push_bit(g_pac_encoded, PAC_STANLEY_ENCODED_SIZE,
                             level ^ g_pac_inverted);
-
-            if (pac_can_be_decoded(g_pac_encoded)) {
-                pac_decode(g_pac_encoded, g_pac_decoded);
-                memcpy(lfrfid_tag_info.uid, g_pac_decoded,
-                       min(sizeof(lfrfid_tag_info.uid), PAC_STANLEY_DECODED_SIZE));
-                return true;
+                if (pac_can_be_decoded(g_pac_encoded)) {
+                    pac_decode(g_pac_encoded, g_pac_decoded);
+                    memcpy(lfrfid_tag_info.uid, g_pac_decoded,
+                           min(sizeof(lfrfid_tag_info.uid), PAC_STANLEY_DECODED_SIZE));
+                    return true;
+                }
             }
         }
     }
@@ -206,6 +205,52 @@ static void pac_render_data(void *proto, char *result)
 }
 
 /*============================================================================*/
+static void pac_encode_frame(const uint8_t *uid, uint8_t frame[PAC_STANLEY_ENCODED_SIZE])
+{
+    static const char hex[] = "0123456789ABCDEF";
+    uint8_t idbytes[10] = {'2', '0'};
+    for (size_t i = 0; i < 4; i++) {
+        idbytes[2 + i * 2] = hex[uid[i] >> 4];
+        idbytes[3 + i * 2] = hex[uid[i] & 0x0F];
+    }
+    memset(frame, 0, PAC_STANLEY_ENCODED_SIZE);
+    for (size_t i = 0; i < 16; i++) frame[i] = 0x40 >> ((i + 3) % 5 * 2);
+    frame[0] = 0xFF;
+    frame[1] = 0x20;
+    uint8_t checksum = 0;
+    for (size_t i = 2; i < 13; i++) {
+        uint8_t shift = 7 - (i + 3) % 4 * 2;
+        size_t index = i + (i - 1) / 4;
+        uint16_t pattern;
+        if (i < 12) {
+            pattern = pac_reverse_byte(idbytes[i - 2]);
+            pattern |= !bl_test_parity_32(pattern, 8);
+            if (i > 3) checksum ^= idbytes[i - 2];
+        } else {
+            pattern = (pac_reverse_byte(checksum) & 0xFE) |
+                      !bl_test_parity_32(checksum, 8);
+        }
+        pattern <<= shift;
+        frame[index] |= pattern >> 8;
+        frame[index + 1] |= pattern & 0xFF;
+    }
+}
+
+static bool pac_encoder_begin(void *proto)
+{
+    uint8_t frame[PAC_STANLEY_ENCODED_SIZE];
+    pac_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_direct_wave(frame, PAC_STANLEY_ENCODED_BIT_SIZE);
+}
+
+static bool pac_write_begin(void *proto, void *data)
+{
+    uint8_t frame[PAC_STANLEY_ENCODED_SIZE];
+    pac_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_DIRECT | T5577_BITRATE_RF_32 |
+                               T5577_TRANS_BL_1_4, frame, PAC_STANLEY_ENCODED_BIT_SIZE / 8);
+}
+
 const LFRFIDProtocolBase protocol_pac_stanley = {
     .name = "PAC/Stanley",
     .manufacturer = "PAC",
@@ -216,7 +261,7 @@ const LFRFIDProtocolBase protocol_pac_stanley = {
         .begin   = (lfrfidProtocolDecoderBegin)pac_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)pac_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = pac_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = pac_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)pac_render_data,
 };

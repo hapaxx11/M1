@@ -22,6 +22,7 @@
 
 #include "lfrfid.h"
 #include "lfrfid_bit_lib.h"
+#include "lfrfid_encoding.h"
 
 /***************************** C O N S T A N T S ******************************/
 
@@ -107,17 +108,6 @@ static bool nex_feed_internal(bool polarity, uint32_t time, uint8_t *data)
 }
 
 /*============================================================================*/
-/* Reverse a nibble (4 bits)                                                  */
-/*============================================================================*/
-static uint8_t nexwatch_reverse_nibble(uint8_t n)
-{
-    return (uint8_t)(((n >> 3) & 1) |
-                     (((n >> 2) & 1) << 1) |
-                     (((n >> 1) & 1) << 2) |
-                     ((n & 1) << 3));
-}
-
-/*============================================================================*/
 /* Reverse a full byte                                                        */
 /*============================================================================*/
 static uint8_t nexwatch_reverse_byte(uint8_t b)
@@ -132,28 +122,8 @@ static uint8_t nexwatch_reverse_byte(uint8_t b)
 static void nexwatch_decode(const uint8_t *encoded, uint8_t *decoded)
 {
     memset(decoded, 0, NEXWATCH_DECODED_SIZE);
-
-    /* Descramble 32-bit ID from bits 40-71 using lookup table */
-    uint32_t scrambled = bl_get_bits_32(encoded, 40, 32);
-    uint32_t id = 0;
-    for (int i = 0; i < 32; i++) {
-        if (scrambled & (1UL << (31 - i)))
-            id |= (1UL << nexwatch_hex_2_id[i]);
-    }
-
-    /* Bytes 0-3: 32-bit descrambled ID (big-endian) */
-    decoded[0] = (uint8_t)(id >> 24);
-    decoded[1] = (uint8_t)(id >> 16);
-    decoded[2] = (uint8_t)(id >> 8);
-    decoded[3] = (uint8_t)(id);
-
-    /* Bytes 4-6: 24-bit check from bits 72-95 */
-    decoded[4] = bl_get_bits(encoded, 72, 8);
-    decoded[5] = bl_get_bits(encoded, 80, 8);
-    decoded[6] = bl_get_bits(encoded, 88, 8);
-
-    /* Byte 7: parity nibble from bits 76-79 */
-    decoded[7] = bl_get_bits(encoded, 76, 4);
+    bl_copy_bits(decoded, 8, 32, encoded, 40);
+    bl_copy_bits(decoded, 40, 24, encoded, 72);
 }
 
 /*============================================================================*/
@@ -216,39 +186,66 @@ detected:
 static uint8_t *nexwatch_get_data(void *proto) { (void)proto; return g_nex_decoded; }
 
 /*============================================================================*/
+static uint8_t nexwatch_checksum(uint8_t magic, uint32_t id, uint8_t parity)
+{
+    uint8_t value = (uint8_t)(id >> 24);
+    value -= (uint8_t)(id >> 16);
+    value -= (uint8_t)(id >> 8);
+    value -= (uint8_t)id;
+    value -= magic;
+    value -= (uint8_t)(nexwatch_reverse_byte(parity) >> 4);
+    return nexwatch_reverse_byte(value);
+}
+
 static void nexwatch_render_data(void *proto, char *result)
 {
     (void)proto;
 
-    /* Reconstruct 32-bit ID from decoded bytes 0-3 */
-    uint32_t id = ((uint32_t)g_nex_decoded[0] << 24) |
-                  ((uint32_t)g_nex_decoded[1] << 16) |
-                  ((uint32_t)g_nex_decoded[2] << 8) |
-                  g_nex_decoded[3];
+    uint32_t scrambled = bl_get_bits_32(g_nex_decoded, 8, 32);
+    uint32_t id = 0;
+    for (size_t i = 0; i < 32; i++) {
+        if (scrambled & (1UL << nexwatch_hex_2_id[i]))
+            id |= 1UL << (31 - i);
+    }
 
-    /* Detect magic type from checksum */
-    uint8_t parity_nibble = g_nex_decoded[7] & 0x0F;
-    uint8_t a = (uint8_t)(((id >> 24) & 0xFF) - ((id >> 16) & 0xFF) -
-                ((id >> 8) & 0xFF) - (id & 0xFF) -
-                0x00 - (nexwatch_reverse_nibble(parity_nibble) >> 4));
-    uint8_t magic = nexwatch_reverse_byte(a);
+    uint8_t mode = bl_get_bits(g_nex_decoded, 40, 4);
+    uint8_t parity = bl_get_bits(g_nex_decoded, 44, 4);
+    uint8_t check = bl_get_bits(g_nex_decoded, 48, 8);
+    const char *type = "Unknown";
+    if (nexwatch_checksum(0xBE, id, parity) == check)
+        type = "Quadrakey";
+    else if (nexwatch_checksum(0x88, id, parity) == check)
+        type = "Nexkey";
+    else if (nexwatch_checksum(0x86, id, parity) == check)
+        type = "Honeywell";
 
-    const char *type_str = "Unknown";
-    if (magic == 0xBE) type_str = "Quadrakey";
-    else if (magic == 0x88) type_str = "Nexkey";
-    else if (magic == 0x86) type_str = "Honeywell";
-
-    sprintf(result,
-            "Type: %s\n"
-            "ID: %lu\n"
-            "Hex: %02X%02X%02X%02X",
-            type_str,
-            (unsigned long)id,
-            g_nex_decoded[0], g_nex_decoded[1],
-            g_nex_decoded[2], g_nex_decoded[3]);
+    sprintf(result, "ID: %lu\nMode: %u\nType: %s", (unsigned long)id, mode, type);
 }
 
 /*============================================================================*/
+static void nexwatch_encode_frame(const uint8_t *uid, uint8_t frame[NEXWATCH_ENCODED_DATA_SIZE])
+{
+    memset(frame, 0, NEXWATCH_ENCODED_DATA_SIZE);
+    frame[0] = 0x56;
+    bl_copy_bits(frame, 40, 32, uid, 8);
+    bl_copy_bits(frame, 72, 24, uid, 40);
+}
+
+static bool nexwatch_encoder_begin(void *proto)
+{
+    uint8_t frame[NEXWATCH_ENCODED_DATA_SIZE];
+    nexwatch_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_psk_wave(frame, 96, false);
+}
+
+static bool nexwatch_write_begin(void *proto, void *data)
+{
+    uint8_t frame[NEXWATCH_ENCODED_DATA_SIZE];
+    nexwatch_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
+    return lfrfid_write_blocks(data, T5577_MOD_PSK1 | T5577_BITRATE_RF_32 |
+                        T5577_TRANS_BL_1_3, frame, sizeof(frame));
+}
+
 const LFRFIDProtocolBase protocol_nexwatch = {
     .name = "Nexwatch",
     .manufacturer = "Honeywell",
@@ -259,7 +256,7 @@ const LFRFIDProtocolBase protocol_nexwatch = {
         .begin   = (lfrfidProtocolDecoderBegin)nexwatch_begin_impl,
         .execute = (lfrfidProtocolDecoderExecute)nexwatch_execute_impl,
     },
-    .encoder = { .begin = NULL, .send = NULL },
-    .write   = { .begin = NULL, .send = NULL },
+    .encoder = { .begin = nexwatch_encoder_begin, .send = lfrfid_encoding_send },
+    .write   = { .begin = nexwatch_write_begin, .send = lfrfid_encoding_write_send },
     .render_data = (lfrfidProtocolRenderData)nexwatch_render_data,
 };

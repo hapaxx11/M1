@@ -28,7 +28,7 @@ extern TIM_HandleTypeDef   Timerhdl_RfIdTIM3;
 extern uint8_t rfid_rxtx_is_taking_this_irq;
 extern void lfrfid_isr_init(void);
 
-#define ENCODED_DATA_MAX 1200
+#define ENCODED_DATA_MAX 7200
 
 typedef struct {
     uint32_t bsrr;

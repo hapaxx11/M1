@@ -544,22 +544,43 @@ Consequences for agents:
   reason, in `m1_csrc/m1_sub_ghz.c`).
 - Switching modulation is **automatic**; do not add a user-facing AM/FSK
   selector to the scene.
+- Weather Station and TPMS enable the regional six-channel frequency hopper by
+  default. `Sub_Ghz/subghz_receiver_hopper.c/.h` supplies the shared default,
+  wraparound, and fixed-frequency fallback; both scenes advance through the
+  same `SubGhzEventHopperTick` path as Read. Their Config scenes can still
+  disable hopping for fixed-frequency reception. Restaurant and network pager
+  scenes keep their own channel-specific timing/manual tuning behavior and
+  must not inherit this default.
 
 ---
 
-## Remaining Sub-GHz Momentum-Parity Work
+## POCSAG/FLEX pager coverage
 
-> The Momentum-parity phased programme (Phases 1–12) is **complete and shipped**.
-> Only the two items in the table below are genuinely still open.  Everything
-> else that used to live in this section has landed — counter editing for Nice
-> FloR-S, CAME Atomo and Alutech AT-4N is `SUPPORTED` (cipher modules complete),
-> and the widget migration is done.  Do **not** re-open anything that is *not*
-> listed here.
+- POCSAG accepts at most two sync-word errors and represents uncorrectable
+  message words as `?` erasures, preserving subsequent numeric/alphanumeric
+  alignment and marking the message partial. Keep the first-batch and later-
+  batch sync regression cases in `tests/test_pocsag_receiver.c`.
+- `flex_receiver_feed_symbol()` and the host wire-format suites cover FLEX
+  3200/4 and 6400/4 framing. This is not evidence of on-hardware 4-FSK support:
+  the scene still uses binary edge input. A hardware implementation needs an
+  exact WDS-generated Si4463 synchronous direct-RX (`RX_DATA`/`RX_DATA_CLK`)
+  profile, mode/rate switching, dibit alignment tests, and on-device validation.
+  Do not substitute the existing FM238 profile or infer register values.
+- Transmission, address/kind filtering, persistent SD history, and FLEX time
+  synchronization remain unported application features, not completed decoder
+  capabilities.
 
-| Remaining item | Blocker / how to finish it |
-|----------------|----------------------------|
-| **Phoenix V2 counter editing** | The discriminant/checksum trailing the counter must be recomputed after editing; the algorithm is not yet implemented.  Classified `DEFERRED` by `subghz_signal_fields_counter_edit_status` in `Sub_Ghz/subghz_signal_fields.c`. |
-| **Per-protocol Info-screen `get_string()` renderers** | The `SubGhzGetStringFn` vtable ships only the KeeLoq-family renderer (`Sub_Ghz/subghz_signal_format.c`).  Nice FloR-S, CAME Atomo and Alutech AT-4N already have decoder field decomposition and can each receive a `subghz_signal_format_<proto>_info()` renderer: (1) add the function in `subghz_signal_format.c`, (2) wire it onto the matching registry entries, (3) cover it with a `test_subghz_signal_format` sub-suite (output shape, prefix-terminated match, NULL safety, truncation safety) — mirror the KeeLoq test pattern.  The Phoenix V2 renderer stays blocked until its counter editing lands. |
+---
+
+## Sub-GHz Protocol Coverage Status
+
+The Momentum decoder registry is covered, including Allstar Firefly. Phoenix V2
+counter/button editing is `SUPPORTED` by `subghz_signal_fields_counter_edit_status`.
+Info renderers are wired for KeeLoq, Nice FloR-S, CAME Atomo, Alutech AT-4N,
+and Phoenix V2. Registry names follow Flipper spelling; legacy punctuation and
+older M1 names remain accepted through the registry lookup aliases. Continue
+checking new upstream protocols and run the registry, signal-fields,
+signal-format, and affected waveform tests before declaring coverage complete.
 
 **Not open work — do not re-open:** three "list-shaped" UIs are intentionally
 excluded from the `subghz_submenu_model` + `m1_submenu_draw` widget migration

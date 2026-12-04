@@ -35,6 +35,8 @@
 #include "m1_sdcard.h"
 
 #include "lfrfid.h"
+#include "lfrfid_file.h"
+#include <string.h>
 
 /*************************** D E F I N E S ************************************/
 
@@ -84,6 +86,21 @@ const LFRFIDProtocolBase* lfrfid_protocols[] = {
 
 
 /*************** F U N C T I O N   I M P L E M E N T A T I O N ****************/
+
+LFRFIDProtocol lfrfid_get_protocol_by_name(const char* name)
+{
+    if(strcmp(name, "HID Generic") == 0)
+        return LFRFIDProtocolHIDGeneric;
+    if(strcmp(name, "HID Ex Generic") == 0)
+        return LFRFIDProtocolHIDExGeneric;
+
+    for(size_t i = 0; i < LFRFIDProtocolMax; i++) {
+        if(strcmp(name, protocol_get_name(i)) == 0) {
+            return i;
+        }
+    }
+    return PROTOCOL_NO;
+}
 
 /*============================================================================*/
 /**
@@ -340,6 +357,8 @@ bool lfrfid_write_verify(LFRFID_TAG_INFO* write, LFRFID_TAG_INFO* readback)
 	if(write->protocol == readback->protocol)
 	{
 		uint32_t data_size = protocol_get_data_size(write->protocol);
+		if(data_size > sizeof(write->uid) || data_size > sizeof(readback->uid))
+			return false;
 		if(memcmp(write->uid, readback->uid, data_size) == 0)
 		{
 			result = true;

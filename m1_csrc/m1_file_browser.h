@@ -31,7 +31,7 @@ typedef enum
 	FB_ERR_GUI
 } S_M1_file_browser_code;
 
-typedef struct
+typedef struct S_M1_file_info
 {
 	char *dir_name;
 	char *file_name;
