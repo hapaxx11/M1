@@ -15,7 +15,7 @@ void test_felica_read_command_has_standard_little_endian_fields(void)
     TEST_ASSERT_EQUAL_size_t(FELICA_READ_COMMAND_SIZE,
         felica_build_read_without_encryption(command, sizeof(command), idm, 0x000B, 0x12));
     const uint8_t expected[FELICA_READ_COMMAND_SIZE] = {
-        16, 0x06, 1, 2, 3, 4, 5, 6, 7, 8, 1, 0x0B, 0x00, 1, 1, 0x12,
+        0x06, 1, 2, 3, 4, 5, 6, 7, 8, 1, 0x0B, 0x00, 1, 0x80, 0x12,
     };
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, command, sizeof(expected));
 }

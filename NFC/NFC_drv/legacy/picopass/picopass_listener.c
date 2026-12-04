@@ -18,6 +18,7 @@
  */
 
 #include "picopass_listener.h"
+#include "picopass_listener_blocks.h"
 #include "picopass_cipher.h"
 #include "common/nfc_ctx.h"
 #include "rfal_rf.h"
@@ -241,6 +242,7 @@ bool picopass_listener_init(void)
         platformLog("[PP-EMU] No authenticated key in dump\r\n");
         return false;
     }
+    picopass_listener_scrub_key_blocks(s_emu.blocks, s_emu.block_count);
 
     s_emu.state = PP_EMU_STATE_IDLE;
     s_emu.running = true;

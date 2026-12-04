@@ -10,15 +10,14 @@ size_t felica_build_read_without_encryption(uint8_t *out, size_t capacity,
     if (!out || !idm || capacity < FELICA_READ_COMMAND_SIZE)
         return 0;
 
-    out[0] = FELICA_READ_COMMAND_SIZE;
-    out[1] = 0x06;
-    memcpy(&out[2], idm, FELICA_IDM_SIZE);
-    out[10] = 1;
-    out[11] = (uint8_t)service_code;
-    out[12] = (uint8_t)(service_code >> 8);
-    out[13] = 1;
-    out[14] = 1;
-    out[15] = block_number;
+    out[0] = 0x06;
+    memcpy(&out[1], idm, FELICA_IDM_SIZE);
+    out[9] = 1;
+    out[10] = (uint8_t)service_code;
+    out[11] = (uint8_t)(service_code >> 8);
+    out[12] = 1;
+    out[13] = 0x80;
+    out[14] = block_number;
     return FELICA_READ_COMMAND_SIZE;
 }
 

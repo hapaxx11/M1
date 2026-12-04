@@ -174,27 +174,6 @@ bool lfrfid_profile_save(const char *fp, const PLFRFID_TAG_INFO data)
 /*============================================================================*/
 /**
   * @brief
-  * @param
-  * @retval
-  */
-/*============================================================================*/
-LFRFIDProtocol lfrfid_get_protocol_by_name(const char* name)
-{
-    if(strcmp(name, "HID Generic") == 0)
-        return LFRFIDProtocolHIDGeneric;
-
-    for(size_t i = 0; i < LFRFIDProtocolMax; i++) {
-        if(strcmp(name, protocol_get_name(i)) == 0) {
-            return i;
-        }
-    }
-    return PROTOCOL_NO;
-}
-
-
-/*============================================================================*/
-/**
-  * @brief
   * @param  None
   * @retval None
   */

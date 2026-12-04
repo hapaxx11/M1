@@ -274,21 +274,50 @@ static void feed_frame(flex_receiver_t *receiver, const test_frame_t *frame,
     }
 }
 
-static void feed_frame_4fsk(flex_receiver_t *receiver, const test_frame_t *frame,
-                            uint32_t now_ms)
+static uint8_t frame_bit(const test_frame_t *frame, size_t index)
 {
-    const size_t two_level_bits = 18U * 8U;
-    for (size_t i = 0; i < two_level_bits; ++i)
+    return (frame->bytes[index / 8U] >> (7U - index % 8U)) & 1U;
+}
+
+static uint8_t feed_frame_4fsk_phases(flex_receiver_t *receiver,
+                                      const test_frame_t frames[4],
+                                      uint16_t baud, uint32_t now_ms)
+{
+    for (size_t i = 0; i < 18U * 8U; ++i)
     {
-        const bool wire_bit = ((frame->bytes[i / 8U] >> (7U - i % 8U)) & 1U) != 0U;
+        const bool wire_bit = frame_bit(&frames[0], i) != 0U;
         const bool level = i < 14U * 8U ? !wire_bit : wire_bit;
         flex_receiver_feed_symbol(receiver, level ? 3U : 0U, now_ms);
     }
-    for (size_t i = two_level_bits; i < frame->count * 8U; ++i)
+
+    for (size_t i = 18U * 8U; i < (baud == 1600U ? 23U : 28U) * 8U; ++i)
     {
-        const bool wire_bit = ((frame->bytes[i / 8U] >> (7U - i % 8U)) & 1U) != 0U;
-        flex_receiver_feed_symbol(receiver, wire_bit ? 3U : 0U, now_ms);
+        flex_receiver_feed_symbol(receiver, frame_bit(&frames[0], i) ? 3U : 0U,
+                                  now_ms);
     }
+
+    uint8_t symbol_mask = 0U;
+    const size_t data_offset = baud == 1600U ? 23U : 28U;
+    const size_t stride = baud == 3200U ? 2U : 1U;
+    for (size_t bit = 0; bit < 2816U; ++bit)
+    {
+        const size_t index = data_offset * 8U + bit * stride;
+        const uint8_t first = frame_bit(&frames[0], index);
+        const uint8_t second = frame_bit(&frames[1], index);
+        const uint8_t symbol = first ? (second ? 2U : 3U) : second;
+        symbol_mask |= (uint8_t)(1U << symbol);
+        flex_receiver_feed_symbol(receiver, symbol, now_ms);
+
+        if (baud == 3200U)
+        {
+            const uint8_t third = frame_bit(&frames[2], index);
+            const uint8_t fourth = frame_bit(&frames[3], index);
+            const uint8_t other = third ? (fourth ? 2U : 3U) : fourth;
+            symbol_mask |= (uint8_t)(1U << other);
+            flex_receiver_feed_symbol(receiver, other, now_ms);
+        }
+    }
+    return symbol_mask;
 }
 
 static void test_alpha_1600_and_duplicate(void)
@@ -592,16 +621,24 @@ static void test_alpha_3200_4fsk(void)
 {
     flex_receiver_t receiver;
     flex_receiver_init(&receiver, capture_message, NULL);
-    uint32_t page[8];
-    const uint8_t count = make_alpha_page("FOUR", 3U, false, 1U,
-                                          text_signature("FOUR"), page, 8U);
+    test_frame_t frames[4] = {0};
+    uint32_t first[8];
+    uint32_t second[8];
+    const uint8_t first_count = make_alpha_page("FOUR", 3U, false, 1U,
+                                                text_signature("FOUR"), first, 8U);
+    const uint8_t second_count = make_alpha_page("WAVE", 3U, false, 2U,
+                                                 text_signature("WAVE"), second, 8U);
     test_sync_code_override = 0xB068U;
-    test_frame_t frame;
-    build_frame(&frame, 1600U, 123456UL, false, 5U, page, count);
-    feed_frame_4fsk(&receiver, &frame, 1000U);
+    build_frame(&frames[0], 1600U, 123456UL, false, 5U, first, first_count);
+    build_frame(&frames[1], 1600U, 234567UL, false, 5U, second, second_count);
+    const uint8_t symbols = feed_frame_4fsk_phases(&receiver, frames, 1600U, 1000U);
 
-    TEST_ASSERT_EQUAL_UINT8(1U, captured_count);
+    TEST_ASSERT_EQUAL_HEX8(0x0FU, symbols);
+    TEST_ASSERT_EQUAL_UINT8(2U, captured_count);
     TEST_ASSERT_EQUAL_STRING("FOUR", captured[0].text);
+    TEST_ASSERT_EQUAL_UINT8('A', captured[0].phase);
+    TEST_ASSERT_EQUAL_STRING("WAVE", captured[1].text);
+    TEST_ASSERT_EQUAL_UINT8('B', captured[1].phase);
     TEST_ASSERT_EQUAL_UINT16(3200U, captured[0].baud);
     TEST_ASSERT_EQUAL_UINT8(4U, captured[0].levels);
 }
@@ -610,18 +647,30 @@ static void test_alpha_6400_4fsk(void)
 {
     flex_receiver_t receiver;
     flex_receiver_init(&receiver, capture_message, NULL);
-    uint32_t page[8];
-    const uint8_t count = make_alpha_page("FAST", 3U, false, 2U,
-                                          text_signature("FAST"), page, 8U);
-    test_sync_code_override = 0xDEA0U;
-    test_frame_t frame;
-    build_frame(&frame, 3200U, 123456UL, false, 5U, page, count);
-    feed_frame_4fsk(&receiver, &frame, 1000U);
+    test_frame_t frames[4] = {0};
+    const char *text[] = {"FAST", "SLOW", "HIGH", "LOW"};
+    const uint32_t capcodes[] = {123456UL, 234567UL, 345678UL, 456789UL};
+    for (uint8_t phase = 0; phase < 4U; ++phase)
+    {
+        uint32_t page[8];
+        const uint8_t count = make_alpha_page(text[phase], 3U, false,
+                                              phase + 1U, text_signature(text[phase]),
+                                              page, 8U);
+        test_sync_code_override = 0xDEA0U;
+        build_frame(&frames[phase], 3200U, capcodes[phase], false, 5U, page, count);
+    }
+    const uint8_t symbols = feed_frame_4fsk_phases(&receiver, frames, 3200U, 1000U);
 
-    TEST_ASSERT_EQUAL_UINT8(1U, captured_count);
-    TEST_ASSERT_EQUAL_STRING("FAST", captured[0].text);
-    TEST_ASSERT_EQUAL_UINT16(6400U, captured[0].baud);
-    TEST_ASSERT_EQUAL_UINT8(4U, captured[0].levels);
+    TEST_ASSERT_EQUAL_HEX8(0x0FU, symbols);
+    TEST_ASSERT_EQUAL_UINT8(4U, captured_count);
+    for (uint8_t phase = 0; phase < 4U; ++phase)
+    {
+        TEST_ASSERT_EQUAL_STRING(text[phase], captured[phase].text);
+        TEST_ASSERT_EQUAL_UINT8('A' + phase, captured[phase].phase);
+        TEST_ASSERT_EQUAL_UINT32(capcodes[phase], captured[phase].ric);
+        TEST_ASSERT_EQUAL_UINT16(6400U, captured[phase].baud);
+        TEST_ASSERT_EQUAL_UINT8(4U, captured[phase].levels);
+    }
 }
 
 int main(void)

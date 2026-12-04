@@ -1,0 +1,1 @@
+**NFC/RFID/Sub-GHz: Review hardening** — Preserved NFC-V block geometry and partially known Classic bytes, masked PicoPass key blocks during emulation, retained legacy RFID filenames, completed InstaFob tag programming, and kept TPMS hopper retunes from overriding settings or discarding input events. Strengthened four-phase FLEX regression coverage.

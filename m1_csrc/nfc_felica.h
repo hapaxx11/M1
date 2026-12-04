@@ -9,7 +9,7 @@
 
 #define FELICA_IDM_SIZE 8U
 #define FELICA_BLOCK_SIZE 16U
-#define FELICA_READ_COMMAND_SIZE 16U
+#define FELICA_READ_COMMAND_SIZE 15U
 #define FELICA_READ_RESPONSE_SIZE 29U
 
 size_t felica_build_read_without_encryption(uint8_t *out, size_t capacity,

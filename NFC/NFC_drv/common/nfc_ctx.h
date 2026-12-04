@@ -60,9 +60,11 @@
 #define NFC_DUMP_BUF_SIZE    4096U                             /* Maximum dump data capacity */
 #define NFC_VALID_BITS_SIZE  (NFC_DUMP_BUF_SIZE / 4U / 8U)     /* Based on minimum unit 4B (Type2 page) */
 #define NFC_DUMP_MAX_UNITS      256U                             /* Maximum unit count (dump buffer / unit size) */
+#define NFC_BYTE_VALID_BITS_SIZE (NFC_DUMP_BUF_SIZE / 8U)
 
 extern uint8_t g_nfc_dump_buf[NFC_DUMP_BUF_SIZE];
 extern uint8_t g_nfc_valid_bits[NFC_VALID_BITS_SIZE];
+extern uint8_t g_nfc_byte_valid_bits[NFC_BYTE_VALID_BITS_SIZE];
 extern uint16_t g_nfc_ntag_page_count;
 
 /* ======================= 1) File/State ======================= */
@@ -101,7 +103,8 @@ typedef struct {
     uint32_t  unit_count;       /* Number of units allocated (maximum) */
     uint32_t  origin;           /* Starting index (usually 0) */
     uint8_t  *data;             /* Global workspace bound by nfc_alloc_dump() */
-    uint8_t  *valid_bits;       /* NULL if all valid, otherwise byte-wise valid bitmap */
+    uint8_t  *valid_bits;       /* NULL if all valid, otherwise unit-wise valid bitmap */
+    uint8_t  *byte_valid_bits;  /* NULL if no byte-level map, otherwise byte-wise valid bitmap */
     uint32_t  max_seen_unit;    /* Maximum index actually observed during parsing */
     bool      has_dump;         /* Whether dump exists (for UI display) */
 } nfc_dump_meta_t;
@@ -209,6 +212,7 @@ void nfc_ctx_clear_dump(void);
  */
 void nfc_ctx_set_dump(uint16_t unit_size, uint32_t unit_count, uint32_t origin,
                       uint8_t* data, uint8_t* valid_bits, uint32_t max_seen_unit, bool has_dump);
+void nfc_ctx_set_byte_valid_bits(uint8_t *valid_bits);
 
 /**
  * @brief FillNfcContextFromDevice - Fill nfc_ctx from device (header/UI)

@@ -2306,6 +2306,9 @@ add_executable(test_lfrfid_remaining
     lfrfid_protocol_test_stubs.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_em4100.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_h10301.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_hid_generic.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_fdx_a.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol_fdx_b.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_indala26.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_awid.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_pyramid.c
@@ -2325,6 +2328,7 @@ add_executable(test_lfrfid_remaining
     ${M1_ROOT}/lfrfid/lfrfid_protocol_nexwatch.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_indala224.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_insta_fob.c
+    ${M1_ROOT}/lfrfid/lfrfid_protocol.c
     ${M1_ROOT}/lfrfid/lfrfid_manchester.c
     ${M1_ROOT}/lfrfid/lfrfid_encoding.c
 )
@@ -2871,9 +2875,11 @@ add_test(NAME nfc_poller COMMAND test_nfc_poller)
 
 add_executable(test_nfc_listener
     test_nfc_listener.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_listener_blocks.c
 )
 target_include_directories(test_nfc_listener PRIVATE
     ${M1_ROOT}/NFC/NFC_drv/legacy
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
 )
 target_link_libraries(test_nfc_listener PRIVATE unity)
 if(TARGET sanitizers)
@@ -3541,9 +3547,13 @@ add_test(NAME nfc_card_info COMMAND test_nfc_card_info)
 add_executable(test_nfc_file_parse
     test_nfc_file_parse.c
     ${M1_ROOT}/m1_csrc/nfc_file_parse.c
+    ${M1_ROOT}/NFC/NFC_drv/common/nfc_dump_format.c
 )
 target_include_directories(test_nfc_file_parse PRIVATE
+    ${STUBS_DIR}
     ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/NFC_drv/common
+    ${M1_ROOT}/NFC/NFC_drv/legacy
 )
 target_link_libraries(test_nfc_file_parse PRIVATE unity)
 if(TARGET sanitizers)

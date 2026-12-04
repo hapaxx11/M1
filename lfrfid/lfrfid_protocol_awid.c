@@ -201,7 +201,7 @@ static void awid_encode_frame(const uint8_t *uid, uint8_t frame[AWID_ENCODED_SIZ
     frame[0] = 1;
     for (size_t group = 0; group < 22; group++) {
         uint8_t value = bl_get_bits(uid, group * 3, 3) << 1;
-        bool parity = bl_test_parity_32(value, 3);
+        bool parity = bl_test_parity_32(value, 4);
         bl_set_bits(frame, 8 + group * 4, value | (parity ? 0 : 1), 4);
     }
     frame[12] = 1;

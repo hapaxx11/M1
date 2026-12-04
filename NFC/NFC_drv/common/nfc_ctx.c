@@ -42,6 +42,7 @@ uint16_t g_nfc_ntag_page_count = 0; // NTAG total page count
 
 uint8_t g_nfc_dump_buf[NFC_DUMP_BUF_SIZE];
 uint8_t g_nfc_valid_bits[NFC_VALID_BITS_SIZE];
+uint8_t g_nfc_byte_valid_bits[NFC_BYTE_VALID_BITS_SIZE];
 
 /* --------- Internal utilities --------- */
 /*============================================================================*/
@@ -259,6 +260,7 @@ void nfc_ctx_clear_dump(void)
     g_nfc_ctx.dump.origin        = 0;
     g_nfc_ctx.dump.data          = NULL;
     g_nfc_ctx.dump.valid_bits    = NULL;
+    g_nfc_ctx.dump.byte_valid_bits = NULL;
     g_nfc_ctx.dump.max_seen_unit = 0;
     g_nfc_ctx.dump.has_dump      = false;
     nfc_ctx_unlock();
@@ -307,6 +309,13 @@ void nfc_ctx_set_dump(uint16_t unit_size, uint32_t unit_count, uint32_t origin,
  * @retval Family code (M1NFC_FAM_*), 0 if unknown
  */
 /*============================================================================*/
+void nfc_ctx_set_byte_valid_bits(uint8_t *valid_bits)
+{
+    nfc_ctx_lock();
+    g_nfc_ctx.dump.byte_valid_bits = valid_bits;
+    nfc_ctx_unlock();
+}
+
 uint8_t nfc_classify_family_from_nfca(uint8_t sak, const uint8_t atqa[2])
 {
     /* Delegate to the extracted pure-logic classifier (nfc_classify.c).

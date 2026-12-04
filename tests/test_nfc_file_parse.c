@@ -17,6 +17,7 @@
 
 #include "unity.h"
 #include "nfc_file_parse.h"
+#include "nfc_dump_format.h"
 #include <string.h>
 #include <stdint.h>
 
@@ -222,6 +223,19 @@ void test_devtype_type4_felica_and_st25tb_are_not_misclassified(void)
     TEST_ASSERT_EQUAL_UINT8(4, fi.family);
 }
 
+void test_block_size_accepts_full_nfcv_range_and_rejects_invalid_values(void)
+{
+    uint16_t size = 0;
+    TEST_ASSERT_EQUAL_INT(0, nfc_parse_block_size("8", &size));
+    TEST_ASSERT_EQUAL_UINT16(8, size);
+    TEST_ASSERT_EQUAL_INT(0, nfc_parse_block_size("32", &size));
+    TEST_ASSERT_EQUAL_UINT16(32, size);
+    TEST_ASSERT_EQUAL_INT(-1, nfc_parse_block_size("0", &size));
+    TEST_ASSERT_EQUAL_INT(-1, nfc_parse_block_size("33", &size));
+    TEST_ASSERT_EQUAL_INT(-1, nfc_parse_block_size("8x", &size));
+    TEST_ASSERT_EQUAL_INT(-1, nfc_parse_block_size(NULL, &size));
+}
+
 /* =========================================================================
  * nfc_parse_body tests
  * =========================================================================*/
@@ -366,15 +380,48 @@ void test_body_unknown_bytes_preserve_data_and_validity(void)
     mem_reader_ctx_t mr = { .data = input, .pos = 0, .len = strlen(input) };
     uint8_t dump[48] = {0};
     uint8_t valid[3] = {0};
+    uint8_t byte_valid[6] = {0};
     nfc_parse_body_meta_t meta;
     TEST_ASSERT_EQUAL_INT(NFC_PARSE_OK,
-                          nfc_parse_body(&s_mem_reader, &mr, 16,
-                                         dump, sizeof(dump), valid, sizeof(valid), &meta));
+                          nfc_parse_body_with_validity(&s_mem_reader, &mr, 16,
+                                         dump, sizeof(dump), valid, sizeof(valid),
+                                         byte_valid, sizeof(byte_valid), &meta));
     TEST_ASSERT_EQUAL_HEX8(0x01, valid[0]);
     TEST_ASSERT_EQUAL_HEX8(0xAA, dump[16]);
     TEST_ASSERT_EQUAL_HEX8(0xBB, dump[17]);
     TEST_ASSERT_EQUAL_HEX8(0x00, dump[18]);
+    TEST_ASSERT_EQUAL_HEX8(0xF3, byte_valid[2]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, byte_valid[3]);
+    TEST_ASSERT_EQUAL_HEX8(0x03, byte_valid[4]);
     TEST_ASSERT_EQUAL_UINT32(2, meta.max_seen_unit);
+
+    nfc_dump_meta_t dump_meta = {
+        .unit_size = 16,
+        .unit_count = 3,
+        .data = dump,
+        .valid_bits = valid,
+        .byte_valid_bits = byte_valid,
+    };
+    char line[128];
+    TEST_ASSERT_TRUE(nfc_dump_format_block(&dump_meta, 1, line, sizeof(line)));
+    TEST_ASSERT_EQUAL_STRING(
+        "Block 1: AA BB ?? ?? 05 06 07 08 09 0A 0B 0C 0D 0E 0F 10\r\n", line);
+}
+
+void test_dump_format_supports_32_byte_blocks(void)
+{
+    uint8_t data[32];
+    for (uint8_t i = 0; i < sizeof(data); i++) data[i] = i + 1;
+    nfc_dump_meta_t dump = {
+        .unit_size = sizeof(data),
+        .unit_count = 1,
+        .data = data,
+    };
+    char line[128];
+    TEST_ASSERT_TRUE(nfc_dump_format_block(&dump, 0, line, sizeof(line)));
+    TEST_ASSERT_EQUAL_STRING(
+        "Block 0: 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F 10"
+        " 11 12 13 14 15 16 17 18 19 1A 1B 1C 1D 1E 1F 20\r\n", line);
 }
 
 /* =========================================================================
@@ -408,6 +455,7 @@ int main(void)
     RUN_TEST(test_devtype_type4_felica_and_st25tb_are_not_misclassified);
     RUN_TEST(test_devtype_unknown);
     RUN_TEST(test_devtype_null);
+    RUN_TEST(test_block_size_accepts_full_nfcv_range_and_rejects_invalid_values);
 
     /* body parsing */
     RUN_TEST(test_body_pages);
@@ -418,6 +466,7 @@ int main(void)
     RUN_TEST(test_body_null_buffer);
     RUN_TEST(test_body_no_newline_at_end);
     RUN_TEST(test_body_unknown_bytes_preserve_data_and_validity);
+    RUN_TEST(test_dump_format_supports_32_byte_blocks);
 
     return UNITY_END();
 }

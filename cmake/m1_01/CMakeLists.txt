@@ -314,6 +314,7 @@ target_sources(m1_01 INTERFACE
     ../../NFC/Middlewares/ST/rfal/Src/rfal_t4t.c
     ../../NFC/NFC_drv/common/nfc_ctx.c
     ../../NFC/NFC_drv/common/nfc_file.c
+    ../../NFC/NFC_drv/common/nfc_dump_format.c
     ../../NFC/NFC_drv/common/nfc_fileio.c
     ../../NFC/NFC_drv/common/nfc_storage.c
     ../../NFC/NFC_drv/legacy/nfc_driver.c
@@ -326,6 +327,7 @@ target_sources(m1_01 INTERFACE
     ../../NFC/NFC_drv/legacy/picopass/picopass_des.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_poller.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_listener.c
+    ../../NFC/NFC_drv/legacy/picopass/picopass_listener_blocks.c
     ../../NFC/amiibo/amiibo.c
     ../../NFC/amiibo/keygen.c
     ../../NFC/amiibo/drbg.c

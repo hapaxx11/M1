@@ -28,6 +28,8 @@
 #include "lfrfid_protocol_nexwatch.h"
 #include "lfrfid_protocol_indala224.h"
 #include "lfrfid_protocol_insta_fob.h"
+#include "lfrfid_file.h"
+#include "t5577.h"
 
 void em4100_build_frame8_from_uid(uint8_t frame8[8], const uint8_t *uid, uint8_t uid_len);
 bool em4100_is_valid(const EM4100_Decoder_t *dec);
@@ -772,6 +774,41 @@ void test_indala26_encoder_roundtrip(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, 4);
 }
 
+void test_awid_encoder_roundtrip_covers_high_group_values(void)
+{
+    const uint8_t expected[9] = {26, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xC0};
+    memcpy(lfrfid_tag_info.uid, expected, sizeof(expected));
+    TEST_ASSERT_TRUE(protocol_awid.encoder.begin(&lfrfid_tag_info));
+    wave_to_events(1);
+    size_t count = lfrfid_encoded_data.length;
+    protocol_awid.decoder.begin(NULL);
+    TEST_ASSERT_TRUE(protocol_awid.decoder.execute(s_events, count));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, sizeof(expected));
+}
+
+void test_insta_fob_write_programs_all_configured_blocks(void)
+{
+    const uint8_t credential[8] = {0x00, 0x10, 0x70, 0x60, 1, 2, 3, 4};
+    LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
+    memcpy(lfrfid_tag_info.uid, credential, sizeof(credential));
+
+    TEST_ASSERT_TRUE(protocol_insta_fob.write.begin(&lfrfid_tag_info, &write));
+    TEST_ASSERT_EQUAL_UINT32(8, write.t5577.max_blocks);
+    TEST_ASSERT_EQUAL_UINT32(T5577_MOD_MANCHESTER | T5577_BITRATE_RF_32 |
+                             T5577_SST_TERM | T5577_TRANS_BL_1_7,
+                             write.t5577.block_data[0]);
+    TEST_ASSERT_EQUAL_HEX32(0x00107060, write.t5577.block_data[1]);
+    TEST_ASSERT_EQUAL_HEX32(0x01020304, write.t5577.block_data[2]);
+    for (uint8_t block = 3; block < 8; block++)
+        TEST_ASSERT_EQUAL_UINT32(0, write.t5577.block_data[block]);
+}
+
+void test_native_hid_ex_generic_alias_remains_accepted(void)
+{
+    TEST_ASSERT_EQUAL(LFRFIDProtocolHIDExGeneric,
+                      lfrfid_get_protocol_by_name("HID Ex Generic"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -801,5 +838,8 @@ int main(void)
     RUN_TEST(test_remaining_protocols_have_encoders_and_writers);
     RUN_TEST(test_pac_encoder_roundtrip);
     RUN_TEST(test_indala26_encoder_roundtrip);
+    RUN_TEST(test_awid_encoder_roundtrip_covers_high_group_values);
+    RUN_TEST(test_insta_fob_write_programs_all_configured_blocks);
+    RUN_TEST(test_native_hid_ex_generic_alias_remains_accepted);
     return UNITY_END();
 }

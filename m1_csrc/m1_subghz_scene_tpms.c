@@ -29,6 +29,8 @@ extern uint32_t subghz_get_freq_hz_ext(uint8_t freq_idx);
 extern uint32_t subghz_get_user_custom_freq_ext(void);
 extern const uint32_t *subghz_get_hopper_freqs_ext(void);
 extern void subghz_set_user_custom_freq_ext(uint32_t frequency_hz);
+extern void subghz_apply_custom_config_ext(uint32_t freq_hz, uint8_t mod_idx);
+extern void subghz_retune_custom_config_ext(uint32_t freq_hz, uint8_t mod_idx);
 extern void subghz_apply_config_ext(uint8_t freq_idx, uint8_t mod_idx);
 extern void subghz_set_freq_idx_ext(uint8_t idx);
 extern void subghz_set_mod_idx_ext(uint8_t idx);
@@ -70,19 +72,24 @@ static void start_rx(SubGhzApp *app)
     uint32_t frequency_hz = subghz_receiver_hopper_frequency(
         &state->hopper, subghz_get_hopper_freqs_ext(), SUBGHZ_HOPPER_FREQ_COUNT,
         subghz_get_freq_hz_ext(app->freq_idx));
-    stop_rx(app);
     app->hopper_active = state->hopper.enabled;
     app->hopper_idx = state->hopper.index;
     app->hopper_freq = frequency_hz;
     subghz_record_mode_flag = 0;
-    subghz_set_user_custom_freq_ext(frequency_hz);
-    subghz_apply_config_ext(app->freq_idx, app->mod_idx);
-    menu_sub_ghz_init();
+    if (state->radio_active)
+    {
+        subghz_retune_custom_config_ext(frequency_hz, app->mod_idx);
+    }
+    else
+    {
+        subghz_apply_custom_config_ext(frequency_hz, app->mod_idx);
+        menu_sub_ghz_init();
+        sub_ghz_set_opmode_ext(SUB_GHZ_OPMODE_RX, subghz_scan_config.band, 0, 0);
+        sub_ghz_rx_init_ext();
+        sub_ghz_rx_start_ext();
+    }
 
     subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
-    sub_ghz_set_opmode_ext(SUB_GHZ_OPMODE_RX, subghz_scan_config.band, 0, 0);
-    sub_ghz_rx_init_ext();
-    sub_ghz_rx_start_ext();
     state->radio_active = true;
     app->current_freq_hz = frequency_hz;
 }

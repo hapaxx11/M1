@@ -88,9 +88,11 @@ static bool fob_encoder_begin(void *proto)
 
 static bool fob_write_begin(void *proto, void *data)
 {
+    uint8_t frame[7 * 4] = {0};
+    memcpy(frame, ((LFRFID_TAG_INFO *)proto)->uid, INSTAFOB_DECODED_DATA_SIZE);
     return lfrfid_write_blocks(data, T5577_MOD_MANCHESTER | T5577_BITRATE_RF_32 |
                         T5577_SST_TERM | T5577_TRANS_BL_1_7,
-                        ((LFRFID_TAG_INFO *)proto)->uid, INSTAFOB_DECODED_DATA_SIZE);
+                        frame, sizeof(frame));
 }
 
 const LFRFIDProtocolBase protocol_insta_fob = {

@@ -17,6 +17,7 @@
 #include "nfc_file.h"
 #include "nfc_storage.h"
 #include "nfc_ctx.h"
+#include "nfc_dump_format.h"
 #include "uiView.h"
 #include "privateprofilestring.h"
 #include "m1_nfc.h"
@@ -156,6 +157,11 @@ bool nfc_profile_save(const char *fp, PCNFC_RUN_CTX ctx)
 	}
 	snprintf(line, sizeof(line), "Device type: %s\r\n", devtype);
 	m1_fb_write_to_file(&nfc_file, line, strlen(line));
+	if (ctx->head.tech == NFC_TX_V && ctx->head.family == M1NFC_FAM_15693 &&
+	    ctx->dump.unit_size > 0) {
+		snprintf(line, sizeof(line), "Block size: %u\r\n", ctx->dump.unit_size);
+		m1_fb_write_to_file(&nfc_file, line, strlen(line));
+	}
 
 	// Format UID with spaces (like RFID does) for proper parsing
 	char uid_str[32];
@@ -226,8 +232,6 @@ bool nfc_profile_save(const char *fp, PCNFC_RUN_CTX ctx)
 		ctx->dump.unit_size == 16 && ctx->dump.unit_count > 0)
 	{
 		uint32_t block_cnt = ctx->dump.unit_count;
-		const uint8_t *dump = ctx->dump.data;
-		const uint8_t *valid = ctx->dump.valid_bits;
 
 		/* Determine Classic type from block count */
 		const char *mfc_type = (block_cnt > 64) ? "4K" : "1K";
@@ -238,34 +242,8 @@ bool nfc_profile_save(const char *fp, PCNFC_RUN_CTX ctx)
 
 		for (uint32_t i = 0; i < block_cnt; i++)
 		{
-			uint8_t is_valid = 1;
-			if (valid != NULL)
-			{
-				uint32_t byte_idx = (i >> 3);
-				uint8_t  mask     = (1u << (i & 0x07));
-				if ((valid[byte_idx] & mask) == 0)
-					is_valid = 0;
-			}
-
-			const uint8_t *blk = &dump[i * 16];
-
-			if (is_valid)
-			{
-				int p = snprintf(line, sizeof(line), "Block %lu:", (unsigned long)i);
-				for (uint8_t b = 0; b < 16; b++)
-					p += snprintf(line + p, sizeof(line) - p, " %02X", blk[b]);
-				p += snprintf(line + p, sizeof(line) - p, "\r\n");
+			if (nfc_dump_format_block(&ctx->dump, i, line, sizeof(line)))
 				m1_fb_write_to_file(&nfc_file, line, strlen(line));
-			}
-			else
-			{
-				/* Preserve unknown bytes without turning them into valid zero blocks. */
-				int p = snprintf(line, sizeof(line), "Block %lu:", (unsigned long)i);
-				for (uint8_t b = 0; b < 16; b++)
-					p += snprintf(line + p, sizeof(line) - p, " ??");
-				p += snprintf(line + p, sizeof(line) - p, "\r\n");
-				m1_fb_write_to_file(&nfc_file, line, strlen(line));
-			}
 		}
 	}
 
@@ -274,21 +252,11 @@ bool nfc_profile_save(const char *fp, PCNFC_RUN_CTX ctx)
 		  (ctx->head.family == M1NFC_FAM_15693 || ctx->head.family == M1NFC_FAM_ICLASS)) ||
 		 (ctx->head.tech == NFC_TX_B && ctx->head.family == M1NFC_FAM_ST25TB) ||
 		 (ctx->head.tech == NFC_TX_F && ctx->head.family == M1NFC_FAM_FELICA));
-	if (block_dump && ctx->dump.unit_size > 0 && ctx->dump.unit_size <= 16)
+	if (block_dump && ctx->dump.unit_size > 0 && ctx->dump.unit_size <= 32)
 	{
 		for (uint32_t i = 0; i < ctx->dump.unit_count; i++) {
-			const uint8_t *valid = ctx->dump.valid_bits;
-			bool is_valid = !valid || (valid[i >> 3] & (1U << (i & 7)));
-			const uint8_t *block = &ctx->dump.data[i * ctx->dump.unit_size];
-			int p = snprintf(line, sizeof(line), "Block %lu:", (unsigned long)i);
-			for (uint16_t b = 0; b < ctx->dump.unit_size; b++) {
-				if (is_valid)
-					p += snprintf(line + p, sizeof(line) - p, " %02X", block[b]);
-				else
-					p += snprintf(line + p, sizeof(line) - p, " ??");
-			}
-			p += snprintf(line + p, sizeof(line) - p, "\r\n");
-			m1_fb_write_to_file(&nfc_file, line, strlen(line));
+			if (nfc_dump_format_block(&ctx->dump, i, line, sizeof(line)))
+				m1_fb_write_to_file(&nfc_file, line, strlen(line));
 		}
 	}
 

@@ -135,6 +135,12 @@ static nfc_storage_result_t nfc_storage_parse_header_ini(
     c->head.family = faminfo->family;
     saw_devtype    = true;
 
+    if (faminfo->family == M1NFC_FAM_15693 &&
+        GetPrivateProfileString(&data, "Block size", file_path) &&
+        nfc_parse_block_size(data.buf, &faminfo->unit_size) != 0) {
+        return NFC_STORAGE_ERR_FORMAT;
+    }
+
     /* 3) Parse UID */
     // Use temporary buffer like RFID does, then copy to c->head.uid
     uint8_t tmp_uid[10];
@@ -264,10 +270,12 @@ static nfc_storage_result_t nfc_storage_parse_body(
     nfcfio_reader_ctx_t rctx = { .ps = &c->parser };
     nfc_parse_body_meta_t meta;
 
-    nfc_parse_result_t rc = nfc_parse_body(&s_nfcfio_reader, &rctx,
+    nfc_parse_result_t rc = nfc_parse_body_with_validity(&s_nfcfio_reader, &rctx,
                                             unit_size,
                                             dump_buf, dump_buf_bytes,
                                             valid_bits, valid_bits_bytes,
+                                            g_nfc_byte_valid_bits,
+                                            sizeof(g_nfc_byte_valid_bits),
                                             &meta);
     if (rc != NFC_PARSE_OK) {
         if (rc == NFC_PARSE_ERR_FORMAT) {
@@ -287,6 +295,7 @@ static nfc_storage_result_t nfc_storage_parse_body(
                      valid_bits,
                      meta.max_seen_unit,
                      meta.units_seen > 0);
+    nfc_ctx_set_byte_valid_bits(g_nfc_byte_valid_bits);
 
     return NFC_STORAGE_OK;
 }

@@ -211,6 +211,21 @@ int nfc_parse_device_type(const char *s, nfc_family_info_t *out)
     return -1;
 }
 
+int nfc_parse_block_size(const char *s, uint16_t *out)
+{
+    if (!s || !out || !*s) return -1;
+    uint16_t value = 0;
+    for (const char *p = s; *p; p++) {
+        if (*p < '0' || *p > '9') return -1;
+        const uint8_t digit = (uint8_t)(*p - '0');
+        if (value > (32U - digit) / 10U) return -1;
+        value = (uint16_t)(value * 10U + digit);
+    }
+    if (value == 0 || value > 32U) return -1;
+    *out = value;
+    return 0;
+}
+
 /* =========================================================================
  * Internal: mark_unit_valid  (was static in nfc_storage.c)
  * =========================================================================*/
@@ -255,10 +270,12 @@ static void store_unit(
 }
 
 static int parse_unit_with_unknown(const char *text, uint8_t *out, size_t capacity,
-                                   size_t *out_len, bool *complete)
+                                   size_t *out_len, bool *complete,
+                                   uint8_t *valid_mask)
 {
     size_t count = 0;
     *complete = true;
+    memset(valid_mask, 0, capacity);
     const char *p = text;
     while (*p) {
         p = skip_ws(p);
@@ -272,7 +289,8 @@ static int parse_unit_with_unknown(const char *text, uint8_t *out, size_t capaci
             int hi = hex_nibble(p[0]);
             int lo = p[1] ? hex_nibble(p[1]) : -1;
             if (hi < 0 || lo < 0) return 2;
-            out[count++] = (uint8_t)((hi << 4) | lo);
+            out[count] = (uint8_t)((hi << 4) | lo);
+            valid_mask[count++] = 1U;
             p += 2;
         }
         if (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
@@ -286,7 +304,7 @@ static int parse_unit_with_unknown(const char *text, uint8_t *out, size_t capaci
  * nfc_parse_body  (was static nfc_storage_parse_body in nfc_storage.c)
  * =========================================================================*/
 
-nfc_parse_result_t nfc_parse_body(
+nfc_parse_result_t nfc_parse_body_with_validity(
         const nfc_line_reader_t *ops,
         void                    *ctx,
         uint16_t                 unit_size,
@@ -294,6 +312,8 @@ nfc_parse_result_t nfc_parse_body(
         uint32_t                 dump_buf_bytes,
         uint8_t                 *valid_bits,
         uint32_t                 valid_bits_bytes,
+        uint8_t                 *byte_valid_bits,
+        uint32_t                 byte_valid_bits_bytes,
         nfc_parse_body_meta_t   *meta)
 {
     if (!ops || !ops->getline || !dump_buf || dump_buf_bytes == 0 || !meta)
@@ -307,6 +327,8 @@ nfc_parse_result_t nfc_parse_body(
     memset(dump_buf, 0, dump_buf_bytes);
     if (valid_bits && valid_bits_bytes > 0)
         memset(valid_bits, 0, valid_bits_bytes);
+    if (byte_valid_bits && byte_valid_bits_bytes > 0)
+        memset(byte_valid_bits, 0, byte_valid_bits_bytes);
 
     uint32_t max_seen = 0;
     uint32_t units_seen = 0;
@@ -332,17 +354,30 @@ nfc_parse_result_t nfc_parse_body(
             char *data_str = colon + 1;
             while (*data_str == ' ' || *data_str == '\t') data_str++;
             uint8_t bytes[32];
+            uint8_t valid_mask[32];
             size_t  len = 0;
             bool complete = true;
             int b = strchr(data_str, '?')
-                        ? parse_unit_with_unknown(data_str, bytes, sizeof(bytes), &len, &complete)
+                        ? parse_unit_with_unknown(data_str, bytes, sizeof(bytes), &len,
+                                                  &complete, valid_mask)
                         : nfc_parse_hex_bytes(data_str, bytes, sizeof(bytes), &len);
             if (b != 0)
                 return NFC_PARSE_ERR_FORMAT;
+            if (!strchr(data_str, '?'))
+                memset(valid_mask, 1, sizeof(valid_mask));
             store_unit(dump_buf, unit_size, unit_count,
                        valid_bits, valid_bits_bytes,
                        &max_seen, (uint32_t)idx,
                        bytes, len, complete);
+            if (byte_valid_bits)
+            {
+                for (uint16_t byte = 0; byte < len && byte < unit_size; byte++)
+                {
+                    if (valid_mask[byte])
+                        mark_unit_valid(byte_valid_bits, byte_valid_bits_bytes,
+                                        (uint32_t)idx * unit_size + byte);
+                }
+            }
             units_seen++;
             continue;
         }
@@ -358,17 +393,30 @@ nfc_parse_result_t nfc_parse_body(
             char *data_str = colon + 1;
             while (*data_str == ' ' || *data_str == '\t') data_str++;
             uint8_t bytes[32];
+            uint8_t valid_mask[32];
             size_t  len = 0;
             bool complete = true;
             int b = strchr(data_str, '?')
-                        ? parse_unit_with_unknown(data_str, bytes, sizeof(bytes), &len, &complete)
+                        ? parse_unit_with_unknown(data_str, bytes, sizeof(bytes), &len,
+                                                  &complete, valid_mask)
                         : nfc_parse_hex_bytes(data_str, bytes, sizeof(bytes), &len);
             if (b != 0)
                 return NFC_PARSE_ERR_FORMAT;
+            if (!strchr(data_str, '?'))
+                memset(valid_mask, 1, sizeof(valid_mask));
             store_unit(dump_buf, unit_size, unit_count,
                        valid_bits, valid_bits_bytes,
                        &max_seen, (uint32_t)idx,
                        bytes, len, complete);
+            if (byte_valid_bits)
+            {
+                for (uint16_t byte = 0; byte < len && byte < unit_size; byte++)
+                {
+                    if (valid_mask[byte])
+                        mark_unit_valid(byte_valid_bits, byte_valid_bits_bytes,
+                                        (uint32_t)idx * unit_size + byte);
+                }
+            }
             units_seen++;
             continue;
         }
@@ -379,4 +427,19 @@ nfc_parse_result_t nfc_parse_body(
     meta->max_seen_unit  = max_seen;
     meta->units_seen     = units_seen;
     return NFC_PARSE_OK;
+}
+
+nfc_parse_result_t nfc_parse_body(
+        const nfc_line_reader_t *ops,
+        void                    *ctx,
+        uint16_t                 unit_size,
+        uint8_t                 *dump_buf,
+        uint32_t                 dump_buf_bytes,
+        uint8_t                 *valid_bits,
+        uint32_t                 valid_bits_bytes,
+        nfc_parse_body_meta_t   *meta)
+{
+    return nfc_parse_body_with_validity(ops, ctx, unit_size, dump_buf,
+                                        dump_buf_bytes, valid_bits,
+                                        valid_bits_bytes, NULL, 0, meta);
 }
