@@ -792,6 +792,13 @@ void test_pac_encoder_roundtrip(void)
     protocol_pac_stanley.decoder.begin(NULL);
     TEST_ASSERT_TRUE(protocol_pac_stanley.decoder.execute(s_events, count));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, 4);
+
+    LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
+    TEST_ASSERT_TRUE(protocol_pac_stanley.write.begin(&lfrfid_tag_info, &write));
+    TEST_ASSERT_EQUAL_UINT32(5U, write.t5577.max_blocks);
+    TEST_ASSERT_EQUAL_UINT32(T5577_TRANS_BL_1_4,
+                             write.t5577.block_data[0] & (7U << T5577_MAXBLOCK_SHIFT));
+    TEST_ASSERT_EQUAL_UINT32(0U, write.t5577.block_data[5]);
 }
 
 void test_indala26_encoder_roundtrip(void)

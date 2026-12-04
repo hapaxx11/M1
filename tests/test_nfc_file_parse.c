@@ -400,6 +400,7 @@ void test_body_unknown_bytes_preserve_data_and_validity(void)
         .unit_count = 3,
         .data = dump,
         .valid_bits = valid,
+        .valid_bits_bytes = sizeof(valid),
         .byte_valid_bits = byte_valid,
     };
     char line[128];
@@ -422,6 +423,30 @@ void test_dump_format_supports_32_byte_blocks(void)
     TEST_ASSERT_EQUAL_STRING(
         "Block 0: 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F 10"
         " 11 12 13 14 15 16 17 18 19 1A 1B 1C 1D 1E 1F 20\r\n", line);
+}
+
+void test_dump_format_bounds_checks_small_block_unit_bitmap(void)
+{
+    uint8_t data[4096] = {0};
+    uint8_t valid[128] = {0};
+    uint8_t byte_valid[512];
+    memset(byte_valid, 0xFF, sizeof(byte_valid));
+    data[4095] = 0xA5;
+    nfc_dump_meta_t dump = {
+        .unit_size = 1,
+        .unit_count = sizeof(data),
+        .data = data,
+        .valid_bits = valid,
+        .valid_bits_bytes = sizeof(valid),
+        .byte_valid_bits = byte_valid,
+    };
+    char line[32];
+    TEST_ASSERT_TRUE(nfc_dump_format_block(&dump, 4095, line, sizeof(line)));
+    TEST_ASSERT_EQUAL_STRING("Block 4095: A5\r\n", line);
+
+    dump.byte_valid_bits = NULL;
+    TEST_ASSERT_TRUE(nfc_dump_format_block(&dump, 4095, line, sizeof(line)));
+    TEST_ASSERT_EQUAL_STRING("Block 4095: ??\r\n", line);
 }
 
 /* =========================================================================
@@ -467,6 +492,7 @@ int main(void)
     RUN_TEST(test_body_no_newline_at_end);
     RUN_TEST(test_body_unknown_bytes_preserve_data_and_validity);
     RUN_TEST(test_dump_format_supports_32_byte_blocks);
+    RUN_TEST(test_dump_format_bounds_checks_small_block_unit_bitmap);
 
     return UNITY_END();
 }

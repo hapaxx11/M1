@@ -240,7 +240,7 @@ static bool pac_encoder_begin(void *proto)
 {
     uint8_t frame[PAC_STANLEY_ENCODED_SIZE];
     pac_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
-    return lfrfid_direct_wave(frame, 128);
+    return lfrfid_direct_wave(frame, PAC_STANLEY_ENCODED_BIT_SIZE);
 }
 
 static bool pac_write_begin(void *proto, void *data)
@@ -248,7 +248,7 @@ static bool pac_write_begin(void *proto, void *data)
     uint8_t frame[PAC_STANLEY_ENCODED_SIZE];
     pac_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
     return lfrfid_write_blocks(data, T5577_MOD_DIRECT | T5577_BITRATE_RF_32 |
-                               T5577_TRANS_BL_1_4, frame, sizeof(frame));
+                               T5577_TRANS_BL_1_4, frame, PAC_STANLEY_ENCODED_BIT_SIZE / 8);
 }
 
 const LFRFIDProtocolBase protocol_pac_stanley = {

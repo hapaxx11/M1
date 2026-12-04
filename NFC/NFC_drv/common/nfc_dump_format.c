@@ -12,7 +12,8 @@ bool nfc_dump_format_block(const nfc_dump_meta_t *dump, uint32_t index,
 
     const uint8_t *valid = dump->valid_bits;
     const bool unit_valid = valid == NULL ||
-        (valid[index >> 3] & (1U << (index & 7))) != 0;
+        ((index >> 3) < dump->valid_bits_bytes &&
+         (valid[index >> 3] & (1U << (index & 7))) != 0);
     const uint8_t *block = &dump->data[index * dump->unit_size];
     int written = snprintf(line, line_size, "Block %lu:", (unsigned long)index);
     if (written < 0 || (size_t)written >= line_size)

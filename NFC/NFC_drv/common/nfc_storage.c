@@ -295,6 +295,7 @@ static nfc_storage_result_t nfc_storage_parse_body(
                      valid_bits,
                      meta.max_seen_unit,
                      meta.units_seen > 0);
+    c->dump.valid_bits_bytes = valid_bits_bytes;
     nfc_ctx_set_byte_valid_bits(g_nfc_byte_valid_bits);
 
     return NFC_STORAGE_OK;

@@ -291,6 +291,7 @@ void nfc_ctx_set_dump(uint16_t unit_size, uint32_t unit_count, uint32_t origin,
     g_nfc_ctx.dump.origin        = origin;
     g_nfc_ctx.dump.data          = data;
     g_nfc_ctx.dump.valid_bits    = valid_bits;
+    g_nfc_ctx.dump.valid_bits_bytes = NFC_VALID_BITS_SIZE;
     g_nfc_ctx.dump.max_seen_unit = max_seen_unit;
     g_nfc_ctx.dump.has_dump      = has_dump;
     nfc_ctx_unlock();

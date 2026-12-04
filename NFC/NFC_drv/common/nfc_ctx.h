@@ -104,6 +104,7 @@ typedef struct {
     uint32_t  origin;           /* Starting index (usually 0) */
     uint8_t  *data;             /* Global workspace bound by nfc_alloc_dump() */
     uint8_t  *valid_bits;       /* NULL if all valid, otherwise unit-wise valid bitmap */
+    uint32_t  valid_bits_bytes; /* Capacity of valid_bits in bytes */
     uint8_t  *byte_valid_bits;  /* NULL if no byte-level map, otherwise byte-wise valid bitmap */
     uint32_t  max_seen_unit;    /* Maximum index actually observed during parsing */
     bool      has_dump;         /* Whether dump exists (for UI display) */

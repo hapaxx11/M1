@@ -1,0 +1,1 @@
+**NFC/RFID: Validity and write bounds** — Bounds-checked NFC-V unit-validity lookups for block sizes below four bytes and limited PAC/Stanley T5577 writes to the 16-byte wire frame instead of including decoder look-ahead.
