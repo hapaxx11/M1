@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **NFC/RFID/Sub-GHz: Review hardening** — Preserved NFC-V block geometry and partially known Classic bytes, masked PicoPass key blocks during emulation, retained legacy RFID filenames, and corrected Gallagher, Jablotron, and InstaFob credential programming. Kept Weather and TPMS hopper retunes from overriding settings or discarding input events, preserved POCSAG partial-message status, and strengthened four-phase FLEX regression coverage.
 - **Sub-GHz: Pager decoder reliability** — POCSAG now tolerates up to two sync-word errors and preserves unrecoverable message words as explicit `?` erasures without losing later character alignment. Added host wire-format coverage for FLEX 3200/4 and 6400/4; hardware FLEX 4-FSK reception remains dependent on a validated Si4463 sampler and modem profile.
 - **Sub-GHz: Protocol coverage and saved-signal editing** — Added the Allstar Firefly decoder and Flipper-compatible protocol-name aliases, implemented Phoenix V2 button/counter editing, and added Nice FloR-S, CAME Atomo, Alutech AT-4N, and Phoenix V2 info renderers. Added waveform, upstream-vector, and registry regression coverage; physical-radio validation still requires the corresponding devices.
+- **NFC/RFID: Validity and write bounds** — Bounds-checked NFC-V unit-validity lookups for block sizes below four bytes and limited PAC/Stanley T5577 writes to the 16-byte wire frame instead of including decoder look-ahead.
 
 ## [0.9.6.4] - 2026-11-22
 
