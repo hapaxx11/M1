@@ -37,7 +37,7 @@ void uid_bytes_to_h10301_raw96_bytes(const uint8_t *uid, int uid_len,
                                      uint8_t preamble, uint16_t company,
                                      uint32_t format, uint8_t raw96[12]);
 
-static lfrfid_evt_t s_events[3000];
+static lfrfid_evt_t s_events[6000];
 static Encoded_Data_t s_wave[ENCODED_DATA_MAX];
 
 void setUp(void)
@@ -748,6 +748,40 @@ static void wave_to_events(size_t step_group)
     lfrfid_encoded_data.length = count;
 }
 
+static void assert_repeated_encoder_roundtrip(const LFRFIDProtocolBase *protocol,
+                                              const uint8_t *expected, size_t expected_size,
+                                              uint32_t expected_max_blocks)
+{
+    memcpy(lfrfid_tag_info.uid, expected, expected_size);
+    TEST_ASSERT_TRUE(protocol->encoder.begin(&lfrfid_tag_info));
+    wave_to_events(1);
+    const size_t frame_events = lfrfid_encoded_data.length;
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(sizeof(s_events) / sizeof(s_events[0]),
+                                     frame_events * 2U);
+    memcpy(&s_events[frame_events], s_events, frame_events * sizeof(s_events[0]));
+
+    protocol->decoder.begin(NULL);
+    bool decoded = false;
+    for (size_t offset = 0; offset < frame_events * 2U; offset += FRAME_CHUNK_SIZE)
+    {
+        size_t remaining = frame_events * 2U - offset;
+        size_t chunk = remaining < FRAME_CHUNK_SIZE ? remaining : FRAME_CHUNK_SIZE;
+        if (protocol->decoder.execute(&s_events[offset], chunk))
+        {
+            decoded = true;
+            break;
+        }
+    }
+    TEST_ASSERT_TRUE_MESSAGE(decoded, protocol->name);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, expected_size);
+
+    LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
+    TEST_ASSERT_TRUE(protocol->write.begin(&lfrfid_tag_info, &write));
+    TEST_ASSERT_EQUAL_UINT32(expected_max_blocks, write.t5577.max_blocks);
+    TEST_ASSERT_EQUAL_UINT32((expected_max_blocks - 1U) << T5577_MAXBLOCK_SHIFT,
+                             write.t5577.block_data[0] & (7U << T5577_MAXBLOCK_SHIFT));
+}
+
 void test_pac_encoder_roundtrip(void)
 {
     const uint8_t expected[4] = {1, 2, 3, 4};
@@ -777,44 +811,31 @@ void test_indala26_encoder_roundtrip(void)
 void test_awid_encoder_roundtrip_covers_high_group_values(void)
 {
     const uint8_t expected[9] = {26, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xC0};
-    memcpy(lfrfid_tag_info.uid, expected, sizeof(expected));
-    TEST_ASSERT_TRUE(protocol_awid.encoder.begin(&lfrfid_tag_info));
-    wave_to_events(1);
-    size_t count = lfrfid_encoded_data.length;
-    protocol_awid.decoder.begin(NULL);
-    TEST_ASSERT_TRUE(protocol_awid.decoder.execute(s_events, count));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, sizeof(expected));
+    assert_repeated_encoder_roundtrip(&protocol_awid, expected, sizeof(expected), 4U);
 }
 
 void test_gallagher_encoder_roundtrip_preserves_all_fields(void)
 {
     const uint8_t expected[8] = {0xA5, 0x00, 0xBC, 0xDE, 0x00, 0xAB, 0xCD, 0xEF};
-    memcpy(lfrfid_tag_info.uid, expected, sizeof(expected));
-    TEST_ASSERT_TRUE(protocol_gallagher.encoder.begin(&lfrfid_tag_info));
-    wave_to_events(1);
-    size_t count = lfrfid_encoded_data.length;
-    protocol_gallagher.decoder.begin(NULL);
-    bool decoded = false;
-    for (size_t offset = 0; offset < count; offset += FRAME_CHUNK_SIZE)
-    {
-        size_t chunk = count - offset < FRAME_CHUNK_SIZE ?
-            count - offset : FRAME_CHUNK_SIZE;
-        decoded |= protocol_gallagher.decoder.execute(&s_events[offset], chunk);
-    }
-    TEST_ASSERT_TRUE(decoded);
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, sizeof(expected));
+    assert_repeated_encoder_roundtrip(&protocol_gallagher, expected, sizeof(expected), 4U);
 }
 
 void test_jablotron_encoder_roundtrip_uses_checksum_xor(void)
 {
     const uint8_t expected[5] = {1, 2, 3, 4, 5};
-    memcpy(lfrfid_tag_info.uid, expected, sizeof(expected));
-    TEST_ASSERT_TRUE(protocol_jablotron.encoder.begin(&lfrfid_tag_info));
-    wave_to_events(1);
-    size_t count = lfrfid_encoded_data.length;
-    protocol_jablotron.decoder.begin(NULL);
-    TEST_ASSERT_TRUE(protocol_jablotron.decoder.execute(s_events, count));
-    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, sizeof(expected));
+    assert_repeated_encoder_roundtrip(&protocol_jablotron, expected, sizeof(expected), 3U);
+}
+
+void test_additional_frames_repeat_without_decoder_lookahead(void)
+{
+    const uint8_t hidex[12] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0};
+    assert_repeated_encoder_roundtrip(&protocol_hid_ex, hidex, sizeof(hidex), 7U);
+    const uint8_t paradox[6] = {26, 0x42, 0x12, 0x34, 0x56, 0x70};
+    assert_repeated_encoder_roundtrip(&protocol_paradox, paradox, sizeof(paradox), 4U);
+    const uint8_t pyramid[4] = {26, 0x42, 0x12, 0x34};
+    assert_repeated_encoder_roundtrip(&protocol_pyramid, pyramid, sizeof(pyramid), 5U);
+    const uint8_t viking[4] = {1, 2, 3, 4};
+    assert_repeated_encoder_roundtrip(&protocol_viking, viking, sizeof(viking), 3U);
 }
 
 void test_insta_fob_write_programs_all_configured_blocks(void)
@@ -872,6 +893,7 @@ int main(void)
     RUN_TEST(test_awid_encoder_roundtrip_covers_high_group_values);
     RUN_TEST(test_gallagher_encoder_roundtrip_preserves_all_fields);
     RUN_TEST(test_jablotron_encoder_roundtrip_uses_checksum_xor);
+    RUN_TEST(test_additional_frames_repeat_without_decoder_lookahead);
     RUN_TEST(test_insta_fob_write_programs_all_configured_blocks);
     RUN_TEST(test_native_hid_ex_generic_alias_remains_accepted);
     return UNITY_END();

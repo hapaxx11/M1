@@ -123,8 +123,7 @@ typedef uint32_t DWORD;
 #define TIM_CCxN_ENABLE 0x04U
 #define TIM_CCx_ENABLE 0x01U
 #define IR_ENCODE_CARRIER_PRESCALE_FACTOR 2U
-#define IR_OTA_PULSE_BIT_MASK 0x8000U
-#define IR_OTA_SPACE_BIT_MASK 0x7FFFU
+#include "ir_ota_format.h"
 
 static inline uint32_t HAL_RCC_GetPCLK2Freq(void) { return 250000000U; }
 static inline int HAL_TIM_PWM_Init(TIM_HandleTypeDef *htim) { (void)htim; return HAL_OK; }

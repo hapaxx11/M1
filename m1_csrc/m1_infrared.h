@@ -20,6 +20,7 @@
 #include "queue.h"
 #include "irmp.h"
 #include "flipper_ir.h"
+#include "ir_ota_format.h"
 
 #define IR_DECODE_TIMER                 TIM2        /*!< Timer used for IR decoding */
 /* TIM prescaler is computed to have 1 μs as time base. TIM frequency (in MHz) / (prescaler+1) */
@@ -86,9 +87,6 @@ static inline S_M1_IR_Path ir_active_path(uint8_t ext_on)
 
 #define TIM_FORCED_ACTIVE      ((uint16_t)0x0050)
 #define TIM_FORCED_INACTIVE    ((uint16_t)0x0040)
-
-#define IR_OTA_PULSE_BIT_MASK	0x0001 // LSB bit = 1 for Mark, using OR operator
-#define IR_OTA_SPACE_BIT_MASK	0xFFFE // LSB bit = 0 for Space, using AND operator
 
 typedef enum {
 	EDGE_DET_FALLING = 0,

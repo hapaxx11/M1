@@ -290,7 +290,7 @@ static bool pyramid_encoder_begin(void *proto)
 {
     uint8_t frame[PYRAMID_ENCODED_SIZE];
     pyramid_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
-    return lfrfid_fsk_wave(frame, 152);
+    return lfrfid_fsk_wave(frame, PYRAMID_ENCODED_BIT_SIZE);
 }
 
 static bool pyramid_write_begin(void *proto, void *data)
@@ -298,7 +298,7 @@ static bool pyramid_write_begin(void *proto, void *data)
     uint8_t frame[PYRAMID_ENCODED_SIZE];
     pyramid_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
     return lfrfid_write_blocks(data, T5577_MOD_FSK2a | T5577_BITRATE_RF_50 |
-                               T5577_TRANS_BL_1_4, frame, sizeof(frame));
+                               T5577_TRANS_BL_1_4, frame, PYRAMID_ENCODED_BIT_SIZE / 8);
 }
 
 const LFRFIDProtocolBase protocol_pyramid = {

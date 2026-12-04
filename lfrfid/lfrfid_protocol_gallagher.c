@@ -226,7 +226,7 @@ static bool gallagher_encoder_begin(void *proto)
 {
     uint8_t frame[GALLAGHER_ENCODED_SIZE];
     gallagher_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
-    return lfrfid_manchester_wave(frame, 112, GALLAGHER_HALF_BIT_US);
+    return lfrfid_manchester_wave(frame, GALLAGHER_ENCODED_BIT_SIZE, GALLAGHER_HALF_BIT_US);
 }
 
 static bool gallagher_write_begin(void *proto, void *data)
@@ -234,7 +234,7 @@ static bool gallagher_write_begin(void *proto, void *data)
     uint8_t frame[GALLAGHER_ENCODED_SIZE];
     gallagher_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
     return lfrfid_write_blocks(data, T5577_MOD_MANCHESTER | T5577_BITRATE_RF_32 |
-                               T5577_TRANS_BL_1_3, frame, sizeof(frame));
+                               T5577_TRANS_BL_1_3, frame, GALLAGHER_ENCODED_BIT_SIZE / 8);
 }
 
 const LFRFIDProtocolBase protocol_gallagher = {

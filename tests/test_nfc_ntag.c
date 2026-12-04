@@ -175,13 +175,15 @@ void test_dump_offset_clamps_to_actual_page_count(void)
     TEST_ASSERT_EQUAL_UINT16(924, ntag_dump_offset_after_read(231, 232));
 }
 
-void test_password_pages_cover_ntag215_and_ntag216(void)
+void test_password_pages_cover_ntag213_ntag215_and_ntag216(void)
 {
+    TEST_ASSERT_TRUE(ntag_page_is_password(45, 43));
+    TEST_ASSERT_TRUE(ntag_page_is_password(45, 44));
     TEST_ASSERT_TRUE(ntag_page_is_password(135, 133));
     TEST_ASSERT_TRUE(ntag_page_is_password(135, 134));
     TEST_ASSERT_TRUE(ntag_page_is_password(231, 229));
     TEST_ASSERT_TRUE(ntag_page_is_password(231, 230));
-    TEST_ASSERT_FALSE(ntag_page_is_password(45, 43));
+    TEST_ASSERT_FALSE(ntag_page_is_password(45, 42));
     TEST_ASSERT_FALSE(ntag_page_is_password(135, 132));
 }
 
@@ -211,7 +213,7 @@ int main(void)
     RUN_TEST(test_amiibo_pwd_wrong_uid_len_rejected);
     RUN_TEST(test_amiibo_pwd_outputs_unchanged_on_failure);
     RUN_TEST(test_dump_offset_clamps_to_actual_page_count);
-    RUN_TEST(test_password_pages_cover_ntag215_and_ntag216);
+    RUN_TEST(test_password_pages_cover_ntag213_ntag215_and_ntag216);
 
     return UNITY_END();
 }

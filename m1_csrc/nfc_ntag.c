@@ -32,7 +32,7 @@ uint16_t ntag_dump_offset_after_read(uint16_t page_count, uint16_t next_page)
 
 bool ntag_page_is_password(uint16_t page_count, uint16_t page)
 {
-    return page_count >= 135U && page >= (uint16_t)(page_count - 2U) && page < page_count;
+    return page_count >= 45U && page >= (uint16_t)(page_count - 2U) && page < page_count;
 }
 
 /* =========================================================================

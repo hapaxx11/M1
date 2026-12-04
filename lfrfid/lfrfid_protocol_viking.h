@@ -3,6 +3,7 @@
 #define LFRFID_PROTOCOL_VIKING_H_
 
 #define VIKING_ENCODED_SIZE    11  /* 88 bits: 64 encoded + 24 preamble overlap */
+#define VIKING_ENCODED_BIT_SIZE 64
 #define VIKING_DECODED_SIZE    4   /* 32-bit card data */
 #define VIKING_HALF_BIT_US     128 /* RF/32: 32 * 8us = 256us full, 128us half */
 

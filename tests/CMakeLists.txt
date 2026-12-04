@@ -2876,8 +2876,12 @@ add_test(NAME nfc_poller COMMAND test_nfc_poller)
 add_executable(test_nfc_listener
     test_nfc_listener.c
     ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_listener_blocks.c
+    ${M1_ROOT}/NFC/NFC_drv/common/nfc_classic_key.c
 )
 target_include_directories(test_nfc_listener PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/NFC_drv/common
     ${M1_ROOT}/NFC/NFC_drv/legacy
     ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
 )

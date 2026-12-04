@@ -315,6 +315,7 @@ target_sources(m1_01 INTERFACE
     ../../NFC/NFC_drv/common/nfc_ctx.c
     ../../NFC/NFC_drv/common/nfc_file.c
     ../../NFC/NFC_drv/common/nfc_dump_format.c
+    ../../NFC/NFC_drv/common/nfc_classic_key.c
     ../../NFC/NFC_drv/common/nfc_fileio.c
     ../../NFC/NFC_drv/common/nfc_storage.c
     ../../NFC/NFC_drv/legacy/nfc_driver.c

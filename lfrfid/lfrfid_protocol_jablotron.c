@@ -174,7 +174,7 @@ static bool jablotron_encoder_begin(void *proto)
 {
     uint8_t frame[JABLOTRON_ENCODED_SIZE];
     jablotron_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
-    return lfrfid_biphase_wave(frame, 80, false);
+    return lfrfid_biphase_wave(frame, JABLOTRON_ENCODED_BIT_SIZE, false);
 }
 
 static bool jablotron_write_begin(void *proto, void *data)
@@ -182,7 +182,7 @@ static bool jablotron_write_begin(void *proto, void *data)
     uint8_t frame[JABLOTRON_ENCODED_SIZE];
     jablotron_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
     return lfrfid_write_blocks(data, T5577_MOD_BIPHASE | T5577_BITRATE_RF_64 |
-                               T5577_TRANS_BL_1_3, frame, sizeof(frame));
+                               T5577_TRANS_BL_1_2, frame, JABLOTRON_ENCODED_BIT_SIZE / 8);
 }
 
 const LFRFIDProtocolBase protocol_jablotron = {

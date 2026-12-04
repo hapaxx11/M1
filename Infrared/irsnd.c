@@ -2216,7 +2216,7 @@ uint8_t m1_make_ir_ota_frame(void)
 				ir_ota_frame_len++;
 			} // if ( ir_has_start_bit )
 
-			ir_ota_frame_len += complete_data_len;
+			ir_ota_frame_len += complete_data_len - ir_frame_current_bit;
 
 			if (ir_has_stop_bit)
 				ir_ota_frame_len++;

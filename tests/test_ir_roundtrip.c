@@ -3,6 +3,7 @@
 #include "unity.h"
 #include "../Infrared/irmp.h"
 #include "../Infrared/irsnd.h"
+#include "../Infrared/ir_ota_format.h"
 #include <string.h>
 
 void setUp(void) {}
@@ -17,16 +18,20 @@ static void feed_current_frame(uint32_t trailing_space)
 
     uint8_t first = 0;
     uint8_t last = length;
-    while (first < last && !(frame[first] & 0x8000U))
+    while (first < last && (!(frame[first] & IR_OTA_PULSE_BIT_MASK) ||
+                            (frame[first] & IR_OTA_SPACE_BIT_MASK) <= 1U))
         first++;
-    while (last > first && !(frame[last - 1] & 0x8000U))
+    while (last > first && (!(frame[last - 1] & IR_OTA_PULSE_BIT_MASK) ||
+                            (frame[last - 1] & IR_OTA_SPACE_BIT_MASK) <= 1U))
         last--;
 
     uint32_t pending = 0;
     uint8_t pending_high = 0;
     for (uint8_t i = first; i < last; i++) {
-        uint16_t duration = frame[i] & 0x7FFFU;
-        uint8_t high = (frame[i] & 0x8000U) ? 1 : 0;
+        uint16_t duration = frame[i] & IR_OTA_SPACE_BIT_MASK;
+        if (duration <= 1U)
+            continue;
+        uint8_t high = (frame[i] & IR_OTA_PULSE_BIT_MASK) ? 1 : 0;
         if (pending && high != pending_high) {
             irmp_data_sampler(pending, pending_high);
             pending = 0;

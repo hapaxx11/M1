@@ -65,6 +65,7 @@
 #include "nfc_driver.h"
 #include "nfc_listener.h"
 #include "common/nfc_ctx.h"
+#include "common/nfc_classic_key.h"
 #include "lfrfid.h"
 #include "rfal_nfc.h"
 #include "mfc_crypto1.h"
@@ -523,6 +524,8 @@ static bool ceMfc_GetKeyForBlock(uint8_t blockNo, uint8_t keyType, uint8_t key[6
     uint16_t trailer = ceMfc_TrailerOfSector(sector);
 
     if (trailer >= c->dump.unit_count) return false;
+    if (!nfc_classic_key_bytes_valid(&c->dump, trailer, keyType == MFC_CMD_AUTH_A))
+        return false;
 
     uint8_t *td = &c->dump.data[trailer * MFC_BLOCK_SIZE];
     if (keyType == MFC_CMD_AUTH_A)

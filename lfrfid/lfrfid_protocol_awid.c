@@ -211,7 +211,7 @@ static bool awid_encoder_begin(void *proto)
 {
     uint8_t frame[AWID_ENCODED_SIZE];
     awid_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
-    return lfrfid_fsk_wave(frame, 104);
+    return lfrfid_fsk_wave(frame, AWID_ENCODED_BIT_SIZE);
 }
 
 static bool awid_write_begin(void *proto, void *data)
@@ -219,7 +219,7 @@ static bool awid_write_begin(void *proto, void *data)
     uint8_t frame[AWID_ENCODED_SIZE];
     awid_encode_frame(((LFRFID_TAG_INFO *)proto)->uid, frame);
     return lfrfid_write_blocks(data, T5577_MOD_FSK2a | T5577_BITRATE_RF_50 |
-                               T5577_TRANS_BL_1_3, frame, sizeof(frame));
+                               T5577_TRANS_BL_1_3, frame, AWID_ENCODED_BIT_SIZE / 8);
 }
 
 const LFRFIDProtocolBase protocol_awid = {
