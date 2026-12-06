@@ -219,7 +219,7 @@ notification subscriptions with CSV export
 ### Other Improvements
 - **Scene-based UI** — all modules use a stack-based scene manager with push/pop navigation
 - **RPC protocol** for USB communication with external tools
-- **Settings persistence** — LCD brightness, southpaw mode, ISM band region, preferences saved to SD card
+- **Settings persistence** — LCD brightness, southpaw mode, ISM band region, NFC key-block visibility, preferences saved to SD card
 - **Southpaw mode** — swap left/right button functions
 - **Safe NMI handler** — proper ECC fault recovery instead of hard fault
 - **Watchdog improvements** — task-level suspend/resume for long operations

@@ -187,6 +187,21 @@ void test_password_pages_cover_ntag213_ntag215_and_ntag216(void)
     TEST_ASSERT_FALSE(ntag_page_is_password(135, 132));
 }
 
+void test_password_page_mask_can_be_revealed_when_enabled(void)
+{
+    uint8_t data[4] = {1, 2, 3, 4};
+    ntag_mask_password_page(45, 43, data, false);
+    const uint8_t masked[4] = {0, 0, 0, 0};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(masked, data, sizeof(data));
+
+    const uint8_t original[4] = {1, 2, 3, 4};
+    memcpy(data, original, sizeof(data));
+    ntag_mask_password_page(45, 43, data, true);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(original, data, sizeof(data));
+    ntag_mask_password_page(45, 42, data, false);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(original, data, sizeof(data));
+}
+
 /* =========================================================================
  * main
  * =========================================================================*/
@@ -214,6 +229,7 @@ int main(void)
     RUN_TEST(test_amiibo_pwd_outputs_unchanged_on_failure);
     RUN_TEST(test_dump_offset_clamps_to_actual_page_count);
     RUN_TEST(test_password_pages_cover_ntag213_ntag215_and_ntag216);
+    RUN_TEST(test_password_page_mask_can_be_revealed_when_enabled);
 
     return UNITY_END();
 }

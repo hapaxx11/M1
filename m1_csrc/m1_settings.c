@@ -54,9 +54,9 @@
 
 /* LCD & Notifications menu items */
 #if M1_HAS_RGB_BACKLIGHT
-#define LCD_SETTINGS_ITEMS   12
+#define LCD_SETTINGS_ITEMS   13
 #else
-#define LCD_SETTINGS_ITEMS   11
+#define LCD_SETTINGS_ITEMS   12
 #endif
 #define LCD_SET_BRIGHTNESS   0
 #define LCD_SET_BUZZER       1
@@ -74,6 +74,7 @@
 #else
 #define LCD_SET_IR_EXT        10
 #endif
+#define LCD_SET_SHOW_KEYS     12
 
 //************************** S T R U C T U R E S *******************************\n
 /***************************** V A R I A B L E S ******************************/
@@ -84,6 +85,7 @@ static const char *s_orient_text[] = { "Normal", "Southpaw", "Remote" };
 static const char *s_sleep_text[] = { "30s", "1 min", "5 min", "10 min", "15 min", "Never" };
 static const char *s_text_size_text[] = { "Small", "Medium", "Large" };
 static bool s_bluetooth_direct_enabled;
+static bool s_show_key_blocks = false;
 
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
@@ -162,6 +164,16 @@ void settings_set_bluetooth_direct_enabled(bool enabled)
     s_bluetooth_direct_enabled = enabled;
 }
 
+bool settings_show_key_blocks(void)
+{
+    return s_show_key_blocks;
+}
+
+void settings_set_show_key_blocks(bool enabled)
+{
+    s_show_key_blocks = enabled;
+}
+
 
 /*============================================================================*/
 /**
@@ -210,6 +222,7 @@ static const char *const lcd_cfg_labels[LCD_SETTINGS_ITEMS] = {
     "RGB Backlight:",
 #endif
     "External IR:",
+    "Show Keys:",
 };
 
 static char led_color_buf[8]; /* "#RRGGBB" + NUL */
@@ -250,6 +263,7 @@ static const char *lcd_cfg_get_value(uint8_t item)
         return rgb_backlight_is_installed() ? "Configured" : "Not found";
 #endif
     case LCD_SET_IR_EXT:     return m1_ir_ext_on ? "On" : "Off";
+    case LCD_SET_SHOW_KEYS:  return s_show_key_blocks ? "On" : "Off";
     default:                 return "";
     }
 }
@@ -513,6 +527,8 @@ void settings_lcd_and_notifications(void)
                 m1_lcd_set_dark_mode(!m1_dark_mode);
             else if (sel == LCD_SET_TZ_OFFSET)
                 m1_clock_tz_offset = (m1_clock_tz_offset <= -12) ? 14 : (int8_t)(m1_clock_tz_offset - 1);
+            else if (sel == LCD_SET_SHOW_KEYS)
+                settings_set_show_key_blocks(!s_show_key_blocks);
             else if (sel == LCD_SET_IR_EXT)
             {
                 m1_ir_ext_on = !m1_ir_ext_on;
@@ -553,6 +569,8 @@ void settings_lcd_and_notifications(void)
                 m1_lcd_set_dark_mode(!m1_dark_mode);
             else if (sel == LCD_SET_TZ_OFFSET)
                 m1_clock_tz_offset = (m1_clock_tz_offset >= 14) ? -12 : (int8_t)(m1_clock_tz_offset + 1);
+            else if (sel == LCD_SET_SHOW_KEYS)
+                settings_set_show_key_blocks(!s_show_key_blocks);
             else if (sel == LCD_SET_IR_EXT)
             {
                 m1_ir_ext_on = !m1_ir_ext_on;
@@ -643,6 +661,8 @@ void settings_save_to_sd(void)
     SETTINGS_WRITE("menu_style=%d\n", m1_menu_style);
 
     SETTINGS_WRITE("dark_mode=%d\n", m1_dark_mode);
+
+    SETTINGS_WRITE("show_keyblocks=%d\n", s_show_key_blocks ? 1 : 0);
 
     SETTINGS_WRITE("ir_external=%d\n", m1_ir_ext_on);
 
@@ -739,6 +759,7 @@ void settings_load_from_sd(void)
     char *p;
     int val;
     s_bluetooth_direct_enabled = false;
+    s_show_key_blocks = false;
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
     bool wifi_auto_connect = false;
     long wifi_primary_index = WIFI_BOOT_PRIMARY_NONE;
@@ -847,6 +868,15 @@ void settings_load_from_sd(void)
         val = (int)(*(p + 10) - '0');
         if (val == 0 || val == 1)
             m1_dark_mode = (uint8_t)val;
+    }
+
+    /* Parse "show_keyblocks=X" */
+    p = strstr(buf, "show_keyblocks=");
+    if (p != NULL)
+    {
+        val = (int)(*(p + 15) - '0');
+        if (val == 0 || val == 1)
+            settings_set_show_key_blocks(val == 1);
     }
 
     /* Parse "ir_external=X" */

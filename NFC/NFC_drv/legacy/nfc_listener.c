@@ -71,6 +71,7 @@
 #include "mfc_crypto1.h"
 #include "mfc_layout.h"
 #include "nfc_ntag.h"
+#include "m1_settings.h"
 
 #define NOTINIT             0     
 #define IDLE                1     
@@ -401,7 +402,7 @@ static void ceT2TDirectLoop(const uint8_t *firstCmd, uint16_t firstCmdLen)
                     if (pageCnt > 0 && p >= pageCnt) p = p % pageCnt;
                     if (!nfc_ctx_get_t2t_page(p, pg)) memset(pg, 0, 4);
                     /* PWD and PACK are write-only on password-capable tags. */
-                    if (ntag_page_is_password(pageCnt, p)) memset(pg, 0, 4);
+                    ntag_mask_password_page(pageCnt, p, pg, settings_show_key_blocks());
                     memcpy(&g_ceTxBuf[txLen], pg, 4);
                     txLen += 4;
                 }
@@ -421,7 +422,7 @@ static void ceT2TDirectLoop(const uint8_t *firstCmd, uint16_t firstCmdLen)
                     if (txLen + 4 > sizeof(g_ceTxBuf)) break;
                     if (!nfc_ctx_get_t2t_page(i, pg)) memset(pg, 0, 4);
                     /* Mask PWD/PACK pages */
-                    if (ntag_page_is_password(pageCnt, i)) memset(pg, 0, 4);
+                    ntag_mask_password_page(pageCnt, i, pg, settings_show_key_blocks());
                     memcpy(&g_ceTxBuf[txLen], pg, 4);
                     txLen += 4;
                 }
@@ -543,6 +544,7 @@ static bool ceMfc_GetBlockData(uint8_t blockNo, uint8_t out[MFC_BLOCK_SIZE])
     if (blockNo >= c->dump.unit_count) return false;
 
     memcpy(out, &c->dump.data[(uint32_t)blockNo * MFC_BLOCK_SIZE], MFC_BLOCK_SIZE);
+    nfc_classic_mask_trailer_keys(blockNo, out, settings_show_key_blocks());
     return true;
 }
 
@@ -996,8 +998,8 @@ static ReturnCode CeBuildT2TReadResp(const uint8_t *rx, uint16_t rxBits)
             g_ceTxBuf[bufOffset + 2] = 0x00;
             g_ceTxBuf[bufOffset + 3] = 0x00;
         }
-        if (ntag_page_is_password(pageCnt, page))
-            memset(&g_ceTxBuf[bufOffset], 0, 4);
+        ntag_mask_password_page(pageCnt, page, &g_ceTxBuf[bufOffset],
+                                settings_show_key_blocks());
         txLen += 4;
     }
 
@@ -1059,8 +1061,8 @@ static bool CeHandleT2TCmdRx(const uint8_t *rx, uint16_t rxBits)
                 uint16_t page = (uint16_t)startPage + i;
                 if (!nfc_ctx_get_t2t_page(page, pageBuf))
                     memset(pageBuf, 0, 4);
-                if (ntag_page_is_password(pageCnt, page))
-                    memset(pageBuf, 0, 4);
+                ntag_mask_password_page(pageCnt, page, pageBuf,
+                                        settings_show_key_blocks());
                 memcpy(&g_ceTxBuf[txLen], pageBuf, 4);
                 txLen += 4;
             }

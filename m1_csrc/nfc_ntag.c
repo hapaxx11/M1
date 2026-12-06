@@ -9,6 +9,7 @@
  */
 
 #include "nfc_ntag.h"
+#include <string.h>
 
 /* =========================================================================
  * ntag_page_count_from_size  (was inline in LogParsedNtagVersion)
@@ -33,6 +34,13 @@ uint16_t ntag_dump_offset_after_read(uint16_t page_count, uint16_t next_page)
 bool ntag_page_is_password(uint16_t page_count, uint16_t page)
 {
     return page_count >= 45U && page >= (uint16_t)(page_count - 2U) && page < page_count;
+}
+
+void ntag_mask_password_page(uint16_t page_count, uint16_t page,
+                             uint8_t data[4], bool reveal_keys)
+{
+    if (!reveal_keys && ntag_page_is_password(page_count, page) && data != NULL)
+        memset(data, 0, 4);
 }
 
 /* =========================================================================

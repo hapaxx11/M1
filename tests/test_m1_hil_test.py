@@ -107,7 +107,7 @@ class TestRegistry(unittest.TestCase):
         self.assertIn("rfid-read-stability", {case.test_id for case in hil.CASES})
 
     def test_settings_audit_covers_safe_destinations(self):
-        self.assertEqual(26, len(settings_audit.TOP_LEVEL_TARGETS))
+        self.assertEqual(27, len(settings_audit.TOP_LEVEL_TARGETS))
         self.assertEqual(7, len(settings_audit.SKIPPED_DESTRUCTIVE))
         labels = [label for label, _path, _edit in settings_audit.TOP_LEVEL_TARGETS]
         self.assertEqual(len(labels), len(set(labels)))
@@ -609,6 +609,24 @@ class TestTransmitReview(unittest.TestCase):
         ):
             settings_audit._audit_lcd_row(client, 0)
         observe.assert_called_once_with(b"lcd")
+    def test_show_keys_toggle_is_reenabled_and_restored(self):
+        original, changed = b"original", b"changed"
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(settings_audit, "_frame", return_value=original),
+            mock.patch.object(settings_audit, "_title_crc", return_value=1),
+            mock.patch.object(settings_audit, "_click") as click,
+            mock.patch.object(settings_audit, "_wait_change",
+                              side_effect=[b"row12", changed, b"row12"]),
+            mock.patch.object(settings_audit, "_wait_title", return_value=original),
+        ):
+            settings_audit._audit_lcd_row(client, 12)
+        click.assert_has_calls([mock.call(client, "right"), mock.call(client, "left")])
+
+    def test_show_keys_case_is_registered(self):
+        ids = {case.test_id for case in hil.CASES}
+        self.assertIn("settings-show-keys", ids)
+
     def test_subghz_guided_capture_cases_are_registered(self):
         ids = {case.test_id for case in hil.CASES}
         self.assertIn("subghz-smart-scan-config", ids)

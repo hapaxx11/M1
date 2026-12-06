@@ -2886,6 +2886,7 @@ target_include_directories(test_nfc_listener PRIVATE
     ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
 )
 target_link_libraries(test_nfc_listener PRIVATE unity)
+target_compile_definitions(test_nfc_listener PRIVATE M1_ROOT="${M1_ROOT}")
 if(TARGET sanitizers)
     target_link_libraries(test_nfc_listener PRIVATE sanitizers)
 endif()

@@ -28,6 +28,7 @@ TOP_LEVEL_TARGETS = (
     ("LCD/Local TZ", (1, 9), False),
     ("LCD/RGB Backlight", (1, 10), False),
     ("LCD/External IR", (1, 11), False),
+    ("LCD/Show Keys", (1, 12), False),
     ("Storage/About SD Card", (2, 0), False),
     ("Storage/Explore SD Card", (2, 1), False),
     ("Storage/Mount SD Card", (2, 2), False),
@@ -84,14 +85,31 @@ def _audit_lcd_row(client: M1Hil, selection: int) -> None:
     _click(client, "ok")
     previous = _frame(client)
     m1_ux_audit.observe(previous)
-    for _index in range(selection):
-        _click(client, "down")
-        current = _wait_change(client, previous, 4.0)
-        if current == previous:
-            raise AssertionError("LCD row navigation did not change")
-        previous = current
+    if selection == 12:
+        _click(client, "up")
+        previous = _wait_change(client, previous, 4.0)
+    else:
+        for _index in range(selection):
+            _click(client, "down")
+            current = _wait_change(client, previous, 4.0)
+            if current == previous:
+                raise AssertionError("LCD row navigation did not change")
+            previous = current
+    if selection == 12:
+        _click(client, "right")
+        changed = _wait_change(client, previous, 4.0)
+        if changed == previous:
+            raise AssertionError("Show Keys did not change")
+        _click(client, "left")
+        restored = _wait_change(client, changed, 4.0)
+        if restored != previous:
+            raise AssertionError("Show Keys was not restored")
+        _frame(client)
     _click(client, "back")
-    _wait_title(client, expected_title, 4.0)
+    if selection == 12:
+        client.info()
+    else:
+        _wait_title(client, expected_title, 4.0)
 
 
 def run(client: M1Hil) -> str:
