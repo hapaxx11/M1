@@ -90,6 +90,7 @@ def _audit_lcd_row(client: M1Hil, selection: int) -> None:
         previous = _wait_change(client, previous, 4.0)
     else:
         for _index in range(selection):
+            print(f"RUN  LCD row {_index + 1}/{selection}", flush=True)
             _click(client, "down")
             current = _wait_change(client, previous, 4.0)
             if current == previous:
@@ -112,6 +113,32 @@ def _audit_lcd_row(client: M1Hil, selection: int) -> None:
         _wait_title(client, expected_title, 4.0)
 
 
+def _audit_color_editor(client: M1Hil, selection: int) -> None:
+    expected_title = _title_crc(_frame(client))
+    _click(client, "down")
+    _click(client, "ok")
+    previous = _frame(client)
+    for _index in range(selection):
+        _click(client, "down")
+        current = _wait_change(client, previous, 4.0)
+        if current == previous:
+            raise AssertionError("LCD row navigation did not change")
+        previous = current
+
+    _click(client, "ok")
+    editor = _wait_change(client, previous, 8.0)
+    if editor == previous:
+        raise AssertionError("color editor did not open")
+    m1_ux_audit.observe(editor)
+
+    _click(client, "back")
+    cancelled = _wait_change(client, editor, 8.0)
+    if cancelled == editor:
+        raise AssertionError("color editor did not close")
+    _click(client, "back")
+    _wait_title(client, expected_title, 8.0)
+
+
 def run(client: M1Hil) -> str:
     try:
         for label, path, edit in resume_targets(TOP_LEVEL_TARGETS):
@@ -120,7 +147,9 @@ def run(client: M1Hil) -> str:
                 client = _audit_power_reboot(client)
             else:
                 client = _reboot_settings(client)
-                if path[0] == 1 and path[1] not in (3, 4, 10):
+                if path[0] == 1 and path[1] in (3, 4):
+                    _audit_color_editor(client, path[1])
+                elif path[0] == 1 and path[1] != 10:
                     _audit_lcd_row(client, path[1])
                 else:
                     _audit_path(client, path, edit, 8.0,
