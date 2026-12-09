@@ -1,1 +1,0 @@
-**NFC: Optional key-block visibility** — Added a persisted **Settings → LCD & Notifications → Show Keys** option, off by default. When enabled, PicoPass KD/KC, MIFARE Classic trailer keys, and NTAG PWD/PACK data are visible in reads and emulation; Classic access bits and all authentication/write behavior remain unchanged.

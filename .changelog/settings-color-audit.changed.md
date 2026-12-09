@@ -1,1 +1,0 @@
-**Documentation: Settings HIL color editors** — LED Color and Low Battery Color audits now open and cancel the hex editor without changing values, allowing the recursive settings audit to reach all destinations.

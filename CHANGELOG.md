@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.7.1] - 2026-12-09
+
+### Added
+
+- **NFC: Optional key-block visibility** — Added a persisted **Settings → LCD & Notifications → Show Keys** option, off by default. When enabled, PicoPass KD/KC, MIFARE Classic trailer keys, and NTAG PWD/PACK data are visible in reads and emulation; Classic access bits and all authentication/write behavior remain unchanged.
+
+### Changed
+
+- **Documentation: Settings HIL color editors** — LED Color and Low Battery Color audits now open and cancel the hex editor without changing values, allowing the recursive settings audit to reach all destinations.
+
+### Fixed
+
+- **NFC: Show Keys review fixes** — Mask NTAG PWD/PACK in loaded-card info views without modifying stored dumps, support settings on hardware without RGB backlight, reject missed HIL navigation, and behaviorally test visibility-setting persistence.
+
 ## [0.9.7.0] - 2026-12-04
 
 ### Changed
