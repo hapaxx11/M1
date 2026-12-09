@@ -13,6 +13,7 @@
 
 #include "picopass_poller.h"
 #include "picopass_cipher.h"
+#include "m1_settings.h"
 #include "picopass_keys.h"
 #include "rfal_rf.h"
 #include "rfal_nfcv.h"
@@ -371,8 +372,9 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
     /* ─── READ all application blocks ─── */
     platformLog("[PP] Reading %u blocks...\r\n", app_limit);
     for (uint8_t blk = 0; blk < app_limit; blk++) {
-        /* Skip key blocks — always return 0xFF */
-        if (blk == PICOPASS_KD_BLOCK || blk == PICOPASS_KC_BLOCK) {
+        /* Skip key blocks — always return 0xFF unless the user reveals them */
+        if (!settings_show_key_blocks() &&
+            (blk == PICOPASS_KD_BLOCK || blk == PICOPASS_KC_BLOCK)) {
             memset(out->blocks[blk].data, 0xFF, 8);
             continue;
         }

@@ -677,6 +677,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_bt_scene_badbt.c
     ../../m1_csrc/m1_sdcard.c
     ../../m1_csrc/m1_sdcard_man.c
+    ../../m1_csrc/settings_key_visibility.c
     ../../m1_csrc/m1_settings.c
     ../../m1_csrc/m1_settings_scene.c
     ../../m1_csrc/m1_settings_scene_menu.c

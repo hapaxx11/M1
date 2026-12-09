@@ -4,6 +4,7 @@
 #include "nfc_listener.h"
 #include "picopass_listener_blocks.h"
 #include "nfc_classic_key.h"
+#include "m1_settings.h"
 
 #include <string.h>
 
@@ -22,7 +23,7 @@ void test_readcheck_key_blocks_are_scrubbed_without_losing_other_data(void)
 {
     PicopassBlock blocks[PICOPASS_AIA_BLOCK + 1U];
     memset(blocks, 0x5A, sizeof(blocks));
-    picopass_listener_scrub_key_blocks(blocks, PICOPASS_AIA_BLOCK + 1U);
+    picopass_listener_scrub_key_blocks(blocks, PICOPASS_AIA_BLOCK + 1U, false);
 
     const uint8_t ff[PICOPASS_BLOCK_LEN] = {
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -33,6 +34,32 @@ void test_readcheck_key_blocks_are_scrubbed_without_losing_other_data(void)
                                   PICOPASS_BLOCK_LEN);
     TEST_ASSERT_EQUAL_HEX8(0x5A, blocks[PICOPASS_CSN_BLOCK].data[0]);
     TEST_ASSERT_EQUAL_HEX8(0x5A, blocks[PICOPASS_AIA_BLOCK].data[0]);
+}
+
+void test_key_blocks_can_be_revealed_when_enabled(void)
+{
+    PicopassBlock blocks[PICOPASS_AIA_BLOCK + 1U];
+    memset(blocks, 0x5A, sizeof(blocks));
+    picopass_listener_scrub_key_blocks(blocks, PICOPASS_AIA_BLOCK + 1U, true);
+
+    for (size_t i = 0; i < sizeof(blocks); i++)
+        TEST_ASSERT_EQUAL_HEX8(0x5A, ((uint8_t *)blocks)[i]);
+}
+
+void test_classic_trailer_masking_preserves_access_bits_and_other_blocks(void)
+{
+    uint8_t block[16];
+    for (uint8_t i = 0; i < sizeof(block); i++) block[i] = i + 1U;
+    nfc_classic_mask_trailer_keys(3, block, false);
+    const uint8_t expected[16] = {0, 0, 0, 0, 0, 0, 7, 8, 9, 10, 0, 0, 0, 0, 0, 0};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, block, sizeof(block));
+
+    for (uint8_t i = 0; i < sizeof(block); i++) block[i] = i + 1U;
+    nfc_classic_mask_trailer_keys(3, block, true);
+    const uint8_t original[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(original, block, sizeof(block));
+    nfc_classic_mask_trailer_keys(2, block, false);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(original, block, sizeof(block));
 }
 
 void test_classic_key_validation_rejects_unknown_selected_bytes_only(void)
@@ -74,9 +101,65 @@ void test_classic_key_validation_uses_unit_validity_without_byte_map(void)
     TEST_ASSERT_FALSE(nfc_classic_key_bytes_valid(&dump, 3, true));
 }
 
+void test_show_keys_defaults_off_when_setting_is_absent(void)
+{
+    settings_set_show_key_blocks(true);
+    TEST_ASSERT_FALSE(settings_show_key_blocks_load(NULL));
+    TEST_ASSERT_FALSE(settings_show_key_blocks());
+
+    settings_set_show_key_blocks(true);
+    TEST_ASSERT_FALSE(settings_show_key_blocks_load("brightness=3\ndark_mode=1\n"));
+    TEST_ASSERT_FALSE(settings_show_key_blocks());
+}
+
+void test_show_keys_load_accepts_only_boolean_values(void)
+{
+    TEST_ASSERT_TRUE(settings_show_key_blocks_load("show_keyblocks=0\n"));
+    TEST_ASSERT_FALSE(settings_show_key_blocks());
+    TEST_ASSERT_TRUE(settings_show_key_blocks_load("show_keyblocks=1\r\n"));
+    TEST_ASSERT_TRUE(settings_show_key_blocks());
+
+    const char *invalid[] = {
+        "show_keyblocks=2\n",
+        "show_keyblocks=-1\n",
+        "show_keyblocks=1junk\n",
+        "show_keyblocks=\n",
+        "not_show_keyblocks=1\n",
+    };
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++)
+    {
+        TEST_ASSERT_FALSE(settings_show_key_blocks_load(invalid[i]));
+        TEST_ASSERT_FALSE(settings_show_key_blocks());
+    }
+}
+
+void test_show_keys_save_load_round_trip_and_setter(void)
+{
+    char line[SETTINGS_SHOW_KEY_BLOCKS_LINE_SIZE];
+    for (uint8_t value = 0; value <= 1; value++)
+    {
+        settings_set_show_key_blocks(value != 0);
+        TEST_ASSERT_EQUAL(value != 0, settings_show_key_blocks());
+        TEST_ASSERT_TRUE(settings_show_key_blocks_save(line, sizeof(line)));
+        TEST_ASSERT_EQUAL_STRING(value ? "show_keyblocks=1\n" : "show_keyblocks=0\n", line);
+        settings_set_show_key_blocks(value == 0);
+        TEST_ASSERT_TRUE(settings_show_key_blocks_load(line));
+        TEST_ASSERT_EQUAL(value != 0, settings_show_key_blocks());
+    }
+
+    char short_buf[SETTINGS_SHOW_KEY_BLOCKS_LINE_SIZE - 1U];
+    TEST_ASSERT_FALSE(settings_show_key_blocks_save(short_buf, sizeof(short_buf)));
+    TEST_ASSERT_FALSE(settings_show_key_blocks_save(NULL, 0));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_show_keys_defaults_off_when_setting_is_absent);
+    RUN_TEST(test_show_keys_load_accepts_only_boolean_values);
+    RUN_TEST(test_show_keys_save_load_round_trip_and_setter);
+    RUN_TEST(test_key_blocks_can_be_revealed_when_enabled);
+    RUN_TEST(test_classic_trailer_masking_preserves_access_bits_and_other_blocks);
     RUN_TEST(test_classic_key_validation_rejects_unknown_selected_bytes_only);
     RUN_TEST(test_classic_key_validation_uses_unit_validity_without_byte_map);
     RUN_TEST(test_listener_routes_only_t2t_personas_to_direct_loop);

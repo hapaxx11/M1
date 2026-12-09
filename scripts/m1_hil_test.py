@@ -26,6 +26,7 @@ from m1_nfc_menu_audit import run as run_nfc_menu_tree
 from m1_rfid_menu_audit import run as run_rfid_menu_tree
 from m1_rfid_menu_audit import run_read_stability
 from m1_settings_menu_audit import run as run_settings_menu_tree
+from m1_settings_menu_audit import _audit_lcd_row, _reboot_settings
 from m1_subghz_menu_audit import run as run_subghz_menu_tree
 from m1_tx_menu_audit import run as run_tx_menu_tree
 from m1_wifi_menu_audit import run as run_wifi_menu_tree
@@ -330,6 +331,12 @@ def run_settings_menu_audit(client: M1Hil, artifacts: Path) -> str:
     return run_settings_menu_tree(client)
 
 
+def run_settings_show_keys(client: M1Hil, artifacts: Path) -> str:
+    client = _reboot_settings(client)
+    _audit_lcd_row(client, 12)
+    return "Show Keys navigation, toggle, and restore passed"
+
+
 def run_misc_menu_audit(client: M1Hil, artifacts: Path) -> str:
     return run_misc_menu_tree(client)
 
@@ -556,6 +563,7 @@ CASES = (
     HilCase("rfid-read-stability", "RFID Read and Pet Scanner lifecycle", run_rfid_read_stability_case),
     HilCase("nfc-menu-audit", "Recursive NFC menu responsiveness", run_nfc_menu_audit),
     HilCase("settings-menu-audit", "Recursive Settings menu responsiveness", run_settings_menu_audit),
+    HilCase("settings-show-keys", "Settings Show Keys lifecycle", run_settings_show_keys),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
     HilCase("subghz-menu-audit", "Recursive SubGhz menu responsiveness", run_subghz_menu_audit),
     HilCase("tx-menu-audit", "Authorized transmit-scene UX audit", run_tx_menu_audit),

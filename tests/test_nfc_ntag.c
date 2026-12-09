@@ -187,6 +187,46 @@ void test_password_pages_cover_ntag213_ntag215_and_ntag216(void)
     TEST_ASSERT_FALSE(ntag_page_is_password(135, 132));
 }
 
+void test_password_page_mask_can_be_revealed_when_enabled(void)
+{
+    uint8_t data[4] = {1, 2, 3, 4};
+    ntag_mask_password_page(45, 43, data, false);
+    const uint8_t masked[4] = {0, 0, 0, 0};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(masked, data, sizeof(data));
+
+    const uint8_t original[4] = {1, 2, 3, 4};
+    memcpy(data, original, sizeof(data));
+    ntag_mask_password_page(45, 43, data, true);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(original, data, sizeof(data));
+    ntag_mask_password_page(45, 42, data, false);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(original, data, sizeof(data));
+}
+
+void test_page_display_masks_credentials_without_modifying_dump(void)
+{
+    const uint8_t original[4] = {0x41, 0x42, 0x20, 0x7F};
+    uint8_t stored[4];
+    char line[32];
+    memcpy(stored, original, sizeof(stored));
+
+    for (uint16_t page = 43; page <= 44; page++)
+    {
+        TEST_ASSERT_TRUE(ntag_format_page_line(45, page, stored, line, sizeof(line), false));
+        TEST_ASSERT_EQUAL_STRING(page == 43 ? "P043:00 00 00 00|...." :
+                                 "P044:00 00 00 00|....", line);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(original, stored, sizeof(stored));
+
+        TEST_ASSERT_TRUE(ntag_format_page_line(45, page, stored, line, sizeof(line), true));
+        TEST_ASSERT_EQUAL_STRING(page == 43 ? "P043:41 42 20 7F|AB ." :
+                                 "P044:41 42 20 7F|AB .", line);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(original, stored, sizeof(stored));
+    }
+
+    TEST_ASSERT_TRUE(ntag_format_page_line(45, 42, stored, line, sizeof(line), false));
+    TEST_ASSERT_EQUAL_STRING("P042:41 42 20 7F|AB .", line);
+    TEST_ASSERT_FALSE(ntag_format_page_line(45, 43, stored, line, 31, false));
+}
+
 /* =========================================================================
  * main
  * =========================================================================*/
@@ -214,6 +254,8 @@ int main(void)
     RUN_TEST(test_amiibo_pwd_outputs_unchanged_on_failure);
     RUN_TEST(test_dump_offset_clamps_to_actual_page_count);
     RUN_TEST(test_password_pages_cover_ntag213_ntag215_and_ntag216);
+    RUN_TEST(test_password_page_mask_can_be_revealed_when_enabled);
+    RUN_TEST(test_page_display_masks_credentials_without_modifying_dump);
 
     return UNITY_END();
 }

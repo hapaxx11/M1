@@ -303,10 +303,12 @@ bool nfc_ctx_get_t2t_page(uint16_t pageIndex, uint8_t out[4]);
  * @param[in] pageIndex Page index to format
  * @param[out] buf Output buffer for formatted string
  * @param[in] bufSize Size of output buffer
+ * @param[in] revealKeys Whether password and PACK pages may be displayed
  * @retval true Success
  * @retval false Failed
  */
-bool nfc_ctx_format_t2t_page_line(uint16_t pageIndex, char *buf, size_t bufSize);
+bool nfc_ctx_format_t2t_page_line(uint16_t pageIndex, char *buf, size_t bufSize,
+                                  bool revealKeys);
 
 /**
  * @brief nfc_ctx_set_t2t_version - Set T2T version information

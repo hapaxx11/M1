@@ -2,6 +2,7 @@
 
 #include "nfc_classic_key.h"
 #include <stddef.h>
+#include <string.h>
 
 bool nfc_classic_key_bytes_valid(const nfc_dump_meta_t *dump,
                                  uint16_t trailer, bool key_a)
@@ -27,4 +28,20 @@ bool nfc_classic_key_bytes_valid(const nfc_dump_meta_t *dump,
             return false;
     }
     return true;
+}
+
+void nfc_classic_mask_trailer_keys(uint8_t block_no, uint8_t data[16],
+                                   bool reveal_keys)
+{
+    if (data == NULL || reveal_keys)
+        return;
+
+    const uint16_t sector = block_no < 128U ? block_no / 4U : 32U + (block_no - 128U) / 16U;
+    const uint16_t trailer = sector < 32U ? sector * 4U + 3U :
+        128U + (sector - 32U) * 16U + 15U;
+    if (block_no != trailer)
+        return;
+
+    memset(data, 0, 6);
+    memset(data + 10, 0, 6);
 }

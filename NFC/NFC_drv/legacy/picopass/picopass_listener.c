@@ -19,6 +19,7 @@
 
 #include "picopass_listener.h"
 #include "picopass_listener_blocks.h"
+#include "m1_settings.h"
 #include "picopass_cipher.h"
 #include "common/nfc_ctx.h"
 #include "rfal_rf.h"
@@ -140,8 +141,9 @@ static bool handle_read(const uint8_t *rx, uint16_t rx_len)
         return false;
     }
 
-    /* Key blocks always return 0xFF */
-    if (block_num == PICOPASS_KD_BLOCK || block_num == PICOPASS_KC_BLOCK) {
+    /* Key blocks always return 0xFF unless the user reveals them */
+    if (!settings_show_key_blocks() &&
+        (block_num == PICOPASS_KD_BLOCK || block_num == PICOPASS_KC_BLOCK)) {
         uint8_t ff_block[8];
         memset(ff_block, 0xFF, 8);
         return pp_emu_tx(ff_block, 8, true);
@@ -242,7 +244,8 @@ bool picopass_listener_init(void)
         platformLog("[PP-EMU] No authenticated key in dump\r\n");
         return false;
     }
-    picopass_listener_scrub_key_blocks(s_emu.blocks, s_emu.block_count);
+    picopass_listener_scrub_key_blocks(s_emu.blocks, s_emu.block_count,
+                                       settings_show_key_blocks());
 
     s_emu.state = PP_EMU_STATE_IDLE;
     s_emu.running = true;
@@ -323,7 +326,8 @@ void picopass_listener_process(void)
             uint8_t buf[32];
             for (int i = 0; i < 4 && (start + i) < s_emu.block_count; i++) {
                 uint8_t blk = start + (uint8_t)i;
-                if (blk == PICOPASS_KD_BLOCK || blk == PICOPASS_KC_BLOCK)
+                if (!settings_show_key_blocks() &&
+                    (blk == PICOPASS_KD_BLOCK || blk == PICOPASS_KC_BLOCK))
                     memset(&buf[i * 8], 0xFF, 8);
                 else
                     memcpy(&buf[i * 8], s_emu.blocks[blk].data, 8);

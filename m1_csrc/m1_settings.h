@@ -15,6 +15,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "settings_key_visibility.h"
 
 void menu_settings_init(void);
 void menu_settings_exit(void);

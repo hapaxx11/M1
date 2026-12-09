@@ -107,7 +107,7 @@ class TestRegistry(unittest.TestCase):
         self.assertIn("rfid-read-stability", {case.test_id for case in hil.CASES})
 
     def test_settings_audit_covers_safe_destinations(self):
-        self.assertEqual(26, len(settings_audit.TOP_LEVEL_TARGETS))
+        self.assertEqual(27, len(settings_audit.TOP_LEVEL_TARGETS))
         self.assertEqual(7, len(settings_audit.SKIPPED_DESTRUCTIVE))
         labels = [label for label, _path, _edit in settings_audit.TOP_LEVEL_TARGETS]
         self.assertEqual(len(labels), len(set(labels)))
@@ -609,6 +609,53 @@ class TestTransmitReview(unittest.TestCase):
         ):
             settings_audit._audit_lcd_row(client, 0)
         observe.assert_called_once_with(b"lcd")
+    def test_show_keys_toggle_is_reenabled_and_restored(self):
+        original, changed = b"original", b"changed"
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(settings_audit, "_frame", return_value=original),
+            mock.patch.object(settings_audit, "_title_crc", return_value=1),
+            mock.patch.object(settings_audit, "_click") as click,
+            mock.patch.object(settings_audit, "_wait_change",
+                              side_effect=[b"row12", changed, b"row12"]),
+            mock.patch.object(settings_audit, "_wait_title", return_value=original),
+        ):
+            settings_audit._audit_lcd_row(client, 12)
+        click.assert_has_calls([mock.call(client, "right"), mock.call(client, "left")])
+
+    def test_show_keys_rejects_unchanged_navigation(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(settings_audit, "_frame", return_value=b"original"),
+            mock.patch.object(settings_audit, "_title_crc", return_value=1),
+            mock.patch.object(settings_audit, "_click") as click,
+            mock.patch.object(settings_audit, "_wait_change", return_value=b"original"),
+        ):
+            with self.assertRaisesRegex(AssertionError, "Show Keys row navigation did not change"):
+                settings_audit._audit_lcd_row(client, 12)
+        self.assertNotIn(mock.call(client, "right"), click.call_args_list)
+        self.assertNotIn(mock.call(client, "left"), click.call_args_list)
+
+    def test_color_editor_is_opened_and_cancelled_without_editing(self):
+        client = mock.MagicMock()
+        transitions = [b"row1", b"row2", b"row3", b"editor", b"cancelled"]
+        with (
+            mock.patch.object(settings_audit, "_frame", return_value=b"settings"),
+            mock.patch.object(settings_audit, "_title_crc", return_value=1),
+            mock.patch.object(settings_audit, "_click") as click,
+            mock.patch.object(settings_audit, "_wait_change", side_effect=transitions),
+            mock.patch.object(settings_audit, "_wait_title", return_value=b"settings"),
+            mock.patch.object(settings_audit.m1_ux_audit, "observe") as observe,
+        ):
+            settings_audit._audit_color_editor(client, 3)
+        observe.assert_called_once_with(b"editor")
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "back")))
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "ok")))
+
+    def test_show_keys_case_is_registered(self):
+        ids = {case.test_id for case in hil.CASES}
+        self.assertIn("settings-show-keys", ids)
+
     def test_subghz_guided_capture_cases_are_registered(self):
         ids = {case.test_id for case in hil.CASES}
         self.assertIn("subghz-smart-scan-config", ids)
