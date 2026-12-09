@@ -74,7 +74,7 @@
 #else
 #define LCD_SET_IR_EXT        10
 #endif
-#define LCD_SET_SHOW_KEYS     12
+#define LCD_SET_SHOW_KEYS     (LCD_SET_IR_EXT + 1)
 
 //************************** S T R U C T U R E S *******************************\n
 /***************************** V A R I A B L E S ******************************/
