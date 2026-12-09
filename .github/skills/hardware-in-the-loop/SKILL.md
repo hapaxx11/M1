@@ -124,32 +124,40 @@ unclassified failure without preserving the evidence.
 Run the registered smoke tests from the repository root:
 
 ```bash
-python scripts/m1_hil_test.py
 python scripts/m1_hil_test.py --list
 python scripts/m1_hil_test.py --test wifi-airtime
 ```
 
+An unfiltered `python scripts/m1_hil_test.py` is a full regression and should run
+only when specifically requested or recommended, never as the default for a
+localized change.
+
 ### Choose the smallest relevant test
 
-Do not run a full recursive menu audit merely because a file in that module
-changed. Select the narrowest case that exercises the changed behavior:
+Registering a feature in a recursive audit does not require running that audit.
+Use a focused case for localized behavior. Reserve recursive audits for
+menu-tree restructuring, shared navigation/lifecycle changes, multiple affected
+destinations, or broad regression risk. Do not duplicate a transition in both a
+focused case and a recursive audit.
 
 | Change | HIL to run |
 |--------|------------|
 | Pure logic, parser, decoder, or other host-testable code with no hardware-path change | Relevant host suites only; HIL is unnecessary. |
-| One scene or feature | Its focused registered case when one exists; otherwise a bounded entry/BACK/re-entry check and the affected state transition in that scene. Do not run the whole module audit. |
-| Multiple destinations, a new menu feature, or shared scene/lifecycle code | The module's recursive audit plus focused cases for changed transitions. |
-| Shared queue, transport, reboot, or memory behavior | Relevant focused cases and module audits; use the full default suite only for broad regression risk. |
-| Visual-only UI work | Targeted visual HIL; use a recursive audit only if menu structure or coverage changed. |
+| One scene, setting, or menu destination | Its focused registered case; otherwise a bounded entry/BACK/re-entry check and the affected transition. Do not run the whole module audit. |
+| Multiple affected destinations, reordered indices, or shared navigation/lifecycle semantics | The affected recursive audit plus only focused cases for behavior it cannot verify. |
+| Shared helper with identical callers | One representative caller; add another only for materially different lifecycle or event-loop behavior. |
+| Shared queue, transport, reboot, or memory behavior | Relevant focused cases; use a module or full default suite only for demonstrated cross-cutting risk. |
+| Visual-only UI work | Targeted visual HIL that observes the changed pixels or frames; a toggle or responsiveness audit alone is insufficient. |
 | RF-active transmission | Opt-in `tx-menu-audit` or `ble-spam` only when that path changed or explicit RF validation is authorized. |
 
 Use `--list` to choose exact IDs and repeat `--test <id>` for a small set. Run
 each affected case once per candidate firmware, not repeatedly for unchanged
-code. Resume checkpoints after a failure; do not use `--fresh` unless a complete
-rerun is intentional. Full recursive audits are not a merge requirement: only
-an observed `PASS` checks a box, while `FAIL`, `SKIP`, and unrun cases remain
-unchecked. External-dependent functionality needs a documented limitation, not
-a broad audit that proves only responsiveness.
+code. The unfiltered default suite is intentional broad validation, not the
+default for a localized feature. Resume checkpoints after a failure; do not use
+`--fresh` unless a complete rerun is intentional. Full recursive audits are not
+a merge requirement: only an observed `PASS` checks a box, while `FAIL`, `SKIP`,
+and unrun cases remain unchecked. External-dependent functionality needs a
+documented limitation, not a broad audit that proves only responsiveness.
 
 The active `ble-spam` and `tx-menu-audit` cases run only when selected explicitly
 with `--test`; they are excluded from default runs and unfiltered PR updates. Recursive
@@ -188,10 +196,11 @@ mapping and new-destination checklist.
 
 When writing or reviewing a PR, verify that the audit changed whenever its
 coverage could have changed, and always suggest the exact relevant case IDs
-from that guide, including during review-only work. Add the unchecked IDs to
-the PR HIL section when authorized; otherwise put the suggestion in the review.
-Never invent IDs, mark unrun cases as passed, or edit a remote PR without
-permission.
+from that guide, including during review-only work. Select those IDs with
+`--test`; add `--update-pr` only after choosing them rather than defaulting to
+an unfiltered full run. Add the unchecked IDs to the PR HIL section when
+authorized; otherwise put the suggestion in the review. Never invent IDs, mark
+unrun cases as passed, or edit a remote PR without permission.
 Sub-GHz has ten registered receiver cases: `subghz-read-raw-start`
 (fresh entry/re-entry in Start/REC mode), `subghz-fsk-tuner-stability`
 (FM238 Timing Tuner with the original setting restored), independent clean-boot
@@ -213,12 +222,12 @@ Smart ID handoff and live Honda V1/Kia decoding need an external transmitter
 and must use a bounded guided validation, not an automated single-device case.
 
 PR descriptions carry specific unchecked cases between `M1_HIL_RESULTS`
-markers. Before marking a draft ready/non-draft, strongly recommend running the
-suite locally and recording the results. With the user's connected M1 and
-explicit permission to modify the remote PR, an agent can run:
+markers. Before marking a draft ready/non-draft, strongly recommend running only
+the affected cases locally and recording the results. With the user's connected
+M1 and explicit permission to modify the remote PR, an agent can run:
 
 ```bash
-python scripts/m1_hil_test.py --update-pr <PR_NUMBER>
+python scripts/m1_hil_test.py --test <case-id> --update-pr <PR_NUMBER>
 ```
 
 This uses the authenticated `gh` CLI, preserves the rest of the PR body, and

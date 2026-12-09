@@ -19,6 +19,7 @@
 #include "m1_compile_cfg.h"
 #include "m1_sub_ghz_api.h"
 #include "m1_rf_spi.h"
+#include "subghz_cts_wait.h"
 
 #include "radio_config/si4463_revc2_patch.h"
 #include "radio_config/si4463_revc2_300_rxtx_spacing250_bw200_baud10_error1_10_OOK.h"
@@ -178,12 +179,17 @@ void radio_set_antenna_mode(tRadioAntennaMode mode);
 */
 /******************************************************************************/
 #ifdef M1_APP_RADIO_POLL_CTS_ON_GPIO
+static bool SI446x_CTS_Ready(void *context)
+{
+	(void)context;
+	return HAL_GPIO_ReadPin(SI4463_GPIO1_GPIO_Port, SI4463_GPIO1_Pin) != GPIO_PIN_RESET;
+}
+
 void SI446x_Wait_CTS(void)
 {
-	// Check CTS pin
-	// GPIO1 is CTS by default after a POR
-	while ( HAL_GPIO_ReadPin(SI4463_GPIO1_GPIO_Port, SI4463_GPIO1_Pin)==GPIO_PIN_RESET )
-		; // Let wait here until CTS getting ready
+	// GPIO1 is CTS by default after a POR. Bound the wait so a stuck radio
+	// cannot block the firmware indefinitely.
+	(void)subghz_cts_wait(SI446x_CTS_Ready, 0);
 } // void SI446x_Wait_CTS(void)
 #endif // #ifdef M1_APP_RADIO_POLL_CTS_ON_GPIO
 

@@ -435,7 +435,13 @@ S_M1_file_info *storage_browse(const char *initial_dir)
 		// This task is the sub-task of subfunc_handler_task.
 		// The notification is given in the form of an item in the main queue.
 		// So let read the main queue.
-		ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
+		ret = xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(M1_FB_SCROLL_WAIT_MS));
+		if (ret != pdTRUE)
+		{
+			if (!error_stat && m1_sdcard_get_status() == SD_access_OK)
+				m1_fb_animate();
+			continue;
+		}
 		if (ret==pdTRUE)
 		{
 			if ( q_item.q_evt_type==Q_EVENT_KEYPAD )

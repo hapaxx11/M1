@@ -78,7 +78,6 @@ class M1Hil:
             raise RuntimeError("pyserial is required: python -m pip install pyserial")
         self.port = serial.Serial(port, baud, timeout=1)
         self.sequence = 0
-        time.sleep(1)
         if discover:
             for attempt in range(8):
                 try:
@@ -169,7 +168,7 @@ def connect(port: str, baud: int, timeout: float = 30) -> M1Hil:
         try:
             client = M1Hil(port, baud)
             return client
-        except OSError:
+        except (OSError, TimeoutError):
             if client is not None:
                 client.close()
             if time.monotonic() >= deadline:

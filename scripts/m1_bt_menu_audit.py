@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import time
-
 import m1_ux_audit
 from m1_hil import BUTTONS, M1Hil, connect
 from m1_resume import log_pass, resume_targets
@@ -57,7 +55,6 @@ def _reboot_main(client: M1Hil) -> M1Hil:
     except TimeoutError:
         pass
     client.close()
-    time.sleep(15.0)
     fresh = connect(port, baud, timeout=20)
     _click(fresh, "ok")
     _frame(fresh)

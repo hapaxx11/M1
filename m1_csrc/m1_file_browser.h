@@ -17,6 +17,9 @@
 #include "mui.h"
 #include "ff.h"
 #include "ff_gen_drv.h"
+#include "text_scroll.h"
+
+#define M1_FB_SCROLL_WAIT_MS TEXT_SCROLL_INTERVAL_MS
 
 typedef enum
 {
@@ -47,6 +50,9 @@ typedef struct
 	uint8_t font_h_spacing;
 	uint16_t *listing_index_buffer, *row_index_buffer;
 	uint16_t listing_index, row_index;
+	uint16_t scroll_selection;
+	uint32_t scroll_counter;
+	uint32_t scroll_last_tick;
 	uint8_t dir_level;
 } S_M1_file_browser_hdl;
 
@@ -55,6 +61,7 @@ void m1_fb_set_dir(const char *dir);
 void m1_fb_deinit(void);
 void m1_fb_popup(void);
 S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status);
+void m1_fb_animate(void);
 FRESULT m1_fb_listing(const char *dir_name);
 uint8_t m1_fb_dyn_strcat(char *buffer, uint8_t num, const char *format, ...);
 uint8_t m1_fb_open_new_file(FIL *file, const char *filename);

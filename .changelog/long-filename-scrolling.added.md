@@ -1,0 +1,1 @@
+**File Browser: animated long filenames** — Selected names now scroll far enough to reveal their rightmost characters, with Momentum-style `Marquee` (default) and `Standard` modes under Settings → LCD & Notifications → Text Scroll. The preference persists across reboots.

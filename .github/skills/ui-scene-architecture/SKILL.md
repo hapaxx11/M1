@@ -120,6 +120,14 @@ The setting is stored as `m1_menu_style` (declared in `m1_system.h`, defined in
 | `m1_menu_font()` | Pointer to the u8g2 font for the current style |
 | `M1_MENU_VIS(count)` | `min(count, m1_menu_max_visible())` — convenience macro |
 
+**Text scrolling** is configured in **Settings → LCD & Notifications → Text Scroll**.
+`Marquee` is the default and scrolls the selected long filename forward to its tail,
+pauses, then reverses; `Standard` cycles forward instead. The setting is persisted as
+`text_scroll=0|1` in `settings.cfg`. The shared file browser advances every 333 ms,
+restarts after a selection change, and leaves unselected rows static. Use
+`text_scroll_offset()` for position decisions and `m1_fb_animate()` for timed redraws
+in browser event loops; do not truncate the selected name with a fixed character count.
+
 **Layout constants** (in `m1_scene.h`):
 
 | Constant | Value | Purpose |

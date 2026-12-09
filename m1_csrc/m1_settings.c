@@ -34,6 +34,7 @@
 #include "m1_virtual_kb.h"
 #include "m1_clock_util.h"
 #include "subghz_protocol_ignore.h"
+#include "text_scroll.h"
 #ifdef M1_APP_RPC_ENABLE
 #include "m1_rpc.h"
 #endif
@@ -54,9 +55,9 @@
 
 /* LCD & Notifications menu items */
 #if M1_HAS_RGB_BACKLIGHT
-#define LCD_SETTINGS_ITEMS   13
+#define LCD_SETTINGS_ITEMS   14
 #else
-#define LCD_SETTINGS_ITEMS   12
+#define LCD_SETTINGS_ITEMS   13
 #endif
 #define LCD_SET_BRIGHTNESS   0
 #define LCD_SET_BUZZER       1
@@ -75,6 +76,7 @@
 #define LCD_SET_IR_EXT        10
 #endif
 #define LCD_SET_SHOW_KEYS     (LCD_SET_IR_EXT + 1)
+#define LCD_SET_TEXT_SCROLL   (LCD_SET_SHOW_KEYS + 1)
 
 //************************** S T R U C T U R E S *******************************\n
 /***************************** V A R I A B L E S ******************************/
@@ -211,6 +213,7 @@ static const char *const lcd_cfg_labels[LCD_SETTINGS_ITEMS] = {
 #endif
     "External IR:",
     "Show Keys:",
+    "Text Scroll:",
 };
 
 static char led_color_buf[8]; /* "#RRGGBB" + NUL */
@@ -252,6 +255,7 @@ static const char *lcd_cfg_get_value(uint8_t item)
 #endif
     case LCD_SET_IR_EXT:     return m1_ir_ext_on ? "On" : "Off";
     case LCD_SET_SHOW_KEYS:  return settings_show_key_blocks() ? "On" : "Off";
+    case LCD_SET_TEXT_SCROLL: return text_scroll_marquee() ? "Marquee" : "Standard";
     default:                 return "";
     }
 }
@@ -517,6 +521,8 @@ void settings_lcd_and_notifications(void)
                 m1_clock_tz_offset = (m1_clock_tz_offset <= -12) ? 14 : (int8_t)(m1_clock_tz_offset - 1);
             else if (sel == LCD_SET_SHOW_KEYS)
                 settings_set_show_key_blocks(!settings_show_key_blocks());
+            else if (sel == LCD_SET_TEXT_SCROLL)
+                text_scroll_set_marquee(!text_scroll_marquee());
             else if (sel == LCD_SET_IR_EXT)
             {
                 m1_ir_ext_on = !m1_ir_ext_on;
@@ -559,6 +565,8 @@ void settings_lcd_and_notifications(void)
                 m1_clock_tz_offset = (m1_clock_tz_offset >= 14) ? -12 : (int8_t)(m1_clock_tz_offset + 1);
             else if (sel == LCD_SET_SHOW_KEYS)
                 settings_set_show_key_blocks(!settings_show_key_blocks());
+            else if (sel == LCD_SET_TEXT_SCROLL)
+                text_scroll_set_marquee(!text_scroll_marquee());
             else if (sel == LCD_SET_IR_EXT)
             {
                 m1_ir_ext_on = !m1_ir_ext_on;
@@ -654,6 +662,14 @@ void settings_save_to_sd(void)
         char show_keys_line[SETTINGS_SHOW_KEY_BLOCKS_LINE_SIZE];
         if (settings_show_key_blocks_save(show_keys_line, sizeof(show_keys_line)))
             SETTINGS_WRITE("%s", show_keys_line);
+        else
+            write_ok = false;
+    }
+
+    {
+        char text_scroll_line[SETTINGS_TEXT_SCROLL_LINE_SIZE];
+        if (text_scroll_save(text_scroll_line, sizeof(text_scroll_line)))
+            SETTINGS_WRITE("%s", text_scroll_line);
         else
             write_ok = false;
     }
@@ -754,6 +770,7 @@ void settings_load_from_sd(void)
     int val;
     s_bluetooth_direct_enabled = false;
     settings_show_key_blocks_load(NULL);
+    text_scroll_load(NULL);
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
     bool wifi_auto_connect = false;
     long wifi_primary_index = WIFI_BOOT_PRIMARY_NONE;
@@ -865,6 +882,7 @@ void settings_load_from_sd(void)
     }
 
     settings_show_key_blocks_load(buf);
+    text_scroll_load(buf);
 
     /* Parse "ir_external=X" */
     p = strstr(buf, "ir_external=");

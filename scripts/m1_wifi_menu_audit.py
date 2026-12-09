@@ -131,7 +131,6 @@ def _reboot_wifi(client: M1Hil) -> M1Hil:
     except TimeoutError:
         pass
     client.close()
-    time.sleep(15.0)
     fresh = connect(port, baud, timeout=20)
     _open_wifi(fresh)
     return fresh
