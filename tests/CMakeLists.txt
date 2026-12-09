@@ -2875,6 +2875,7 @@ add_test(NAME nfc_poller COMMAND test_nfc_poller)
 
 add_executable(test_nfc_listener
     test_nfc_listener.c
+    ${M1_ROOT}/m1_csrc/settings_key_visibility.c
     ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_listener_blocks.c
     ${M1_ROOT}/NFC/NFC_drv/common/nfc_classic_key.c
 )
@@ -2886,7 +2887,6 @@ target_include_directories(test_nfc_listener PRIVATE
     ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
 )
 target_link_libraries(test_nfc_listener PRIVATE unity)
-target_compile_definitions(test_nfc_listener PRIVATE M1_ROOT="${M1_ROOT}")
 if(TARGET sanitizers)
     target_link_libraries(test_nfc_listener PRIVATE sanitizers)
 endif()

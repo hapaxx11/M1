@@ -38,6 +38,7 @@
 #include "nfc_ndef_authoring.h"
 #include "m1_espnow_capture_share.h"
 #include "m1_system.h"   /* m1_lcd_wake_restart_timer() for the successful-read info screen */
+#include "m1_settings.h"
 
 /*************************** D E F I N E S ************************************/
 #define M1_LOGDB_TAG					"NFC"
@@ -1425,7 +1426,7 @@ static int nfc_utils_kp_handler(void)
 										for (uint8_t row = 0; row < NFC_INFO_LINES_PER_SCREEN; row++) {
 											uint16_t pg = pg_scroll + row;
 											if (pg >= total) break;
-											if (!nfc_ctx_format_t2t_page_line(pg, line, sizeof(line)))
+											if (!nfc_ctx_format_t2t_page_line(pg, line, sizeof(line), settings_show_key_blocks()))
 												continue;
 											u8g2_DrawStr(&m1_u8g2, 2, 24 + row * 8, line);
 										}
@@ -2021,7 +2022,7 @@ void m1_nfc_info_more_draw(void)
             if (page >= total_pages)
                 break;
 
-            if (!nfc_ctx_format_t2t_page_line(page, line, sizeof(line)))
+            if (!nfc_ctx_format_t2t_page_line(page, line, sizeof(line), settings_show_key_blocks()))
                 continue;
 
             uint8_t y = 24 + row * 8;
@@ -2246,7 +2247,7 @@ static void nfc_tool_tag_info(void)
 					{
 						uint16_t pg = page_scroll + row;
 						if (pg >= total) break;
-						if (!nfc_ctx_format_t2t_page_line(pg, line, sizeof(line)))
+						if (!nfc_ctx_format_t2t_page_line(pg, line, sizeof(line), settings_show_key_blocks()))
 							continue;
 						u8g2_DrawStr(&m1_u8g2, 2, 24 + row * 8, line);
 					}

@@ -623,6 +623,19 @@ class TestTransmitReview(unittest.TestCase):
             settings_audit._audit_lcd_row(client, 12)
         click.assert_has_calls([mock.call(client, "right"), mock.call(client, "left")])
 
+    def test_show_keys_rejects_unchanged_navigation(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(settings_audit, "_frame", return_value=b"original"),
+            mock.patch.object(settings_audit, "_title_crc", return_value=1),
+            mock.patch.object(settings_audit, "_click") as click,
+            mock.patch.object(settings_audit, "_wait_change", return_value=b"original"),
+        ):
+            with self.assertRaisesRegex(AssertionError, "Show Keys row navigation did not change"):
+                settings_audit._audit_lcd_row(client, 12)
+        self.assertNotIn(mock.call(client, "right"), click.call_args_list)
+        self.assertNotIn(mock.call(client, "left"), click.call_args_list)
+
     def test_color_editor_is_opened_and_cancelled_without_editing(self):
         client = mock.MagicMock()
         transitions = [b"row1", b"row2", b"row3", b"editor", b"cancelled"]

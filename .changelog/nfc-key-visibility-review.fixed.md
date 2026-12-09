@@ -1,0 +1,1 @@
+**NFC: Show Keys review fixes** — Mask NTAG PWD/PACK in loaded-card info views without modifying stored dumps, support settings on hardware without RGB backlight, reject missed HIL navigation, and behaviorally test visibility-setting persistence.

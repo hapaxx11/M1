@@ -15,6 +15,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "settings_key_visibility.h"
 
 void menu_settings_init(void);
 void menu_settings_exit(void);
@@ -27,8 +28,6 @@ void settings_load_from_sd(void);
 void settings_save_to_sd(void);
 bool settings_bluetooth_direct_enabled(void);
 void settings_set_bluetooth_direct_enabled(bool enabled);
-bool settings_show_key_blocks(void);
-void settings_set_show_key_blocks(bool enabled);
 void settings_ensure_sd_folders(void);
 uint8_t settings_parse_hex_color(const char *str, uint8_t *r, uint8_t *g, uint8_t *b);
 

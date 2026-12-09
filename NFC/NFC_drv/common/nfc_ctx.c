@@ -11,6 +11,7 @@
 #include "nfc_ctx.h"
 #include "nfc_classify.h"
 #include "nfc_card_info.h"
+#include "nfc_ntag.h"
 #include "rfal_nfc.h"
 #include "legacy/nfc_driver.h"   // Use Emu_SetNfcA, Emu_Clear
 
@@ -799,35 +800,22 @@ bool nfc_ctx_get_t2t_page(uint16_t pageIndex, uint8_t out[4])
  * @param[in] pageIndex Page index to format
  * @param[out] buf Output buffer for formatted string
  * @param[in] bufSize Size of output buffer (must be at least 32)
+ * @param[in] revealKeys Whether password and PACK pages may be displayed
  * @retval true Success
  * @retval false Invalid parameters or page retrieval failed
  */
 /*============================================================================*/
-bool nfc_ctx_format_t2t_page_line(uint16_t pageIndex, char *buf, size_t bufSize)
+bool nfc_ctx_format_t2t_page_line(uint16_t pageIndex, char *buf, size_t bufSize,
+                                  bool revealKeys)
 {
     uint8_t page[4];
-
-    if (!buf || bufSize < 32) {
-        return false;
-    }
 
     if (!nfc_ctx_get_t2t_page(pageIndex, page)) {
         return false;
     }
 
-    char a0 = (page[0] >= 0x20 && page[0] <= 0x7E) ? (char)page[0] : '.';
-    char a1 = (page[1] >= 0x20 && page[1] <= 0x7E) ? (char)page[1] : '.';
-    char a2 = (page[2] >= 0x20 && page[2] <= 0x7E) ? (char)page[2] : '.';
-    char a3 = (page[3] >= 0x20 && page[3] <= 0x7E) ? (char)page[3] : '.';
-
-    // Page000: 04 B7 28 13 | ..(.
-    snprintf(buf, bufSize,
-             "P%03u:%02X %02X %02X %02X|%c%c%c%c",
-             (unsigned)pageIndex,
-             page[0], page[1], page[2], page[3],
-             a0, a1, a2, a3);
-
-    return true;
+    return ntag_format_page_line(nfc_ctx_get_t2t_page_count(), pageIndex, page,
+                                 buf, bufSize, revealKeys);
 }
 
 /*============================================================================*/

@@ -4,10 +4,9 @@
 #include "nfc_listener.h"
 #include "picopass_listener_blocks.h"
 #include "nfc_classic_key.h"
+#include "m1_settings.h"
 
 #include <string.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -102,38 +101,63 @@ void test_classic_key_validation_uses_unit_validity_without_byte_map(void)
     TEST_ASSERT_FALSE(nfc_classic_key_bytes_valid(&dump, 3, true));
 }
 
-void test_show_keys_setting_is_persistent_and_defaults_off(void)
+void test_show_keys_defaults_off_when_setting_is_absent(void)
 {
-    char path[512];
-    snprintf(path, sizeof(path), "%s/m1_csrc/m1_settings.c", M1_ROOT);
-    FILE *fp = fopen(path, "rb");
-    TEST_ASSERT_NOT_NULL(fp);
-    TEST_ASSERT_EQUAL_INT(0, fseek(fp, 0, SEEK_END));
-    long size = ftell(fp);
-    TEST_ASSERT_GREATER_THAN_INT(0, size);
-    TEST_ASSERT_EQUAL_INT(0, fseek(fp, 0, SEEK_SET));
-    char *text = malloc((size_t)size + 1U);
-    TEST_ASSERT_NOT_NULL(text);
-    TEST_ASSERT_EQUAL_size_t((size_t)size, fread(text, 1U, (size_t)size, fp));
-    text[size] = '\0';
-    fclose(fp);
+    settings_set_show_key_blocks(true);
+    TEST_ASSERT_FALSE(settings_show_key_blocks_load(NULL));
+    TEST_ASSERT_FALSE(settings_show_key_blocks());
 
-    TEST_ASSERT_NOT_NULL(strstr(text, "static bool s_show_key_blocks = false;"));
-    TEST_ASSERT_NOT_NULL(strstr(text, "s_show_key_blocks = false;"));
-    TEST_ASSERT_NOT_NULL(strstr(text,
-        "SETTINGS_WRITE(\"show_keyblocks=%d\\n\", s_show_key_blocks ? 1 : 0);"));
-    TEST_ASSERT_NOT_NULL(strstr(text, "p = strstr(buf, \"show_keyblocks=\");"));
-    TEST_ASSERT_NOT_NULL(strstr(text, "settings_set_show_key_blocks(val == 1);"));
-    TEST_ASSERT_NOT_NULL(strstr(text, "case LCD_SET_SHOW_KEYS:"));
-    TEST_ASSERT_NOT_NULL(strstr(text,
-        "settings_set_show_key_blocks(!s_show_key_blocks);"));
-    free(text);
+    settings_set_show_key_blocks(true);
+    TEST_ASSERT_FALSE(settings_show_key_blocks_load("brightness=3\ndark_mode=1\n"));
+    TEST_ASSERT_FALSE(settings_show_key_blocks());
+}
+
+void test_show_keys_load_accepts_only_boolean_values(void)
+{
+    TEST_ASSERT_TRUE(settings_show_key_blocks_load("show_keyblocks=0\n"));
+    TEST_ASSERT_FALSE(settings_show_key_blocks());
+    TEST_ASSERT_TRUE(settings_show_key_blocks_load("show_keyblocks=1\r\n"));
+    TEST_ASSERT_TRUE(settings_show_key_blocks());
+
+    const char *invalid[] = {
+        "show_keyblocks=2\n",
+        "show_keyblocks=-1\n",
+        "show_keyblocks=1junk\n",
+        "show_keyblocks=\n",
+        "not_show_keyblocks=1\n",
+    };
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++)
+    {
+        TEST_ASSERT_FALSE(settings_show_key_blocks_load(invalid[i]));
+        TEST_ASSERT_FALSE(settings_show_key_blocks());
+    }
+}
+
+void test_show_keys_save_load_round_trip_and_setter(void)
+{
+    char line[SETTINGS_SHOW_KEY_BLOCKS_LINE_SIZE];
+    for (uint8_t value = 0; value <= 1; value++)
+    {
+        settings_set_show_key_blocks(value != 0);
+        TEST_ASSERT_EQUAL(value != 0, settings_show_key_blocks());
+        TEST_ASSERT_TRUE(settings_show_key_blocks_save(line, sizeof(line)));
+        TEST_ASSERT_EQUAL_STRING(value ? "show_keyblocks=1\n" : "show_keyblocks=0\n", line);
+        settings_set_show_key_blocks(value == 0);
+        TEST_ASSERT_TRUE(settings_show_key_blocks_load(line));
+        TEST_ASSERT_EQUAL(value != 0, settings_show_key_blocks());
+    }
+
+    char short_buf[SETTINGS_SHOW_KEY_BLOCKS_LINE_SIZE - 1U];
+    TEST_ASSERT_FALSE(settings_show_key_blocks_save(short_buf, sizeof(short_buf)));
+    TEST_ASSERT_FALSE(settings_show_key_blocks_save(NULL, 0));
 }
 
 int main(void)
 {
     UNITY_BEGIN();
-    RUN_TEST(test_show_keys_setting_is_persistent_and_defaults_off);
+    RUN_TEST(test_show_keys_defaults_off_when_setting_is_absent);
+    RUN_TEST(test_show_keys_load_accepts_only_boolean_values);
+    RUN_TEST(test_show_keys_save_load_round_trip_and_setter);
     RUN_TEST(test_key_blocks_can_be_revealed_when_enabled);
     RUN_TEST(test_classic_trailer_masking_preserves_access_bits_and_other_blocks);
     RUN_TEST(test_classic_key_validation_rejects_unknown_selected_bytes_only);

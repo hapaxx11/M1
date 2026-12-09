@@ -19,6 +19,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,6 +46,9 @@ uint16_t ntag_dump_offset_after_read(uint16_t page_count, uint16_t next_page);
 bool ntag_page_is_password(uint16_t page_count, uint16_t page);
 void ntag_mask_password_page(uint16_t page_count, uint16_t page,
                              uint8_t data[4], bool reveal_keys);
+bool ntag_format_page_line(uint16_t page_count, uint16_t page,
+                           const uint8_t data[4], char *buf, size_t buf_size,
+                           bool reveal_keys);
 
 /* =========================================================================
  * Amiibo password derivation
