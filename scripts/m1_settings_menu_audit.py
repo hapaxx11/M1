@@ -87,7 +87,10 @@ def _audit_lcd_row(client: M1Hil, selection: int) -> None:
     m1_ux_audit.observe(previous)
     if selection == 12:
         _click(client, "up")
-        previous = _wait_change(client, previous, 4.0)
+        current = _wait_change(client, previous, 4.0)
+        if current == previous:
+            raise AssertionError("Show Keys row navigation did not change")
+        previous = current
     else:
         for _index in range(selection):
             print(f"RUN  LCD row {_index + 1}/{selection}", flush=True)
