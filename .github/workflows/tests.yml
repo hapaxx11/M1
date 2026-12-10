@@ -17,6 +17,7 @@ on:
       - 'tests/**'
       - 'Infrared/**'
       - 'scripts/**'
+      - 'web-updater/**'
       - '.github/workflows/tests.yml'
   push:
     branches: [main]
@@ -32,6 +33,7 @@ on:
       - 'tests/**'
       - 'Infrared/**'
       - 'scripts/**'
+      - 'web-updater/**'
       - '.github/workflows/tests.yml'
 
 permissions:
@@ -75,3 +77,19 @@ jobs:
 
       - name: Run Python tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+  javascript-tests:
+    name: Web updater tests
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Run JavaScript tests
+        run: node --test tests/test_web_updater.mjs

@@ -29,15 +29,20 @@ import {
     RPC_CMD_FW_BANK_SWAP,
     RPC_ERRORS,
 } from './m1-rpc.js';
-import { fetchReleases, downloadFirmware } from './github-releases.js';
+import {
+    computeSHA256,
+    downloadFirmware,
+    fetchReleases,
+    verifyFirmware,
+} from './github-releases.js';
 
 /* ── Configuration ── */
 
-const REPO_OWNER = 'hapaxx11';
-const REPO_NAME  = 'M1';
-const FW_CHUNK_SIZE = 1024;      // Must match RPC_FW_CHUNK_SIZE on device
-const RESPONSE_TIMEOUT_MS = 10000;  // 10s timeout for RPC responses
-const ERASE_TIMEOUT_MS = 30000;     // 30s timeout for FW_UPDATE_START (flash erase)
+const FW_CHUNK_SIZE = 1024;         // Must match RPC_FW_CHUNK_SIZE on device
+const RESPONSE_TIMEOUT_MS = 10000;  // Default RPC response timeout
+const ERASE_TIMEOUT_MS = 90000;     // Same erase timeout as scripts/m1_hil.py
+const WRITE_TIMEOUT_MS = 15000;     // Same per-chunk timeout as scripts/m1_hil.py
+const VERIFY_TIMEOUT_MS = 90000;    // CRC validation covers the whole image
 /* ── Application State ── */
 
 const serial = new M1Serial();
@@ -281,11 +286,11 @@ function updateFlashButton() {
 /* ── Release List ── */
 
 async function loadReleases() {
-    log('Fetching releases from GitHub...');
+    log('Fetching releases from the update site...');
     elements['release-list'].innerHTML = '<div class="loading">Loading releases...</div>';
 
     try {
-        releases = await fetchReleases(REPO_OWNER, REPO_NAME);
+        releases = await fetchReleases();
         renderReleases();
         log(`Found ${releases.length} firmware release(s)`);
     } catch (err) {
@@ -444,7 +449,6 @@ async function handleFlash() {
         log('Enable "Install firmware" to continue', 'warn');
         return;
     }
-    }
 
     // Determine source: local .bin file vs GitHub release
     let release = null;
@@ -487,15 +491,13 @@ async function handleFlash() {
                 return;
             }
 
-            // Compute SHA-256 (best-effort — does not block flashing on failure).
             try {
-                const hash = await computeSHA256(firmware.data);
-                if (hash) {
-                    log(`SHA-256: ${hash}`);
-                    log('Compare this hash against the GitHub release page to confirm the file is unchanged.');
-                }
-            } catch (_) {
-                /* SHA-256 unavailable — not fatal */
+                const hash = await verifyFirmware(firmware.data, release.fwAsset);
+                log(`SHA-256 verified: ${hash}`, 'success');
+            } catch (err) {
+                log(`Firmware verification failed: ${err.message}`, 'error');
+                updateProgress(0, 'Firmware verification failed', err.message);
+                return;
             }
         }
 
@@ -552,7 +554,7 @@ async function flashFirmware(data, name) {
         const payload = buildFwUpdateDataPayload(offset, chunk);
 
         try {
-            await sendCommand(RPC_CMD_FW_UPDATE_DATA, payload);
+            await sendCommand(RPC_CMD_FW_UPDATE_DATA, payload, null, WRITE_TIMEOUT_MS);
         } catch (err) {
             throw new Error(`FW_UPDATE_DATA failed at offset ${offset}: ${err.message}`);
         }
@@ -569,7 +571,7 @@ async function flashFirmware(data, name) {
     updateProgress(100, 'Verifying firmware...');
 
     try {
-        await sendCommand(RPC_CMD_FW_UPDATE_FINISH);
+        await sendCommand(RPC_CMD_FW_UPDATE_FINISH, null, null, VERIFY_TIMEOUT_MS);
         log('Firmware verified OK');
     } catch (err) {
         throw new Error(`FW_UPDATE_FINISH failed: ${err.message}`);
@@ -609,25 +611,6 @@ async function flashFirmware(data, name) {
 }
 
 /* ── Utility Functions ── */
-
-/**
- * Compute the SHA-256 digest of a Uint8Array and return it as a lowercase
- * hex string.  Uses the built-in Web Crypto API (no external dependencies).
- *
- * Returns null when Web Crypto is unavailable (insecure context or old browser).
- *
- * @param {Uint8Array} data
- * @returns {Promise<string|null>} 64-character hex digest, or null if unavailable
- */
-async function computeSHA256(data) {
-    if (!globalThis.crypto?.subtle) {
-        return null; /* Web Crypto unavailable — insecure context or old browser */
-    }
-    const hashBuf = await crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(hashBuf))
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
-}
 
 function formatSize(bytes) {
     if (bytes === 0) return '0 B';
