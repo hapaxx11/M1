@@ -238,8 +238,8 @@ void test_review_layout_reflow_and_feedback(void)
 
     char *download = read_file("m1_csrc/m1_esp32_fw_download.c");
     assert_contains(download, "u8g2_DrawStr(&m1_u8g2, 4, 38, rel->asset_name);");
-    assert_contains(download, "u8g2_DrawStr(&m1_u8g2, 4, 48, \"Flash via Image File\");");
-    assert_contains(download, "ok_circle_8x8, \"Next\"");
+    assert_contains(download, "u8g2_DrawStr(&m1_u8g2, 4, 48, \"Ready to update\");");
+    assert_contains(download, "ok_circle_8x8, \"Update\"");
     free(download);
 
     char *dice = read_file("m1_csrc/game_dice.c");
@@ -311,7 +311,7 @@ void test_caption_and_countdown_reflow(void)
 {
     char *download = read_file("m1_csrc/m1_fw_download.c");
     assert_contains(download, "ok_circle_8x8, \"Fetch\"");
-    assert_contains(download, "ok_circle_8x8, \"Next\"");
+    assert_contains(download, "ok_circle_8x8, \"Update\"");
     free(download);
     char *esp32 = read_file("m1_csrc/m1_esp32_fw_download.c");
     assert_contains(esp32, "ok_circle_8x8, \"Fetch\"");
@@ -344,6 +344,88 @@ void test_shared_dialog_and_rssi_layout(void)
     free(status);
 }
 
+void test_ir_universal_uses_standard_controls(void)
+{
+    char *universal = read_file("m1_csrc/m1_ir_universal.c");
+    assert_contains(universal, "m1_submenu_draw");
+    assert_contains(universal, "m1_submenu_event");
+    assert_absent(universal, "M1_DISP_RUN_MENU_FONT_B");
+    assert_absent(universal, "Back to return");
+    free(universal);
+
+    char *quick = read_file("m1_csrc/m1_ir_quick_remote.c");
+    assert_contains(quick, "m1_submenu_draw");
+    assert_contains(quick, "m1_submenu_event");
+    assert_absent(quick, "OK:Send");
+    assert_absent(quick, "Hold:Menu");
+    assert_absent(quick, "M1_DISP_RUN_MENU_FONT_B");
+    free(quick);
+}
+
+void test_update_progress_bars_are_rounded(void)
+{
+    const char *files[] = {
+        "m1_csrc/m1_fw_download.c",
+        "m1_csrc/m1_esp32_fw_download.c",
+        "m1_csrc/m1_fw_update_bl.c",
+        "m1_csrc/m1_esp32_fw_update.c",
+    };
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i)
+    {
+        char *content = read_file(files[i]);
+        assert_contains(content, "u8g2_DrawRFrame");
+        assert_absent(content, "u8g2_DrawFrame(");
+        free(content);
+    }
+
+    char *quick = read_file("m1_csrc/m1_ir_quick_remote.c");
+    assert_contains(quick, "u8g2_DrawRFrame(&m1_u8g2, 4, 40");
+    assert_absent(quick, "u8g2_DrawFrame(&m1_u8g2, 4, 40");
+    free(quick);
+
+    char *firmware = read_file("m1_csrc/m1_fw_download.c");
+    assert_absent(firmware, "M1_DISP_MAIN_MENU_FONT_N");
+    free(firmware);
+    char *esp32 = read_file("m1_csrc/m1_esp32_fw_download.c");
+    assert_absent(esp32, "M1_DISP_MAIN_MENU_FONT_N");
+    free(esp32);
+}
+
+void test_portrait_lists_use_display_dimensions(void)
+{
+    char *scene = read_file("m1_csrc/m1_scene.c");
+    assert_contains(scene, "u8g2_GetDisplayWidth(&m1_u8g2)");
+    assert_contains(scene, "u8g2_GetDisplayHeight(&m1_u8g2)");
+    free(scene);
+
+    char *browser = read_file("m1_csrc/m1_file_browser.c");
+    assert_contains(browser, "plcd_hdl->height - M1_MENU_AREA_TOP");
+    assert_contains(browser, "M1_MENU_TEXT_W + pfb_hdl->gui_width - M1_LCD_DISPLAY_WIDTH");
+    free(browser);
+
+    char *quick = read_file("m1_csrc/m1_ir_quick_remote.c");
+    assert_contains(quick, "draw_grid_single_button(dw");
+    assert_absent(quick, "m1_button_bar_draw(NULL, NULL, ok_circle_8x8, \"Found\"");
+    free(quick);
+}
+
+void test_downloads_handoff_to_preselected_update(void)
+{
+    char *firmware = read_file("m1_csrc/m1_fw_download.c");
+    assert_contains(firmware, "firmware_update_select_image(FW_DOWNLOAD_DIR");
+    free(firmware);
+    char *fw_scene = read_file("m1_csrc/m1_settings_scene_fw.c");
+    assert_contains(fw_scene, "m1_scene_replace(app, SettingsSceneFwUpdateStart)");
+    free(fw_scene);
+
+    char *esp32 = read_file("m1_csrc/m1_esp32_fw_download.c");
+    assert_contains(esp32, "setting_esp32_select_image(ESP32_FW_DOWNLOAD_DIR");
+    free(esp32);
+    char *esp32_scene = read_file("m1_csrc/m1_settings_scene_esp32.c");
+    assert_contains(esp32_scene, "m1_scene_replace(app, SettingsSceneEsp32Update)");
+    free(esp32_scene);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -359,5 +441,9 @@ int main(void)
     RUN_TEST(test_excluded_scenes_follow_visual_standards);
     RUN_TEST(test_caption_and_countdown_reflow);
     RUN_TEST(test_shared_dialog_and_rssi_layout);
+    RUN_TEST(test_ir_universal_uses_standard_controls);
+    RUN_TEST(test_update_progress_bars_are_rounded);
+    RUN_TEST(test_portrait_lists_use_display_dimensions);
+    RUN_TEST(test_downloads_handoff_to_preselected_update);
     return UNITY_END();
 }

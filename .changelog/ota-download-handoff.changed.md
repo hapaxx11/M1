@@ -1,0 +1,1 @@
+**OTA download workflow** — Downloaded STM32 and ESP32 images can be validated and updated directly from the completion screen without browsing the SD card. GitHub release browsing now uses bounded pagination with a ten-release ceiling instead of silently showing only the releases that fit in one truncated response.

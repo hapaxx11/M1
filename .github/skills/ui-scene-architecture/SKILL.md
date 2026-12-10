@@ -111,6 +111,11 @@ The setting is stored as `m1_menu_style` (declared in `m1_system.h`, defined in
 | 1               | Medium | 10 px      | 5             | `M1_DISP_FUNC_MENU_FONT_N` (`profont12`) |
 | 2               | Large  | 13 px      | 4             | `M1_DISP_FUNC_MENU_FONT_N2` (`nine_by_five_nbp`) |
 
+The visible-item counts and area constants describe 128×64 landscape. Portrait
+menus use the same row heights and fonts, but derive their visible-row count,
+highlight width, title width, and scrollbar position from the current display
+dimensions so they remain within the 64×128 viewport.
+
 **Helpers** (declared in `m1_scene.h`, defined in `m1_scene.c`):
 
 | Helper | Returns |

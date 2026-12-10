@@ -183,7 +183,7 @@ S_M1_file_browser_hdl *m1_fb_init(u8g2_t *lcd_hdl)
 	pfb_hdl->x = 0;
 	pfb_hdl->y = M1_MENU_AREA_TOP;
 	pfb_hdl->gui_width = plcd_hdl->width;
-	pfb_hdl->gui_height = M1_MENU_AREA_H;
+	pfb_hdl->gui_height = plcd_hdl->height - M1_MENU_AREA_TOP;
 
 	fb_gui_check = FALSE;
 
@@ -613,8 +613,8 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 		gui_max_row = pfb_hdl->gui_height / pfb_hdl->font_h;
 
 		if (pfb_hdl->x < 0 || pfb_hdl->y < 0 ||
-			pfb_hdl->x + pfb_hdl->gui_width > M1_LCD_DISPLAY_WIDTH ||
-			pfb_hdl->y + pfb_hdl->gui_height > M1_LCD_DISPLAY_HEIGHT||
+			pfb_hdl->x + pfb_hdl->gui_width > plcd_hdl->width ||
+			pfb_hdl->y + pfb_hdl->gui_height > plcd_hdl->height||
 			gui_max_column < 3 ||
 			gui_max_row < 1  )
 		{
@@ -881,8 +881,8 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 
 		u8g2_SetDrawColor(plcd_hdl, M1_DISP_DRAW_COLOR_TXT);
 		u8g2_SetFont(plcd_hdl, M1_DISP_FUNC_MENU_FONT_N);
-		m1_draw_text(plcd_hdl, 2, 9, M1_MENU_TEXT_W, dir_title, TEXT_ALIGN_CENTER);
-		u8g2_DrawHLine(plcd_hdl, 0, 10, M1_LCD_DISPLAY_WIDTH);
+		m1_draw_text(plcd_hdl, 2, 9, M1_MENU_TEXT_W + pfb_hdl->gui_width - M1_LCD_DISPLAY_WIDTH, dir_title, TEXT_ALIGN_CENTER);
+		u8g2_DrawHLine(plcd_hdl, 0, 10, pfb_hdl->gui_width);
 	}
 
 	/* Item list — use user-configured font for consistent styling */
@@ -986,7 +986,8 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 
 				if (count == pfb_hdl->listing_index)
 				{
-					uint8_t text_width = M1_MENU_TEXT_W - fb_icon->icon_w - 4;
+					uint8_t text_width = M1_MENU_TEXT_W + pfb_hdl->gui_width -
+					                     M1_LCD_DISPLAY_WIDTH - fb_icon->icon_w - 4;
 					if (u8g2_GetStrWidth(plcd_hdl, file_info.fname) > text_width)
 					{
 						size_t hidden = text_scroll_hidden(file_info.fname, text_width,
@@ -1018,7 +1019,7 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 			if (is_selected)
 			{
 				u8g2_SetDrawColor(plcd_hdl, M1_DISP_DRAW_COLOR_TXT);
-				u8g2_DrawRBox(plcd_hdl, pfb_hdl->x + 1, row_top, M1_MENU_TEXT_W, row_h, 2);
+				u8g2_DrawRBox(plcd_hdl, pfb_hdl->x + 1, row_top, M1_MENU_TEXT_W + pfb_hdl->gui_width - M1_LCD_DISPLAY_WIDTH, row_h, 2);
 				u8g2_SetDrawColor(plcd_hdl, M1_DISP_DRAW_COLOR_BG);
 			}
 
@@ -1043,7 +1044,7 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 		uint16_t sb_pos    = pfb_hdl->listing_index - pfb_hdl->row_index;
 		uint16_t sb_max    = (num_of_files > gui_max_row) ? (num_of_files - gui_max_row) : 1;
 		uint8_t  sb_y      = pfb_hdl->y + (uint8_t)((uint16_t)sb_pos * (sb_area_h - sb_h) / sb_max);
-		uint8_t  sb_x      = pfb_hdl->x + M1_LCD_DISPLAY_WIDTH - M1_MENU_SCROLLBAR_W - 1;
+		uint8_t  sb_x      = pfb_hdl->x + pfb_hdl->gui_width - M1_MENU_SCROLLBAR_W - 1;
 		u8g2_SetDrawColor(plcd_hdl, M1_DISP_DRAW_COLOR_TXT);
 		/* Track */
 		u8g2_DrawVLine(plcd_hdl, sb_x + M1_MENU_SCROLLBAR_W / 2, pfb_hdl->y, sb_area_h);

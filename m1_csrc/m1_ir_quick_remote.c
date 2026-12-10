@@ -33,6 +33,7 @@
 #include "m1_watchdog.h"
 #include "m1_buzzer.h"
 #include "m1_scene.h"
+#include "m1_submenu.h"
 #include "m1_led_indicator.h"
 #include "m1_file_browser.h"
 #include "flipper_file.h"
@@ -50,7 +51,7 @@
 #define GRID2_COLS         2  /* Compact logical grid width (2×2) */
 #define GRID2_ROWS         2  /* Compact logical grid height (2×2) */
 #define GRID_SIDEBAR_W     14 /* Left sidebar width: category label column */
-#define GRID_BOTTOM_BAR_H  10 /* Reserved for navigation hints at bottom */
+#define GRID_BOTTOM_BAR_H  12 /* Reserved for navigation hints at bottom */
 
 /** Last-used device persistence file */
 #define IR_LAST_USED_FILE  "0:/System/ir_last_used.txt"
@@ -478,6 +479,50 @@ static uint8_t effective_cols(const ir_category_layout_t *layout)
 }
 
 
+static void draw_grid_bottom_bar(u8g2_uint_t disp_w, u8g2_uint_t disp_h)
+{
+    const u8g2_uint_t gap = 2;
+    const u8g2_uint_t button_w = (disp_w - gap) / 2u;
+    const u8g2_uint_t button_y = disp_h - GRID_BOTTOM_BAR_H;
+
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+    for (uint8_t i = 0; i < 2; i++)
+    {
+        const char *text = i == 0 ? "Send" : "Hold";
+        u8g2_uint_t x = i * (button_w + gap);
+        u8g2_uint_t text_w = u8g2_GetStrWidth(&m1_u8g2, text);
+        u8g2_uint_t content_w = 8u + 2u + text_w;
+        u8g2_uint_t content_x = x + (content_w < button_w ? (button_w - content_w) / 2u : 1u);
+
+        u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+        u8g2_DrawRBox(&m1_u8g2, x, button_y, button_w, GRID_BOTTOM_BAR_H, 2);
+        u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
+        u8g2_DrawXBMP(&m1_u8g2, content_x, button_y + 2, 8, 8, ok_circle_8x8);
+        u8g2_DrawStr(&m1_u8g2, content_x + 10, button_y + 9, text);
+    }
+    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+}
+
+static void draw_grid_single_button(u8g2_uint_t disp_w, u8g2_uint_t disp_h,
+                                    const uint8_t *icon, const char *text)
+{
+    const u8g2_uint_t button_w = disp_w < 42u ? disp_w : 42u;
+    const u8g2_uint_t button_x = (disp_w - button_w) / 2u;
+    const u8g2_uint_t button_y = disp_h - GRID_BOTTOM_BAR_H;
+    const u8g2_uint_t text_w = u8g2_GetStrWidth(&m1_u8g2, text);
+    const u8g2_uint_t content_w = 8u + 2u + text_w;
+    const u8g2_uint_t content_x = button_x +
+        (content_w < button_w ? (button_w - content_w) / 2u : 1u);
+
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+    u8g2_DrawRBox(&m1_u8g2, button_x, button_y, button_w, GRID_BOTTOM_BAR_H, 2);
+    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
+    u8g2_DrawXBMP(&m1_u8g2, content_x, button_y + 2, 8, 8, icon);
+    u8g2_DrawStr(&m1_u8g2, content_x + 10, button_y + 9, text);
+    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+}
+
 /*============================================================================*/
 /*
  * Draw the visual button grid with a left sidebar showing the category label.
@@ -501,7 +546,7 @@ static void draw_grid(const ir_category_layout_t *layout, uint8_t sel,
     uint8_t     cell_w    = (uint8_t)(grid_w / eff_cols);
     uint8_t     cell_h    = (uint8_t)(grid_h / eff_rows);
 
-    (void)device_name;  /* device name shown via "Change Device" in Hold:Menu */
+    (void)device_name;
 
     m1_u8g2_firstpage();
 
@@ -588,16 +633,7 @@ static void draw_grid(const ir_category_layout_t *layout, uint8_t sel,
         u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
     }
 
-    /* ── Bottom bar: separator + navigation hints ── */
-    u8g2_DrawHLine(&m1_u8g2, 0, (u8g2_uint_t)(disp_h - GRID_BOTTOM_BAR_H), disp_w);
-    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-    {
-        const char *left_hint  = "OK:Send";
-        const char *right_hint = "Hold:Menu";
-        u8g2_DrawStr(&m1_u8g2, 1, (u8g2_uint_t)(disp_h - 1), left_hint);
-        u8g2_uint_t rw = u8g2_GetStrWidth(&m1_u8g2, right_hint);
-        u8g2_DrawStr(&m1_u8g2, disp_w - rw - 1, (u8g2_uint_t)(disp_h - 1), right_hint);
-    }
+    draw_grid_bottom_bar(disp_w, disp_h);
 
     m1_u8g2_nextpage();
 }
@@ -728,7 +764,8 @@ static bool browse_for_device(ir_category_t cat, char *out_path, uint16_t path_l
     char child_path[QR_PATH_MAX];
     char names[16][64];
     uint16_t count;
-    uint16_t sel = 0;
+    subghz_submenu_model_t model;
+    M1SceneApp menu_app = {0};
     FILINFO fno;
     DIR dir;
     bool need_rescan = true;
@@ -897,7 +934,7 @@ static bool browse_for_device(ir_category_t cat, char *out_path, uint16_t path_l
                 }
             }
 
-            sel = 0;
+            subghz_submenu_model_init(&model, (uint8_t)count, M1_MENU_VIS((uint8_t)count));
             need_rescan = false;
         }
 
@@ -908,17 +945,11 @@ static bool browse_for_device(ir_category_t cat, char *out_path, uint16_t path_l
             while (*p) { if (*p == '/') title = p + 1; p++; }
             if (*title == '\0') title = "Select";
 
-            uint8_t scroll = 0;
-            uint8_t vis = M1_MENU_VIS((uint8_t)count);
-            if (sel >= vis)
-                scroll = (uint8_t)(sel - vis + 1);
-
             const char *labels[16];
             for (uint16_t i = 0; i < count; i++)
                 labels[i] = names[i];
 
-            m1_scene_draw_menu(title, labels, (uint8_t)count, (uint8_t)sel,
-                               scroll, vis);
+            m1_submenu_draw(&model, title, labels);
         }
 
         ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
@@ -934,15 +965,15 @@ static bool browse_for_device(ir_category_t cat, char *out_path, uint16_t path_l
         }
         else if (btn.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
         {
-            sel = (sel > 0) ? sel - 1 : count - 1;
+            m1_submenu_event(&menu_app, M1SceneEventUp, &model, NULL);
         }
         else if (btn.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
         {
-            sel = (sel + 1) % count;
+            m1_submenu_event(&menu_app, M1SceneEventDown, &model, NULL);
         }
         else if (btn.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
         {
-            snprintf(child_path, sizeof(child_path), "%s/%s", browse_path, names[sel]);
+            snprintf(child_path, sizeof(child_path), "%s/%s", browse_path, names[model.selected]);
 
             if (f_stat(child_path, &fno) == FR_OK)
             {
@@ -955,8 +986,8 @@ static bool browse_for_device(ir_category_t cat, char *out_path, uint16_t path_l
                 }
                 else
                 {
-                    size_t len = strlen(names[sel]);
-                    if (len >= 3 && strcmp(&names[sel][len - 3], ".ir") == 0)
+                    size_t len = strlen(names[model.selected]);
+                    if (len >= 3 && strcmp(&names[model.selected][len - 3], ".ir") == 0)
                     {
                         strncpy(out_path, child_path, path_len - 1);
                         out_path[path_len - 1] = '\0';
@@ -1006,25 +1037,26 @@ static void extract_device_name(const char *path, char *name, uint16_t name_len)
 static void draw_grid_action_menu(uint8_t item_count, const char *const *labels,
                                   uint8_t sel)
 {
+    const u8g2_uint_t disp_w = u8g2_GetDisplayWidth(&m1_u8g2);
+    const uint8_t row_h = m1_menu_item_h();
+
     m1_u8g2_firstpage();
     u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+    const char *title = disp_w < u8g2_GetDisplayHeight(&m1_u8g2) ? "Options" : "Remote Options";
+    m1_draw_text(&m1_u8g2, 2, 9, disp_w - 4, title, TEXT_ALIGN_CENTER);
+    u8g2_DrawHLine(&m1_u8g2, 0, 10, disp_w);
+    u8g2_SetFont(&m1_u8g2, m1_menu_font());
 
-    /* Title */
-    u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
-    u8g2_DrawStr(&m1_u8g2, 2, 10, "Remote Options");
-    u8g2_DrawHLine(&m1_u8g2, 0, 12, u8g2_GetDisplayWidth(&m1_u8g2));
-
-    /* Items — 13 px each starting at y=13 */
-    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
     for (uint8_t i = 0; i < item_count; i++)
     {
-        uint8_t y = 13 + i * 13;
+        uint8_t y = M1_MENU_AREA_TOP + i * row_h;
         if (i == sel)
         {
-            u8g2_DrawRBox(&m1_u8g2, 0, y, u8g2_GetDisplayWidth(&m1_u8g2), 13, 2);
+            u8g2_DrawRBox(&m1_u8g2, 1, y, disp_w - 2, row_h, 2);
             u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
         }
-        u8g2_DrawStr(&m1_u8g2, 8, y + 10, labels[i]);
+        u8g2_DrawStr(&m1_u8g2, 4, y + row_h - 1, labels[i]);
         u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
     }
 
@@ -1340,7 +1372,7 @@ void ir_brute_force_scan(ir_category_t category)
         m1_u8g2_firstpage();
         u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 
-        u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+        u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
         u8g2_DrawStr(&m1_u8g2, 2, 9, "Power Scan");
         {
             u8g2_uint_t dw = u8g2_GetDisplayWidth(&m1_u8g2);
@@ -1358,11 +1390,13 @@ void ir_brute_force_scan(ir_category_t category)
             {
                 u8g2_uint_t bar_total = dw - 8;  /* 4 px margin each side */
                 uint8_t bar_w = (uint8_t)((uint32_t)bar_total * (i + 1) / s_qr_cmd_count);
-                u8g2_DrawFrame(&m1_u8g2, 4, 40, bar_total, 8);
-                u8g2_DrawBox(&m1_u8g2, 4, 40, bar_w, 8);
+                u8g2_DrawRFrame(&m1_u8g2, 4, 40, bar_total, 8, 2);
+                if (bar_w > 2)
+                    u8g2_DrawRBox(&m1_u8g2, 5, 41, bar_w - 2, 6, 1);
             }
 
-            m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Found", NULL, NULL);
+            draw_grid_single_button(dw, u8g2_GetDisplayHeight(&m1_u8g2),
+                                    ok_circle_8x8, "Found");
         }
 
         m1_u8g2_nextpage();
@@ -1412,7 +1446,7 @@ void ir_brute_force_scan(ir_category_t category)
                         /* Show success screen */
                         m1_u8g2_firstpage();
                         u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-                        u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+                        u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
                         u8g2_DrawStr(&m1_u8g2, 10, 20, "Found!");
                         u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
                         snprintf(info, sizeof(info), "Code: %s", s_qr_commands[i].name);
@@ -1459,7 +1493,7 @@ void ir_brute_force_scan(ir_category_t category)
 
     m1_u8g2_firstpage();
     u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-    u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
     u8g2_DrawStr(&m1_u8g2, 10, 20, "Scan Complete");
     u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
     snprintf(info, sizeof(info), "Tried %u codes", (unsigned)s_qr_cmd_count);

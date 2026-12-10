@@ -72,6 +72,18 @@ void m1_submenu_draw(subghz_submenu_model_t *model,
                      const char *title,
                      const char *const *labels);
 
+/* Draw a standard submenu and action bar. The caller reserves bar space by
+ * setting visible_count before this call. */
+void m1_submenu_draw_action(subghz_submenu_model_t *model,
+                            const char *title,
+                            const char *const *labels,
+                            const uint8_t *left_icon,
+                            const char *left_text,
+                            const uint8_t *center_icon,
+                            const char *center_text,
+                            const uint8_t *right_icon,
+                            const char *right_text);
+
 /**
  * @brief  Handle a scene event for a model-backed scrollable submenu.
  *

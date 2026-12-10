@@ -360,9 +360,10 @@ The M1 can download firmware updates over WiFi directly from GitHub Releases:
 2. Go to **Settings → FW Update → Download**
 3. Browse available releases and select one to download
 
-The firmware image is saved to the SD card (`Firmware/` directory).  After download,
-you flash it via **Settings → FW Update → Install from SD** as a separate step —
-the device does not reflash itself automatically.
+The firmware image is saved to the SD card (`Firmware/` directory). Choose **Update**
+on the download-complete screen to validate the image and continue directly to the
+update flow; no SD-card browsing is needed. Choose BACK instead to keep the downloaded
+file and return without flashing.
 
 ### Via DFU Mode (recovery / first install)
 Enter DFU mode using the hardware strap below. In STM32CubeProgrammer, select **USB**,

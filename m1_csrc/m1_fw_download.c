@@ -54,7 +54,7 @@ static bool dl_show_release_list(fw_release_t *releases, uint8_t count, uint8_t 
 static bool dl_confirm_download(const fw_release_t *release);
 static http_status_t dl_perform_download(const fw_release_t *release);
 static bool dl_progress_callback(uint32_t downloaded, uint32_t total);
-static void dl_show_result(http_status_t status, const fw_release_t *release);
+static bool dl_show_result(http_status_t status, const fw_release_t *release);
 static void dl_show_message(const char *line1, const char *line2);
 static bool dl_wait_ok_or_back(void);
 
@@ -70,7 +70,7 @@ static void dl_show_message(const char *line1, const char *line2)
 {
 	m1_u8g2_firstpage();
 	do {
-		u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
+		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
 		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 		if (line1)
 			u8g2_DrawStr(&m1_u8g2, 4, 20, line1);
@@ -276,13 +276,13 @@ static void dl_draw_progress(uint32_t downloaded, uint32_t total)
 		u8g2_DrawStr(&m1_u8g2, 4, 14, status_str);
 
 		/* Progress bar outline */
-		u8g2_DrawFrame(&m1_u8g2, DL_PROGRESS_BAR_X, DL_PROGRESS_BAR_Y,
-		               DL_PROGRESS_BAR_W, DL_PROGRESS_BAR_H);
+		u8g2_DrawRFrame(&m1_u8g2, DL_PROGRESS_BAR_X, DL_PROGRESS_BAR_Y,
+		                DL_PROGRESS_BAR_W, DL_PROGRESS_BAR_H, 2);
 
 		/* Progress bar fill */
-		if (bar_fill > 0)
-			u8g2_DrawBox(&m1_u8g2, DL_PROGRESS_BAR_X + 1, DL_PROGRESS_BAR_Y + 1,
-			             bar_fill - 2, DL_PROGRESS_BAR_H - 2);
+		if (bar_fill > 2)
+			u8g2_DrawRBox(&m1_u8g2, DL_PROGRESS_BAR_X + 1, DL_PROGRESS_BAR_Y + 1,
+			              bar_fill - 2, DL_PROGRESS_BAR_H - 2, 1);
 
 		/* Size info */
 		u8g2_DrawStr(&m1_u8g2, 4, 52, size_str);
@@ -358,7 +358,7 @@ static http_status_t dl_perform_download(const fw_release_t *release)
 /*
  * Show download result and offer to flash.
  */
-static void dl_show_result(http_status_t status, const fw_release_t *release)
+static bool dl_show_result(http_status_t status, const fw_release_t *release)
 {
 	if (status == HTTP_OK)
 	{
@@ -368,16 +368,16 @@ static void dl_show_result(http_status_t status, const fw_release_t *release)
 
 		m1_u8g2_firstpage();
 		do {
-			u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
+			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
 			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 			u8g2_DrawStr(&m1_u8g2, 4, 16, "Download complete!");
-			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-			u8g2_DrawStr(&m1_u8g2, 4, 30, msg);
-			u8g2_DrawStr(&m1_u8g2, 4, 42, release->asset_name);
-			m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Next", NULL, NULL);
+			u8g2_DrawStr(&m1_u8g2, 4, 28, msg);
+			u8g2_DrawStr(&m1_u8g2, 4, 38, release->asset_name);
+			u8g2_DrawStr(&m1_u8g2, 4, 48, "Ready to update");
+			m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Update", NULL, NULL);
 		} while (m1_u8g2_nextpage());
 
-		dl_wait_ok_or_back();
+		return dl_wait_ok_or_back();
 	}
 	else if (status == HTTP_ERR_CANCELLED)
 	{
@@ -406,12 +406,13 @@ static void dl_show_result(http_status_t status, const fw_release_t *release)
 		m1_wdt_reset();
 		vTaskDelay(pdMS_TO_TICKS(3000));
 	}
+	return false;
 }
 
 /*
  * Main entry point for firmware download UI.
  */
-void fw_download_start(void)
+bool fw_download_start(void)
 {
 	fw_source_t sources[FW_SOURCE_MAX];
 	fw_release_t releases[FW_RELEASE_MAX];
@@ -447,7 +448,7 @@ void fw_download_start(void)
 		vTaskDelay(pdMS_TO_TICKS(2500));
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
-		return;
+		return false;
 	}
 
 	/* Step 2: Load source configuration (M1 firmware sources only) */
@@ -470,7 +471,7 @@ void fw_download_start(void)
 		vTaskDelay(pdMS_TO_TICKS(2500));
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
-		return;
+		return false;
 	}
 
 source_selection:
@@ -479,7 +480,7 @@ source_selection:
 	{
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
-		return; /* BACK pressed */
+		return false; /* BACK pressed */
 	}
 
 	/* Step 4: Fetch releases for selected source */
@@ -509,9 +510,12 @@ source_selection:
 	/* Step 7: Download */
 	dl_status = dl_perform_download(&releases[rel_sel]);
 
-	/* Step 8: Show result */
-	dl_show_result(dl_status, &releases[rel_sel]);
+	/* Step 8: Show result and load the downloaded image when Update is chosen. */
+	bool ready = dl_show_result(dl_status, &releases[rel_sel]) &&
+	             firmware_update_select_image(FW_DOWNLOAD_DIR,
+	                                          releases[rel_sel].asset_name);
 
 	xQueueReset(main_q_hdl);
 	m1_esp32_deinit();
+	return ready;
 }

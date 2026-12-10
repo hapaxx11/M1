@@ -2535,6 +2535,24 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME fw_source_config COMMAND test_fw_source_config)
 
+add_executable(test_fw_source_releases
+    test_fw_source_releases.c
+    ${M1_ROOT}/m1_csrc/m1_fw_source.c
+    ${M1_ROOT}/m1_csrc/m1_json_mini.c
+)
+target_include_directories(test_fw_source_releases PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Drivers/u8g2_csrc
+)
+target_compile_options(test_fw_source_releases PRIVATE "SHELL:-ffunction-sections -include main.h -include m1_system.h")
+target_link_options(test_fw_source_releases PRIVATE -Wl,--gc-sections)
+target_link_libraries(test_fw_source_releases PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_fw_source_releases PRIVATE sanitizers)
+endif()
+add_test(NAME fw_source_releases COMMAND test_fw_source_releases)
+
 # ------------------------------------------------------------------
 # Module under test: RPC CRC-16/CCITT (frame integrity)
 # Tests the table-driven CRC-16 used by the M1 RPC binary protocol.

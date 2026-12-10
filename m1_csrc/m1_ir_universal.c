@@ -36,6 +36,7 @@
 #include "m1_virtual_kb.h"
 #include "m1_file_util.h"
 #include "m1_scene.h"
+#include "m1_submenu.h"
 #include "m1_ir_quick_remote.h"
 #include "m1_settings.h"
 #include "ir_signal_record.h"
@@ -51,8 +52,8 @@
 #define IR_SEARCH_RESULTS_MAX BROWSE_NAMES_MAX
 
 #define LIST_HEADER_HEIGHT    12
-#define LIST_START_Y          (LIST_HEADER_HEIGHT + 2)
-#define LIST_VISIBLE_ITEMS    ((uint8_t)(38 / m1_menu_item_h()))
+#define LIST_START_Y          M1_MENU_AREA_TOP
+#define LIST_ACTION_VISIBLE  ((uint8_t)((u8g2_GetDisplayHeight(&m1_u8g2) - M1_MENU_AREA_TOP - 12) / m1_menu_item_h()))
 
 #define IR_LEARNED_DIR        IR_UNIVERSAL_IRDB_ROOT "/Learned"
 #define IR_CUSTOM_DIR         IR_UNIVERSAL_IRDB_ROOT "/Custom"
@@ -158,7 +159,7 @@ static void save_recent(void);
 static uint16_t scan_directory_page(const char *path, uint16_t page, uint16_t page_size);
 static void draw_list_screen(const char *title, uint16_t count, uint16_t selection,
                              const char *ok_label);
-static void draw_dashboard(uint8_t selection);
+static void draw_dashboard(void);
 static void show_favorites_screen(void);
 static void show_recent_screen(void);
 static void show_search_screen(void);
@@ -371,66 +372,11 @@ static void ir_browse_with_fb(const char *start_dir, uint8_t start_level)
 
 
 /*============================================================================*/
-static void draw_dashboard(uint8_t selection)
+static subghz_submenu_model_t s_dashboard_model;
+
+static void draw_dashboard(void)
 {
-	uint8_t i;
-	const uint8_t row_h   = m1_menu_item_h();
-	const uint8_t max_vis = M1_MENU_VIS(DASHBOARD_ITEM_COUNT);
-	uint8_t scroll = 0;
-
-	if ((max_vis < DASHBOARD_ITEM_COUNT) && (selection >= max_vis))
-	{
-		scroll = selection - max_vis + 1;
-		if (scroll > (DASHBOARD_ITEM_COUNT - max_vis))
-		{
-			scroll = DASHBOARD_ITEM_COUNT - max_vis;
-		}
-	}
-
-	m1_u8g2_firstpage();
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-
-	/* Title bar */
-	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
-	u8g2_DrawStr(&m1_u8g2, 2, 10, "Universal Remote");
-	u8g2_DrawHLine(&m1_u8g2, 0, 12, 128);
-
-	/* Menu items */
-	u8g2_SetFont(&m1_u8g2, m1_menu_font());
-
-	for (i = 0; (i < max_vis) && ((scroll + i) < DASHBOARD_ITEM_COUNT); i++)
-	{
-		uint8_t y = M1_MENU_AREA_TOP + (i * row_h);
-		uint8_t item_idx = scroll + i;
-
-		if (item_idx == selection)
-		{
-			/* Draw selection highlight — rounded corners */
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-			u8g2_DrawRBox(&m1_u8g2, 1, y, M1_MENU_TEXT_W, row_h, 2);
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
-			u8g2_DrawStr(&m1_u8g2, 4, y + row_h - 1, s_dashboard_items[item_idx]);
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		}
-		else
-		{
-			u8g2_DrawStr(&m1_u8g2, 4, y + row_h - 1, s_dashboard_items[item_idx]);
-		}
-	}
-
-	/* Scrollbar */
-	{
-		int track_y = M1_MENU_AREA_TOP - 1;
-		int track_h = max_vis * row_h;
-		u8g2_DrawVLine(&m1_u8g2, M1_MENU_SCROLLBAR_X + M1_MENU_SCROLLBAR_W / 2,
-		               track_y, track_h);
-		int handle_h = track_h / DASHBOARD_ITEM_COUNT;
-		if (handle_h < 3) handle_h = 3;
-		int handle_y = track_y + (selection * (track_h - handle_h)) / (DASHBOARD_ITEM_COUNT - 1);
-		u8g2_DrawRBox(&m1_u8g2, M1_MENU_SCROLLBAR_X, handle_y, M1_MENU_SCROLLBAR_W, handle_h, 1);
-	}
-
-	m1_u8g2_nextpage();
+	m1_submenu_draw(&s_dashboard_model, "Universal Remote", s_dashboard_items);
 }
 
 
@@ -445,9 +391,12 @@ static void dashboard_screen(void)
 	S_M1_Buttons_Status this_button_status;
 	S_M1_Main_Q_t q_item;
 	BaseType_t ret;
-	uint8_t selection = 0;
+	M1SceneApp menu_app = {0};
 
-	draw_dashboard(selection);
+	if (s_dashboard_model.item_count == 0)
+		subghz_submenu_model_init(&s_dashboard_model, DASHBOARD_ITEM_COUNT,
+		                          M1_MENU_VIS(DASHBOARD_ITEM_COUNT));
+	draw_dashboard();
 
 	while (1)
 	{
@@ -465,23 +414,17 @@ static void dashboard_screen(void)
 				}
 				else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
 				{
-					if (selection > 0)
-						selection--;
-					else
-						selection = DASHBOARD_ITEM_COUNT - 1;
-					draw_dashboard(selection);
+					m1_submenu_event(&menu_app, M1SceneEventUp, &s_dashboard_model, NULL);
+					draw_dashboard();
 				}
 				else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
 				{
-					if (selection < DASHBOARD_ITEM_COUNT - 1)
-						selection++;
-					else
-						selection = 0;
-					draw_dashboard(selection);
+					m1_submenu_event(&menu_app, M1SceneEventDown, &s_dashboard_model, NULL);
+					draw_dashboard();
 				}
 				else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
 				{
-					switch (selection)
+					switch (s_dashboard_model.selected)
 					{
 						case 0: /* TV Remote */
 						case 1: /* AC Remote */
@@ -490,7 +433,7 @@ static void dashboard_screen(void)
 						case 4: /* Fan Remote */
 						case 5: /* LED Remote */
 						{
-							ir_quick_remote((ir_category_t)selection);
+							ir_quick_remote((ir_category_t)s_dashboard_model.selected);
 							break;
 						}
 						case 6: /* Browse IRDB */
@@ -498,7 +441,7 @@ static void dashboard_screen(void)
 						{
 							uint8_t prev_orient = m1_screen_orientation;
 							settings_apply_orientation(M1_ORIENT_NORMAL);
-							if (selection == 6)
+							if (s_dashboard_model.selected == 6)
 								ir_browse_with_fb(IR_UNIVERSAL_IRDB_ROOT, 1);
 							else
 								ir_browse_with_fb(IR_LEARNED_DIR, 2);
@@ -526,7 +469,7 @@ static void dashboard_screen(void)
 							break;
 					}
 					/* Redraw dashboard after returning from sub-screen */
-					draw_dashboard(selection);
+					draw_dashboard();
 				}
 			} /* if (q_item.q_evt_type == Q_EVENT_KEYPAD) */
 		} /* if (ret == pdTRUE) */
@@ -543,90 +486,23 @@ static void dashboard_screen(void)
 static void draw_list_screen(const char *title, uint16_t count, uint16_t selection,
                              const char *ok_label)
 {
-	uint16_t i;
-	uint16_t start_idx;
-	uint16_t visible;
-	uint8_t y;
-	const uint8_t item_h = m1_menu_item_h();
-	const uint8_t text_ofs = item_h - 1;
+	const char *labels[BROWSE_NAMES_MAX];
+	subghz_submenu_model_t model;
+	bool send_actions = ok_label && strcmp(ok_label, "Send") == 0;
+	uint8_t visible = send_actions ? LIST_ACTION_VISIBLE : M1_MENU_VIS(count);
 
-	/* Calculate which items are visible in the scroll window */
-	if (selection < LIST_VISIBLE_ITEMS)
-		start_idx = 0;
+	for (uint16_t i = 0; i < count && i < BROWSE_NAMES_MAX; i++)
+		labels[i] = s_browse_names[i];
+	if (visible > count)
+		visible = (uint8_t)count;
+	subghz_submenu_model_init(&model, (uint8_t)count, visible);
+	subghz_submenu_model_set_selected(&model, (uint8_t)selection);
+
+	if (send_actions)
+		m1_submenu_draw_action(&model, title, labels,
+		                       NULL, "More", ok_circle_8x8, "Send", NULL, NULL);
 	else
-		start_idx = selection - LIST_VISIBLE_ITEMS + 1;
-
-	visible = count - start_idx;
-	if (visible > LIST_VISIBLE_ITEMS)
-		visible = LIST_VISIBLE_ITEMS;
-
-	m1_u8g2_firstpage();
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-
-	/* Title bar */
-	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
-	u8g2_DrawStr(&m1_u8g2, 2, 10, title);
-	u8g2_DrawHLine(&m1_u8g2, 0, LIST_HEADER_HEIGHT, 128);
-
-	/* List items */
-	u8g2_SetFont(&m1_u8g2, m1_menu_font());
-	for (i = 0; i < visible; i++)
-	{
-		uint16_t idx = start_idx + i;
-		y = LIST_START_Y + (i * item_h);
-
-		if (idx == selection)
-		{
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-			u8g2_DrawRBox(&m1_u8g2, 1, y, M1_MENU_TEXT_W, item_h, 2);
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
-			u8g2_DrawStr(&m1_u8g2, 4, y + text_ofs, s_browse_names[idx]);
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		}
-		else
-		{
-			u8g2_DrawStr(&m1_u8g2, 4, y + text_ofs, s_browse_names[idx]);
-		}
-	}
-
-	/* Scroll indicator */
-	if (count > LIST_VISIBLE_ITEMS)
-	{
-		uint8_t bar_height = (LIST_VISIBLE_ITEMS * item_h * LIST_VISIBLE_ITEMS) / count;
-		uint8_t bar_y;
-
-		if (bar_height < 4)
-			bar_height = 4;
-		bar_y = LIST_START_Y + (start_idx * (LIST_VISIBLE_ITEMS * item_h - bar_height)) / (count - LIST_VISIBLE_ITEMS);
-		u8g2_DrawRBox(&m1_u8g2, 126, bar_y, 2, bar_height, 1);
-	}
-
-	/* Bottom bar with position counter */
-	{
-		char page_info[16];
-		const char *right_label = ok_label ? ok_label : "Open";
-		const char *left_label;
-
-		if (ok_label && strcmp(ok_label, "Send") == 0)
-		{
-			/* Command screen: LEFT = file actions, position counter as left text */
-			snprintf(page_info, sizeof(page_info), "%u/%u", (unsigned)(selection + 1), (unsigned)count);
-			left_label = "More";
-		}
-		else
-		{
-			snprintf(page_info, sizeof(page_info), "%u/%u", (unsigned)(selection + 1), (unsigned)count);
-			left_label = page_info;
-		}
-
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		m1_button_bar_draw(
-		    arrowleft_8x8, left_label,
-		    ok_circle_8x8, right_label,
-		    (ok_label && strcmp(ok_label, "Send") == 0) ? NULL : arrowright_8x8, NULL);
-	}
-
-	m1_u8g2_nextpage();
+		m1_submenu_draw(&model, title, labels);
 } // static void draw_list_screen(...)
 
 
@@ -741,7 +617,6 @@ static void browse_directory(const char *path)
 			u8g2_DrawStr(&m1_u8g2, 4, 38, "Copy .ir files to");
 			u8g2_DrawStr(&m1_u8g2, 4, 50, "0:/IR/ on SD card.");
 		}
-		u8g2_DrawStr(&m1_u8g2, 4, 62, "Back to return");
 		m1_u8g2_nextpage();
 
 		/* Wait for BACK press */
@@ -1104,44 +979,10 @@ static const char *ir_action_labels[IR_ACTION_COUNT] = {
 
 static void draw_ir_action_menu(const char *filename, uint8_t sel)
 {
-    char dname[22];
-    uint8_t scroll = 0;
-    strncpy(dname, filename, 21);
-    dname[21] = '\0';
-
-    const uint8_t row_h = m1_menu_item_h();
-    const uint8_t max_vis = M1_MENU_VIS(IR_ACTION_COUNT);
-
-    if ((max_vis < IR_ACTION_COUNT) && (sel >= max_vis))
-    {
-        scroll = sel - max_vis + 1;
-        if (scroll > (IR_ACTION_COUNT - max_vis))
-            scroll = IR_ACTION_COUNT - max_vis;
-    }
-
-    m1_u8g2_firstpage();
-    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-
-    /* Truncated filename at top */
-    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_B);
-    u8g2_DrawStr(&m1_u8g2, 2, 10, dname);
-    u8g2_DrawHLine(&m1_u8g2, 0, 12, M1_LCD_DISPLAY_WIDTH);
-
-    u8g2_SetFont(&m1_u8g2, m1_menu_font());
-    for (uint8_t i = 0; i < max_vis; i++)
-    {
-        uint8_t idx = scroll + i;
-        uint8_t y = 13 + i * row_h;
-        if (idx == sel)
-        {
-            u8g2_DrawRBox(&m1_u8g2, 0, y, M1_LCD_DISPLAY_WIDTH, row_h, 2);
-            u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
-        }
-        u8g2_DrawStr(&m1_u8g2, 8, y + row_h - 3u, ir_action_labels[idx]);
-        u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-    }
-
-    m1_u8g2_nextpage();
+    subghz_submenu_model_t model;
+    subghz_submenu_model_init(&model, IR_ACTION_COUNT, M1_MENU_VIS(IR_ACTION_COUNT));
+    subghz_submenu_model_set_selected(&model, sel);
+    m1_submenu_draw(&model, filename, ir_action_labels);
 }
 
 static void draw_ir_info_screen(const char *filepath)
@@ -1163,7 +1004,7 @@ static void draw_ir_info_screen(const char *filepath)
     m1_u8g2_firstpage();
     u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 
-    u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
     u8g2_DrawStr(&m1_u8g2, 2, 10, "IR File Info");
     u8g2_DrawHLine(&m1_u8g2, 0, 12, M1_LCD_DISPLAY_WIDTH);
 
@@ -1332,7 +1173,6 @@ static void show_commands(const char *ir_file_path)
 		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 		u8g2_DrawStr(&m1_u8g2, 10, 32, "No IR signals");
 		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 50, "Back to return");
 		m1_u8g2_nextpage();
 
 		while (1)
@@ -1457,7 +1297,7 @@ static void transmit_command(const ir_universal_cmd_t *cmd)
 	{
 		m1_u8g2_firstpage();
 		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 		u8g2_DrawStr(&m1_u8g2, 10, 15, "Unsupported");
 		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 		u8g2_DrawStr(&m1_u8g2, 10, 30, "Protocol not recognized");
@@ -1473,7 +1313,7 @@ static void transmit_command(const ir_universal_cmd_t *cmd)
 	/* Show transmitting screen */
 	m1_u8g2_firstpage();
 	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 	u8g2_DrawStr(&m1_u8g2, 10, 15, "Transmitting...");
 	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 	u8g2_DrawStr(&m1_u8g2, 10, 30, cmd->name);
@@ -1565,7 +1405,7 @@ static void transmit_raw_command(const ir_universal_cmd_t *cmd)
 
 	m1_u8g2_firstpage();
 	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 	u8g2_DrawStr(&m1_u8g2, 10, 15, "Transmitting...");
 	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 	u8g2_DrawStr(&m1_u8g2, 10, 30, cmd->name);
@@ -1895,7 +1735,6 @@ static void show_favorites_screen(void)
 		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 		u8g2_DrawStr(&m1_u8g2, 10, 32, "No favorites");
 		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 50, "Back to return");
 		m1_u8g2_nextpage();
 
 		while (1)
@@ -1996,7 +1835,6 @@ static void show_recent_screen(void)
 		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 		u8g2_DrawStr(&m1_u8g2, 10, 32, "No recent files");
 		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 50, "Back to return");
 		m1_u8g2_nextpage();
 
 		while (1)
@@ -2144,7 +1982,7 @@ static void builder_draw_slots(const ir_builder_slot_t *slots, uint8_t n_slots,
 {
 	const uint8_t item_h  = m1_menu_item_h();
 	const uint8_t text_ofs = item_h - 1;
-	const uint8_t max_vis = M1_MENU_VIS((uint8_t)n_slots);
+	const uint8_t max_vis = (n_slots < LIST_ACTION_VISIBLE) ? n_slots : LIST_ACTION_VISIBLE;
 	uint8_t scroll = 0;
 
 	if ((max_vis < n_slots) && (sel >= max_vis))
@@ -2158,7 +1996,7 @@ static void builder_draw_slots(const ir_builder_slot_t *slots, uint8_t n_slots,
 	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 
 	/* Title bar */
-	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 	u8g2_DrawStr(&m1_u8g2, 2, 10, "Build Remote");
 	u8g2_DrawHLine(&m1_u8g2, 0, 12, 128);
 
@@ -2218,29 +2056,10 @@ static void builder_draw_slots(const ir_builder_slot_t *slots, uint8_t n_slots,
 */
 static void builder_draw_template_screen(uint8_t sel)
 {
-	const uint8_t item_h   = m1_menu_item_h();
-	const uint8_t text_ofs = item_h - 1;
-
-	m1_u8g2_firstpage();
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
-	u8g2_DrawStr(&m1_u8g2, 2, 10, "Select Template");
-	u8g2_DrawHLine(&m1_u8g2, 0, 12, 128);
-	u8g2_SetFont(&m1_u8g2, m1_menu_font());
-
-	for (uint8_t i = 0; i < TMPL_COUNT; i++)
-	{
-		uint8_t y = LIST_START_Y + (i * item_h);
-		if (i == sel)
-		{
-			u8g2_DrawRBox(&m1_u8g2, 1, y, M1_MENU_TEXT_W, item_h, 2);
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
-		}
-		u8g2_DrawStr(&m1_u8g2, 4, y + text_ofs, s_tmpl_names[i]);
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-	}
-
-	m1_u8g2_nextpage();
+	subghz_submenu_model_t model;
+	subghz_submenu_model_init(&model, TMPL_COUNT, M1_MENU_VIS(TMPL_COUNT));
+	subghz_submenu_model_set_selected(&model, sel);
+	m1_submenu_draw(&model, "Select Template", s_tmpl_names);
 }
 
 
@@ -2315,24 +2134,10 @@ static bool builder_slot_action(ir_builder_slot_t *slot)
 	uint8_t asel = 0;
 
 #define DRAW_SLOT_MENU() do { \
-	const uint8_t item_h   = m1_menu_item_h(); \
-	const uint8_t text_ofs = item_h - 1; \
-	m1_u8g2_firstpage(); \
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT); \
-	u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_B); \
-	u8g2_DrawStr(&m1_u8g2, 2, 10, slot->slot_name); \
-	u8g2_DrawHLine(&m1_u8g2, 0, 12, 128); \
-	u8g2_SetFont(&m1_u8g2, m1_menu_font()); \
-	for (uint8_t _i = 0; _i < SLOT_ACTION_COUNT; _i++) { \
-	uint8_t _y = LIST_START_Y + (_i * item_h); \
-	if (_i == asel) { \
-	u8g2_DrawRBox(&m1_u8g2, 1, _y, M1_MENU_TEXT_W, item_h, 2); \
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG); \
-	} \
-	u8g2_DrawStr(&m1_u8g2, 4, _y + text_ofs, s_slot_action_labels[_i]); \
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT); \
-	} \
-	m1_u8g2_nextpage(); \
+	subghz_submenu_model_t model; \
+	subghz_submenu_model_init(&model, SLOT_ACTION_COUNT, M1_MENU_VIS(SLOT_ACTION_COUNT)); \
+	subghz_submenu_model_set_selected(&model, asel); \
+	m1_submenu_draw(&model, slot->slot_name, s_slot_action_labels); \
 	} while (0)
 
 	DRAW_SLOT_MENU();
@@ -2833,7 +2638,7 @@ static bool builder_save_remote(ir_builder_slot_t *slots, uint8_t n_slots)
 	/* Show saved confirmation */
 	m1_u8g2_firstpage();
 	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 	u8g2_DrawStr(&m1_u8g2, 2, 11, "Remote Saved!");
 	u8g2_DrawHLine(&m1_u8g2, 0, 13, 128);
 	u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
@@ -3072,7 +2877,6 @@ static void show_search_screen(void)
 		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 		u8g2_DrawStr(&m1_u8g2, 10, 32, "No results");
 		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 50, "Back to return");
 		m1_u8g2_nextpage();
 
 		while (1)

@@ -47,6 +47,26 @@ void m1_submenu_draw(subghz_submenu_model_t *model,
                        model->visible_count);
 }
 
+void m1_submenu_draw_action(subghz_submenu_model_t *model,
+                            const char *title,
+                            const char *const *labels,
+                            const uint8_t *left_icon,
+                            const char *left_text,
+                            const uint8_t *center_icon,
+                            const char *center_text,
+                            const uint8_t *right_icon,
+                            const char *right_text)
+{
+    if (model == NULL || (model->item_count > 0 && labels == NULL))
+        return;
+
+    m1_scene_draw_menu_with_bar(title != NULL ? title : "", labels,
+                                model->item_count, model->selected,
+                                model->scroll_offset, model->visible_count,
+                                left_icon, left_text, center_icon, center_text,
+                                right_icon, right_text);
+}
+
 bool m1_submenu_event(M1SceneApp *app,
                       M1SceneEvent event,
                       subghz_submenu_model_t *model,

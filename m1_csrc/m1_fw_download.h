@@ -13,6 +13,8 @@
 #ifndef M1_FW_DOWNLOAD_H_
 #define M1_FW_DOWNLOAD_H_
 
+#include <stdbool.h>
+
 /*
  * Entry point for the "Download from Internet" firmware update sub-menu.
  * Called as a menu sub_func from the firmware update menu.
@@ -23,8 +25,9 @@
  *   3. Fetch and show available releases
  *   4. Confirm download
  *   5. Download with progress display
- *   6. Offer to flash immediately
+ *   6. Offer to update immediately with the downloaded image preselected
+ * Returns true only when the image is validated and the update scene should open.
  */
-void fw_download_start(void);
+bool fw_download_start(void);
 
 #endif /* M1_FW_DOWNLOAD_H_ */

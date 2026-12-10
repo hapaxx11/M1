@@ -13,9 +13,12 @@
 #ifndef M1_FW_UPDATE_H_
 #define M1_FW_UPDATE_H_
 
+#include <stdbool.h>
+
 void firmware_update_init(void);
 void firmware_update_exit(void);
 void firmware_update_get_image_file(void);
+bool firmware_update_select_image(const char *dir_name, const char *file_name);
 void firmware_update_start(void);
 void firmware_swap_banks(void);
 

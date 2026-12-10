@@ -390,9 +390,10 @@ are acceptable as single files — **do not split them**.
 All simple-label-list menus use `subghz_submenu_model_t` + `m1_submenu_event()` +
 `m1_submenu_draw()`.  **Do not** use raw `sel`/`scroll` byte pairs for new menus.
 
-IR menus are excluded: `m1_ir_quick_remote.c` has dynamic labels and
-`m1_ir_universal.c` has no `m1_scene_menu_event` calls — both are non-trivial
-widget candidates and remain as-is.
+IR universal and quick-remote selection lists use the shared submenu widget.
+The custom builder's two-column assignment rows and portrait remote grids retain
+specialized renderers; their fonts, row heights, and action buttons still follow
+the same helpers and visual standards.
 
 ### IR pure-logic extraction
 

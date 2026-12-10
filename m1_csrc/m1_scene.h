@@ -156,8 +156,9 @@ void m1_scene_run(const M1SceneHandlers *const *registry,
 uint8_t m1_menu_item_h(void);
 
 /**
- * @brief  Get maximum visible menu items for the standard 52px menu area.
- * @return 6 (Small), 5 (Medium), or 4 (Large).
+ * @brief  Get maximum visible menu items for the current display height.
+ * @return 6 (Small), 5 (Medium), or 4 (Large) in 128x64 landscape;
+ *         proportionally more in portrait.
  */
 uint8_t m1_menu_max_visible(void);
 
@@ -190,6 +191,19 @@ void m1_scene_draw_menu(const char *title,
                         uint8_t sel,
                         uint8_t scroll,
                         uint8_t visible);
+
+void m1_scene_draw_menu_with_bar(const char *title,
+                                 const char *const *labels,
+                                 uint8_t count,
+                                 uint8_t sel,
+                                 uint8_t scroll,
+                                 uint8_t visible,
+                                 const uint8_t *left_icon,
+                                 const char *left_text,
+                                 const uint8_t *center_icon,
+                                 const char *center_text,
+                                 const uint8_t *right_icon,
+                                 const char *right_text);
 
 /**
  * @brief  Generic menu event handler.
