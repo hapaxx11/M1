@@ -61,6 +61,7 @@ typedef enum {
     /* --- Keystore-gated (AES / AUT64) --- */
     SubGhzProtoPirate_KiaV6,
     SubGhzProtoPirate_VAG,
+    SubGhzProtoPirate_ScherKhan,
 
     SubGhzProtoPirate_Count,
     SubGhzProtoPirate_Unknown = -1,
@@ -126,7 +127,8 @@ static inline uint32_t subghz_proto_pirate_counter_advance_mask(
     if (protocol == SubGhzProtoPirate_KiaV6)
         return 0xFFFFFFFFu;
     if (protocol == SubGhzProtoPirate_KiaV3 ||
-        protocol == SubGhzProtoPirate_KiaV4)
+        protocol == SubGhzProtoPirate_KiaV4 ||
+        protocol == SubGhzProtoPirate_ScherKhan)
         return 0xFFFFu;
     return 0u;
 }

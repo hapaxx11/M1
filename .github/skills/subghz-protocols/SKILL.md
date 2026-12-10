@@ -572,6 +572,24 @@ Consequences for agents:
 
 ---
 
+## Automotive protocol implementation notes
+
+- Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
+  128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
+  preset count to 64 plus Custom at index 64.
+- Ford V3 US and EU validation is independent. US accepts the real Escape
+  `0x08` flag and Lock/Unlock/Trunk/Panic buttons, while EU handles LDV-shaped
+  frames and inverted counters. A US signature with trailing data must veto
+  the unchecked EU fallback. Preserve 13-byte `Raw` and `Variant` fields.
+- Scher-Khan Magic Code is distinct from the older 64-bit Magicar/Logicar
+  decoders. The appended `SCHER_KHAN_MAGIC_CODE` registry entry handles
+  35/51/57/63/64-bit frames and decodes 81/82-bit responses, with PRO1/PRO2
+  field recovery and AM/FM coverage. TX uses the custom Magic Code waveform
+  for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
+  Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
+  serial mask, not Flipper-ARF's truncated mask. `SCHER_KHAN_MAGIC_CODE`,
+  `LEGACY_PROTOCOL_MAX`, and `SUBGHZ_IGNORE_MAX_PROTOCOLS` are all 132.
+
 ## Sub-GHz Protocol Coverage Status
 
 The Momentum decoder registry is covered, including Allstar Firefly. Phoenix V2

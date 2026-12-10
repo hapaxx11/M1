@@ -25,6 +25,7 @@
 #include "subghz_keeloq.h"
 #include "subghz_kia_v6_encoder.h"
 #include "subghz_vag_encoder.h"
+#include "subghz_scher_khan.h"
 #include "subghz_protopirate_keys_builtin.h"
 #include "subghz_blocks_math.h"
 #include <string.h>
@@ -61,6 +62,7 @@ const SubGhzProtoPirateDef subghz_proto_pirate_catalog[] = {
     /* --- Keystore-gated (AES) --- */
     [SubGhzProtoPirate_KiaV6]       = { SubGhzProtoPirate_KiaV6,       "Kia V6",        200,  400, 144, true  },
     [SubGhzProtoPirate_VAG]         = { SubGhzProtoPirate_VAG,         "VAG",           300,  600, 96, true  },
+    [SubGhzProtoPirate_ScherKhan]   = { SubGhzProtoPirate_ScherKhan,   "Scher-Khan",    750, 1100, 51, false },
 };
 
 const uint8_t subghz_proto_pirate_catalog_count =
@@ -3005,9 +3007,11 @@ static const ProtoPirateEncodeFn encode_table[SubGhzProtoPirate_Count] = {
     [SubGhzProtoPirate_FiatV1]      = encode_fiat_v1,
     [SubGhzProtoPirate_KiaV6]       = encode_kia_v6,
     [SubGhzProtoPirate_VAG]         = encode_vag,
+    [SubGhzProtoPirate_ScherKhan]   = subghz_scher_khan_encode,
 };
 
-static uint32_t required_pairs_for_id(SubGhzProtoPirateId id, uint8_t reps)
+static uint32_t required_pairs_for_id(SubGhzProtoPirateId id, uint8_t reps,
+                                      const SubGhzKeyParams *params)
 {
     switch (id) {
     case SubGhzProtoPirate_KiaV7:
@@ -3072,6 +3076,8 @@ static uint32_t required_pairs_for_id(SubGhzProtoPirateId id, uint8_t reps)
         return KIA_V6_MAX_PAIRS_PER_BURST * reps;
     case SubGhzProtoPirate_VAG:
         return VAG_MAX_PAIRS_PER_BURST * reps;
+    case SubGhzProtoPirate_ScherKhan:
+        return subghz_scher_khan_required_pairs(params, reps);
     default:
         return 0;
     }
@@ -3106,5 +3112,5 @@ uint32_t subghz_proto_pirate_required_pairs(const SubGhzKeyParams *params,
     if (id < 0 || (size_t)id >= SubGhzProtoPirate_Count)
         return 0;
 
-    return required_pairs_for_id(id, repetitions);
+    return required_pairs_for_id(id, repetitions, params);
 }

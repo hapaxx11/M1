@@ -1072,6 +1072,7 @@ add_executable(test_subghz_key_encoder
     test_subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
+    ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_kia_v6_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_vag_encoder.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_aut64.c
@@ -1599,6 +1600,25 @@ if(TARGET sanitizers)
     target_link_libraries(test_ford_v3_decode PRIVATE sanitizers)
 endif()
 add_test(NAME ford_v3_decode COMMAND test_ford_v3_decode)
+
+add_executable(test_scher_khan
+    test_scher_khan.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+    ${STUBS_DIR}/subghz_key_encoder_stub.c
+)
+target_include_directories(test_scher_khan PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_scher_khan PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_scher_khan PRIVATE sanitizers)
+endif()
+add_test(NAME scher_khan COMMAND test_scher_khan)
 
 # ------------------------------------------------------------------
 # Module under test: m1_vag_decode (ProtoPirate VAG, T12 decoder)
@@ -4233,7 +4253,9 @@ add_test(NAME proto_pirate_timing COMMAND test_proto_pirate_timing)
 # ---------- subghz_proto_pirate (Proto Pirate automotive encoder dispatcher) ----------
 add_executable(test_subghz_proto_pirate
     test_subghz_proto_pirate.c
+    ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
+    ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_kia_v6_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_vag_encoder.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_aut64.c

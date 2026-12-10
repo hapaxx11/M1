@@ -519,6 +519,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_hormann_bisecur_decode.c
     ../../Sub_Ghz/protocols/m1_nord_ice_decode.c
     ../../Sub_Ghz/subghz_proto_pirate.c
+    ../../Sub_Ghz/subghz_scher_khan.c
     ../../Sub_Ghz/protocols/m1_ford_v0_decode.c
     ../../Sub_Ghz/protocols/m1_mazda_v0_decode.c
     ../../Sub_Ghz/protocols/m1_honda_static_decode.c
@@ -547,6 +548,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_vag_decode.c
     ../../Sub_Ghz/protocols/m1_kia_v6_decode.c
     ../../Sub_Ghz/protocols/m1_allstar_firefly_decode.c
+    ../../Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c

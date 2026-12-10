@@ -13,7 +13,7 @@
 
 ### Phase 2 — Scher-Khan family
 - **Description**: Add Magic Code/PRO receive support, validated 51/57-bit transmission, complete registry integrations, and waveform tests.
-- **Status**: 🔲 Not started
+- **Status**: ✅ Complete
 - **Commit**: `Add full Scher-Khan Magic Code support`
 
 ### Phase 3 — Fiat V2 reception and transmission

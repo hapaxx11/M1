@@ -229,6 +229,15 @@ static const rf_protocol_sig_t rf_db[] = {
         .registry_index = 127,   /* FORD_V3 */
     },
     {
+        .name = "Scher-Khan", .category = RF_CAT_AUTOMOTIVE,
+        .mod = RF_MOD_UNKNOWN, .bands = B_315_433,
+        .te_min_us = 540, .te_max_us = 1710, .bits_min = 35, .bits_max = 82,
+        .security = RF_SEC_ROLLING, .known_vuln = false,
+        .device_note = "Scher-Khan Magic Code / Magicar PRO (AM/FM)",
+        .security_note = "Rolling code — decodable; 51/57-bit forward encoding with counter",
+        .registry_index = 131,   /* SCHER_KHAN_MAGIC_CODE */
+    },
+    {
         .name = "Renault V1", .category = RF_CAT_AUTOMOTIVE,
         .mod = RF_MOD_UNKNOWN, .bands = B_315_433_868,
         .te_min_us = 45, .te_max_us = 340, .bits_min = 104, .bits_max = 124,

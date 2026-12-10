@@ -135,6 +135,7 @@ extern uint8_t subghz_decode_marantec24(uint16_t, uint16_t);
 extern uint8_t subghz_decode_nero_sketch(uint16_t, uint16_t);
 extern uint8_t subghz_decode_phoenix_v2(uint16_t, uint16_t);
 extern uint8_t subghz_decode_allstar_firefly(uint16_t, uint16_t);
+extern uint8_t subghz_decode_scher_khan_magic_code(uint16_t, uint16_t);
 extern uint8_t subghz_decode_revers_rb2(uint16_t, uint16_t);
 extern uint8_t subghz_decode_roger(uint16_t, uint16_t);
 extern uint8_t subghz_decode_somfy_keytis(uint16_t, uint16_t);
@@ -1500,6 +1501,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=18 },
         .decode = subghz_decode_allstar_firefly,
     },
+    [SCHER_KHAN_MAGIC_CODE] = {
+        .name   = "Scher-Khan",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=750, .te_long=1100, .te_delta=160,
+                    .min_count_bit_for_found=35 },
+        .decode = subghz_decode_scher_khan_magic_code,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -1507,13 +1519,13 @@ const uint16_t subghz_protocol_registry_count =
 
 /*
  * Build-time check: ensure registry does not exceed legacy array capacity.
- * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 131.
+ * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 132.
  * If the registry grows beyond this, increase LEGACY_PROTOCOL_MAX or remove
  * legacy array support.
  */
 _Static_assert(
-    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 131,
-    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (131) — increase the limit");
+    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 132,
+    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (132) — increase the limit");
 
 /*============================================================================*/
 /* Registry Lookup Implementations                                             */

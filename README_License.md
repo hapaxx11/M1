@@ -311,6 +311,35 @@ implementation, bounded stack state, and the existing M1 PicoPass API.
 
 ---
 
+## 11. Automotive Sub-GHz protocol codecs (GPLv3)
+
+The Scher-Khan Magic Code and Magicar PRO decoder/encoder is independently
+implemented from the protocol behavior and validation notes in ProtoPirate,
+Flipper-ARF, and KAT.
+
+### Related Files
+
+- Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
+- Sub_Ghz/subghz_scher_khan.c / subghz_scher_khan.h
+
+### Reference Projects
+
+- https://github.com/RocketGod-git/ProtoPirate
+- https://github.com/D4C1-Labs/Flipper-ARF
+- https://github.com/KaraZajac/KAT
+
+### License
+
+GNU General Public License v3.0 (GPLv3)
+
+### Modifications
+
+M1 registry, capture, filtering, and TIM1/DMA transmit integration are local.
+The 51-bit serial mask and inverted-button handling follow KAT's documented
+corrections rather than copying the older Flipper-ARF behavior.
+
+---
+
 ## License Copies
 
 Copies of applicable open source licenses are provided in the `LICENSES/` directory:

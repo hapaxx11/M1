@@ -121,6 +121,9 @@ uint32_t subghz_key_encode(const SubGhzKeyParams *params,
  */
 bool subghz_key_has_custom_encoder(const char *protocol);
 
+/** Select the custom path with frame metadata, not just the protocol name. */
+bool subghz_key_use_custom_encoder(const SubGhzKeyParams *params);
+
 /**
  * Encode a key value using a protocol-specific encoder.
  *

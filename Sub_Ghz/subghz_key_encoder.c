@@ -211,6 +211,7 @@ bool subghz_key_has_custom_encoder(const char *protocol)
     return false;
 }
 
+
 /*
  * Magellan encoder — implements the Magellan alarm/sensor on-air protocol.
  *

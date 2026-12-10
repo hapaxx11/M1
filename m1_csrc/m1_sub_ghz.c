@@ -2476,6 +2476,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.extra[13] = (uint8_t)(key_keyidx & 0xFFu);
 		key_params.extra[14] = (uint8_t)(key2_tail >> 8);
 		key_params.extra[15] = (uint8_t)(key2_tail & 0xFFu);
+		if (subghz_ascii_strcasecmp(key_protocol, "Scher-Khan") == 0)
+			key_params.extra[15] = (uint8_t)key_type;
 
 		const SubGhzProtoPirateId pirate_id =
 		    subghz_proto_pirate_find_by_name(key_params.protocol);
@@ -2534,7 +2536,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		if (pirate_id == SubGhzProtoPirate_KiaV6 ||
 		    pirate_id == SubGhzProtoPirate_VAG ||
 		    pirate_id == SubGhzProtoPirate_KiaV3 ||
-		    pirate_id == SubGhzProtoPirate_KiaV4)
+		    pirate_id == SubGhzProtoPirate_KiaV4 ||
+		    pirate_id == SubGhzProtoPirate_ScherKhan)
 		{
 			uint32_t initial_counter = key_cnt;
 			if (pirate_id == SubGhzProtoPirate_KiaV6 &&
@@ -2562,7 +2565,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		uint32_t pairs_per_rep;
 
 		/* Protocol-specific encoders for non-standard waveforms (e.g. Magellan) */
-		if (subghz_key_has_custom_encoder(key_params.protocol))
+		if (subghz_key_use_custom_encoder(&key_params))
 		{
 			uint32_t max_pairs = subghz_key_custom_required_pairs(&key_params, 3);
 			if (max_pairs == 0)

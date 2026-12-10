@@ -129,6 +129,7 @@ static const auto_expect_t auto_expected[] = {
     { RENAULT_V1,   "Renault V1" },
     { PSA,          "PSA" },
     { FORD_V3,      "Ford V3" },
+    { SCHER_KHAN_MAGIC_CODE, "Scher-Khan" },
     { VAG,          "VAG" },
     { KIA_V6,       "Kia V6" },
 };

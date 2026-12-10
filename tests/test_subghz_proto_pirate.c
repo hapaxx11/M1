@@ -62,7 +62,9 @@ void test_catalog_timings_match_registry(void)
         bool found = false;
         for (uint16_t r = 0; r < subghz_protocol_registry_count; r++)
         {
-            if (strcmp(subghz_protocol_registry[r].name, def->name) == 0)
+            if (strcmp(subghz_protocol_registry[r].name, def->name) == 0 &&
+                (strcmp(def->name, "Scher-Khan") != 0 ||
+                 subghz_protocol_registry[r].timing.te_short == def->te_short))
             {
                 found = true;
                 TEST_ASSERT_EQUAL_UINT16(

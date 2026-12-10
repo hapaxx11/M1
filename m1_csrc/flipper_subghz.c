@@ -1541,6 +1541,8 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 	                        strcmp(protocol, "Ford V2") == 0;
 	const bool is_kia_v0 = capture != NULL && protocol != NULL &&
 	                       strcmp(protocol, "Kia V0") == 0;
+	const bool is_scher = capture != NULL && protocol != NULL &&
+	                      strcmp(protocol, "Scher-Khan") == 0;
 	const bool is_renault_v0 = capture != NULL && protocol != NULL &&
 	                           strcmp(protocol, "Renault V0") == 0;
 
@@ -1644,7 +1646,7 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 	}
 	if (result && is_vag)
 		result = ff_write_kv_uint32(&ff, "Type", capture->type);
-	if (result && is_kia_v0 && capture->type != 0)
+	if (result && (is_kia_v0 || is_scher) && capture->type != 0)
 		result = ff_write_kv_uint32(&ff, "Type", capture->type);
 	if (result && is_kia_v6 && capture->serial == 0)
 		result = ff_write_kv_uint32(&ff, "Btn", capture->button);
@@ -1681,6 +1683,7 @@ static bool subghz_save_flipper_key_capture(
 	const bool is_ford_v1 = strcmp(capture->protocol, "Ford V1") == 0;
 	const bool is_ford_v2 = strcmp(capture->protocol, "Ford V2") == 0;
 	const bool is_kia_v0 = strcmp(capture->protocol, "Kia V0") == 0;
+	const bool is_scher = strcmp(capture->protocol, "Scher-Khan") == 0;
 	const bool is_renault_v0 = strcmp(capture->protocol, "Renault V0") == 0;
 
 	if (!ff_open_write(&ff, path))
@@ -1768,7 +1771,7 @@ static bool subghz_save_flipper_key_capture(
 	}
 	/* Kia V0 sub-type (1=Kia 2=Suzuki 3=Honda 4=Mitsubishi) rides the
 	 * capture->type channel; persist it under the upstream "Type:" field. */
-	if (result && is_kia_v0 && capture->type != 0)
+	if (result && (is_kia_v0 || is_scher) && capture->type != 0)
 		result = ff_write_kv_uint32(&ff, "Type", capture->type);
 
 	result = ff_close(&ff) && result;
