@@ -2092,6 +2092,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint64_t key2_wide = 0;
 	uint32_t key3_crc = 0;
 	uint64_t tail_raw = 0;
+	uint8_t raw_frame[14] = {0};
+	uint8_t raw_frame_len = 0;
 	/* Optional `CounterMode:` field on KeeLoq-family
 	 * .sub files.  Defaults to INCREMENT for files that omit the
 	 * field (matches the parse behaviour in flipper_subghz_load). */
@@ -2385,6 +2387,14 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 					tail_raw = (tail_raw << 8) | tail_bytes[i];
 			}
 		}
+		else if (strncmp(line_buf, "Raw:", 4) == 0)
+		{
+			raw_frame_len = ff_parse_hex_bytes(line_buf + 4, raw_frame,
+			                                   sizeof(raw_frame));
+			key2_wide = 0;
+			for (uint8_t i = 8u; i < raw_frame_len; i++)
+				key2_wide = (key2_wide << 8) | raw_frame[i];
+		}
 		else if (strncmp(line_buf, "RAW_Data:", 9) == 0)
 		{
 			/* Parse signed values, write absolute values as Data: lines.
@@ -2478,6 +2488,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.extra[15] = (uint8_t)(key2_tail & 0xFFu);
 		if (subghz_ascii_strcasecmp(key_protocol, "Scher-Khan") == 0)
 			key_params.extra[15] = (uint8_t)key_type;
+		if (raw_frame_len == sizeof(raw_frame))
+			memcpy(key_params.extra, raw_frame, sizeof(raw_frame));
 
 		const SubGhzProtoPirateId pirate_id =
 		    subghz_proto_pirate_find_by_name(key_params.protocol);
@@ -2537,7 +2549,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		    pirate_id == SubGhzProtoPirate_VAG ||
 		    pirate_id == SubGhzProtoPirate_KiaV3 ||
 		    pirate_id == SubGhzProtoPirate_KiaV4 ||
-		    pirate_id == SubGhzProtoPirate_ScherKhan)
+		    pirate_id == SubGhzProtoPirate_ScherKhan ||
+		    pirate_id == SubGhzProtoPirate_FiatV2)
 		{
 			uint32_t initial_counter = key_cnt;
 			if (pirate_id == SubGhzProtoPirate_KiaV6 &&

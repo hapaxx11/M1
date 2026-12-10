@@ -1641,27 +1641,39 @@ void test_save_decoded_key_capture_preserves_identity_fields(void)
 	remove(path);
 }
 
-void test_save_decoded_native_capture_preserves_identity_fields(void)
+void test_save_fiat_v2_capture_preserves_raw_frame(void)
 {
-	const char *path = "/tmp/test_decoded_capture.sgh";
+	const char *path = "/tmp/test_fiat_v2_capture.sub";
 	const flipper_subghz_key_capture_t capture = {
 		.frequency = 433920000,
 		.preset = "FuriHalSubGhzPresetOok650Async",
 		.protocol = "Fiat V2",
 		.bit_count = 112,
-		.key = 0x123A445566778899ULL,
+		.key = 0x00011234567800C0ULL,
+		.key_2 = 0x9ABCDEF01234ULL,
+		.key_2_len = 6,
 		.te = 210,
 		.serial = 0x12345678,
 		.button = 3,
 		.counter = 0x2345,
+		.raw_len = 14,
 	};
-	TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, true, &capture));
+	TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, false, &capture));
 
 	char text[768];
 	read_tmp(path, text, sizeof(text));
 	TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 305419896"));
 	TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 3"));
 	TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 9029"));
+	TEST_ASSERT_NOT_NULL(strstr(text,
+	    "Raw: 00 01 12 34 56 78 00 C0 9A BC DE F0 12 34"));
+
+	flipper_subghz_signal_t sig;
+	memset(&sig, 0, sizeof(sig));
+	TEST_ASSERT_TRUE(flipper_subghz_load(path, &sig));
+	TEST_ASSERT_EQUAL_UINT8(14, sig.raw_len);
+	TEST_ASSERT_EQUAL_HEX64(0x00011234567800C0ULL, sig.key);
+	TEST_ASSERT_EQUAL_HEX64(0x9ABCDEF01234ULL, sig.key_2);
 	remove(path);
 }
 
@@ -2146,7 +2158,7 @@ int main(void)
 	RUN_TEST(test_save_key_capture_reports_close_failure);
 	RUN_TEST(test_save_kia_v6_key_capture_preserves_native_fields);
 	RUN_TEST(test_save_decoded_key_capture_preserves_identity_fields);
-	RUN_TEST(test_save_decoded_native_capture_preserves_identity_fields);
+	RUN_TEST(test_save_fiat_v2_capture_preserves_raw_frame);
 	RUN_TEST(test_save_kia_v6_flipper_derives_identity_fields);
 	RUN_TEST(test_save_ford_v1_capture_preserves_aux_fields);
 	RUN_TEST(test_save_ford_v2_capture_preserves_tail_fields);

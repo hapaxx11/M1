@@ -520,6 +520,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_nord_ice_decode.c
     ../../Sub_Ghz/subghz_proto_pirate.c
     ../../Sub_Ghz/subghz_scher_khan.c
+    ../../Sub_Ghz/subghz_fiat_v2.c
     ../../Sub_Ghz/protocols/m1_ford_v0_decode.c
     ../../Sub_Ghz/protocols/m1_mazda_v0_decode.c
     ../../Sub_Ghz/protocols/m1_honda_static_decode.c

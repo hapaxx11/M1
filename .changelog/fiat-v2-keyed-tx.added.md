@@ -1,0 +1,1 @@
+**Sub-GHz: Fiat V2 capture and transmission** — Preserve complete 14-byte FCA and Maserati frames, decode real button flags and checked layouts, and transmit the documented wake/frame waveform. Saved captures replay exactly, while verified known-key captures support counter advancement and fresh hop generation.

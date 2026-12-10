@@ -100,6 +100,8 @@ static void scene_on_enter(SubGhzApp *app)
         .counter = e->info.rolling_code,
         .type = (uint8_t)((e->info.key2 >> 16) & 0xFFu),
         .fx = (uint8_t)(e->info.key2 & 0xFFu),
+        .raw_len = subghz_capture_raw_len(e->info.protocol),
+        .variant = subghz_capture_ford_v3_variant(&e->info),
     };
     bool saved = flipper_subghz_save_key_capture(
         app->file_path, fmt == 1, &capture);

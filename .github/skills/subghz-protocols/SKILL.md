@@ -596,6 +596,14 @@ Consequences for agents:
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. `SCHER_KHAN_MAGIC_CODE`,
   `LEGACY_PROTOCOL_MAX`, and `SUBGHZ_IGNORE_MAX_PROTOCOLS` are all 132.
+- Fiat V2 preserves all 14 bytes in `Raw` and replays the documented
+  `(!bit, bit)` Manchester waveform: a 256-cell wake burst followed by five
+  frames in 125 ms slots. The receiver accepts one trailing stop/boundary cell;
+  do not shrink its window to exactly 224 cells without checking the alternate
+  224-cell prefix. Known-key forward TX advances the counter and recomputes
+  the hop using the four Fiat V1 IV combinations. Real FCA button-flag frames
+  and checked Maserati frames are replay-only: never synthesize their hops.
+  See KAT `docs/fiat_v2.md` and `Sub_Ghz/subghz_fiat_v2.c`.
 
 ## Sub-GHz Protocol Coverage Status
 

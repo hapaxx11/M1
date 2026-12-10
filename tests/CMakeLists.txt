@@ -1073,6 +1073,9 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
+    ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v2_decode.c
     ${M1_ROOT}/Sub_Ghz/subghz_kia_v6_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_vag_encoder.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_aut64.c
@@ -1086,6 +1089,8 @@ add_executable(test_subghz_key_encoder
     ${STUBS_DIR}/subghz_decode_stubs.c
     ${STUBS_DIR}/protopirate_keys_test_data.c
 )
+target_compile_definitions(test_subghz_key_encoder PRIVATE
+    M1_TEST_REAL_FIAT_V1_DECODE M1_TEST_REAL_FIAT_V2_DECODE)
 target_include_directories(test_subghz_key_encoder PRIVATE
     ${STUBS_DIR}            # HAL stubs
     ${M1_ROOT}/m1_csrc
@@ -1619,6 +1624,25 @@ if(TARGET sanitizers)
     target_link_libraries(test_scher_khan PRIVATE sanitizers)
 endif()
 add_test(NAME scher_khan COMMAND test_scher_khan)
+
+add_executable(test_fiat_v2_encode
+    test_fiat_v2_encode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_fiat_v2_encode PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_fiat_v2_encode PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_fiat_v2_encode PRIVATE sanitizers)
+endif()
+add_test(NAME fiat_v2_encode COMMAND test_fiat_v2_encode)
 
 # ------------------------------------------------------------------
 # Module under test: m1_vag_decode (ProtoPirate VAG, T12 decoder)
@@ -4256,6 +4280,9 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
+    ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v2_decode.c
     ${M1_ROOT}/Sub_Ghz/subghz_kia_v6_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_vag_encoder.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_aut64.c
@@ -4272,7 +4299,10 @@ add_executable(test_subghz_proto_pirate
     ${STUBS_DIR}/subghz_decode_stubs.c
     ${STUBS_DIR}/protopirate_keys_test_data.c
 )
-target_compile_definitions(test_subghz_proto_pirate PRIVATE M1_TEST_REAL_KIA_V5_DECODE M1_TEST_REAL_RENAULT_V0_DECODE M1_TEST_REAL_CHRYSLER_V0_DECODE)
+target_compile_definitions(test_subghz_proto_pirate PRIVATE
+    M1_TEST_REAL_KIA_V5_DECODE M1_TEST_REAL_RENAULT_V0_DECODE
+    M1_TEST_REAL_CHRYSLER_V0_DECODE M1_TEST_REAL_FIAT_V1_DECODE
+    M1_TEST_REAL_FIAT_V2_DECODE)
 target_include_directories(test_subghz_proto_pirate PRIVATE
     ${STUBS_DIR}
     ${M1_ROOT}/m1_csrc

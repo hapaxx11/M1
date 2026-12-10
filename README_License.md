@@ -313,20 +313,23 @@ implementation, bounded stack state, and the existing M1 PicoPass API.
 
 ## 11. Automotive Sub-GHz protocol codecs (GPLv3)
 
-The Scher-Khan Magic Code and Magicar PRO decoder/encoder is independently
-implemented from the protocol behavior and validation notes in ProtoPirate,
-Flipper-ARF, and KAT.
+The Scher-Khan Magic Code and Magicar PRO decoder/encoder and the Fiat V2
+decoder/encoder are independently implemented from protocol behavior and
+validation notes in ProtoPirate, Flipper-ARF, KAT, and doctor-firmware.
 
 ### Related Files
 
 - Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
+- Sub_Ghz/protocols/m1_fiat_v2_decode.c
 - Sub_Ghz/subghz_scher_khan.c / subghz_scher_khan.h
+- Sub_Ghz/subghz_fiat_v2.c / subghz_fiat_v2.h
 
 ### Reference Projects
 
 - https://github.com/RocketGod-git/ProtoPirate
 - https://github.com/D4C1-Labs/Flipper-ARF
 - https://github.com/KaraZajac/KAT
+- https://github.com/D4C1-Labs/doctor-firmware
 
 ### License
 

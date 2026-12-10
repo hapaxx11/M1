@@ -62,6 +62,7 @@ typedef enum {
     SubGhzProtoPirate_KiaV6,
     SubGhzProtoPirate_VAG,
     SubGhzProtoPirate_ScherKhan,
+    SubGhzProtoPirate_FiatV2,
 
     SubGhzProtoPirate_Count,
     SubGhzProtoPirate_Unknown = -1,
@@ -130,6 +131,8 @@ static inline uint32_t subghz_proto_pirate_counter_advance_mask(
         protocol == SubGhzProtoPirate_KiaV4 ||
         protocol == SubGhzProtoPirate_ScherKhan)
         return 0xFFFFu;
+    if (protocol == SubGhzProtoPirate_FiatV2)
+        return 0x3FFFu;
     return 0u;
 }
 

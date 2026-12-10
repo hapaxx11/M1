@@ -23,12 +23,12 @@
 
 ### Phase 4 — Fiat V2 reception and transmission
 - **Description**: Preserve complete Fiat V2 captures, add real-world FCA/Maserati decode handling, and implement replay plus known-key forward transmission.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Fiat V2 capture and keyed TX support`
 
 ### Phase 5 — Imported HiTag2 keys and on-device recovery
 - **Description**: Verify imported UID keys, enable keyed fresh-frame TX for Fiat V1 and Renault V1, and implement cancellable incremental on-device recovery.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Add HiTag2 key import and on-device recovery`
 
 ### Phase 6 — Documentation and final verification

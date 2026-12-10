@@ -177,7 +177,7 @@ void test_decode_nonfca_waveform(void)
     TEST_ASSERT_EQUAL_UINT16(FIAT_V2, subghz_decenc_ctl.ndecodedprotocol);
     TEST_ASSERT_EQUAL_HEX32(0x12345678u, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX8(0xC0u, subghz_decenc_ctl.n8_buttonid);
-    TEST_ASSERT_EQUAL_HEX64(0x12345678DEADBEEFull, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX64(0x00011234567800C0ULL, subghz_decenc_ctl.n64_decodedvalue);
 }
 
 void test_decode_fca_waveform(void)
@@ -189,7 +189,65 @@ void test_decode_fca_waveform(void)
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_fiat_v2(FIAT_V2, n));
     TEST_ASSERT_EQUAL_HEX32(0xABCDEF01u, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX8(0x80u, subghz_decenc_ctl.n8_buttonid);
-    TEST_ASSERT_EQUAL_HEX64(0xABCDEF01CAFEF00Dull, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX64(0x0001ABCDEF01D080ULL, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_parse_fca_button_flag_layout(void)
+{
+    uint8_t raw[FV2_BYTES];
+    make_frame_fca(raw);
+    raw[6] = 0x7F;
+    raw[7] = 0xBB;
+    raw[8] = 0x20;
+    raw[9] = 0x18;
+
+    uint32_t uid = 0, hop = 0, cnt = 0;
+    uint8_t btn = 0;
+    TEST_ASSERT_TRUE(m1_fiat_v2_parse_frame(raw, &uid, &btn, &hop, &cnt));
+    TEST_ASSERT_EQUAL_HEX8(2, btn);
+    TEST_ASSERT_EQUAL_HEX32(0x37F9, cnt);
+    TEST_ASSERT_EQUAL_HEX32(0xCAFEF00D, hop);
+}
+
+void test_parse_maserati_checked_layout(void)
+{
+    uint8_t raw[FV2_BYTES] = {0};
+    raw[1] = 0x01;
+    raw[2] = 0x5C; raw[3] = 0x34; raw[4] = 0x56; raw[5] = 0x78;
+    raw[6] = 0x10;
+    raw[7] = 0x44;
+    raw[8] = 0x14;
+    raw[12] = 0xC4;
+    raw[13] = 0x02;
+
+    uint32_t uid = 0, hop = 0, cnt = 0;
+    uint8_t btn = 0;
+    TEST_ASSERT_TRUE(m1_fiat_v2_parse_frame(raw, &uid, &btn, &hop, &cnt));
+    TEST_ASSERT_EQUAL_HEX32(0x5C345678, uid);
+    TEST_ASSERT_EQUAL_HEX8(4, btn);
+    TEST_ASSERT_EQUAL_HEX32(0x082, cnt);
+    TEST_ASSERT_EQUAL_HEX32(0, hop);
+}
+
+void test_decode_preserves_complete_raw_frame(void)
+{
+    uint8_t raw[FV2_BYTES];
+    make_frame_nonfca(raw);
+    const uint16_t n = build_fiat_v2_pulses(raw);
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_fiat_v2(FIAT_V2, n));
+    TEST_ASSERT_EQUAL_HEX64(0x00011234567800C0ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX64(0x00DEADBEEF00ULL, subghz_decenc_ctl.n32_key2);
+}
+
+void test_decode_rejects_window_inside_longer_burst(void)
+{
+    uint8_t raw[FV2_BYTES];
+    make_frame_nonfca(raw);
+    uint16_t n = build_fiat_v2_pulses(raw);
+    for (uint8_t i = 0; i < 16; i++)
+        subghz_decenc_ctl.pulse_times[n++] = FV2_TE_SHORT;
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_fiat_v2(FIAT_V2, n));
 }
 
 void test_decode_rejects_noise(void)
@@ -217,8 +275,12 @@ int main(void)
     RUN_TEST(test_parse_rejects_bad_button);
     RUN_TEST(test_parse_rejects_zero_uid);
     RUN_TEST(test_parse_null);
+    RUN_TEST(test_parse_fca_button_flag_layout);
+    RUN_TEST(test_parse_maserati_checked_layout);
     RUN_TEST(test_decode_nonfca_waveform);
     RUN_TEST(test_decode_fca_waveform);
+    RUN_TEST(test_decode_preserves_complete_raw_frame);
+    RUN_TEST(test_decode_rejects_window_inside_longer_burst);
     RUN_TEST(test_decode_rejects_noise);
     RUN_TEST(test_decode_rejects_truncated);
     return UNITY_END();
