@@ -21,6 +21,7 @@
 #include "main.h"
 #include "app_freertos.h"
 #include "m1_esp32_fw_download.h"
+#include "m1_esp32_fw_update.h"
 #include "m1_fw_source.h"
 #include "m1_http_client.h"
 #include "m1_esp32_rpc.h"
@@ -71,7 +72,7 @@ static void edl_show_message(const char *line1, const char *line2)
 {
 	m1_u8g2_firstpage();
 	do {
-		u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
+		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
 		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 		if (line1)
 			u8g2_DrawStr(&m1_u8g2, 4, 20, line1);
@@ -188,11 +189,12 @@ static void edl_draw_progress(const char *label, uint32_t downloaded, uint32_t t
 		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
 		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 		u8g2_DrawStr(&m1_u8g2, 4, 14, status_str);
-		u8g2_DrawFrame(&m1_u8g2, DL_PROGRESS_BAR_X, DL_PROGRESS_BAR_Y,
-		               DL_PROGRESS_BAR_W, DL_PROGRESS_BAR_H);
+		u8g2_DrawRFrame(&m1_u8g2, DL_PROGRESS_BAR_X, DL_PROGRESS_BAR_Y,
+		                DL_PROGRESS_BAR_W, DL_PROGRESS_BAR_H, 2);
 		if (bar_fill > 2)
-			u8g2_DrawBox(&m1_u8g2, DL_PROGRESS_BAR_X + 1, DL_PROGRESS_BAR_Y + 1,
-			             bar_fill - 2, DL_PROGRESS_BAR_H - 2);
+			u8g2_DrawRBox(&m1_u8g2, DL_PROGRESS_BAR_X + 1, DL_PROGRESS_BAR_Y + 1,
+			              bar_fill - 2, DL_PROGRESS_BAR_H - 2,
+			              bar_fill > 4 ? 1 : 0);
 		u8g2_DrawStr(&m1_u8g2, 4, 52, size_str);
 	} while (m1_u8g2_nextpage());
 }
@@ -272,7 +274,7 @@ static bool build_md5_filename(const char *bin_name, char *md5_name, size_t md5_
 /*
  * Main entry point for ESP32 firmware download UI.
  */
-void esp32_fw_download_start(void)
+bool esp32_fw_download_start(void)
 {
 	fw_source_t  *sources  = s_edl_sources;
 	fw_release_t *releases = s_edl_releases;
@@ -282,6 +284,7 @@ void esp32_fw_download_start(void)
 	uint8_t source_count, release_count;
 	uint8_t selected;
 	http_status_t dl_status;
+	bool ready = false;
 
 	/* Re-initialize ESP32 HAL if deinitialized (e.g., after exiting the WiFi
 	 * scan scene, which calls m1_esp32_deinit() on exit).  The WiFi connection
@@ -311,7 +314,7 @@ void esp32_fw_download_start(void)
 		vTaskDelay(pdMS_TO_TICKS(2500));
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
-		return;
+		return false;
 	}
 
 	/* Step 2: Load ESP32 firmware sources */
@@ -334,7 +337,7 @@ void esp32_fw_download_start(void)
 		vTaskDelay(pdMS_TO_TICKS(2500));
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
-		return;
+		return false;
 	}
 
 source_selection:
@@ -348,7 +351,7 @@ source_selection:
 	{
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
-		return;
+		return false;
 	}
 
 	/* Step 4: Fetch releases */
@@ -458,7 +461,7 @@ source_selection:
 			vTaskDelay(pdMS_TO_TICKS(3000));
 			xQueueReset(main_q_hdl);
 			m1_esp32_deinit();
-			return;
+			return false;
 		}
 
 		/* Step 8: Download .md5 sidecar */
@@ -470,7 +473,7 @@ source_selection:
 			vTaskDelay(pdMS_TO_TICKS(3000));
 			xQueueReset(main_q_hdl);
 			m1_esp32_deinit();
-			return;
+			return false;
 		}
 
 		snprintf(sd_path, EDL_SD_PATH_SIZE, "%s/%s",
@@ -488,7 +491,7 @@ source_selection:
 			vTaskDelay(pdMS_TO_TICKS(3000));
 			xQueueReset(main_q_hdl);
 			m1_esp32_deinit();
-			return;
+			return false;
 		}
 
 		/* Step 9: Show success */
@@ -498,19 +501,21 @@ source_selection:
 
 		m1_u8g2_firstpage();
 		do {
-			u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
+			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
 			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 			u8g2_DrawStr(&m1_u8g2, 4, 16, "Download complete!");
 			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-			u8g2_DrawStr(&m1_u8g2, 4, 30, msg);
+			u8g2_DrawStr(&m1_u8g2, 4, 28, msg);
 			u8g2_DrawStr(&m1_u8g2, 4, 38, rel->asset_name);
-			u8g2_DrawStr(&m1_u8g2, 4, 48, "Flash via Image File");
-			m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Next", NULL, NULL);
+			u8g2_DrawStr(&m1_u8g2, 4, 48, "Ready to update");
+			m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Update", NULL, NULL);
 		} while (m1_u8g2_nextpage());
 
-		edl_wait_ok_or_back();
+		if (edl_wait_ok_or_back())
+			ready = setting_esp32_select_image(ESP32_FW_DOWNLOAD_DIR, rel->asset_name);
 	}
 
 	xQueueReset(main_q_hdl);
 	m1_esp32_deinit();
+	return ready;
 }

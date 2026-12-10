@@ -111,6 +111,11 @@ The setting is stored as `m1_menu_style` (declared in `m1_system.h`, defined in
 | 1               | Medium | 10 px      | 5             | `M1_DISP_FUNC_MENU_FONT_N` (`profont12`) |
 | 2               | Large  | 13 px      | 4             | `M1_DISP_FUNC_MENU_FONT_N2` (`nine_by_five_nbp`) |
 
+The visible-item counts and area constants describe 128×64 landscape. Portrait
+menus use the same row heights and fonts, but derive their visible-row count,
+highlight width, title width, and scrollbar position from the current display
+dimensions so they remain within the 64×128 viewport.
+
 **Helpers** (declared in `m1_scene.h`, defined in `m1_scene.c`):
 
 | Helper | Returns |
@@ -365,6 +370,8 @@ All M1 scene UI must follow the **Momentum / Flipper-inspired visual standard**:
   - **RIGHT slot**: center the combined text+icon block; text first, icon to its right.
 - **3-column bar** (`subghz_button_bar_draw`): each button is 42 px wide.
   Layout: `[42 px][1 px gap][42 px][1 px gap][42 px]` = 128 px.
+  In portrait, shared bars instead use compact text-only slots along the bottom
+  edge so every button remains within the 64 px viewport.
 - **2-column bar** (`m1_draw_bottom_bar`): each button is 63 px wide.
   Layout: `[63 px][2 px gap][63 px]` = 128 px.
   **`m1_draw_bottom_bar` has no OK/center column.** Its left slot maps to the

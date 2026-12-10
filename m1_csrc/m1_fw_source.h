@@ -22,7 +22,7 @@
 #define FW_SOURCE_MAX           8
 
 /* Maximum releases to fetch per source */
-#define FW_RELEASE_MAX          5
+#define FW_RELEASE_MAX          10
 
 /* String lengths */
 #define FW_SOURCE_NAME_LEN      48

@@ -25,7 +25,9 @@
 #define FW_SRC_TAG "FW_SRC"
 
 /* GitHub API URL template — releases list (returns JSON array) */
-#define GITHUB_API_RELEASES_FMT "https://api.github.com/repos/%s/%s/releases?per_page=%u"
+#define GITHUB_API_RELEASES_FMT "https://api.github.com/repos/%s/%s/releases?per_page=%u&page=%u"
+#define GITHUB_RELEASES_PER_PAGE 2
+#define GITHUB_MAX_REQUESTS 12
 
 /*
  * GitHub API response buffer.
@@ -37,8 +39,9 @@
  *   - C3 (1 asset: _wCRC.bin): ~3 KB per release
  *   - Monstatek (1-2 assets): ~2-3 KB per release
  *
- * 32 KB comfortably holds 5 releases from any source, including Hapax's
- * multi-asset releases with CI-generated release notes.
+ * Requests are limited to two releases per page. If a page still exceeds the
+ * buffer, the same page is retried with one release instead of parsing a
+ * truncated response.
  */
 #define API_RESPONSE_BUF_SIZE  32768
 static char s_api_buf[API_RESPONSE_BUF_SIZE];
@@ -62,7 +65,7 @@ static const char s_default_config[] =
 	"Asset_filter: .bin\n"
 	"Exclude_filter:\n"
 	"Category: firmware\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: Hapax\n"
 	"Type: github_release\n"
@@ -71,7 +74,7 @@ static const char s_default_config[] =
 	"Asset_filter: _wCRC.bin\n"
 	"Exclude_filter: .elf .hex\n"
 	"Category: firmware\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: C3\n"
 	"Type: github_release\n"
@@ -80,7 +83,7 @@ static const char s_default_config[] =
 	"Asset_filter: _wCRC.bin\n"
 	"Exclude_filter:\n"
 	"Category: firmware\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: Hapax SPI Brain\n"
 	"Type: github_release\n"
@@ -89,7 +92,7 @@ static const char s_default_config[] =
 	"Asset_filter: factory_ESP32C6-SPI.bin\n"
 	"Exclude_filter:\n"
 	"Category: esp32\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: C3 SPI Brain\n"
 	"Type: github_release\n"
@@ -98,7 +101,7 @@ static const char s_default_config[] =
 	"Asset_filter: factory_ESP32C6-SPI.bin\n"
 	"Exclude_filter:\n"
 	"Category: esp32\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: Deauth ESP32 AT\n"
 	"Type: github_release\n"
@@ -107,7 +110,7 @@ static const char s_default_config[] =
 	"Asset_filter: .bin\n"
 	"Exclude_filter:\n"
 	"Category: esp32\n"
-	"Max_releases: 5\n";
+	"Max_releases: 10\n";
 
 bool fw_source_create_defaults(void)
 {
@@ -144,7 +147,7 @@ static const char s_default_firmware_append[] =
 	"Asset_filter: .bin\n"
 	"Exclude_filter:\n"
 	"Category: firmware\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: Hapax\n"
 	"Type: github_release\n"
@@ -153,7 +156,7 @@ static const char s_default_firmware_append[] =
 	"Asset_filter: _wCRC.bin\n"
 	"Exclude_filter: .elf .hex\n"
 	"Category: firmware\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: C3\n"
 	"Type: github_release\n"
@@ -162,7 +165,7 @@ static const char s_default_firmware_append[] =
 	"Asset_filter: _wCRC.bin\n"
 	"Exclude_filter:\n"
 	"Category: firmware\n"
-	"Max_releases: 5\n";
+	"Max_releases: 10\n";
 
 static const char s_default_esp32_append[] =
 	"\n"
@@ -174,7 +177,7 @@ static const char s_default_esp32_append[] =
 	"Asset_filter: factory_ESP32C6-SPI.bin\n"
 	"Exclude_filter:\n"
 	"Category: esp32\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: C3 SPI Brain\n"
 	"Type: github_release\n"
@@ -183,7 +186,7 @@ static const char s_default_esp32_append[] =
 	"Asset_filter: factory_ESP32C6-SPI.bin\n"
 	"Exclude_filter:\n"
 	"Category: esp32\n"
-	"Max_releases: 5\n"
+	"Max_releases: 10\n"
 	"\n"
 	"Source: Deauth ESP32 AT\n"
 	"Type: github_release\n"
@@ -192,7 +195,7 @@ static const char s_default_esp32_append[] =
 	"Asset_filter: .bin\n"
 	"Exclude_filter:\n"
 	"Category: esp32\n"
-	"Max_releases: 5\n";
+	"Max_releases: 10\n";
 
 bool fw_source_append_category_defaults(const char *category)
 {
@@ -235,7 +238,7 @@ bool fw_source_append_hapax_brain(void)
 		"Asset_filter: factory_ESP32C6-SPI.bin\n"
 		"Exclude_filter:\n"
 		"Category: esp32\n"
-		"Max_releases: 5\n";
+		"Max_releases: 10\n";
 	FIL file;
 	UINT bw;
 	FRESULT fr = f_open(&file, FW_SOURCES_CONFIG_PATH, FA_OPEN_APPEND | FA_WRITE);
@@ -480,58 +483,38 @@ bool fw_source_asset_matches_source(const fw_source_t *source,
  * Fetch releases from GitHub Releases API.
  * Parses the JSON response to extract release metadata and matching assets.
  */
-static uint8_t github_fetch_releases(const fw_source_t *source, fw_release_t *releases,
-                                      http_status_t *out_status)
+static bool github_parse_release_page(const fw_source_t *source,
+                                       const char *json,
+                                       fw_release_t *releases,
+                                       uint8_t capacity,
+                                       uint8_t *out_count,
+                                       uint8_t *out_objects)
 {
-	char url[256];
+	const char *p = json;
 	uint8_t count = 0;
-	http_status_t status;
+	uint8_t objects = 0;
 
-	snprintf(url, sizeof(url), GITHUB_API_RELEASES_FMT,
-	         source->github.owner, source->github.repo, source->max_releases);
-
-	status = http_get(url, s_api_buf, sizeof(s_api_buf), 30);
-	if (out_status) *out_status = status;
-
-	/* Accept truncated responses: if the buffer was too small for the
-	 * full GitHub API response, parse whatever complete release objects
-	 * fit.  This is better than returning 0 releases — the user sees a
-	 * shorter list rather than an error screen. */
-	if (status != HTTP_OK && status != HTTP_ERR_RESPONSE_TOO_LARGE)
-		return 0;
-
-	/* The response is a JSON array: [{...}, {...}, ...] */
-	/* Skip leading whitespace and '[' */
-	const char *p = s_api_buf;
+	*out_count = 0;
+	*out_objects = 0;
 	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
-	if (*p != '[')
-	{
-		if (out_status) *out_status = HTTP_ERR_PARSE_FAIL;
-		return 0;
-	}
-	p++;
+	if (*p++ != '[')
+		return false;
 
-	/* Iterate over release objects in the array */
-	while (*p && count < source->max_releases)
+	while (*p)
 	{
-		/* Skip whitespace */
 		while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
 		if (*p == ']') break;
 		if (*p == ',') { p++; continue; }
-		if (*p != '{') break;
+		if (*p != '{') return false;
 
-		/* Find the end of this release object */
 		const char *obj_end = json_object_end(p);
-		if (!obj_end) break;
+		if (!obj_end) return false;
 
-		fw_release_t *rel = &releases[count];
-		memset(rel, 0, sizeof(fw_release_t));
+		fw_release_t rel;
+		memset(&rel, 0, sizeof(rel));
+		json_get_string(p, "tag_name", rel.tag, FW_RELEASE_TAG_LEN);
+		json_get_string(p, "name", rel.name, FW_RELEASE_NAME_LEN);
 
-		/* Extract tag_name and name */
-		json_get_string(p, "tag_name", rel->tag, FW_RELEASE_TAG_LEN);
-		json_get_string(p, "name", rel->name, FW_RELEASE_NAME_LEN);
-
-		/* Find assets array and look for matching asset */
 		const char *assets = json_find_array(p, "assets");
 		if (assets)
 		{
@@ -547,34 +530,71 @@ static uint8_t github_fetch_releases(const fw_source_t *source, fw_release_t *re
 				char aname[FW_RELEASE_ASSET_LEN];
 				aname[0] = '\0';
 				json_get_string(ap, "name", aname, sizeof(aname));
-
 				if (aname[0] && fw_source_asset_matches_source(source, aname))
 				{
-					strncpy(rel->asset_name, aname, FW_RELEASE_ASSET_LEN - 1);
-					rel->asset_name[FW_RELEASE_ASSET_LEN - 1] = '\0';
-					json_get_string(ap, "browser_download_url", rel->download_url, FW_RELEASE_URL_LEN);
+					strncpy(rel.asset_name, aname, FW_RELEASE_ASSET_LEN - 1);
+					json_get_string(ap, "browser_download_url", rel.download_url,
+					                FW_RELEASE_URL_LEN);
 					int32_t size_val = 0;
 					if (json_get_int(ap, "size", &size_val))
-						rel->asset_size = (uint32_t)size_val;
-					break; /* Use first matching asset */
+						rel.asset_size = (uint32_t)size_val;
+					break;
 				}
-
 				ap = json_array_next(ap);
 			}
 		}
 
-		/* Only include release if we found a matching asset */
-		if (rel->download_url[0])
-			count++;
-
+		if (rel.download_url[0] && count < capacity)
+			releases[count++] = rel;
+		objects++;
 		p = obj_end;
 	}
 
-	/* If we parsed at least one release from a truncated response,
-	 * report OK to the caller so the results are shown instead of
-	 * an error message. */
-	if (count > 0 && status == HTTP_ERR_RESPONSE_TOO_LARGE && out_status)
-		*out_status = HTTP_OK;
+	*out_count = count;
+	*out_objects = objects;
+	return true;
+}
+
+static uint8_t github_fetch_releases(const fw_source_t *source, fw_release_t *releases,
+                                      http_status_t *out_status)
+{
+	char url[256];
+	uint8_t count = 0;
+	uint8_t requests = 0;
+	uint16_t offset = 0;
+	uint8_t page_size = GITHUB_RELEASES_PER_PAGE;
+
+	while (count < source->max_releases && requests < GITHUB_MAX_REQUESTS)
+	{
+		uint16_t page = offset / page_size + 1;
+		snprintf(url, sizeof(url), GITHUB_API_RELEASES_FMT,
+		         source->github.owner, source->github.repo, page_size, page);
+		http_status_t status = http_get(url, s_api_buf, sizeof(s_api_buf), 30);
+		requests++;
+		if (out_status) *out_status = status;
+
+		if (status == HTTP_ERR_RESPONSE_TOO_LARGE && page_size > 1)
+		{
+			page_size = 1;
+			continue;
+		}
+		if (status != HTTP_OK)
+			return 0;
+
+		uint8_t page_count = 0;
+		uint8_t objects = 0;
+		if (!github_parse_release_page(source, s_api_buf, &releases[count],
+		                               source->max_releases - count,
+		                               &page_count, &objects))
+		{
+			if (out_status) *out_status = HTTP_ERR_PARSE_FAIL;
+			return 0;
+		}
+		count += page_count;
+		offset += objects;
+		if (objects < page_size)
+			break;
+	}
 
 	return count;
 }

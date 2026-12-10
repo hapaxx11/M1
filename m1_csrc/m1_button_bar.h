@@ -5,9 +5,9 @@
  * @brief  Standardized 3-column bottom bar renderer, shared across all M1
  *         scenes and modules (Sub-GHz, WiFi, CAN, NFC, Infrared, etc.).
  *
- * Provides consistent Momentum-style button hint rendering.  Fixed layout:
- * left (x=0), center (x=43), right (x=86), y=52-63, 42px-wide buttons with
- * 1px gaps.
+ * Provides consistent Momentum-style button hint rendering. Landscape uses
+ * 42px buttons at y=52; portrait fits three compact text-only buttons along
+ * the bottom edge of the display.
  */
 
 #ifndef M1_BUTTON_BAR_H_

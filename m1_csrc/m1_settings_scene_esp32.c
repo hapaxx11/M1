@@ -75,9 +75,13 @@ static void esp32_check_info_on_enter(M1SceneApp *app)
 
 static void esp32_download_on_enter(M1SceneApp *app)
 {
-    (void)app;
-    esp32_fw_download_start();
+    bool ready = esp32_fw_download_start();
     app->running = true;
+    if (ready)
+    {
+        m1_scene_replace(app, SettingsSceneEsp32Update);
+        return;
+    }
     m1_scene_pop(app);
 }
 

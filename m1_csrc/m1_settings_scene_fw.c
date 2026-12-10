@@ -57,9 +57,13 @@ static void fw_swap_on_enter(M1SceneApp *app)
 
 static void fw_download_on_enter(M1SceneApp *app)
 {
-    (void)app;
-    fw_download_start();
+    bool ready = fw_download_start();
     app->running = true;
+    if (ready)
+    {
+        m1_scene_replace(app, SettingsSceneFwUpdateStart);
+        return;
+    }
     m1_scene_pop(app);
 }
 

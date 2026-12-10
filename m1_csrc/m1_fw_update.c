@@ -199,7 +199,7 @@ void firmware_update_start(void)
   * @retval None
   */
 /******************************************************************************/
-void firmware_update_get_image_file(void)
+static bool firmware_update_load_selected_image(bool show_success)
 {
 	uint8_t uret, ext, fret;
     uint8_t fw_payload[FW_IMAGE_CHUNK_SIZE];
@@ -217,10 +217,8 @@ void firmware_update_get_image_file(void)
 	{
 		fw_update_status = M1_FW_UPDATE_NOT_READY;
 		xQueueReset(main_q_hdl); // Reset main q before return
-		return;
+		return false;
 	}
-
-	f_info = storage_browse(NULL);
 
 	fw_update_status = M1_FW_IMAGE_FILE_TYPE_ERROR; // reset
 	if ( f_info->file_is_selected )
@@ -384,10 +382,8 @@ void firmware_update_get_image_file(void)
     			break;
     		}
     	} // if ( uret )
-    	else
+	    else if (show_success)
     	{
-    		/* File validated — show confirmation so the user knows the
-    		 * image is ready (mirrors SiN's confirmation screen). */
     		m1_message_box(&m1_u8g2, "Image loaded!",
     		               "Select Firmware update",
     		               "to begin flashing.", " OK ");
@@ -395,8 +391,28 @@ void firmware_update_get_image_file(void)
     } // if ( fw_update_status==M1_FW_UPDATE_READY )
 
 	xQueueReset(main_q_hdl); // Reset main q before return
+	return fw_update_status == M1_FW_UPDATE_READY;
+}
 
-} // void firmware_update_get_image_file(void)
+void firmware_update_get_image_file(void)
+{
+	f_info = storage_browse(NULL);
+	(void)firmware_update_load_selected_image(true);
+}
+
+bool firmware_update_select_image(const char *dir_name, const char *file_name)
+{
+	S_M1_file_info selected;
+
+	if (!dir_name || !file_name)
+		return false;
+	selected.dir_name = (char *)dir_name;
+	selected.file_name = (char *)file_name;
+	selected.file_is_selected = true;
+	selected.status = FB_OK;
+	f_info = &selected;
+	return firmware_update_load_selected_image(false);
+}
 
 
 

@@ -14,6 +14,7 @@
 #define M1_ESP32_FW_UPDATE_H_
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "m1_ring_buffer.h"
 
 // This defines the hardware interface to use.
@@ -48,6 +49,7 @@ void esp32_flasher_main(void);
 void setting_esp32_init(void);
 void setting_esp32_exit(void);
 void setting_esp32_image_file(void);
+bool setting_esp32_select_image(const char *dir_name, const char *file_name);
 void setting_esp32_start_address(void);
 void setting_esp32_firmware_update(void);
 void setting_esp32_backup_flash(void);

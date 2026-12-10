@@ -21,6 +21,7 @@
 #include "m1_display.h"
 #include "m1_lcd.h"
 #include "m1_lib.h"
+#include "m1_button_bar.h"
 
 /*============================================================================*/
 /* Scene Manager API                                                          */
@@ -245,7 +246,9 @@ uint8_t m1_menu_item_h(void)
 
 uint8_t m1_menu_max_visible(void)
 {
-    return M1_MENU_AREA_H / m1_menu_item_h();
+    u8g2_uint_t disp_h = u8g2_GetDisplayHeight(&m1_u8g2);
+    uint8_t area_h = M1_MENU_AREA_H + disp_h - M1_LCD_DISPLAY_HEIGHT;
+    return area_h / m1_menu_item_h();
 }
 
 const uint8_t *m1_menu_font(void)
@@ -262,25 +265,28 @@ const uint8_t *m1_menu_font(void)
 /* Menu drawing helper                                                        */
 /*============================================================================*/
 
-void m1_scene_draw_menu(const char *title,
-                        const char *const *labels,
-                        uint8_t count,
-                        uint8_t sel,
-                        uint8_t scroll,
-                        uint8_t visible)
+static void scene_draw_menu_content(const char *title,
+                                    const char *const *labels,
+                                    uint8_t count,
+                                    uint8_t sel,
+                                    uint8_t scroll,
+                                    uint8_t visible)
 {
     const uint8_t item_h   = m1_menu_item_h();
     const uint8_t text_ofs = item_h - 1;
+    const u8g2_uint_t disp_w = u8g2_GetDisplayWidth(&m1_u8g2);
+    const u8g2_uint_t text_w = M1_MENU_TEXT_W + disp_w - M1_LCD_DISPLAY_WIDTH;
+    const u8g2_uint_t scrollbar_x = M1_MENU_SCROLLBAR_X + disp_w - M1_LCD_DISPLAY_WIDTH;
 
-    m1_u8g2_firstpage();
     u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 
     /* Title */
     u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-    m1_draw_text(&m1_u8g2, 2, 9, 120, title, TEXT_ALIGN_CENTER);
+    m1_draw_text(&m1_u8g2, 2, 9, 120 + disp_w - M1_LCD_DISPLAY_WIDTH,
+                 title, TEXT_ALIGN_CENTER);
 
     /* Separator line */
-    u8g2_DrawHLine(&m1_u8g2, 0, 10, M1_LCD_DISPLAY_WIDTH);
+    u8g2_DrawHLine(&m1_u8g2, 0, 10, disp_w);
 
     /* Menu items */
     u8g2_SetFont(&m1_u8g2, m1_menu_font());
@@ -292,7 +298,7 @@ void m1_scene_draw_menu(const char *title,
         if (idx == sel)
         {
             /* Highlight selected item — rounded corners, leave room for scrollbar */
-            u8g2_DrawRBox(&m1_u8g2, 1, y, M1_MENU_TEXT_W, item_h, 2);
+            u8g2_DrawRBox(&m1_u8g2, 1, y, text_w, item_h, 2);
             u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
         }
 
@@ -313,13 +319,44 @@ void m1_scene_draw_menu(const char *title,
             sb_handle_y += (uint8_t)((uint16_t)sb_travel_h * sel / (count - 1));
 
         /* Track — single centerline pixel */
-        u8g2_DrawVLine(&m1_u8g2, M1_MENU_SCROLLBAR_X + M1_MENU_SCROLLBAR_W / 2,
+        u8g2_DrawVLine(&m1_u8g2, scrollbar_x + M1_MENU_SCROLLBAR_W / 2,
                        M1_MENU_AREA_TOP, sb_area_h);
         /* Handle — filled rounded rectangle */
-        u8g2_DrawRBox(&m1_u8g2, M1_MENU_SCROLLBAR_X, sb_handle_y,
+        u8g2_DrawRBox(&m1_u8g2, scrollbar_x, sb_handle_y,
                       M1_MENU_SCROLLBAR_W, sb_handle_h, 1);
     }
 
+}
+
+void m1_scene_draw_menu(const char *title,
+                        const char *const *labels,
+                        uint8_t count,
+                        uint8_t sel,
+                        uint8_t scroll,
+                        uint8_t visible)
+{
+    m1_u8g2_firstpage();
+    scene_draw_menu_content(title, labels, count, sel, scroll, visible);
+    m1_u8g2_nextpage();
+}
+
+void m1_scene_draw_menu_with_bar(const char *title,
+                                 const char *const *labels,
+                                 uint8_t count,
+                                 uint8_t sel,
+                                 uint8_t scroll,
+                                 uint8_t visible,
+                                 const uint8_t *left_icon,
+                                 const char *left_text,
+                                 const uint8_t *center_icon,
+                                 const char *center_text,
+                                 const uint8_t *right_icon,
+                                 const char *right_text)
+{
+    m1_u8g2_firstpage();
+    scene_draw_menu_content(title, labels, count, sel, scroll, visible);
+    m1_button_bar_draw(left_icon, left_text, center_icon, center_text,
+                       right_icon, right_text);
     m1_u8g2_nextpage();
 }
 

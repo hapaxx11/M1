@@ -13,6 +13,8 @@
 #ifndef M1_ESP32_FW_DOWNLOAD_H_
 #define M1_ESP32_FW_DOWNLOAD_H_
 
+#include <stdbool.h>
+
 /*
  * Entry point for the ESP32 firmware download UI.
  * Called as a blocking delegate from the ESP32 Update sub-menu.
@@ -25,8 +27,9 @@
  *   5. Confirm download
  *   6. Download .bin to 0:/ESP32_FW/
  *   7. Download matching .md5 to 0:/ESP32_FW/
- *   8. Show result — user returns to ESP32 Update menu to flash
+ *   8. Offer to update immediately with the downloaded image preselected
+ * Returns true only when the image is validated and the update scene should open.
  */
-void esp32_fw_download_start(void);
+bool esp32_fw_download_start(void);
 
 #endif /* M1_ESP32_FW_DOWNLOAD_H_ */

@@ -891,11 +891,12 @@ static void fw_update_draw_progress_bar(size_t remainder)
 	m1_draw_text(&m1_u8g2, 0, 42, M1_LCD_DISPLAY_WIDTH, txt, TEXT_ALIGN_CENTER);
 
 	/* bar frame + fill */
-	u8g2_DrawFrame(&m1_u8g2, bx, by, bw, bh);
+	u8g2_DrawRFrame(&m1_u8g2, bx, by, bw, bh, 2);
 	{
 		int fillw = ((bw - 2) * (int)percent) / 100;
 		if (fillw > 0)
-			u8g2_DrawBox(&m1_u8g2, bx + 1, by + 1, fillw, bh - 2);
+			u8g2_DrawRBox(&m1_u8g2, bx + 1, by + 1, fillw, bh - 2,
+			              fillw > 2 ? 1 : 0);
 	}
 	m1_u8g2_nextpage();
 } // static void fw_update_draw_progress_bar(size_t remainder)

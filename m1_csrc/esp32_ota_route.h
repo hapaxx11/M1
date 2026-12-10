@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 bool esp32_ota_image_is_app(const char *filename);
+bool esp32_ota_use_rpc_app(bool app_image, uint64_t cap_bitmap);
 bool esp32_ota_use_rpc(const char *filename, uint64_t cap_bitmap);
 bool esp32_ota_end_requests_reboot(void);
 bool esp32_ota_uart_reset_required(bool use_rpc_ota);

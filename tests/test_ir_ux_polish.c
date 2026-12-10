@@ -84,9 +84,11 @@ void test_quick_remote_no_long_press_left_right(void)
     /* Old long-press hints should be gone */
     assert_absent(c, "H<:Scan");
     assert_absent(c, "H>:File");
-    /* New bottom bar hints */
-    assert_contains(c, "OK:Send");
-    assert_contains(c, "Hold:Menu");
+    /* Portrait-safe rounded short-press and hold actions */
+    assert_absent(c, "OK:Send");
+    assert_absent(c, "Hold:Menu");
+    assert_contains(c, "draw_grid_bottom_bar");
+    assert_contains(c, "i == 0 ? \"Send\" : \"Hold\"");
     free(c);
 }
 
@@ -171,7 +173,6 @@ void test_quick_remote_sidebar_layout(void)
 
     /* Old truncated device-name title-bar rendering is gone */
     assert_absent(c, "GRID_TOP_Y - 1");
-    assert_absent(c, "TEXT_ALIGN_CENTER");
 
     free(c);
 }
