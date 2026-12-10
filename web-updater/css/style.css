@@ -307,9 +307,9 @@ button:disabled {
     font-size: 0.85rem;
 }
 
-/* ── Proxy Notice ── */
+/* ── Download Notice ── */
 
-.proxy-notice {
+.download-notice {
     display: flex;
     align-items: flex-start;
     gap: 8px;
@@ -321,17 +321,17 @@ button:disabled {
     line-height: 1.5;
 }
 
-.proxy-notice-icon {
+.download-notice-icon {
     flex-shrink: 0;
     line-height: 1.5;
 }
 
-.proxy-notice a {
+.download-notice a {
     color: var(--accent);
     text-decoration: none;
 }
 
-.proxy-notice a:hover {
+.download-notice a:hover {
     text-decoration: underline;
 }
 

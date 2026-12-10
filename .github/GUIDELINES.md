@@ -51,7 +51,7 @@ Firmware build must succeed for matching firmware-input changes (docs-only chang
 No security vulnerabilities in dependencies
 Merges that change firmware inputs trigger a GitHub Release with firmware artifacts;
 docs-only and other excluded changes do not create a release
-The Web Updater (GitHub Pages) and device OTA both pull from GitHub Releases
+Device OTA pulls from GitHub Releases; the Web Updater uses same-origin Pages copies of the CRC-enabled release images, published with a SHA-256 manifest after release retention
 
 6. Documentation
 Keep README.md updated with accurate feature descriptions and protocol counts
