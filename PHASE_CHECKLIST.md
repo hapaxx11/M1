@@ -33,7 +33,7 @@
 
 ### Phase 6 — Documentation and final verification
 - **Description**: Update protocol skills, fork research, changelog fragments and deferred-work records; run focused host tests, firmware build/RAM check and focused HIL; remove this checklist before PR creation.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Document automotive protocol coverage and verification`
 
 ## Deferred work
