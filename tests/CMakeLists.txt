@@ -1010,6 +1010,7 @@ add_executable(test_subghz_config_cycle
 )
 target_include_directories(test_subghz_config_cycle PRIVATE
     ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
 )
 target_link_libraries(test_subghz_config_cycle PRIVATE unity)
 if(TARGET sanitizers)
@@ -1579,8 +1580,8 @@ add_test(NAME psa_decode COMMAND test_psa_decode)
 
 # ------------------------------------------------------------------
 # Module under test: m1_ford_v3_decode (ProtoPirate Ford V3, US/EU variants)
-# Verifies the pure frame parser (0xFF marker, serial sanity, US/EU field
-# layouts) and full Manchester pulse-array decode.
+# Verifies independent US/EU gates, real Escape/LDV variants, complete-frame
+# persistence, and full Manchester pulse-array decode with false-positive guards.
 # ------------------------------------------------------------------
 add_executable(test_ford_v3_decode
     test_ford_v3_decode.c

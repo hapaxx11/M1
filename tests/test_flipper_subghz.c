@@ -1784,6 +1784,52 @@ void test_save_ford_v2_capture_preserves_tail_fields(void)
 	remove(path);
 }
 
+void test_save_ford_v3_capture_preserves_raw_fields(void)
+{
+	const flipper_subghz_key_capture_t capture = {
+		.frequency = 434250000,
+		.preset = "FuriHalSubGhzPreset2FSKDev476Async",
+		.protocol = "Ford V3",
+		.bit_count = 104,
+		.key = 0xFF12345678800711ULL,
+		.key_2 = 0x2211223344ULL,
+		.te = 240,
+		.serial = 0x12345678,
+		.button = 0x07,
+		.counter = 0x1122,
+		.raw_len = 13,
+		.variant = 1,
+	};
+
+	const char *path = "/tmp/test_ford_v3_capture.sub";
+	TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, false, &capture));
+	char text[1024];
+	read_tmp(path, text, sizeof(text));
+	TEST_ASSERT_NOT_NULL(strstr(text,
+	    "Raw: FF 12 34 56 78 80 07 11 22 11 22 33 44"));
+	TEST_ASSERT_NOT_NULL(strstr(text, "Variant: 1"));
+
+	flipper_subghz_signal_t sig;
+	memset(&sig, 0, sizeof(sig));
+	TEST_ASSERT_TRUE(flipper_subghz_load(path, &sig));
+	TEST_ASSERT_EQUAL_UINT8(13, sig.raw_len);
+	TEST_ASSERT_EQUAL_UINT8(1, sig.variant);
+	TEST_ASSERT_EQUAL_UINT64(capture.key, sig.key);
+	TEST_ASSERT_EQUAL_UINT64(capture.key_2, sig.key_2);
+	remove(path);
+
+	path = "/tmp/test_ford_v3_capture.sgh";
+	TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, true, &capture));
+	read_tmp(path, text, sizeof(text));
+	TEST_ASSERT_NOT_NULL(strstr(text,
+	    "Raw: FF 12 34 56 78 80 07 11 22 11 22 33 44"));
+	memset(&sig, 0, sizeof(sig));
+	TEST_ASSERT_TRUE(flipper_subghz_load(path, &sig));
+	TEST_ASSERT_EQUAL_UINT8(13, sig.raw_len);
+	TEST_ASSERT_EQUAL_UINT64(capture.key_2, sig.key_2);
+	remove(path);
+}
+
 void test_load_vag_legacy_key2_field_aliases(void)
 {
 	const char *flipper_path = "/tmp/test_vag_legacy_key2.sub";
@@ -2104,6 +2150,7 @@ int main(void)
 	RUN_TEST(test_save_kia_v6_flipper_derives_identity_fields);
 	RUN_TEST(test_save_ford_v1_capture_preserves_aux_fields);
 	RUN_TEST(test_save_ford_v2_capture_preserves_tail_fields);
+	RUN_TEST(test_save_ford_v3_capture_preserves_raw_fields);
 	RUN_TEST(test_load_vag_legacy_key2_field_aliases);
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);

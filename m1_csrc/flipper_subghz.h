@@ -79,6 +79,9 @@ typedef struct {
 	 * "field absent" from a genuine zero value and is set only by the parser. */
 	uint64_t key_2;
 	bool     has_key_2;
+	/* Complete upstream Raw frame: key holds bytes 0..7 and key_2 the rest. */
+	uint8_t  raw_len;
+	uint8_t  variant;
 	/* Optional PSA frame type, as written by ProtoPirate and in recovered files. */
 	uint32_t protocol_type;
 	bool     has_protocol_type;
@@ -272,6 +275,8 @@ typedef struct {
     uint32_t counter;
     uint8_t type;
     uint8_t fx;
+    uint8_t raw_len;
+    uint8_t variant;
 } flipper_subghz_key_capture_t;
 
 bool flipper_subghz_save_key_capture(const char *path, bool m1_native,

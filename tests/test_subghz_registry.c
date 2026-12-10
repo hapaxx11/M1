@@ -504,6 +504,7 @@ void test_ford_registry_metadata(void)
 		{ "Ford V0", SubGhzProtocolFlag_AM, 64 },
 		{ "Ford V1", SubGhzProtocolFlag_FM, 136 },
 		{ "Ford V2", SubGhzProtocolFlag_FM, 104 },
+		{ "Ford V3", SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM, 104 },
 	};
 
 	for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++) {
@@ -519,6 +520,29 @@ void test_ford_registry_metadata(void)
 		                      expected[i].modulation, proto->flags);
 		TEST_ASSERT_BITS_LOW(SubGhzProtocolFlag_PwmKeyReplay |
 		                     SubGhzProtocolFlag_Send, proto->flags);
+	}
+}
+
+void test_automotive_dual_band_and_modulation_metadata(void)
+{
+	static const struct {
+		const char *name;
+		uint32_t flags;
+	} expected[] = {
+		{ "Mazda V0", SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+		              SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM },
+		{ "Kia V2", SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+		            SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM },
+		{ "PSA", SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+		         SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM },
+	};
+
+	for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++) {
+		int16_t idx = subghz_protocol_find_by_name(expected[i].name);
+		TEST_ASSERT_GREATER_OR_EQUAL_INT16(0, idx);
+		const SubGhzProtocolDef *proto = subghz_protocol_get((uint16_t)idx);
+		TEST_ASSERT_NOT_NULL(proto);
+		TEST_ASSERT_BITS_HIGH(expected[i].flags, proto->flags);
 	}
 }
 
@@ -838,6 +862,10 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Ford V1",         433920000UL, "Ford V1 EU remote" },
 	{ "Ford V2",         315000000UL, "Ford V2 NA remote" },
 	{ "Ford V2",         433920000UL, "Ford V2 EU remote" },
+	{ "Ford V2",         434250000UL, "Ford V2 EU 434.25 MHz remote" },
+	{ "Ford V3",         315000000UL, "Ford V3 US remote" },
+	{ "Ford V3",         434250000UL, "Ford V3 EU remote" },
+	{ "PSA",             315000000UL, "PSA NA remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)
@@ -955,6 +983,7 @@ int main(void)
 	RUN_TEST(test_fiat_v2_is_decode_save_only);
 	RUN_TEST(test_honda_registry_metadata);
 	RUN_TEST(test_ford_registry_metadata);
+	RUN_TEST(test_automotive_dual_band_and_modulation_metadata);
 	RUN_TEST(test_find_bett);
 	RUN_TEST(test_find_legrand);
 	RUN_TEST(test_find_linear_delta3);

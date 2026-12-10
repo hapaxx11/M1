@@ -1,0 +1,1 @@
+**Sub-GHz: automotive channel coverage** — Add the 434.25 MHz Ford preset, 315 MHz PSA/Ford V3 coverage, and FM reception metadata for Mazda V0 and Kia V2; widen frequency masks to support the added preset without dropping existing channels.

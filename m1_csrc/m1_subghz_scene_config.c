@@ -107,7 +107,7 @@ static SubGhzConfigFilterMode cfg_filter_mode = SubGhzConfigFilterNone;
 /* Cached allowed masks for the current filter mode.  Computed on enter so
  * cycling remains O(1). */
 static uint32_t cfg_allowed_mod_mask = 0;   /* bits 0..6 */
-static uint64_t cfg_allowed_freq_mask = 0;  /* bits 0..SUBGHZ_FREQ_PRESET_CUSTOM */
+static SubGhzFreqMask cfg_allowed_freq_mask;  /* bits 0..SUBGHZ_FREQ_PRESET_CUSTOM */
 
 /* Effective item count and display→real item index mapping.
  * When hopping is hidden (Read Raw context), the Hopping and Smart Scan rows
@@ -163,7 +163,7 @@ static bool cfg_freq_allowed(uint8_t idx)
 {
     if (cfg_filter_mode == SubGhzConfigFilterNone)
         return true;
-    return (cfg_allowed_freq_mask & (UINT64_C(1) << idx)) != 0;
+    return subghz_freq_mask_test(cfg_allowed_freq_mask, idx);
 }
 
 /** Advance @p idx to the next allowed value in the filtered direction.
@@ -177,8 +177,8 @@ static uint8_t cfg_next_allowed_mod(uint8_t idx, int8_t dir)
 
 static uint8_t cfg_next_allowed_freq(uint8_t idx, int8_t dir)
 {
-    return subghz_cfg_cycle_next_allowed(idx, dir, CFG_FREQ_COUNT,
-                                          cfg_allowed_freq_mask);
+    return subghz_cfg_cycle_next_allowed_freq(idx, dir, CFG_FREQ_COUNT,
+                                               cfg_allowed_freq_mask);
 }
 
 /** True if the current filter excludes at least one hopper frequency. */
@@ -206,7 +206,7 @@ static const char *get_value_text(SubGhzApp *app, uint8_t item)
         case CFG_FREQUENCY:
             if (subghz_freq_labels)
             {
-                /* For Custom entry (index 62), show the stored MHz label.
+                /* For Custom entry, show the stored MHz label.
                  * subghz_set_user_custom_freq_ext() keeps freq_labels[Custom]
                  * updated with the formatted MHz string, so we can use it
                  * directly — falling through to the normal return path. */
@@ -383,7 +383,7 @@ static void scene_on_enter(SubGhzApp *app)
             break;
         default:
             cfg_allowed_mod_mask = 0xFFFFFFFFu;
-            cfg_allowed_freq_mask = UINT64_MAX;
+            cfg_allowed_freq_mask = subghz_freq_mask_all();
             break;
     }
 

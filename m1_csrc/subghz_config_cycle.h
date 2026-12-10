@@ -13,6 +13,7 @@
 #define SUBGHZ_CONFIG_CYCLE_H
 
 #include <stdint.h>
+#include "subghz_freq_mask.h"
 
 /**
  * @brief Advance @p idx to the next value allowed by @p mask, circularly.
@@ -36,5 +37,9 @@
  */
 uint8_t subghz_cfg_cycle_next_allowed(uint8_t idx, int8_t dir, uint8_t count,
                                        uint64_t mask);
+
+/** Frequency-mask variant supporting preset indices above 63. */
+uint8_t subghz_cfg_cycle_next_allowed_freq(uint8_t idx, int8_t dir, uint8_t count,
+                                            SubGhzFreqMask mask);
 
 #endif /* SUBGHZ_CONFIG_CYCLE_H */

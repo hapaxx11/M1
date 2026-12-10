@@ -1,0 +1,1 @@
+**Sub-GHz: Ford V3 reception** — Accept real US Escape and EU/LDV variants, reject trailing-frame and Revers RB2 false positives, and preserve complete 13-byte Raw captures with Variant metadata in both .sub and .sgh formats.

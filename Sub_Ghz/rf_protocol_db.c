@@ -102,7 +102,7 @@ static const rf_protocol_sig_t rf_db[] = {
     },
     {
         .name = "Kia V2", .category = RF_CAT_AUTOMOTIVE,
-        .mod = RF_MOD_OOK, .bands = B_315_433,
+        .mod = RF_MOD_UNKNOWN, .bands = B_315_433,
         .te_min_us = 260, .te_max_us = 1260, .bits_min = 53, .bits_max = 66,
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Kia/Hyundai keyfob V2 (two-burst upload)",
@@ -156,10 +156,10 @@ static const rf_protocol_sig_t rf_db[] = {
     },
     {
         .name = "Mazda V0", .category = RF_CAT_AUTOMOTIVE,
-        .mod = RF_MOD_OOK, .bands = B_315_433,
+        .mod = RF_MOD_UNKNOWN, .bands = B_315_433,
         .te_min_us = 110, .te_max_us = 660, .bits_min = 64, .bits_max = 80,
         .security = RF_SEC_ROLLING, .known_vuln = false,
-        .device_note = "Mazda keyfob V0 (OOK)",
+        .device_note = "Mazda keyfob V0 (AM/FM)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
         .registry_index = 106,   /* MAZDA_V0 */
     },
@@ -221,7 +221,7 @@ static const rf_protocol_sig_t rf_db[] = {
     },
     {
         .name = "Ford V3", .category = RF_CAT_AUTOMOTIVE,
-        .mod = RF_MOD_UNKNOWN, .bands = RF_BAND_433,
+        .mod = RF_MOD_UNKNOWN, .bands = B_315_433,
         .te_min_us = 150, .te_max_us = 630, .bits_min = 104, .bits_max = 124,
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Ford keyfob V3 (AM/FM, US/EU variants)",
@@ -259,7 +259,7 @@ static const rf_protocol_sig_t rf_db[] = {
     },
     {
         .name = "PSA", .category = RF_CAT_AUTOMOTIVE,
-        .mod = RF_MOD_UNKNOWN, .bands = RF_BAND_433,
+        .mod = RF_MOD_UNKNOWN, .bands = B_315_433,
         .te_min_us = 110, .te_max_us = 660, .bits_min = 80, .bits_max = 96,
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Peugeot/Citroen keyfob (AM/FM)",

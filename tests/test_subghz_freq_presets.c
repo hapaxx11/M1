@@ -86,21 +86,15 @@ void test_custom_sentinel_equals_count(void)
 }
 
 /* ================================================================
- * 2b. SUBGHZ_FREQ_PRESET_CUSTOM fits within a uint64_t freq-mask bit
- *     index. subghz_protocol_freq_mask_for_registry() and the Config
- *     scene's cfg_allowed_freq_mask cache pack one bit per preset index
- *     (0..CUSTOM) into a uint64_t, so CUSTOM must stay <= 63. The table
- *     is already at that limit (63 real presets + Custom == 64 bits
- *     used) — this is a deliberate regression guard: if a future
- *     protocol port grows SUBGHZ_FREQ_PRESET_COUNT past 63, this test
- *     (and the matching #error in subghz_freq_presets.h) must fail
- *     until every uint64_t freq-mask type and UINT64_C(1) << idx shift
- *     in subghz_protocol_registry.[ch] and m1_subghz_scene_config.c is
- *     widened (or replaced with a bitset array).
+ * 2b. Custom fits the two-word mask, including indices above 63.
  * ================================================================ */
-void test_freq_preset_custom_fits_in_uint64_mask(void)
+void test_freq_preset_custom_fits_in_bitset(void)
 {
-	TEST_ASSERT_LESS_OR_EQUAL_UINT32(63, SUBGHZ_FREQ_PRESET_CUSTOM);
+	TEST_ASSERT_LESS_OR_EQUAL_UINT32(127, SUBGHZ_FREQ_PRESET_CUSTOM);
+	SubGhzFreqMask mask = {0};
+	subghz_freq_mask_set(&mask, SUBGHZ_FREQ_PRESET_CUSTOM);
+	TEST_ASSERT_TRUE(subghz_freq_mask_test(mask, SUBGHZ_FREQ_PRESET_CUSTOM));
+	TEST_ASSERT_FALSE(subghz_freq_mask_is_zero(mask));
 }
 
 /* ================================================================
@@ -247,6 +241,13 @@ void test_868_35mhz_present(void)
 		"868.35 MHz missing — common EU 868 MHz band frequency");
 }
 
+void test_434_25mhz_present(void)
+{
+	int idx = find_freq(434250000UL);
+	TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx,
+		"434.25 MHz missing — Ford V2/V3 EU remote frequency");
+}
+
 /* ================================================================
  * 13. Spot-check: 319.5 MHz is correctly positioned between
  *     318.0 MHz and 320.0 MHz (sorted order consistency).
@@ -333,7 +334,7 @@ int main(void)
 	/* Structural invariants */
 	RUN_TEST(test_array_length_matches_count);
 	RUN_TEST(test_custom_sentinel_equals_count);
-	RUN_TEST(test_freq_preset_custom_fits_in_uint64_mask);
+	RUN_TEST(test_freq_preset_custom_fits_in_bitset);
 	RUN_TEST(test_default_idx_in_bounds);
 	RUN_TEST(test_default_idx_is_433_92);
 	RUN_TEST(test_all_presets_in_si4463_range);
@@ -346,6 +347,7 @@ int main(void)
 	RUN_TEST(test_315_0mhz_present);
 	RUN_TEST(test_433_92mhz_present);
 	RUN_TEST(test_868_35mhz_present);
+	RUN_TEST(test_434_25mhz_present);
 	RUN_TEST(test_319_5mhz_position);
 
 	/* Per-region hopper table integrity */

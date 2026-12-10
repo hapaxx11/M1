@@ -185,6 +185,21 @@ static bool subghz_parse_raw(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 	return (out->raw_count > 0);
 }
 
+static bool subghz_parse_raw_frame(const char *value, flipper_subghz_signal_t *out,
+                                   uint8_t expected_len)
+{
+    uint8_t raw[14] = {0};
+    const uint8_t count = ff_parse_hex_bytes(value, raw, expected_len);
+    if (count != expected_len)
+        return false;
+    out->raw_len = expected_len;
+    out->key_2 = 0;
+    for (uint8_t i = 8u; i < expected_len; i++)
+        out->key_2 = (out->key_2 << 8) | raw[i];
+    out->has_key_2 = true;
+    return true;
+}
+
 /*============================================================================*/
 /**
  * @brief  Parse a key/parsed Sub-GHz file body after header validation
@@ -242,6 +257,17 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
 				                   subghz_strcasecmp(out->protocol, "Ford V1") == 0))
 				out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
+		{
+			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
+			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u : 0u;
+			if (expected != 0u)
+				(void)subghz_parse_raw_frame(ff_get_value(ctx), out, expected);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Variant") == 0)
+		{
+			out->variant = (uint8_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Type") == 0)
 		{
@@ -396,6 +422,17 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
 				                   subghz_strcasecmp(out->protocol, "Ford V1") == 0))
 				out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
+		{
+			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
+			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u : 0u;
+			if (expected != 0u)
+				(void)subghz_parse_raw_frame(ff_get_value(ctx), out, expected);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Variant") == 0)
+		{
+			out->variant = (uint8_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Type") == 0)
 		{
@@ -699,6 +736,23 @@ bool flipper_subghz_save(const char *path, const flipper_subghz_signal_t *sig)
 			result = ff_write_kv_str(&ff, "Key", key_str);
 		}
 
+		if (result && sig->raw_len > 0)
+		{
+			uint8_t raw[14];
+			char raw_str[44];
+			for (uint8_t i = 0; i < 8u; i++)
+				raw[i] = (uint8_t)(sig->key >> (56u - i * 8u));
+			for (uint8_t i = 8u; i < sig->raw_len; i++)
+				raw[i] = (uint8_t)(sig->key_2 >> ((sig->raw_len - 1u - i) * 8u));
+			int pos = 0;
+			for (uint8_t i = 0; i < sig->raw_len; i++)
+				pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
+				                i + 1u == sig->raw_len ? "%02X" : "%02X ", raw[i]);
+			result = ff_write_kv_str(&ff, "Raw", raw_str);
+			if (result && strcmp(sig->protocol, "Ford V3") == 0)
+				result = ff_write_kv_uint32(&ff, "Variant", sig->variant);
+		}
+
 		if (result && sig->te > 0)
 			result = ff_write_kv_uint32(&ff, "TE", sig->te);
 	}
@@ -771,6 +825,23 @@ bool flipper_subghz_save_m1native(const char *path, const flipper_subghz_signal_
 		snprintf(buf, sizeof(buf), "0x%016llX",
 		         (unsigned long long)sig->key);
 		result = ff_write_kv_str(&ff, "Payload", buf);
+	}
+
+	if (result && sig->raw_len > 0)
+	{
+		uint8_t raw[14];
+		char raw_str[44];
+		for (uint8_t i = 0; i < 8u; i++)
+		raw[i] = (uint8_t)(sig->key >> (56u - i * 8u));
+		for (uint8_t i = 8u; i < sig->raw_len; i++)
+		raw[i] = (uint8_t)(sig->key_2 >> ((sig->raw_len - 1u - i) * 8u));
+		int pos = 0;
+		for (uint8_t i = 0; i < sig->raw_len; i++)
+		pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
+		                i + 1u == sig->raw_len ? "%02X" : "%02X ", raw[i]);
+		result = ff_write_kv_str(&ff, "Raw", raw_str);
+		if (result && strcmp(sig->protocol, "Ford V3") == 0)
+		result = ff_write_kv_uint32(&ff, "Variant", sig->variant);
 	}
 
 	if (result && sig->te > 0)
@@ -1511,7 +1582,23 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 		result = ff_write_kv_str(&ff, "Payload", buf);
 	}
 
-	if (result && is_vag)
+	if (result && capture != NULL && capture->raw_len > 0)
+	{
+		uint8_t raw[14];
+		char raw_str[44];
+		for (uint8_t i = 0; i < 8u; i++)
+			raw[i] = (uint8_t)(capture->key >> (56u - i * 8u));
+		for (uint8_t i = 8u; i < capture->raw_len; i++)
+			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+		int pos = 0;
+		for (uint8_t i = 0; i < capture->raw_len; i++)
+			pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
+			                i + 1u == capture->raw_len ? "%02X" : "%02X ", raw[i]);
+		result = ff_write_kv_str(&ff, "Raw", raw_str);
+		if (result && strcmp(capture->protocol, "Ford V3") == 0)
+			result = ff_write_kv_uint32(&ff, "Variant", capture->variant);
+	}
+	else if (result && is_vag)
 	{
 		subghz_format_key_2(buf, sizeof(buf), key_2, 2u);
 		result = ff_write_kv_str(&ff, "Key_2", buf);
@@ -1624,7 +1711,23 @@ static bool subghz_save_flipper_key_capture(
 		         (unsigned int)( capture->key        & 0xFF));
 		result = ff_write_kv_str(&ff, "Key", key_str);
 	}
-	if (result && is_ford_v1)
+	if (result && capture != NULL && capture->raw_len > 0)
+	{
+		uint8_t raw[14];
+		char raw_str[44];
+		for (uint8_t i = 0; i < 8u; i++)
+			raw[i] = (uint8_t)(capture->key >> (56u - i * 8u));
+		for (uint8_t i = 8u; i < capture->raw_len; i++)
+			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+		int pos = 0;
+		for (uint8_t i = 0; i < capture->raw_len; i++)
+			pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
+			                i + 1u == capture->raw_len ? "%02X" : "%02X ", raw[i]);
+		result = ff_write_kv_str(&ff, "Raw", raw_str);
+		if (result && strcmp(capture->protocol, "Ford V3") == 0)
+			result = ff_write_kv_uint32(&ff, "Variant", capture->variant);
+	}
+	else if (result && is_ford_v1)
 	{
 		const uint16_t crc = subghz_ford_v1_crc16(capture);
 		subghz_format_key_2(key_str, sizeof(key_str), capture->key_2, 8u);

@@ -415,6 +415,42 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
     return 0u;
 }
 
+/** Complete-wire-frame lengths for protocols that save an upstream Raw field. */
+static inline uint8_t subghz_capture_raw_len(uint16_t protocol)
+{
+    if (protocol == (uint16_t)FIAT_V2)
+        return 14u;
+    if (protocol == (uint16_t)FORD_V3)
+        return 13u;
+    return 0u;
+}
+
+/** Pack complete frames without adding storage to the 50-entry history. */
+static inline uint8_t subghz_capture_raw_bytes(const SubGHz_Dec_Info_t *info,
+                                               uint8_t out[14])
+{
+    const uint8_t len = subghz_capture_raw_len(info->protocol);
+    if (len == 0)
+        return 0;
+    for (uint8_t i = 0; i < 8u; i++)
+        out[i] = (uint8_t)(info->key >> (56u - i * 8u));
+    for (uint8_t i = 8u; i < len; i++)
+        out[i] = (uint8_t)(info->key2 >> ((len - 1u - i) * 8u));
+    return len;
+}
+
+static inline uint8_t subghz_capture_ford_v3_variant(const SubGHz_Dec_Info_t *info)
+{
+    if (info->protocol != (uint16_t)FORD_V3)
+        return 0u;
+    const uint8_t marker = (uint8_t)(info->key >> 56);
+    const uint8_t button = (uint8_t)(info->key >> 8);
+    return marker == 0xFFu &&
+           (button == 1u || button == 2u || button == 6u || button == 7u)
+               ? 1u
+               : 0u;
+}
+
 /** Value companion of subghz_capture_key2_len(): the auxiliary word to persist. */
 static inline uint64_t subghz_capture_key2_value(const SubGHz_Dec_Info_t *info)
 {

@@ -156,6 +156,7 @@ const SubGhzFreqPreset subghz_freq_presets[SUBGHZ_FREQ_PRESET_COUNT] = {
 	{ 434075000, "434.07"  },
 	{ 434176948, "434.17"  },
 	{ 434190000, "434.19"  },
+	{ 434250000, "434.25"  },   /* Ford V2/V3 and VW Amarok EU remotes */
 	{ 434390000, "434.39"  },
 	{ 434420000, "434.42"  },
 	{ 434620000, "434.62"  },
