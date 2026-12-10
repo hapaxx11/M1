@@ -514,13 +514,13 @@ def run_subghz_pager_profiles(client: M1Hil, artifacts: Path) -> str:
         seen = set()
         for index in range(6):
             click(client, "down")
+            time.sleep(0.2)
             frame = capture(client, artifacts, f"pager-profile-{index}")
             seen.add(pager_modulation_crc(frame))
             if index + 1 < 6:
                 click(client, "right")
             click(client, "back")
             location = "actions"
-            click(client, "up", 2)
             click(client, "ok")
             location = "receiver"
             time.sleep(0.5)
@@ -529,6 +529,7 @@ def run_subghz_pager_profiles(client: M1Hil, artifacts: Path) -> str:
             click(client, "back")
             location = "actions"
             if index + 1 < 6:
+                click(client, "down", 2)
                 click(client, "ok")
                 location = "config"
         if len(seen) != 6:
