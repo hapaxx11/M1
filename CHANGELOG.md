@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.7.3] - 2026-12-10
+
+### Changed
+
+- **OTA download workflow** — Downloaded STM32 and ESP32 images can be validated and updated directly from the completion screen without browsing the SD card. GitHub release browsing uses offset-based pagination with a ten-release ceiling and twelve-request maximum instead of silently truncating or repeatedly fetching responses. ESP32 app-only OTA routing remains valid after file-selection scenes release their scratch buffers.
+
+### Fixed
+
+- **Infrared and update UI consistency** — Universal Remote lists now use the standard font-aware submenu controls, portrait quick-remotes have readable rounded action hints, and firmware download/update progress bars use rounded corners with narrow-fill guards. Shared action bars fit the bottom of portrait displays without clipping command rows.
+
 ## [0.9.7.2] - 2026-12-10
 
 ### Added
