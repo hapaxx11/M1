@@ -109,6 +109,13 @@ uint32_t subghz_freq_preset_band_center(uint32_t flag)
  * Frequency preset table
  * ───────────────────────────────────────────────────────────────────────────── */
 
+uint8_t subghz_freq_preset_migrate_index(uint8_t index, bool current_format)
+{
+	if (!current_format && index >= 44U && index <= 63U)
+		return (uint8_t)(index + 1U);
+	return index;
+}
+
 const SubGhzFreqPreset subghz_freq_presets[SUBGHZ_FREQ_PRESET_COUNT] = {
 	/* 300 – 350 MHz */
 	{ 300000000, "300.00"  },

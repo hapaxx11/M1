@@ -215,8 +215,8 @@ Sub-GHz has fourteen registered receiver cases: `subghz-read-raw-start`
 Read checks for every other general modem profile (`subghz-am270-rx`,
 `subghz-am650-rx`, `subghz-fm476-rx`, `subghz-fm12k-rx`,
 `subghz-msk100k-rx`, `subghz-gfsk10k-rx`, Ford's `subghz-fm24k-rx`, and
-`subghz-hondafm-rx`), `subghz-pager-profiles` (all six pager RX profiles and
-cleanup; no live RF decode claim), `subghz-smart-scan-config` (toggle/restore
+`subghz-hondafm-rx`), `subghz-pager-profiles` (all six pager RX profiles entered in sequence, with
+picker and receiver identity checks plus cleanup; no live RF decode claim), `subghz-smart-scan-config` (toggle/restore
 plus clean Read exit), `subghz-read-hopper` (empty-cache frequency progression,
 exit/re-entry, and original-setting restoration), and
 `subghz-proto-pirate-recovery` (two bounded entry/file-browser-cancel cycles

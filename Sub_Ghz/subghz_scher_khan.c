@@ -258,7 +258,7 @@ uint32_t subghz_scher_khan_required_pairs(const SubGhzKeyParams *params,
     if (!params || repetitions == 0 || params->bit_count > 64u ||
         subghz_scher_khan_variant_from_bits(params->bit_count) == SCHER_KHAN_VARIANT_UNKNOWN)
         return 0;
-    return (6u + 3u + 1u + params->bit_count + 1u) * repetitions;
+    return (6u + 3u + 1u + (params->bit_count - 1u) + 1u) * repetitions;
 }
 
 static void scher_khan_pair(SubGhzRawPair *out, uint32_t *index,
@@ -311,7 +311,7 @@ uint32_t subghz_scher_khan_encode(const SubGhzKeyParams *params,
         for (uint8_t i = 0; i < 3u; i++)
             scher_khan_pair(out, &index, 1500, 1500);
         scher_khan_pair(out, &index, 750, 750);
-        for (int bit = (int)params->bit_count - 1; bit >= 0; bit--)
+        for (int bit = (int)params->bit_count - 2; bit >= 0; bit--)
         {
             const uint32_t duration = ((data >> bit) & 1ULL) ? 1100u : 750u;
             scher_khan_pair(out, &index, duration, duration);

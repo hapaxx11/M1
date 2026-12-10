@@ -28,6 +28,7 @@ static void change_value(pocsag_receiver_app_state_t *state, int8_t direction)
     if (config_selection == PAGER_CONFIG_FREQUENCY)
     {
         state->channel_index = pocsag_pager_channel_next(state->channel_index, direction);
+        state->tx_config_customized = true;
     }
     else
     {

@@ -161,6 +161,15 @@ void test_pager_config_and_session_restore_cover_send_first_path(void)
     TEST_ASSERT_NOT_NULL(strstr(receiver, "subghz_pager_rx_configure_ext(profile, frequency_hz)"));
     TEST_ASSERT_NOT_NULL(strstr(receiver, "app->current_freq_hz = frequency_hz"));
     TEST_ASSERT_NULL(strstr(receiver, "app->pocsag_state->channel_index = 0"));
+    char config_path[512];
+    snprintf(config_path, sizeof(config_path), "%s/m1_csrc/m1_subghz_scene_pocsag_config.c", M1_ROOT);
+    FILE *config_file = fopen(config_path, "rb");
+    TEST_ASSERT_NOT_NULL(config_file);
+    char config[8192];
+    size_t config_size = fread(config, 1U, sizeof(config) - 1U, config_file);
+    fclose(config_file);
+    config[config_size] = '\0';
+    TEST_ASSERT_NOT_NULL(strstr(config, "state->tx_config_customized = true;"));
     TEST_ASSERT_NOT_NULL(strstr(actions, "static void restore_session"));
     TEST_ASSERT_NOT_NULL(strstr(actions, "pager_session_active"));
     TEST_ASSERT_NOT_NULL(strstr(actions, "restore_session(app);"));

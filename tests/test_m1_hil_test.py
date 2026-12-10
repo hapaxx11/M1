@@ -615,8 +615,9 @@ class TestTransmitReview(unittest.TestCase):
             mock.patch.object(tx_audit.m1_ux_audit, "observe") as observe,
             mock.patch.object(tx_audit, "log_pass") as log_pass,
         ):
-            self.assertEqual(b"result", tx_audit._run_pager_tx(client, False))
-            self.assertEqual(b"result", tx_audit._run_pager_tx(client, True))
+            state = {"client": client}
+            self.assertIs(client, tx_audit._run_pager_tx(state, False))
+            self.assertIs(client, tx_audit._run_pager_tx(state, True))
         self.assertEqual(2, click.call_args_list.count(mock.call(client, "down", 5)))
         self.assertEqual(2, click.call_args_list.count(mock.call(client, "down", 6)))
         self.assertEqual(2, observe.call_count)
@@ -635,7 +636,19 @@ class TestTransmitReview(unittest.TestCase):
             mock.patch.object(tx_audit, "log_pass"),
         ):
             tx_audit._run_subghz(state)
-        pager.assert_called_once_with(original, False)
+        pager.assert_called_once_with(state, False)
+        self.assertIs(latest, state["client"])
+
+    def test_pager_helper_updates_client_before_failure(self):
+        original = mock.MagicMock()
+        latest = mock.MagicMock()
+        state = {"client": original}
+        with (
+            mock.patch.object(tx_audit, "_reboot_menu", return_value=latest),
+            mock.patch.object(tx_audit, "_click", side_effect=RuntimeError("injected")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "injected"):
+                tx_audit._run_pager_tx(state, False)
         self.assertIs(latest, state["client"])
 
     def test_cleanup_closes_latest_reconnected_client(self):
@@ -760,7 +773,7 @@ class TestTransmitReview(unittest.TestCase):
         client = mock.MagicMock()
 
         def frame(_client, _artifacts, prefix):
-            value = int(prefix.rsplit("-", 1)[1]) if prefix.startswith("pager-profile-") else 0
+            value = int(prefix.rsplit("-", 1)[1]) if prefix.startswith(("pager-profile-", "pager-receiver-")) else 0
             return bytes([value]) * 1024
 
         with (

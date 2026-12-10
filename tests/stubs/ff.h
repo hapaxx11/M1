@@ -163,6 +163,15 @@ static inline char *f_gets(char *buf, int len, FIL *fp)
 	return fgets(buf, len, fp->f);
 }
 
+int ff_stub_error_result __attribute__((weak)) = 0;
+
+static inline int f_error(FIL *fp)
+{
+	if (ff_stub_error_result != 0)
+		return ff_stub_error_result;
+	return (fp && fp->f) ? ferror(fp->f) : 1;
+}
+
 static inline int f_puts(const char *str, FIL *fp)
 {
 	if (!fp || !fp->f) return -1;

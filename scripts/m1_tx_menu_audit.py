@@ -79,10 +79,11 @@ def _run_bluetooth(state: dict) -> None:
         log_pass(label)
 
 
-def _run_pager_tx(client: M1Hil, flex: bool) -> None:
+def _run_pager_tx(state: dict, flex: bool) -> None:
     label = "POCSAG/FLEX/FLEX2 TX" if flex else "POCSAG/FLEX/POCSAG TX"
     print(f"RUN  {label}", flush=True)
-    client = _reboot_menu(client, 0)
+    state["client"] = _reboot_menu(state["client"], 0)
+    client = state["client"]
     _click(client, "down", 5)
     _click(client, "ok")
     _click(client, "down", 2)
@@ -106,7 +107,7 @@ def _run_pager_tx(client: M1Hil, flex: bool) -> None:
     m1_ux_audit.observe(active)
     _click(client, "back")
     log_pass(label)
-    return active
+    return client
 
 
 def _run_subghz(state: dict) -> None:
@@ -146,9 +147,9 @@ def _run_subghz(state: dict) -> None:
         log_pass("Sub-GHz/Saved Emulate")
 
     if should_run("POCSAG/FLEX/POCSAG TX"):
-        state["client"] = _run_pager_tx(state["client"], False)
+        state["client"] = _run_pager_tx(state, False)
     if should_run("POCSAG/FLEX/FLEX2 TX"):
-        state["client"] = _run_pager_tx(state["client"], True)
+        state["client"] = _run_pager_tx(state, True)
 
 
 def _run_ir_nfc(state: dict) -> None:

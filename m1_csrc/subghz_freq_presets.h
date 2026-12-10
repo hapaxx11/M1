@@ -30,6 +30,7 @@
 #define SUBGHZ_FREQ_PRESETS_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 /* SubGhzProtocolFlag band flags are referenced by helper functions in this
  * module.  Include the registry header only for the flag definitions; the
@@ -76,6 +77,8 @@ typedef struct {
 
 /** The frequency preset table (SUBGHZ_FREQ_PRESET_COUNT entries). */
 extern const SubGhzFreqPreset subghz_freq_presets[SUBGHZ_FREQ_PRESET_COUNT];
+
+uint8_t subghz_freq_preset_migrate_index(uint8_t index, bool current_format);
 
 /* ── Frequency hopper tables ────────────────────────────────────────────────── */
 

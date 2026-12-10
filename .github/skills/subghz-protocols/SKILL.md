@@ -678,6 +678,13 @@ Consequences for agents:
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. `SCHER_KHAN_MAGIC_CODE`,
   `LEGACY_PROTOCOL_MAX`, and `SUBGHZ_IGNORE_MAX_PROTOCOLS` are all 132.
+  The Magic Code decoder starts with an implicit zero MSB, so the custom
+  encoder emits only the remaining `bit_count - 1` data bits and reserves the
+  corresponding pair count. Keep the 51/57-bit encoder→decoder round trips.
+  Settings files marked `subghz_freq_presets_v2=1` use current indices; older
+  files migrate indices 44–63 once to account for the 434.25 MHz insertion.
+  HiTag2 key-store replacement also checks `f_error()` after reading so a
+  truncated temporary file can never replace the original database.
 - Fiat V2 preserves all 14 bytes in `Raw` and replays the documented
   `(!bit, bit)` Manchester waveform: a 256-cell wake burst followed by five
   frames in 125 ms slots. The receiver accepts one trailing stop/boundary cell;

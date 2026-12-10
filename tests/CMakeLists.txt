@@ -5255,3 +5255,19 @@ if(TARGET sanitizers)
     target_link_libraries(test_hitag2_keys PRIVATE sanitizers)
 endif()
 add_test(NAME hitag2_keys COMMAND test_hitag2_keys)
+
+# ---------- subghz_hitag2_key_store (FatFs replacement error handling) ----------
+add_executable(test_hitag2_key_store
+    test_hitag2_key_store.c
+    ${M1_ROOT}/m1_csrc/subghz_hitag2_key_store.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+)
+target_include_directories(test_hitag2_key_store PRIVATE
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_hitag2_key_store PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_hitag2_key_store PRIVATE sanitizers)
+endif()
+add_test(NAME hitag2_key_store COMMAND test_hitag2_key_store)

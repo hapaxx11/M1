@@ -246,6 +246,19 @@ void test_434_25mhz_present(void)
 	int idx = find_freq(434250000UL);
 	TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx,
 		"434.25 MHz missing — Ford V2/V3 EU remote frequency");
+	TEST_ASSERT_EQUAL_INT(44, idx);
+}
+
+void test_legacy_frequency_indices_migrate_once(void)
+{
+	TEST_ASSERT_EQUAL_UINT8(43, subghz_freq_preset_migrate_index(43, false));
+	TEST_ASSERT_EQUAL_UINT8(45, subghz_freq_preset_migrate_index(44, false));
+	TEST_ASSERT_EQUAL_UINT8(SUBGHZ_FREQ_PRESET_CUSTOM,
+		subghz_freq_preset_migrate_index(63, false));
+	TEST_ASSERT_EQUAL_UINT8(44, subghz_freq_preset_migrate_index(44, true));
+	TEST_ASSERT_EQUAL_UINT8(63, subghz_freq_preset_migrate_index(63, true));
+	TEST_ASSERT_EQUAL_UINT8(SUBGHZ_FREQ_PRESET_CUSTOM,
+		subghz_freq_preset_migrate_index(SUBGHZ_FREQ_PRESET_CUSTOM, true));
 }
 
 /* ================================================================
@@ -348,6 +361,7 @@ int main(void)
 	RUN_TEST(test_433_92mhz_present);
 	RUN_TEST(test_868_35mhz_present);
 	RUN_TEST(test_434_25mhz_present);
+	RUN_TEST(test_legacy_frequency_indices_migrate_once);
 	RUN_TEST(test_319_5mhz_position);
 
 	/* Per-region hopper table integrity */

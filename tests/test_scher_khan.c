@@ -33,7 +33,7 @@ static uint16_t build_waveform(uint64_t data, uint16_t bit_count)
 static void assert_tx_waveform(uint64_t data, uint16_t bit_count,
                                const SubGhzRawPair *out, uint32_t count)
 {
-    const uint32_t expected = 6u + 3u + 1u + bit_count + 1u;
+    const uint32_t expected = 6u + 3u + 1u + (bit_count - 1u) + 1u;
     TEST_ASSERT_EQUAL_UINT32(expected, count);
     uint32_t i = 0;
     for (uint8_t p = 0; p < 6u; p++, i++) {
@@ -47,13 +47,35 @@ static void assert_tx_waveform(uint64_t data, uint16_t bit_count,
     TEST_ASSERT_EQUAL_UINT32(750, out[i].high_us);
     TEST_ASSERT_EQUAL_UINT32(750, out[i].low_us);
     i++;
-    for (int bit = (int)bit_count - 1; bit >= 0; bit--, i++) {
+    for (int bit = (int)bit_count - 2; bit >= 0; bit--, i++) {
         const uint32_t d = ((data >> bit) & 1ULL) ? 1100u : 750u;
         TEST_ASSERT_EQUAL_UINT32(d, out[i].high_us);
         TEST_ASSERT_EQUAL_UINT32(d, out[i].low_us);
     }
     TEST_ASSERT_EQUAL_UINT32(1500, out[i].high_us);
     TEST_ASSERT_EQUAL_UINT32(0, out[i].low_us);
+}
+
+static void assert_encoder_roundtrip(SubGhzKeyParams *params,
+                                     uint64_t expected_data,
+                                     uint16_t expected_bits)
+{
+    SubGhzRawPair out[80];
+    const uint32_t count = subghz_scher_khan_encode(params, out, 80, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, count);
+    memset(&subghz_decenc_ctl, 0, sizeof(subghz_decenc_ctl));
+    uint16_t n = 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (out[i].high_us)
+            subghz_decenc_ctl.pulse_times[n++] = out[i].high_us;
+        if (out[i].low_us)
+            subghz_decenc_ctl.pulse_times[n++] = out[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_scher_khan_magic_code(
+        SCHER_KHAN_MAGIC_CODE, n));
+    TEST_ASSERT_EQUAL_HEX64(expected_data, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT16(expected_bits, subghz_decenc_ctl.ndecodedbitlength);
 }
 
 void test_dynamic_sample_decodes(void)
@@ -103,7 +125,7 @@ void test_dynamic_encoder_matches_kat_sample(void)
 
     SubGhzRawPair out[80];
     const uint32_t required = subghz_scher_khan_required_pairs(&params, 1);
-    TEST_ASSERT_EQUAL_UINT32(62, required);
+    TEST_ASSERT_EQUAL_UINT32(61, required);
     const uint32_t count = subghz_scher_khan_encode(&params, out, 80, 1);
     assert_tx_waveform(expected_data, 51, out, count);
 }
@@ -140,6 +162,32 @@ void test_pro_key_only_wrapper_uses_decoded_fields(void)
     SubGhzRawPair out[80];
     const uint32_t count = subghz_scher_khan_encode(&params, out, 80, 1);
     assert_tx_waveform(expected, 57, out, count);
+}
+
+void test_dynamic_encoder_decoder_roundtrip(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Scher-Khan");
+    params.key_value = 0x0E8C1619E830CULL;
+    params.bit_count = 51;
+    params.btn = 2;
+    params.cnt = 0x830C;
+    params.cnt_present = true;
+    assert_encoder_roundtrip(&params, 0x0E8C1629D830DULL, 51);
+    TEST_ASSERT_EQUAL_HEX8(2, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_HEX16(0x830D, subghz_decenc_ctl.n32_rollingcode);
+}
+
+void test_pro_encoder_decoder_roundtrip(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Scher-Khan");
+    params.key_value = subghz_scher_khan_pro_encode(0x0123456789ABCDULL, 2, 0x1234, NULL);
+    params.bit_count = 57;
+    const uint64_t expected = subghz_scher_khan_pro_encode(params.key_value, 2, 0x1235, NULL);
+    assert_encoder_roundtrip(&params, expected, 57);
+    TEST_ASSERT_EQUAL_HEX8(2, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_HEX16(0x1235, subghz_decenc_ctl.n32_rollingcode);
 }
 
 void test_pro_polynomial_selection_is_validated(void)
@@ -182,6 +230,8 @@ int main(void)
     RUN_TEST(test_dynamic_encoder_matches_kat_sample);
     RUN_TEST(test_pro_encode_decode_and_waveform);
     RUN_TEST(test_pro_key_only_wrapper_uses_decoded_fields);
+    RUN_TEST(test_dynamic_encoder_decoder_roundtrip);
+    RUN_TEST(test_pro_encoder_decoder_roundtrip);
     RUN_TEST(test_pro_polynomial_selection_is_validated);
     RUN_TEST(test_custom_tx_selection_preserves_legacy_magicar);
     return UNITY_END();
