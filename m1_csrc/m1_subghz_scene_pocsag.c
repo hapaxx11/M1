@@ -15,6 +15,7 @@
 #include "m1_settings.h"
 #include "subghz_pager_modem_profile.h"
 #include "subghz_protocol_ignore.h"
+#include "subghz_flex4_serial.h"
 
 extern const char *subghz_freq_labels[];
 extern const char *subghz_mod_labels[];
@@ -76,13 +77,27 @@ static void drain_flex4(SubGhzApp *app)
     uint8_t packed;
     while (subghz_flex_sample_buffer_pop_byte(&state->flex_samples, &packed))
     {
-        for (int8_t shift = 6; shift >= 0; shift -= 2)
-            flex_receiver_feed_symbol(&state->flex, (packed >> shift) & 0x03U,
-                                      HAL_GetTick());
+        for (int8_t shift = 7; shift >= 0; shift--)
+        {
+            const bool bit = ((packed >> shift) & 1U) != 0U;
+            if (!state->flex_bit_phase)
+            {
+                state->flex_first_bit = bit;
+                state->flex_bit_phase = true;
+            }
+            else
+            {
+                flex_receiver_feed_symbol(&state->flex,
+                    subghz_flex4_symbol_from_bits(state->flex_first_bit, bit),
+                    HAL_GetTick());
+                state->flex_bit_phase = false;
+            }
+        }
     }
     if (subghz_flex_sample_buffer_take_dropped_bits(&state->flex_samples) != 0U)
     {
         state->flex_overrun = true;
+        state->flex_bit_phase = false;
         flex_receiver_reset(&state->flex);
         app->need_redraw = true;
     }
@@ -112,6 +127,7 @@ static void start_rx(SubGhzApp *app)
 
     state->flex4_active = subghz_pager_modem_profile_is_flex4(profile);
     state->flex_overrun = false;
+    state->flex_bit_phase = false;
     if (state->flex4_active)
     {
         subghz_flex_sampler_start_ext(&state->flex_samples);

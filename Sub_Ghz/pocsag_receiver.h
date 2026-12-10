@@ -69,6 +69,8 @@ typedef struct {
     uint32_t rssi_tick_ms;
     bool flex4_active;
     bool flex_overrun;
+    bool flex_first_bit;
+    bool flex_bit_phase;
     bool detail_view;
     bool radio_active;
     PagerTxConfig tx_config;
@@ -76,6 +78,7 @@ typedef struct {
     uint8_t tx_view;
     uint8_t tx_selection;
     uint8_t tx_review_offset;
+    uint8_t tx_phase;
     int16_t tx_result;
     bool tx_config_customized;
     bool pager_session_active;

@@ -166,7 +166,7 @@ void test_received_pocsag_prefills_settings_without_copying_text(void)
     TEST_ASSERT_EQUAL_INT16(-1, pocsag_pager_channel_find_hz(1U));
 }
 
-void test_received_flex_only_prefills_supported_1600_2_mode(void)
+void test_received_flex_prefills_supported_modes(void)
 {
     PagerTxConfig config = {
         .protocol = PAGER_TX_PROTOCOL_POCSAG,
@@ -190,10 +190,14 @@ void test_received_flex_only_prefills_supported_1600_2_mode(void)
 
     message.baud = 3200U;
     TEST_ASSERT_FALSE(pager_tx_config_from_message(&config, &message));
-    message.baud = 1600U;
     message.levels = 4U;
+    TEST_ASSERT_TRUE(pager_tx_config_from_message(&config, &message));
+    TEST_ASSERT_EQUAL_UINT16(3200U, config.baud);
+    message.baud = 6400U;
+    TEST_ASSERT_TRUE(pager_tx_config_from_message(&config, &message));
+    TEST_ASSERT_EQUAL_UINT16(6400U, config.baud);
+    message.baud = 1600U;
     TEST_ASSERT_FALSE(pager_tx_config_from_message(&config, &message));
-    message.levels = 2U;
     message.ric = 0U;
     TEST_ASSERT_FALSE(pager_tx_config_from_message(&config, &message));
 }
@@ -204,7 +208,7 @@ int main(void)
     RUN_TEST(test_pocsag_roundtrip_all_rates_and_polarities);
     RUN_TEST(test_numeric_and_tone_functions_roundtrip);
     RUN_TEST(test_received_pocsag_prefills_settings_without_copying_text);
-    RUN_TEST(test_received_flex_only_prefills_supported_1600_2_mode);
+    RUN_TEST(test_received_flex_prefills_supported_modes);
     RUN_TEST(test_long_message_uses_bounded_three_batch_layout);
     RUN_TEST(test_invalid_configs_are_rejected);
     RUN_TEST(test_completed_stream_has_no_more_samples);

@@ -158,20 +158,67 @@ static void flex_write_interleaved(uint8_t **output, const uint32_t words[8])
     }
 }
 
+static void flex_write_radio_bit(uint8_t **output, size_t *bit_index, bool bit)
+{
+    if ((*bit_index & 7U) == 0U)
+        *(*output)++ = 0U;
+    if (bit)
+        (*output)[-1] |= (uint8_t)(0x80U >> (*bit_index & 7U));
+    (*bit_index)++;
+}
+
+static void flex_write_four_level_data(uint8_t **output,
+                                       const uint32_t words[FLEX_TX_PHASE_WORDS],
+                                       bool four_phases)
+{
+    size_t bit_index = 0U;
+    for (uint8_t block = 0; block < 11U; block++)
+    {
+        for (uint8_t bit = 0; bit < 32U; bit++)
+        {
+            for (uint8_t word = 0; word < 8U; word++)
+            {
+                const bool value =
+                    ((words[block * 8U + word] >> (31U - bit)) & 1U) != 0U;
+                const uint8_t symbols = four_phases ? 2U : 1U;
+                for (uint8_t symbol = 0; symbol < symbols; symbol++)
+                {
+                    flex_write_radio_bit(output, &bit_index, value);
+                    flex_write_radio_bit(output, &bit_index, value);
+                }
+            }
+        }
+    }
+}
+
 static bool flex_write_frame(uint8_t **output, const PagerTxConfig *config,
                              uint8_t cycle, uint8_t frame, uint8_t message_number,
                              bool retrieval)
 {
-    static const uint8_t sync1[] = {
+    uint8_t sync1[] = {
         0xAA, 0xAA, 0xAA, 0xAA, 0x78, 0xF3, 0x59,
         0x39, 0x55, 0x55, 0x87, 0x0C, 0xA6, 0xC6,
     };
     static const uint8_t sync2[] = { 0xAE, 0xD8, 0x45, 0x12, 0x7B };
+    const bool four_level = pager_tx_config_is_flex4(config);
+    uint16_t sync_code = 0x870CU;
+    if (config->baud == 3200U)
+        sync_code = 0xB068U;
+    else if (config->baud == 6400U)
+        sync_code = 0xDEA0U;
+    sync1[4] = (uint8_t)~(sync_code >> 8);
+    sync1[5] = (uint8_t)~sync_code;
+    sync1[10] = (uint8_t)(sync_code >> 8);
+    sync1[11] = (uint8_t)sync_code;
     for (size_t i = 0; i < sizeof(sync1); i++)
         *(*output)++ = sync1[i];
     flex_write_word(output, flex_fiw(cycle, frame));
-    for (size_t i = 0; i < sizeof(sync2); i++)
-        *(*output)++ = sync2[i];
+    const uint8_t sync_repeats = four_level ? (uint8_t)(config->baud / 1600U) : 1U;
+    for (uint8_t repeat = 0; repeat < sync_repeats; repeat++)
+    {
+        for (size_t i = 0; i < sizeof(sync2); i++)
+            *(*output)++ = sync2[i];
+    }
 
     uint32_t message_words[32];
     const size_t message_length = strnlen(config->message, PAGER_TX_MESSAGE_MAX + 1U);
@@ -195,8 +242,15 @@ static bool flex_write_frame(uint8_t **output, const PagerTxConfig *config,
     for (uint8_t i = 0; i < message_word_count; i++)
         frame_words[message_start + i] = message_words[i];
 
-    for (uint8_t block = 0; block < 11U; block++)
-        flex_write_interleaved(output, &frame_words[block * 8U]);
+    if (four_level)
+    {
+        flex_write_four_level_data(output, frame_words, config->baud == 6400U);
+    }
+    else
+    {
+        for (uint8_t block = 0; block < 11U; block++)
+            flex_write_interleaved(output, &frame_words[block * 8U]);
+    }
     for (uint8_t i = 0; i < 4U; i++)
         *(*output)++ = 0xAA;
     return true;
@@ -217,10 +271,22 @@ bool flex_tx_encoder_prepare(FlexTxEncoder *encoder, const PagerTxConfig *config
     flex_write_ers(&output);
     if (!flex_write_frame(&output, config, cycle, frame, message_number, true))
         return false;
-    if ((size_t)(output - encoder->bytes) != sizeof(encoder->bytes))
+    const size_t expected = config->baud == 1600U ? 667U :
+                            config->baud == 3200U ? 1024U : 1738U;
+    if ((size_t)(output - encoder->bytes) != expected)
         return false;
 
-    encoder->byte_count = (size_t)(output - encoder->bytes);
+    encoder->byte_count = expected;
+    encoder->four_level = pager_tx_config_is_flex4(config);
+    if (encoder->four_level)
+    {
+        for (size_t i = 0; i < expected; i++)
+        {
+            const bool invert = (i < expected) != config->inverted;
+            if (invert)
+                encoder->bytes[i] = (uint8_t)~encoder->bytes[i];
+        }
+    }
     encoder->inverted = config->inverted;
     encoder->lead_in_pending = !config->inverted;
     encoder->tail_pending = true;
@@ -235,7 +301,7 @@ static bool flex_wire_bit(const FlexTxEncoder *encoder, size_t bit_index)
 PagerTxLevelDuration flex_tx_encoder_next(FlexTxEncoder *encoder)
 {
     PagerTxLevelDuration done = {0U, false};
-    if (encoder == NULL)
+    if (encoder == NULL || encoder->four_level)
         return done;
     if (encoder->lead_in_pending)
     {

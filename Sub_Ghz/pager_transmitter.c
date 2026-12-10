@@ -10,7 +10,7 @@ const char *pager_tx_protocol_name(PagerTxProtocol protocol)
         case PAGER_TX_PROTOCOL_POCSAG:
             return "POCSAG";
         case PAGER_TX_PROTOCOL_FLEX:
-            return "FLEX 1600/2";
+            return "FLEX";
         default:
             return "?";
     }
@@ -31,7 +31,9 @@ bool pager_tx_config_validate(const PagerTxConfig *config)
                    (config->baud == 512U || config->baud == 1200U || config->baud == 2400U);
         case PAGER_TX_PROTOCOL_FLEX:
             return config->ric >= PAGER_TX_FLEX_CAPCODE_MIN &&
-                   config->ric <= PAGER_TX_FLEX_CAPCODE_MAX && config->baud == 1600U;
+                   config->ric <= PAGER_TX_FLEX_CAPCODE_MAX &&
+                   (config->baud == 1600U || config->baud == 3200U ||
+                    config->baud == 6400U);
         default:
             return false;
     }
@@ -54,13 +56,15 @@ bool pager_tx_config_from_message(PagerTxConfig *config, const pager_message_t *
             config->function = message->function;
             return true;
         case PAGER_PROTOCOL_FLEX:
-            if (message->baud != 1600U || message->levels != 2U ||
+            if (!((message->baud == 1600U && message->levels == 2U) ||
+                  ((message->baud == 3200U || message->baud == 6400U) &&
+                   message->levels == 4U)) ||
                 message->ric < PAGER_TX_FLEX_CAPCODE_MIN ||
                 message->ric > PAGER_TX_FLEX_CAPCODE_MAX)
                 return false;
             config->protocol = PAGER_TX_PROTOCOL_FLEX;
             config->ric = message->ric;
-            config->baud = 1600U;
+            config->baud = message->baud;
             return true;
         default:
             return false;

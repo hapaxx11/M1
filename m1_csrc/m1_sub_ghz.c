@@ -405,6 +405,11 @@ typedef enum {
 TIM_HandleTypeDef   timerhdl_subghz_tx;
 TIM_HandleTypeDef   timerhdl_subghz_rx;
 static SubGhzFlexSampleBuffer *s_flex_samples;
+static const uint8_t *s_flex4_tx_bytes;
+static volatile size_t s_flex4_tx_bit_index;
+static volatile size_t s_flex4_tx_bit_count;
+static volatile bool s_flex4_tx_active;
+static bool s_flex4_tx_resources;
 EXTI_HandleTypeDef 	si4463_exti_hdl;
 DMA_HandleTypeDef hdma_subghz_tx;
 
@@ -7297,6 +7302,107 @@ void subghz_pager_rx_configure_ext(const SubGhzModemProfile *profile, uint32_t f
 	                   0x13, 0x00, 0x00, 0x00, 0x00);
 	SI446x_Change_State(SI446X_CMD_CHANGE_STATE_ARG_NEXT_STATE1_NEW_STATE_ENUM_READY);
 	SI446x_Start_Rx(0);
+}
+
+uint8_t subghz_flex4_tx_start_ext(const SubGhzModemProfile *profile,
+                                  uint32_t frequency_hz,
+                                  const uint8_t *bytes, size_t byte_count)
+{
+	GPIO_InitTypeDef gpio_init = {0};
+	if (profile == NULL || bytes == NULL || byte_count == 0U ||
+	    (profile->si446x_mod_type != 2U && profile->si446x_mod_type != 4U))
+		return 2;
+	if (s_flex4_tx_resources)
+		subghz_flex4_tx_abort_ext();
+
+	subghz_apply_custom_config_ext(frequency_hz, 2U);
+	if (sub_ghz_fcc_ism_band_check(subghz_scan_config.band, 0))
+	{
+		m1_buzzer_notification();
+		m1_message_box(&m1_u8g2, "TX Blocked:", "Region restricts",
+		               "this frequency.", "Set Region to Off");
+		return 1;
+	}
+
+	menu_sub_ghz_init();
+	sub_ghz_set_opmode(SUB_GHZ_OPMODE_TX, subghz_scan_config.band, 0,
+	                   tx_power_values[subghz_tx_power_idx]);
+	SI446x_Set_Modem_Profile(profile);
+	SI446x_Set_Frequency(frequency_hz);
+	SI446x_Change_ModType((uint8_t)(0x48U | profile->si446x_mod_type));
+	SI446x_GPIO_Config(0x00, 0x10, 0x04, 0x00, 0x00, 0x00, 0x00);
+	SI446x_Change_State(SI446X_CMD_CHANGE_STATE_ARG_NEXT_STATE1_NEW_STATE_ENUM_READY);
+
+	subghz_flex_sampler_stop_ext();
+	HAL_NVIC_DisableIRQ(EXTI8_IRQn);
+	gpio_init.Pin = SI4463_GPIO2_Pin;
+	gpio_init.Mode = GPIO_MODE_OUTPUT_PP;
+	gpio_init.Pull = GPIO_NOPULL;
+	gpio_init.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+	HAL_GPIO_Init(SI4463_GPIO2_GPIO_Port, &gpio_init);
+	gpio_init.Pin = SI4463_GPIO1_Pin;
+	gpio_init.Mode = GPIO_MODE_IT_FALLING;
+	HAL_GPIO_Init(SI4463_GPIO1_GPIO_Port, &gpio_init);
+	__HAL_GPIO_EXTI_CLEAR_FLAG(SI4463_GPIO1_Pin);
+
+	s_flex4_tx_bytes = bytes;
+	s_flex4_tx_bit_count = byte_count * 8U;
+	s_flex4_tx_bit_index = 1U;
+	s_flex4_tx_active = true;
+	s_flex4_tx_resources = true;
+	HAL_GPIO_WritePin(SI4463_GPIO2_GPIO_Port, SI4463_GPIO2_Pin,
+	                  (bytes[0] & 0x80U) != 0U ? GPIO_PIN_SET : GPIO_PIN_RESET);
+	HAL_NVIC_SetPriority(EXTI8_IRQn, configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY, 0);
+	HAL_NVIC_EnableIRQ(EXTI8_IRQn);
+	Radio_Start_Tx(0, START_TX_COMPLETE_STATE_NOCHANGE, 0);
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M,
+	                  LED_FASTBLINK_ONTIME_M);
+	return 0;
+}
+
+void subghz_flex4_tx_abort_ext(void)
+{
+	GPIO_InitTypeDef gpio_init = {0};
+	s_flex4_tx_active = false;
+	s_flex4_tx_bytes = NULL;
+	s_flex4_tx_bit_count = 0U;
+	s_flex4_tx_bit_index = 0U;
+	if (!s_flex4_tx_resources)
+		return;
+	s_flex4_tx_resources = false;
+
+	sub_ghz_set_opmode(SUB_GHZ_OPMODE_ISOLATED, SUB_GHZ_BAND_EOL, 0, 0);
+	subghz_flex_sampler_stop_ext();
+	gpio_init.Pin = SI4463_GPIO2_Pin;
+	gpio_init.Mode = GPIO_MODE_ANALOG;
+	gpio_init.Pull = GPIO_PULLUP;
+	gpio_init.Speed = GPIO_SPEED_FREQ_LOW;
+	HAL_GPIO_Init(SI4463_GPIO2_GPIO_Port, &gpio_init);
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF,
+	                  LED_FASTBLINK_ONTIME_OFF);
+	menu_sub_ghz_exit();
+}
+
+void subghz_flex4_tx_clock_isr(void)
+{
+	if (!s_flex4_tx_active)
+		return;
+	if (s_flex4_tx_bit_index < s_flex4_tx_bit_count)
+	{
+		const size_t index = s_flex4_tx_bit_index++;
+		const bool bit = ((s_flex4_tx_bytes[index / 8U] >>
+		                   (7U - index % 8U)) & 1U) != 0U;
+		HAL_GPIO_WritePin(SI4463_GPIO2_GPIO_Port, SI4463_GPIO2_Pin,
+		                  bit ? GPIO_PIN_SET : GPIO_PIN_RESET);
+		return;
+	}
+
+	s_flex4_tx_active = false;
+	HAL_GPIO_WritePin(SI4463_GPIO2_GPIO_Port, SI4463_GPIO2_Pin, GPIO_PIN_RESET);
+	S_M1_Main_Q_t q_item = {.q_evt_type = Q_EVENT_SUBGHZ_TX};
+	portBASE_TYPE higher_priority_woken = pdFALSE;
+	xQueueSendFromISR(main_q_hdl, &q_item, &higher_priority_woken);
+	portYIELD_FROM_ISR(higher_priority_woken);
 }
 
 void subghz_flex_sampler_start_ext(SubGhzFlexSampleBuffer *buffer)

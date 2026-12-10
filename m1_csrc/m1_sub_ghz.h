@@ -368,5 +368,10 @@ void sub_ghz_replay_set_modem_profile_once_ext(const SubGhzModemProfile *profile
 void subghz_flex_sampler_start_ext(SubGhzFlexSampleBuffer *buffer);
 void subghz_flex_sampler_stop_ext(void);
 void subghz_flex_sampler_clock_isr(void);
+uint8_t subghz_flex4_tx_start_ext(const SubGhzModemProfile *profile,
+                                  uint32_t frequency_hz,
+                                  const uint8_t *bytes, size_t byte_count);
+void subghz_flex4_tx_abort_ext(void);
+void subghz_flex4_tx_clock_isr(void);
 
 #endif /* M1_SUB_GHZ_H_ */

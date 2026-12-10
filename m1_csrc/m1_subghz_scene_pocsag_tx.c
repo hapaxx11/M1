@@ -52,16 +52,21 @@ static int file_write(void *context, const char *text)
     return f_puts(text, (FIL *)context);
 }
 
+static bool prepare_encoder(pocsag_receiver_app_state_t *state)
+{
+    m1_time_t now;
+    m1_get_datetime(&now);
+    const uint8_t cycle = now.minute / 4U;
+    const uint8_t frame = (state->tx_config.ric / 16U) % 128U;
+    const uint8_t message_number = (now.second + now.minute * 7U + now.hour) & 0x3FU;
+    return pager_tx_encoder_prepare(&state->tx_encoder, &state->tx_config,
+                                    cycle, frame, message_number);
+}
+
 static bool write_waveform(SubGhzApp *app)
 {
     pocsag_receiver_app_state_t *state = app->pocsag_state;
-    m1_time_t now;
-    m1_get_datetime(&now);
-    uint8_t cycle = now.minute / 4U;
-    uint8_t frame = (state->tx_config.ric / 16U) % 128U;
-    uint8_t message_number = (now.second + now.minute * 7U + now.hour) & 0x3FU;
-    if (!pager_tx_encoder_prepare(&state->tx_encoder, &state->tx_config,
-                                  cycle, frame, message_number))
+    if (!prepare_encoder(state))
         return false;
 
     FIL file;
@@ -76,13 +81,44 @@ static bool write_waveform(SubGhzApp *app)
     return ok;
 }
 
+static uint8_t flex4_tx_start_phase(SubGhzApp *app)
+{
+    pocsag_receiver_app_state_t *state = app->pocsag_state;
+    const FlexTxEncoder *encoder = &state->tx_encoder.u.flex;
+    if (state->tx_phase == 0U)
+    {
+        return subghz_flex4_tx_start_ext(
+            subghz_pager_modem_profile_get(SUBGHZ_PAGER_MODEM_FLEX_SYNC_1600),
+            tx_frequency(state), encoder->bytes, FLEX_TX_HEADER_BYTES);
+    }
+    const uint8_t profile = state->tx_config.baud == 3200U ?
+        SUBGHZ_PAGER_MODEM_FLEX4_TX_3200 : SUBGHZ_PAGER_MODEM_FLEX4_TX_6400;
+    return subghz_flex4_tx_start_ext(subghz_pager_modem_profile_get(profile),
+        tx_frequency(state), encoder->bytes + FLEX_TX_HEADER_BYTES,
+        encoder->byte_count - FLEX_TX_HEADER_BYTES);
+}
+
 static void tx_start(SubGhzApp *app)
 {
     pocsag_receiver_app_state_t *state = app->pocsag_state;
     subghz_pocsag_scene_stop_rx(app);
-    if (!pager_tx_config_validate(&state->tx_config) || !write_waveform(app))
+    if (!pager_tx_config_validate(&state->tx_config) || !prepare_encoder(state))
     {
         tx_finish(app, PAGER_TX_RESULT_ERROR);
+        return;
+    }
+
+    if (pager_tx_config_is_flex4(&state->tx_config))
+    {
+        state->tx_phase = 0U;
+        const uint8_t result = flex4_tx_start_phase(app);
+        if (result != 0U)
+        {
+            tx_finish(app, PAGER_TX_RESULT_ERROR);
+            return;
+        }
+        state->tx_view = PAGER_TX_VIEW_SENDING;
+        app->need_redraw = true;
         return;
     }
 
@@ -161,6 +197,14 @@ static void change_value(SubGhzApp *app, int8_t direction)
                 state->tx_config.protocol = PAGER_TX_PROTOCOL_FLEX;
                 state->tx_config.baud = 1600U;
             }
+            else if (state->tx_config.baud == 1600U)
+            {
+                state->tx_config.baud = 3200U;
+            }
+            else if (state->tx_config.baud == 3200U)
+            {
+                state->tx_config.baud = 6400U;
+            }
             else
             {
                 state->tx_config.protocol = PAGER_TX_PROTOCOL_POCSAG;
@@ -177,6 +221,14 @@ static void change_value(SubGhzApp *app, int8_t direction)
                 static const uint16_t rates[] = { 512U, 1200U, 2400U };
                 uint8_t index = state->tx_config.baud == 512U ? 0U :
                                 state->tx_config.baud == 1200U ? 1U : 2U;
+                index = (index + (direction > 0 ? 1U : 2U)) % 3U;
+                state->tx_config.baud = rates[index];
+            }
+            else
+            {
+                static const uint16_t rates[] = { 1600U, 3200U, 6400U };
+                uint8_t index = state->tx_config.baud == 1600U ? 0U :
+                                state->tx_config.baud == 3200U ? 1U : 2U;
                 index = (index + (direction > 0 ? 1U : 2U)) % 3U;
                 state->tx_config.baud = rates[index];
             }
@@ -290,17 +342,40 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
 
     if (state->tx_view == PAGER_TX_VIEW_SENDING)
     {
+        const bool flex4 = pager_tx_config_is_flex4(&state->tx_config);
         if (event == SubGhzEventBack)
         {
-            sub_ghz_replay_abort();
+            if (flex4)
+                subghz_flex4_tx_abort_ext();
+            else
+                sub_ghz_replay_abort();
             tx_finish(app, PAGER_TX_RESULT_CANCELLED);
         }
         else if (event == SubGhzEventTxComplete)
         {
-            sub_ghz_replay_async_status_t status = sub_ghz_replay_continue_async(false);
-            if (status != SUBGHZ_REPLAY_ASYNC_RUNNING)
-                tx_finish(app, status == SUBGHZ_REPLAY_ASYNC_DONE ?
-                              PAGER_TX_RESULT_SUCCESS : PAGER_TX_RESULT_ERROR);
+            if (flex4)
+            {
+                subghz_flex4_tx_abort_ext();
+                if (state->tx_phase == 0U)
+                {
+                    state->tx_phase = 1U;
+                    if (flex4_tx_start_phase(app) == 0U)
+                        return true;
+                }
+                else
+                {
+                    tx_finish(app, PAGER_TX_RESULT_SUCCESS);
+                    return true;
+                }
+                tx_finish(app, PAGER_TX_RESULT_ERROR);
+            }
+            else
+            {
+                sub_ghz_replay_async_status_t status = sub_ghz_replay_continue_async(false);
+                if (status != SUBGHZ_REPLAY_ASYNC_RUNNING)
+                    tx_finish(app, status == SUBGHZ_REPLAY_ASYNC_DONE ?
+                                  PAGER_TX_RESULT_SUCCESS : PAGER_TX_RESULT_ERROR);
+            }
         }
         return true;
     }
@@ -318,7 +393,10 @@ static void scene_on_exit(SubGhzApp *app)
     pocsag_receiver_app_state_t *state = app->pocsag_state;
     if (state != NULL && state->tx_view == PAGER_TX_VIEW_SENDING)
     {
-        sub_ghz_replay_abort();
+        if (pager_tx_config_is_flex4(&state->tx_config))
+            subghz_flex4_tx_abort_ext();
+        else
+            sub_ghz_replay_abort();
         f_unlink(PAGER_TX_PATH);
     }
     subghz_pocsag_scene_stop_rx(app);
@@ -331,7 +409,8 @@ static void value_text(const pocsag_receiver_app_state_t *state, uint8_t row,
     {
         case 0U:
             (void)snprintf(buffer, size, "%s",
-                           state->tx_config.protocol == PAGER_TX_PROTOCOL_POCSAG ? "POCSAG" : "FLEX2");
+                           state->tx_config.protocol == PAGER_TX_PROTOCOL_POCSAG ? "POCSAG" :
+                           pager_tx_config_is_flex4(&state->tx_config) ? "FLEX4" : "FLEX2");
             break;
         case 1U:
             (void)snprintf(buffer, size, "%lu", (unsigned long)state->tx_config.ric);

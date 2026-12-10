@@ -19,18 +19,26 @@ static uint32_t profile_fnv1a(const SubGhzModemProfile *profile)
 void test_pager_profiles_match_wds_inputs_and_streams(void)
 {
     static const char *labels[] = {
-        "FM95", "POCSAG", "POCSAG-W", "FLEX", "FLEX4-3200", "FLEX4-6400", "PAGER-TX"
+        "FM95", "POCSAG", "POCSAG-W", "FLEX", "FLEX4-3200", "FLEX4-6400", "PAGER-TX",
+        "F-SYNC", "FLEX4-TX32", "FLEX4-TX64"
     };
-    static const uint32_t deviations[] = { 9521, 31738, 31738, 31738, 25391, 25391, 17456 };
-    static const uint32_t rates[] = { 4798, 2400, 2400, 4798, 3200, 6400, 38400 };
-    static const uint32_t bandwidths[] = { 270833, 58036, 116071, 58036, 58036, 58036, 58036 };
-    static const uint8_t types[] = { 2, 2, 2, 2, 4, 4, 2 };
+    static const uint32_t deviations[] = {
+        9521, 31738, 31738, 31738, 25391, 25391, 17456, 25391, 25391, 25391
+    };
+    static const uint32_t rates[] = {
+        4798, 2400, 2400, 4798, 3200, 6400, 38400, 1600, 3200, 6400
+    };
+    static const uint32_t bandwidths[] = {
+        270833, 58036, 116071, 58036, 58036, 58036, 58036, 58036, 58036, 58036
+    };
+    static const uint8_t types[] = { 2, 2, 2, 2, 4, 4, 2, 2, 4, 4 };
     static const uint32_t hashes[] = {
         0xF6542E68UL, 0x11A4C9A1UL, 0x9682E071UL, 0x89AE3E74UL,
-        0xA1EB6BE4UL, 0x090972AEUL, 0x5BCDA8CAUL
+        0xA1EB6BE4UL, 0x090972AEUL, 0x5BCDA8CAUL, 0xA4FBCD7FUL,
+        0xE4EC707CUL, 0xB8F04F86UL
     };
 
-    TEST_ASSERT_EQUAL_UINT8(7, SUBGHZ_PAGER_MODEM_COUNT);
+    TEST_ASSERT_EQUAL_UINT8(10, SUBGHZ_PAGER_MODEM_COUNT);
     for (uint8_t i = 0; i < SUBGHZ_PAGER_MODEM_COUNT; i++)
     {
         const SubGhzModemProfile *profile = subghz_pager_modem_profile_get(i);

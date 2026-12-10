@@ -12,6 +12,8 @@
 #define PAGER_TX_POCSAG_RIC_MAX 2097151UL
 #define PAGER_TX_FLEX_CAPCODE_MIN 1UL
 #define PAGER_TX_FLEX_CAPCODE_MAX 1933312UL
+#define FLEX_TX_MAX_BYTES 1738U
+#define FLEX_TX_HEADER_BYTES 306U
 
 typedef enum {
     PAGER_TX_PROTOCOL_POCSAG = 0,
@@ -43,12 +45,13 @@ typedef struct {
 } PocsagTxEncoder;
 
 typedef struct {
-    uint8_t bytes[667];
+    uint8_t bytes[FLEX_TX_MAX_BYTES];
     size_t byte_count;
     size_t bit_index;
     bool inverted;
     bool lead_in_pending;
     bool tail_pending;
+    bool four_level;
 } FlexTxEncoder;
 
 typedef struct {
@@ -60,6 +63,11 @@ typedef struct {
 } PagerTxEncoder;
 
 const char *pager_tx_protocol_name(PagerTxProtocol protocol);
+static inline bool pager_tx_config_is_flex4(const PagerTxConfig *config)
+{
+    return config != NULL && config->protocol == PAGER_TX_PROTOCOL_FLEX &&
+           (config->baud == 3200U || config->baud == 6400U);
+}
 bool pager_tx_config_validate(const PagerTxConfig *config);
 bool pager_tx_config_from_message(PagerTxConfig *config, const pager_message_t *message);
 

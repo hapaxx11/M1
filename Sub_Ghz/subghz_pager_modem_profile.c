@@ -15,6 +15,15 @@ static const uint8_t pager_flex2_commands[] = { SUBGHZ_PROFILE_PAGER_FLEX2_COMMA
 static const uint8_t pager_flex4_3200_commands[] = { SUBGHZ_PROFILE_PAGER_FLEX4_3200_COMMANDS };
 static const uint8_t pager_flex4_6400_commands[] = { SUBGHZ_PROFILE_PAGER_FLEX4_6400_COMMANDS };
 static const uint8_t pager_tx_commands[] = { SUBGHZ_PROFILE_PAGER_TX_COMMANDS };
+static const uint8_t pager_flex_sync_1600_commands[] = {
+    SUBGHZ_PROFILE_PAGER_FLEX_SYNC_1600_COMMANDS
+};
+static const uint8_t pager_flex4_tx_3200_commands[] = {
+    SUBGHZ_PROFILE_PAGER_FLEX4_TX_3200_COMMANDS
+};
+static const uint8_t pager_flex4_tx_6400_commands[] = {
+    SUBGHZ_PROFILE_PAGER_FLEX4_TX_6400_COMMANDS
+};
 
 static const SubGhzModemProfile pager_profiles[SUBGHZ_PAGER_MODEM_COUNT] = {
     [SUBGHZ_PAGER_MODEM_FM95] = {
@@ -38,6 +47,15 @@ static const SubGhzModemProfile pager_profiles[SUBGHZ_PAGER_MODEM_COUNT] = {
     [SUBGHZ_PAGER_MODEM_TX] = {
         "PAGER-TX", "PAGER-TX", SCAN_MOD_FSK, SI446X_MOD_2FSK, 17456, 38400, 58036,
         pager_tx_commands, sizeof(pager_tx_commands) },
+    [SUBGHZ_PAGER_MODEM_FLEX_SYNC_1600] = {
+        "F-SYNC", "F-SYNC", SCAN_MOD_FSK, SI446X_MOD_2FSK, 25391, 1600, 58036,
+        pager_flex_sync_1600_commands, sizeof(pager_flex_sync_1600_commands) },
+    [SUBGHZ_PAGER_MODEM_FLEX4_TX_3200] = {
+        "FLEX4-TX32", "FLEX4-TX32", SCAN_MOD_FSK, SI446X_MOD_4FSK, 25391, 3200, 58036,
+        pager_flex4_tx_3200_commands, sizeof(pager_flex4_tx_3200_commands) },
+    [SUBGHZ_PAGER_MODEM_FLEX4_TX_6400] = {
+        "FLEX4-TX64", "FLEX4-TX64", SCAN_MOD_FSK, SI446X_MOD_4FSK, 25391, 6400, 58036,
+        pager_flex4_tx_6400_commands, sizeof(pager_flex4_tx_6400_commands) },
 };
 
 const SubGhzModemProfile *subghz_pager_modem_profile_get(uint8_t index)
