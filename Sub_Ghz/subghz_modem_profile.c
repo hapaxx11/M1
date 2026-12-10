@@ -2,6 +2,7 @@
 
 #include "subghz_modem_profile.h"
 #include "subghz_modem_profile_data.h"
+#include "subghz_additional_modem_profile_data.h"
 #include <string.h>
 
 #define SCAN_MOD_OOK   0U
@@ -21,6 +22,7 @@ static const uint8_t profile_fm476_commands[] = { SUBGHZ_PROFILE_FM476_COMMANDS 
 static const uint8_t profile_fm12k_commands[] = { SUBGHZ_PROFILE_FM12K_COMMANDS };
 static const uint8_t profile_msk100k_commands[] = { SUBGHZ_PROFILE_MSK100K_COMMANDS };
 static const uint8_t profile_gfsk10k_commands[] = { SUBGHZ_PROFILE_GFSK10K_COMMANDS };
+static const uint8_t profile_ford_fm24k_commands[] = { SUBGHZ_PROFILE_FORD_FM24K_COMMANDS };
 
 const SubGhzModemProfile subghz_modem_profiles[SUBGHZ_MOD_PRESET_COUNT] = {
     { "AM270",  "FuriHalSubGhzPresetOok270Async",       SCAN_MOD_OOK,  SI446X_MOD_OOK,   0,     3794,  270833,
@@ -37,6 +39,8 @@ const SubGhzModemProfile subghz_modem_profiles[SUBGHZ_MOD_PRESET_COUNT] = {
       profile_msk100k_commands, sizeof(profile_msk100k_commands) },
     { "GFSK10K", "FuriHalSubGhzPresetGFSK9_99KbAsync",  SCAN_MOD_GFSK, SI446X_MOD_2GFSK, 19043, 9996,  101563,
       profile_gfsk10k_commands, sizeof(profile_gfsk10k_commands) },
+    { "FM24K", "M1SubGhzPresetFordFM24KAsync", SCAN_MOD_FSK, SI446X_MOD_2FSK, 24000, 4167, 219870,
+      profile_ford_fm24k_commands, sizeof(profile_ford_fm24k_commands) },
 };
 
 const SubGhzModemProfile *subghz_modem_profile_get(uint8_t index)

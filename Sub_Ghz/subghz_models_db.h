@@ -29,7 +29,7 @@
 
 /* M1 modulation choices — the values match the subghz_mod_presets[] order in
  * m1_csrc/m1_sub_ghz.c (0=AM270, 1=AM650, 2=FM238, 3=FM476, 4=FM12K,
- * 5=MSK100K, 6=GFSK10K) so a value can be passed directly to the radio config. */
+ * 5=MSK100K, 6=GFSK10K, 7=FM24K) so a value can be passed directly to the radio config. */
 typedef enum {
     SUBGHZ_MODEL_MOD_AM270 = 0,
     SUBGHZ_MODEL_MOD_AM650 = 1,
@@ -38,6 +38,7 @@ typedef enum {
     SUBGHZ_MODEL_MOD_FM12K = 4,
     SUBGHZ_MODEL_MOD_MSK100K = 5,
     SUBGHZ_MODEL_MOD_GFSK10K = 6,
+    SUBGHZ_MODEL_MOD_FORD_FM24K = 7,
 } subghz_model_mod_t;
 
 typedef struct {
@@ -78,7 +79,7 @@ bool subghz_models_db_parse(const char *text, size_t len, subghz_models_db_t *ou
 bool subghz_models_db_map_preset(const char *preset_name, bool has_custom_data,
                                  uint8_t *mod_out, bool *is_custom_out);
 
-/** Display label for a modulation index (AM270/AM650/FM238/FM476/FM12K/MSK100K/GFSK10K). */
+/** Display label for a modulation index (AM270/AM650/FM238/FM476/FM12K/MSK100K/GFSK10K/FM24K). */
 const char *subghz_models_db_mod_label(uint8_t mod);
 
 #endif /* SUBGHZ_MODELS_DB_H */

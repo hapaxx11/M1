@@ -5,7 +5,8 @@
 
 #include <stdint.h>
 
-#define SUBGHZ_MOD_PRESET_COUNT  7U
+#define SUBGHZ_MOD_PRESET_FORD_FM24K 7U
+#define SUBGHZ_MOD_PRESET_COUNT  8U
 
 typedef struct {
     const char *label;

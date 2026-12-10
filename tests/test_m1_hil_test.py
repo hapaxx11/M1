@@ -691,9 +691,9 @@ class TestTransmitReview(unittest.TestCase):
         self.assertIn("subghz-read-hopper", ids)
         self.assertIn("subghz-read-raw-start", ids)
         self.assertIn("subghz-fsk-tuner-stability", ids)
-        for profile in ("am270", "am650", "fm476", "fm12k", "msk100k", "gfsk10k"):
+        for profile in ("am270", "am650", "fm476", "fm12k", "msk100k", "gfsk10k", "fm24k"):
             self.assertIn(f"subghz-{profile}-rx", ids)
-        self.assertEqual(hil.SUBGHZ_MOD_PRESET_COUNT, 7)
+        self.assertEqual(hil.SUBGHZ_MOD_PRESET_COUNT, 8)
 
 
     def test_protocol_filter_audit_uses_row_12_and_verifies_destination(self):

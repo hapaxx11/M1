@@ -939,12 +939,12 @@ void settings_load_from_sd(void)
             subghz_set_freq_idx_ext((uint8_t)lval);  /* bounds enforced by setter */
     }
 
-    /* Parse "subghz_mod_idx=X" (0–6) */
+    /* Parse "subghz_mod_idx=X" (0–7) */
     p = strstr(buf, "subghz_mod_idx=");
     if (p != NULL)
     {
         val = (int)(*(p + 15) - '0');
-        if (val >= 0 && val <= 6)
+        if (val >= 0 && val <= 7)
             subghz_set_mod_idx_ext((uint8_t)val);
     }
 

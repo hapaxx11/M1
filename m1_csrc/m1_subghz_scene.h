@@ -174,7 +174,7 @@ typedef enum {
 /** Frequency presets (defined in m1_sub_ghz.c, referenced here) */
 #define SUBGHZ_FREQ_PRESET_CNT  17
 #define SUBGHZ_FREQ_DEFAULT_ID  10  /* 433.92 MHz */
-#define SUBGHZ_MOD_PRESET_CNT   7
+#define SUBGHZ_MOD_PRESET_CNT   8
 
 struct restaurant_pager_app_state;
 

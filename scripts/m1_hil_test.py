@@ -86,7 +86,7 @@ def config_modulation_crc(framebuffer: bytes) -> int:
     return zlib.crc32(region)
 
 
-SUBGHZ_MOD_PRESET_COUNT = 7
+SUBGHZ_MOD_PRESET_COUNT = 8
 
 
 def config_set_modulation(
@@ -456,7 +456,7 @@ def run_subghz_fsk_tuner_stability(client: M1Hil, artifacts: Path) -> str:
 
 
 def run_subghz_profile_stability(client: M1Hil, artifacts: Path, profile_index: int) -> str:
-    labels = ("AM270", "AM650", "FM238", "FM476", "FM12K", "MSK100K", "GFSK10K")
+    labels = ("AM270", "AM650", "FM238", "FM476", "FM12K", "MSK100K", "GFSK10K", "FM24K")
     open_subghz_read(client)
     click(client, "left")
     click(client, "down", 3)
@@ -555,6 +555,7 @@ CASES = (
     HilCase("subghz-fm12k-rx", "Sub-GHz FM12K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 4)),
     HilCase("subghz-msk100k-rx", "Sub-GHz MSK100K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 5)),
     HilCase("subghz-gfsk10k-rx", "Sub-GHz GFSK10K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 6)),
+    HilCase("subghz-fm24k-rx", "Sub-GHz Ford FM24K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 7)),
     HilCase("subghz-smart-scan-config", "Sub-GHz Smart Scan configuration", run_subghz_smart_scan_config),
     HilCase("subghz-read-hopper", "Sub-GHz Read hopper lifecycle", run_subghz_read_hopper),
     HilCase("wifi-airtime", "WiFi Channel Airtime lifecycle", run_wifi_airtime),

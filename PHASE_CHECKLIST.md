@@ -2,7 +2,7 @@
 
 ## PR Metadata
 - **PR Title**: Stabilize and extend automotive Sub-GHz protocols
-- **PR Description**: Correct Ford V3 reception and automotive channel metadata, preserve complete captures, add the full Scher-Khan family, and enable validated Fiat V2 and HiTag2 keyed transmission paths.
+- **PR Description**: Correct Ford V3 reception and automotive channel metadata, preserve complete captures, add the full Scher-Khan family and Ford FM24K profile, and enable validated Fiat V2 and HiTag2 keyed transmission and recovery paths.
 
 ## Phases
 
@@ -16,22 +16,26 @@
 - **Status**: ✅ Complete
 - **Commit**: `Add full Scher-Khan Magic Code support`
 
-### Phase 3 — Fiat V2 reception and transmission
+### Phase 3 — Ford FM24K profile
+- **Description**: Generate an exact WDS FM24K profile for Ford V3, integrate all modem/save/config paths, and validate with focused HIL.
+- **Status**: ✅ Complete
+- **Commit**: `Add WDS Ford FM24K modem profile`
+
+### Phase 4 — Fiat V2 reception and transmission
 - **Description**: Preserve complete Fiat V2 captures, add real-world FCA/Maserati decode handling, and implement replay plus known-key forward transmission.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Add Fiat V2 capture and keyed TX support`
 
-### Phase 4 — Imported HiTag2 keys
-- **Description**: Verify imported UID keys and enable keyed fresh-frame TX for Fiat V1 and Renault V1, sharing Fiat V2 key handling where applicable.
+### Phase 5 — Imported HiTag2 keys and on-device recovery
+- **Description**: Verify imported UID keys, enable keyed fresh-frame TX for Fiat V1 and Renault V1, and implement cancellable incremental on-device recovery.
 - **Status**: 🔲 Not started
-- **Commit**: `Support imported HiTag2 keys for automotive TX`
+- **Commit**: `Add HiTag2 key import and on-device recovery`
 
-### Phase 5 — Documentation and final verification
+### Phase 6 — Documentation and final verification
 - **Description**: Update protocol skills, fork research, changelog fragments and deferred-work records; run focused host tests, firmware build/RAM check and focused HIL; remove this checklist before PR creation.
 - **Status**: 🔲 Not started
 - **Commit**: `Document automotive protocol coverage and verification`
 
 ## Deferred work
-- Ford V3 fresh-code TX remains deferred: no working reference encoder and its rolling code is not HiTag2.
-- HiTag2 Hell key recovery remains off-device: the public two-capture attack is desktop/GPU-scale, not suitable for the STM32.
-- A Ford V3 FM24K WDS profile is conditional on capture-based evidence that existing FM476 reception is insufficient; do not invent a profile solely from the documented deviation.
+- Ford V3 fresh-code TX remains deferred: no working reference encoder and its rolling code is not HiTag2. Raw replay remains available.
+- No deferred WDS or key-recovery work remains in this branch. FM24K is implemented and on-device HiTag2 recovery is incremental and cancellable.

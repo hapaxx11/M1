@@ -269,6 +269,8 @@ const char *subghz_models_db_mod_label(uint8_t mod)
         return "MSK100K";
     case SUBGHZ_MODEL_MOD_GFSK10K:
         return "GFSK10K";
+    case SUBGHZ_MODEL_MOD_FORD_FM24K:
+        return "FM24K";
     default:
         return "?";
     }
