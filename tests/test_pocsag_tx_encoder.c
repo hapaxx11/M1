@@ -21,9 +21,8 @@ static PagerTxConfig make_config(uint16_t baud, bool inverted)
     return config;
 }
 
-static void assert_roundtrip(uint16_t baud, bool inverted)
+static void assert_config_roundtrip(PagerTxConfig config)
 {
-    PagerTxConfig config = make_config(baud, inverted);
     PagerTxEncoder encoder;
     TEST_ASSERT_TRUE(pager_tx_encoder_prepare(&encoder, &config, 0U, 0U, 1U));
 
@@ -51,8 +50,16 @@ static void assert_roundtrip(uint16_t baud, bool inverted)
     TEST_ASSERT_EQUAL(PAGER_PROTOCOL_POCSAG, decoded.protocol);
     TEST_ASSERT_EQUAL_UINT32(config.ric, decoded.ric);
     TEST_ASSERT_EQUAL_UINT8(config.function, decoded.function);
-    TEST_ASSERT_EQUAL_UINT16(baud, decoded.baud);
-    TEST_ASSERT_EQUAL_STRING(config.message, decoded.text);
+    TEST_ASSERT_EQUAL_UINT16(config.baud, decoded.baud);
+    if (config.function == 1U)
+        TEST_ASSERT_EQUAL_STRING("", decoded.text);
+    else
+        TEST_ASSERT_EQUAL_STRING(config.message, decoded.text);
+}
+
+static void assert_roundtrip(uint16_t baud, bool inverted)
+{
+    assert_config_roundtrip(make_config(baud, inverted));
 }
 
 void test_pocsag_roundtrip_all_rates_and_polarities(void)
@@ -63,6 +70,29 @@ void test_pocsag_roundtrip_all_rates_and_polarities(void)
         assert_roundtrip(rates[i], false);
         assert_roundtrip(rates[i], true);
     }
+}
+
+void test_numeric_and_tone_functions_roundtrip(void)
+{
+    PagerTxConfig numeric = make_config(1200U, false);
+    numeric.function = 0U;
+    strcpy(numeric.message, "123 *U -)(");
+    PagerTxEncoder numeric_encoder;
+    TEST_ASSERT_TRUE(pager_tx_encoder_prepare(&numeric_encoder, &numeric, 0U, 0U, 1U));
+    TEST_ASSERT_EQUAL_HEX8(0x8, (numeric_encoder.u.pocsag.words[20] >> 27) & 0x0FU);
+    TEST_ASSERT_EQUAL_HEX8(0x4, (numeric_encoder.u.pocsag.words[20] >> 23) & 0x0FU);
+    TEST_ASSERT_EQUAL_HEX8(0xC, (numeric_encoder.u.pocsag.words[20] >> 19) & 0x0FU);
+    assert_config_roundtrip(numeric);
+
+    PagerTxConfig tone = make_config(1200U, false);
+    tone.function = 1U;
+    strcpy(tone.message, "Tone-only page");
+    assert_config_roundtrip(tone);
+
+    PagerTxConfig invalid = make_config(1200U, false);
+    invalid.function = 0U;
+    PagerTxEncoder encoder;
+    TEST_ASSERT_FALSE(pager_tx_encoder_prepare(&encoder, &invalid, 0U, 0U, 1U));
 }
 
 void test_long_message_uses_bounded_three_batch_layout(void)
@@ -172,6 +202,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_pocsag_roundtrip_all_rates_and_polarities);
+    RUN_TEST(test_numeric_and_tone_functions_roundtrip);
     RUN_TEST(test_received_pocsag_prefills_settings_without_copying_text);
     RUN_TEST(test_received_flex_only_prefills_supported_1600_2_mode);
     RUN_TEST(test_long_message_uses_bounded_three_batch_layout);

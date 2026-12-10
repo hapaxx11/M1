@@ -146,9 +146,9 @@ def _run_subghz(state: dict) -> None:
         log_pass("Sub-GHz/Saved Emulate")
 
     if should_run("POCSAG/FLEX/POCSAG TX"):
-        _run_pager_tx(state["client"], False)
+        state["client"] = _run_pager_tx(state["client"], False)
     if should_run("POCSAG/FLEX/FLEX2 TX"):
-        _run_pager_tx(state["client"], True)
+        state["client"] = _run_pager_tx(state["client"], True)
 
 
 def _run_ir_nfc(state: dict) -> None:

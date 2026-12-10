@@ -1,0 +1,1 @@
+**Sub-GHz: Pager TX and FLEX4 lifecycle fixes** — Preserve every serialized duration across line wraps, implement numeric and tone-only POCSAG functions, enable FLEX4 data input and restore charger interrupts, honor Pager Config frequency, and restore general settings after send-first sessions. HIL helpers now enter each receiver profile and retain reconnected clients.

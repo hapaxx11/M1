@@ -4,6 +4,7 @@
 #include "pager_tx_waveform.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 static char output[32768];
 static size_t output_length;
@@ -78,6 +79,57 @@ void test_waveform_propagates_data_write_failure(void)
     TEST_ASSERT_FALSE(pager_tx_waveform_write(fail_after_header, NULL, &encoder, 439987500UL));
 }
 
+void test_waveform_wrapping_preserves_every_duration_once(void)
+{
+    PagerTxConfig config = {
+        .protocol = PAGER_TX_PROTOCOL_POCSAG,
+        .ric = 123456UL,
+        .baud = 1200U,
+        .function = 3U,
+    };
+    memset(config.message, 'A', PAGER_TX_MESSAGE_MAX);
+    config.message[PAGER_TX_MESSAGE_MAX] = '\0';
+    PagerTxEncoder expected;
+    TEST_ASSERT_TRUE(pager_tx_encoder_prepare(&expected, &config, 0U, 0U, 1U));
+    uint32_t durations[4096];
+    size_t expected_count = 0;
+    for (;;)
+    {
+        PagerTxLevelDuration sample = pager_tx_encoder_next(&expected);
+        if (sample.duration_us == 0U)
+            break;
+        TEST_ASSERT_LESS_THAN_UINT32(4096U, expected_count + 1U);
+        durations[expected_count++] = sample.duration_us;
+    }
+
+    PagerTxEncoder encoder;
+    TEST_ASSERT_TRUE(pager_tx_encoder_prepare(&encoder, &config, 0U, 0U, 1U));
+    TEST_ASSERT_TRUE(pager_tx_waveform_write(append, NULL, &encoder, 439987500UL));
+    size_t actual_count = 0;
+    const char *line = output;
+    while (line != NULL)
+    {
+        if (strncmp(line, "Data:", 5U) == 0)
+        {
+            const char *cursor = line + 5;
+            while (*cursor == ' ')
+            {
+                char *end;
+                const uint32_t value = (uint32_t)strtoul(cursor, &end, 10);
+                TEST_ASSERT_TRUE(end != cursor);
+                TEST_ASSERT_LESS_OR_EQUAL_UINT32(expected_count, actual_count + 1U);
+                TEST_ASSERT_EQUAL_UINT32(durations[actual_count++], value);
+                cursor = end;
+            }
+            TEST_ASSERT_TRUE(*cursor == '\0' || *cursor == '\r' || *cursor == '\n');
+        }
+        line = strstr(line, "\r\n");
+        if (line != NULL)
+            line += 2;
+    }
+    TEST_ASSERT_EQUAL_size_t(expected_count, actual_count);
+}
+
 void test_waveform_rejects_invalid_arguments(void)
 {
     PagerTxEncoder encoder = {0};
@@ -91,6 +143,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_waveform_contains_complete_header_and_data_lines);
     RUN_TEST(test_waveform_propagates_data_write_failure);
+    RUN_TEST(test_waveform_wrapping_preserves_every_duration_once);
     RUN_TEST(test_waveform_rejects_invalid_arguments);
     return UNITY_END();
 }

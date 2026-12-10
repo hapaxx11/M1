@@ -37,6 +37,7 @@ bool pager_tx_waveform_write(PagerTxWriteFn write, void *context,
             return false;
         if (pos + length > 100)
         {
+            line[pos] = '\0';
             if (!emit(write, context, line) || !emit(write, context, "\r\n"))
                 return false;
             pos = snprintf(line, sizeof(line), "Data:");

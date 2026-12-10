@@ -51,7 +51,7 @@ void test_recording_stop_drains_and_allocation_failure_cleans_up(void)
     long size = ftell(fp);
     TEST_ASSERT_GREATER_THAN_INT(0, size);
     TEST_ASSERT_EQUAL_INT(0, fseek(fp, 0, SEEK_SET));
-    char content[300000];
+    char content[320000];
     TEST_ASSERT_LESS_THAN_INT(sizeof(content), size);
     TEST_ASSERT_EQUAL_size_t((size_t)size, fread(content, 1U, (size_t)size, fp));
     content[size] = '\0';
@@ -117,11 +117,62 @@ void test_pager_actions_prefill_from_latest_received_page(void)
     TEST_ASSERT_NOT_NULL(strstr(receiver, "tx_config_customized = false;"));
 }
 
+void test_flex_sampler_restores_data_input_and_charger_irq(void)
+{
+    char path[512];
+    snprintf(path, sizeof(path), "%s/m1_csrc/m1_sub_ghz.c", M1_ROOT);
+    FILE *fp = fopen(path, "rb");
+    TEST_ASSERT_NOT_NULL(fp);
+    char content[320000];
+    size_t size = fread(content, 1U, sizeof(content) - 1U, fp);
+    fclose(fp);
+    content[size] = '\0';
+    const char *start = strstr(content, "void subghz_flex_sampler_start_ext");
+    const char *stop = strstr(content, "void subghz_flex_sampler_stop_ext");
+    TEST_ASSERT_NOT_NULL(start);
+    TEST_ASSERT_NOT_NULL(stop);
+    const char *data = strstr(start, "gpio_init.Pin = SI4463_GPIO0_Pin");
+    const char *clock = strstr(start, "gpio_init.Pin = SI4463_GPIO1_Pin");
+    TEST_ASSERT_NOT_NULL(data);
+    TEST_ASSERT_NOT_NULL(clock);
+    TEST_ASSERT_TRUE(data < clock);
+    TEST_ASSERT_NOT_NULL(strstr(stop, "gpio_init.Pin = I2C_INT_Pin"));
+    TEST_ASSERT_NOT_NULL(strstr(stop, "gpio_init.Mode = GPIO_MODE_IT_FALLING"));
+    TEST_ASSERT_NOT_NULL(strstr(stop, "gpio_init.Pull = GPIO_PULLUP"));
+    TEST_ASSERT_NOT_NULL(strstr(stop, "__HAL_GPIO_EXTI_CLEAR_FLAG(I2C_INT_Pin)"));
+}
+
+void test_pager_config_and_session_restore_cover_send_first_path(void)
+{
+    char receiver_path[512], actions_path[512];
+    snprintf(receiver_path, sizeof(receiver_path), "%s/m1_csrc/m1_subghz_scene_pocsag.c", M1_ROOT);
+    snprintf(actions_path, sizeof(actions_path), "%s/m1_csrc/m1_subghz_scene_pocsag_actions.c", M1_ROOT);
+    FILE *receiver_file = fopen(receiver_path, "rb");
+    FILE *actions_file = fopen(actions_path, "rb");
+    TEST_ASSERT_NOT_NULL(receiver_file);
+    TEST_ASSERT_NOT_NULL(actions_file);
+    char receiver[32768], actions[8192];
+    size_t receiver_size = fread(receiver, 1U, sizeof(receiver) - 1U, receiver_file);
+    size_t actions_size = fread(actions, 1U, sizeof(actions) - 1U, actions_file);
+    fclose(receiver_file);
+    fclose(actions_file);
+    receiver[receiver_size] = '\0';
+    actions[actions_size] = '\0';
+    TEST_ASSERT_NOT_NULL(strstr(receiver, "subghz_pager_rx_configure_ext(profile, frequency_hz)"));
+    TEST_ASSERT_NOT_NULL(strstr(receiver, "app->current_freq_hz = frequency_hz"));
+    TEST_ASSERT_NULL(strstr(receiver, "app->pocsag_state->channel_index = 0"));
+    TEST_ASSERT_NOT_NULL(strstr(actions, "static void restore_session"));
+    TEST_ASSERT_NOT_NULL(strstr(actions, "pager_session_active"));
+    TEST_ASSERT_NOT_NULL(strstr(actions, "restore_session(app);"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_pocsag_pulse_drain_is_bounded);
     RUN_TEST(test_pager_actions_prefill_from_latest_received_page);
+    RUN_TEST(test_pager_config_and_session_restore_cover_send_first_path);
+    RUN_TEST(test_flex_sampler_restores_data_input_and_charger_irq);
     RUN_TEST(test_pager_scene_honors_protocol_group_exclusion);
     RUN_TEST(test_recording_stop_drains_and_allocation_failure_cleans_up);
     return UNITY_END();

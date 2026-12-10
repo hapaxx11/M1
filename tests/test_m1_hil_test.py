@@ -623,6 +623,21 @@ class TestTransmitReview(unittest.TestCase):
         self.assertEqual(2, log_pass.call_count)
         self.assertEqual(4, wait_change.call_count)
 
+    def test_subghz_pager_reconnect_replaces_shared_client(self):
+        original = mock.MagicMock()
+        latest = mock.MagicMock()
+        state = {"client": original}
+        with (
+            mock.patch.object(tx_audit, "resume_targets", return_value=[]),
+            mock.patch.object(tx_audit, "should_run",
+                              side_effect=lambda label: label == "POCSAG/FLEX/POCSAG TX"),
+            mock.patch.object(tx_audit, "_run_pager_tx", return_value=latest) as pager,
+            mock.patch.object(tx_audit, "log_pass"),
+        ):
+            tx_audit._run_subghz(state)
+        pager.assert_called_once_with(original, False)
+        self.assertIs(latest, state["client"])
+
     def test_cleanup_closes_latest_reconnected_client(self):
         original = mock.MagicMock()
         latest = mock.MagicMock()
@@ -758,10 +773,11 @@ class TestTransmitReview(unittest.TestCase):
         self.assertIn("live RF decoding not exercised", result)
         self.assertEqual(6, client.info.call_count)
         self.assertEqual(6, click.call_args_list.count(mock.call(client, "down")))
-        self.assertEqual(6, click.call_args_list.count(mock.call(client, "down", 2)))
+        self.assertEqual(1, click.call_args_list.count(mock.call(client, "down", 2)))
+        self.assertEqual(6, click.call_args_list.count(mock.call(client, "up", 2)))
         self.assertEqual(5, click.call_args_list.count(mock.call(client, "right")))
         self.assertEqual(0, click.call_args_list.count(mock.call(client, "left")))
-        self.assertEqual(8, click.call_args_list.count(mock.call(client, "back")))
+        self.assertEqual(14, click.call_args_list.count(mock.call(client, "back")))
 
     def test_pager_config_audit_enters_changes_and_leaves(self):
         client = mock.MagicMock()

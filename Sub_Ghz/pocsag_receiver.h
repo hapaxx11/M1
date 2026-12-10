@@ -78,6 +78,7 @@ typedef struct {
     uint8_t tx_review_offset;
     int16_t tx_result;
     bool tx_config_customized;
+    bool pager_session_active;
 } pocsag_receiver_app_state_t;
 
 void pocsag_receiver_reset(pocsag_receiver_t *receiver);

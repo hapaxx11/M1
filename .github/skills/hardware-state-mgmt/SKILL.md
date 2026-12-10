@@ -265,17 +265,22 @@ load + config reset, restoring the radio to a known good state.
 - The 256-byte sample ring lives in the heap-owned pager state. The scene drains
   it every 10 ms, and a dropped complete byte resets FLEX framing and sets the
   overrun indication rather than allowing dibit misalignment.
-- Every stop path calls `subghz_flex_sampler_stop_ext()` before radio teardown.
-  It clears the buffer pointer, returns GPIO1 to plain input, clears pending
-  EXTI status, and leaves EXTI8 enabled for its other interrupt source. A
-  Pager Config transition stops the old mode before applying the new one;
-  final scene exit also flushes partial FLEX fragments and restores the saved
-  generic Sub-GHz frequency/modulation settings.
+- Sampler startup configures GPIO0 as a digital input before enabling GPIO1's
+  rising-edge clock interrupt. Every stop path calls
+  `subghz_flex_sampler_stop_ext()` before radio teardown. It clears the buffer
+  pointer, returns GPIO1 to plain input, restores PB8's pull-up/falling-edge
+  charger mapping, clears both pending EXTI flags, and only then re-enables
+  EXTI8. A Pager Config transition stops the old mode before applying the new
+  one; final scene exit also flushes partial FLEX fragments and restores the
+  saved generic Sub-GHz frequency/modulation settings.
 
 ### Pager TX lifecycle
 
-- The pager action menu owns Receive / Send / Pager Config. Entering actions
-  stops RX; entering the receiver starts it. TX always begins with an explicit
+- The pager action menu owns Receive / Send / Pager Config. It snapshots the
+  general Sub-GHz settings once per action session, including the send-first
+  path; receiver/config/TX share that snapshot and only final session exit
+  restores it. Entering actions stops RX; entering the receiver starts it on
+  the pager state's selected channel. TX always begins with an explicit
   review/confirmation and stops the active receiver before writing the native
   waveform or configuring radio state.
 - `sub_ghz_replay_set_modem_profile_once_ext()` applies the PAGER-TX WDS

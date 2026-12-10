@@ -7308,6 +7308,11 @@ void subghz_flex_sampler_start_ext(SubGhzFlexSampleBuffer *buffer)
 	subghz_flex_sampler_stop_ext();
 	subghz_flex_sample_buffer_reset(buffer);
 	HAL_NVIC_DisableIRQ(EXTI8_IRQn);
+	gpio_init.Pin = SI4463_GPIO0_Pin;
+	gpio_init.Mode = GPIO_MODE_INPUT;
+	gpio_init.Pull = GPIO_NOPULL;
+	gpio_init.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+	HAL_GPIO_Init(SI4463_GPIO0_GPIO_Port, &gpio_init);
 	gpio_init.Pin = SI4463_GPIO1_Pin;
 	gpio_init.Mode = GPIO_MODE_IT_RISING;
 	gpio_init.Pull = GPIO_NOPULL;
@@ -7329,6 +7334,11 @@ void subghz_flex_sampler_stop_ext(void)
 	gpio_init.Pull = GPIO_NOPULL;
 	HAL_GPIO_Init(SI4463_GPIO1_GPIO_Port, &gpio_init);
 	__HAL_GPIO_EXTI_CLEAR_FLAG(SI4463_GPIO1_Pin);
+	gpio_init.Pin = I2C_INT_Pin;
+	gpio_init.Mode = GPIO_MODE_IT_FALLING;
+	gpio_init.Pull = GPIO_PULLUP;
+	HAL_GPIO_Init(I2C_INT_GPIO_Port, &gpio_init);
+	__HAL_GPIO_EXTI_CLEAR_FLAG(I2C_INT_Pin);
 	HAL_NVIC_EnableIRQ(EXTI8_IRQn);
 }
 

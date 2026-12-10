@@ -605,8 +605,8 @@ Consequences for agents:
 
   A separate PAGER-TX profile uses 2FSK, 38.4 ksps, 17.456 kHz deviation, and
   58.036 kHz nominal RX bandwidth (58.76 kHz selected). It provides the direct-
-  TX sampling configuration but does not implement a pager TX application.
-  Regenerate all eight additional streams (HondaFM, six RX profiles, and TX)
+  TX sampling configuration used by the pager transmission scenes. Regenerate
+  all nine additional streams (Ford FM24K, HondaFM, six RX profiles, and TX)
   from the committed TSV inputs with `python scripts/gen_subghz_wds_profiles.py`;
   use `--check` for a no-write regeneration check. The script runs the installed
   WDS `modem_calc_tb.exe`, emits complete 180-byte/16-command streams, and keeps
@@ -642,7 +642,11 @@ Consequences for agents:
   encoder; `pager_tx_waveform.c` emits native unsigned NOISE durations through a
   callback so serialization and write failures are host-tested. Both encoders
   round-trip through the existing receivers at every supported rate and
-  polarity, including 80-character messages.
+  polarity, including 80-character messages. POCSAG function 0 uses five
+  reverse-nibble numeric digits per word, function 1 sends a tone-only page
+  without payload words, and functions 2/3 use seven-bit text. Duration-line
+  wrapping must terminate the old line before starting the next `Data:` line;
+  the serializer regression compares every duration with the encoder stream.
 - TX stops active RX, writes `/SUBGHZ/_pager_tx.sgh`, and uses the existing
   async TIM1/DMA path with the PAGER-TX profile consumed once by the next TX
   opmode (`sub_ghz_replay_set_modem_profile_once_ext`). Do not route pager TX

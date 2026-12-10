@@ -25,6 +25,23 @@ static uint32_t pocsag_encode_codeword(uint32_t data21)
     return codeword;
 }
 
+static uint8_t pocsag_reverse_nibble(uint8_t value)
+{
+    return (uint8_t)(((value & 1U) << 3) | ((value & 2U) << 1) |
+                     ((value & 4U) >> 1) | ((value & 8U) >> 3));
+}
+
+static int8_t pocsag_numeric_digit(char value)
+{
+    static const char extra[] = "*U -)(";
+    if (value >= '0' && value <= '9')
+        return (int8_t)(value - '0');
+    for (uint8_t i = 0; i < sizeof(extra) - 1U; i++)
+        if (value == extra[i])
+            return (int8_t)(10U + i);
+    return -1;
+}
+
 bool pocsag_tx_encoder_prepare(PocsagTxEncoder *encoder, const PagerTxConfig *config)
 {
     if (encoder == NULL || config == NULL || config->protocol != PAGER_TX_PROTOCOL_POCSAG ||
@@ -34,7 +51,10 @@ bool pocsag_tx_encoder_prepare(PocsagTxEncoder *encoder, const PagerTxConfig *co
 
     const size_t message_length = strnlen(config->message, PAGER_TX_MESSAGE_MAX + 1U);
     const size_t address_offset = (config->ric & 7U) * 2U;
-    const size_t message_words = (message_length * 7U + 19U) / 20U;
+    const size_t message_words = config->function == 0U
+                                     ? (message_length + 4U) / 5U
+                                     : config->function == 1U
+                                           ? 0U : (message_length * 7U + 19U) / 20U;
     const size_t used_data_words = address_offset + 1U + message_words + 1U;
     const size_t batch_count = (used_data_words + POCSAG_BATCH_WORDS - 1U) / POCSAG_BATCH_WORDS;
     if (batch_count == 0U || batch_count > POCSAG_MAX_BATCHES)
@@ -48,14 +68,30 @@ bool pocsag_tx_encoder_prepare(PocsagTxEncoder *encoder, const PagerTxConfig *co
     for (size_t word = 0; word < message_words; word++)
     {
         uint32_t payload = 0;
-        for (uint8_t bit = 0; bit < 20U; bit++)
+        if (config->function == 0U)
         {
-            size_t stream_bit = word * 20U + bit;
-            if (stream_bit < message_length * 7U)
+            for (uint8_t digit = 0; digit < 5U; digit++)
             {
-                uint8_t character = (uint8_t)config->message[stream_bit / 7U] & 0x7FU;
-                bool value = ((character >> (stream_bit % 7U)) & 1U) != 0U;
-                payload |= (uint32_t)value << (19U - bit);
+                const size_t index = word * 5U + digit;
+                const int8_t value = index < message_length
+                                         ? pocsag_numeric_digit(config->message[index]) : 12;
+                if (value < 0)
+                    return false;
+                payload |= (uint32_t)pocsag_reverse_nibble((uint8_t)value)
+                           << (16U - digit * 4U);
+            }
+        }
+        else
+        {
+            for (uint8_t bit = 0; bit < 20U; bit++)
+            {
+                size_t stream_bit = word * 20U + bit;
+                if (stream_bit < message_length * 7U)
+                {
+                    uint8_t character = (uint8_t)config->message[stream_bit / 7U] & 0x7FU;
+                    bool value = ((character >> (stream_bit % 7U)) & 1U) != 0U;
+                    payload |= (uint32_t)value << (19U - bit);
+                }
             }
         }
         data_words[address_offset + 1U + word] =

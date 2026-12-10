@@ -502,12 +502,12 @@ def pager_modulation_crc(framebuffer: bytes) -> int:
 
 
 def run_subghz_pager_profiles(client: M1Hil, artifacts: Path) -> str:
-    location = "pager"
+    location = "actions"
     try:
         client = reboot_subghz_menu(client, 0)
         click(client, "down", 5)
         click(client, "ok")
-        capture(client, artifacts, "pager-receiver")
+        capture(client, artifacts, "pager-actions")
         click(client, "down", 2)
         click(client, "ok")
         location = "config"
@@ -519,25 +519,27 @@ def run_subghz_pager_profiles(client: M1Hil, artifacts: Path) -> str:
             if index + 1 < 6:
                 click(client, "right")
             click(client, "back")
-            location = "pager"
+            location = "actions"
+            click(client, "up", 2)
+            click(client, "ok")
+            location = "receiver"
             time.sleep(0.5)
             capture(client, artifacts, f"pager-receiver-{index}")
             client.info()
+            click(client, "back")
+            location = "actions"
             if index + 1 < 6:
-                click(client, "down", 2)
                 click(client, "ok")
                 location = "config"
         if len(seen) != 6:
             raise AssertionError("pager modulation picker did not expose six distinct RX profiles")
         click(client, "back")
         location = "menu"
-        click(client, "back")
-        location = "main"
     finally:
-        if location == "config":
+        if location == "config" or location == "receiver":
             click(client, "back")
-            location = "pager"
-        if location == "pager":
+            location = "actions"
+        if location == "actions":
             click(client, "back")
             location = "menu"
         if location == "menu":

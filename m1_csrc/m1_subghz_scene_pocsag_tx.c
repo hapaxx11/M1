@@ -403,14 +403,22 @@ static void draw_review(SubGhzApp *app)
         (void)snprintf(line, sizeof(line), "RIC %lu F%u %s", (unsigned long)state->tx_config.ric,
                        state->tx_config.function, state->tx_config.inverted ? "Inv" : "Std");
         u8g2_DrawStr(&m1_u8g2, 0, 28, line);
-        for (uint8_t row = 0; row < PAGER_TX_REVIEW_LINES; row++)
+        if (state->tx_config.protocol == PAGER_TX_PROTOCOL_POCSAG &&
+            state->tx_config.function == 1U)
         {
-            size_t offset = (state->tx_review_offset + row) * PAGER_TX_REVIEW_COLUMNS;
-            if (offset >= strlen(state->tx_config.message))
-                break;
-            (void)snprintf(line, sizeof(line), "%.*s", PAGER_TX_REVIEW_COLUMNS,
-                           state->tx_config.message + offset);
-            u8g2_DrawStr(&m1_u8g2, 0, 36 + row * 8, line);
+            u8g2_DrawStr(&m1_u8g2, 0, 36, "Tone only");
+        }
+        else
+        {
+            for (uint8_t row = 0; row < PAGER_TX_REVIEW_LINES; row++)
+            {
+                size_t offset = (state->tx_review_offset + row) * PAGER_TX_REVIEW_COLUMNS;
+                if (offset >= strlen(state->tx_config.message))
+                    break;
+                (void)snprintf(line, sizeof(line), "%.*s", PAGER_TX_REVIEW_COLUMNS,
+                               state->tx_config.message + offset);
+                u8g2_DrawStr(&m1_u8g2, 0, 36 + row * 8, line);
+            }
         }
         subghz_button_bar_draw(NULL, "EDIT", NULL, "SEND", NULL, NULL);
     } while (m1_u8g2_nextpage());

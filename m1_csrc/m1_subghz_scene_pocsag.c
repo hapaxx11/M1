@@ -98,10 +98,9 @@ static void start_rx(SubGhzApp *app)
     pocsag_receiver_reset(&state->receiver);
     flex_receiver_reset(&state->flex);
     subghz_record_mode_flag = 0;
-    subghz_set_user_custom_freq_ext(
-        (app->freq_idx == SUBGHZ_FREQ_PRESET_CUSTOM) ?
-            subghz_get_user_custom_freq_ext() :
-            subghz_get_freq_hz_ext(app->freq_idx));
+    const uint32_t frequency_hz = pocsag_pager_channel_hz(state->channel_index);
+    subghz_set_user_custom_freq_ext(frequency_hz);
+    app->freq_idx = SUBGHZ_FREQ_PRESET_CUSTOM;
     const SubGhzModemProfile *profile = subghz_pager_modem_profile_get(state->profile_index);
     if (profile == NULL)
     {
@@ -109,7 +108,7 @@ static void start_rx(SubGhzApp *app)
         profile = subghz_pager_modem_profile_get(state->profile_index);
     }
     menu_sub_ghz_init();
-    subghz_pager_rx_configure_ext(profile, subghz_get_freq_hz_ext(app->freq_idx));
+    subghz_pager_rx_configure_ext(profile, frequency_hz);
 
     state->flex4_active = subghz_pager_modem_profile_is_flex4(profile);
     state->flex_overrun = false;
@@ -125,7 +124,7 @@ static void start_rx(SubGhzApp *app)
     }
     state->rssi_tick_ms = HAL_GetTick();
     state->radio_active = true;
-    app->current_freq_hz = subghz_get_freq_hz_ext(app->freq_idx);
+    app->current_freq_hz = frequency_hz;
 }
 
 bool subghz_pocsag_scene_ensure_state(SubGhzApp *app)
@@ -171,15 +170,15 @@ static void scene_on_enter(SubGhzApp *app)
         return;
     }
 
-    pocsag_receiver_app_state_enter(app->pocsag_state, resume_from_child,
-                                    subghz_get_user_custom_freq_ext(),
-                                    app->freq_idx, app->mod_idx);
-    if (!resume_from_child)
+    if (!app->pocsag_state->pager_session_active)
     {
-        app->pocsag_state->channel_index = 0;
-        subghz_set_user_custom_freq_ext(POCSAG_DEFAULT_FREQUENCY_HZ);
-        app->freq_idx = SUBGHZ_FREQ_PRESET_CUSTOM;
+        pocsag_receiver_app_state_enter(app->pocsag_state, false,
+                                        subghz_get_user_custom_freq_ext(),
+                                        app->freq_idx, app->mod_idx);
+        app->pocsag_state->pager_session_active = true;
     }
+    if (!resume_from_child && app->pocsag_state->channel_index == 0)
+        subghz_set_user_custom_freq_ext(POCSAG_DEFAULT_FREQUENCY_HZ);
 
     app->resume_from_child = false;
     app->mod_idx = POCSAG_FSK_MODULATION_IDX;
@@ -331,6 +330,7 @@ static void scene_on_exit(SubGhzApp *app)
         subghz_set_mod_idx_ext(app->mod_idx);
         subghz_apply_config_ext(app->freq_idx, app->mod_idx);
         settings_save_to_sd();
+        app->pocsag_state->pager_session_active = false;
     }
 }
 
