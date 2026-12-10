@@ -59,7 +59,7 @@ Multiple entries can go in one file, separated by a blank line:
 
 ## Workflow
 
-1. **On your branch**, create a fragment file here instead of editing
+1. **On your branch**, create a fragment file here **instead** of editing
    `CHANGELOG.md`.
 2. Commit the fragment with your code changes.
 3. When the PR is (or becomes) ready for review and changes firmware inputs
