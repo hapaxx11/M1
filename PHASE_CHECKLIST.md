@@ -13,12 +13,12 @@
 
 ### Phase 2 — Pager filtering and persistent history
 - **Description**: Add exact-address and message-kind display filters plus bounded, atomic SD history load/save with malformed-input and round-trip tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add pager display filters and persistent history`
 
 ### Phase 3 — Optional FLEX time synchronization
 - **Description**: Extract valid FLEX clock metadata and add opt-in partial/full RTC synchronization with pure time-conversion tests and safe defaults.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Add optional FLEX clock synchronization`
 
 ### Phase 4 — Focused validation and documentation

@@ -137,6 +137,11 @@ static inline FRESULT f_close(FIL *fp)
 	return ff_stub_close_result;
 }
 
+static inline FRESULT f_sync(FIL *fp)
+{
+	return (fp && fp->f && fflush(fp->f) == 0) ? FR_OK : FR_DISK_ERR;
+}
+
 static inline FRESULT f_read(FIL *fp, void *buf, UINT btr, UINT *br)
 {
 	if (!fp || !fp->f || !buf || !br) return FR_DISK_ERR;

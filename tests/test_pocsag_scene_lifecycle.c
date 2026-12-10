@@ -117,6 +117,25 @@ void test_pager_actions_prefill_from_latest_received_page(void)
     TEST_ASSERT_NOT_NULL(strstr(receiver, "tx_config_customized = false;"));
 }
 
+void test_binary_pager_tx_still_serializes_before_replay(void)
+{
+    char path[512];
+    snprintf(path, sizeof(path), "%s/m1_csrc/m1_subghz_scene_pocsag_tx.c", M1_ROOT);
+    FILE *fp = fopen(path, "rb");
+    TEST_ASSERT_NOT_NULL(fp);
+    char content[32768];
+    size_t size = fread(content, 1U, sizeof(content) - 1U, fp);
+    fclose(fp);
+    content[size] = '\0';
+    const char *branch = strstr(content, "if (pager_tx_config_is_flex4(&state->tx_config))");
+    const char *write = strstr(branch, "if (!write_waveform(app))");
+    const char *replay = strstr(write, "sub_ghz_replay_prepare_datafile");
+    TEST_ASSERT_NOT_NULL(branch);
+    TEST_ASSERT_NOT_NULL(write);
+    TEST_ASSERT_NOT_NULL(replay);
+    TEST_ASSERT_TRUE(branch < write && write < replay);
+}
+
 void test_flex_sampler_restores_data_input_and_charger_irq(void)
 {
     char path[512];
@@ -181,6 +200,7 @@ int main(void)
     RUN_TEST(test_pocsag_pulse_drain_is_bounded);
     RUN_TEST(test_pager_actions_prefill_from_latest_received_page);
     RUN_TEST(test_pager_config_and_session_restore_cover_send_first_path);
+    RUN_TEST(test_binary_pager_tx_still_serializes_before_replay);
     RUN_TEST(test_flex_sampler_restores_data_input_and_charger_irq);
     RUN_TEST(test_pager_scene_honors_protocol_group_exclusion);
     RUN_TEST(test_recording_stop_drains_and_allocation_failure_cleans_up);

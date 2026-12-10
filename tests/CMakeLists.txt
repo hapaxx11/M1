@@ -4797,6 +4797,39 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME pager_tx_waveform COMMAND test_pager_tx_waveform)
 
+add_executable(test_pager_filter
+    test_pager_filter.c
+    ${M1_ROOT}/Sub_Ghz/pager_filter.c
+)
+target_include_directories(test_pager_filter PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_pager_filter PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pager_filter PRIVATE sanitizers)
+endif()
+add_test(NAME pager_filter COMMAND test_pager_filter)
+
+add_executable(test_pager_history
+    test_pager_history.c
+    ${M1_ROOT}/Sub_Ghz/pager_history_format.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_receiver.c
+    ${M1_ROOT}/m1_csrc/pager_history_storage.c
+)
+target_compile_definitions(test_pager_history PRIVATE
+    PAGER_HISTORY_PATH="/tmp/m1_pager_history_test.dat"
+    PAGER_HISTORY_TEMP_PATH="/tmp/m1_pager_history_test.tmp"
+    PAGER_HISTORY_BACKUP_PATH="/tmp/m1_pager_history_test.bak"
+)
+target_include_directories(test_pager_history PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_pager_history PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pager_history PRIVATE sanitizers)
+endif()
+add_test(NAME pager_history COMMAND test_pager_history)
+
 # ------------------------------------------------------------------
 # Module under test: FLEX receiver framing and page decoding
 # ------------------------------------------------------------------

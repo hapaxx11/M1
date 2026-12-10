@@ -16,6 +16,8 @@
 #include "subghz_pager_modem_profile.h"
 #include "subghz_protocol_ignore.h"
 #include "subghz_flex4_serial.h"
+#include "pager_filter.h"
+#include "pager_history_storage.h"
 
 extern const char *subghz_freq_labels[];
 extern const char *subghz_mod_labels[];
@@ -62,11 +64,16 @@ static void stop_rx(pocsag_receiver_app_state_t *state)
 static void pager_scene_message(void *context, const pager_message_t *message)
 {
     SubGhzApp *app = context;
-    if (subghz_ignore_group_get(SubGhzIgnoreGroupPagers))
+    if (subghz_ignore_group_get(SubGhzIgnoreGroupPagers) ||
+        !pager_filter_accepts(message,
+                              app->pocsag_state->filter_address_enabled,
+                              app->pocsag_state->filter_address,
+                              app->pocsag_state->filter_kind))
         return;
     app->pocsag_state->tx_config_customized = false;
     (void)pocsag_history_add(&app->pocsag_state->history, message,
                              app->current_freq_hz);
+    (void)pager_history_storage_save(&app->pocsag_state->history);
     pocsag_receiver_app_state_select_newest(app->pocsag_state);
     app->need_redraw = true;
 }
@@ -155,6 +162,8 @@ bool subghz_pocsag_scene_ensure_state(SubGhzApp *app)
             return false;
         memset(app->pocsag_state, 0, sizeof(*app->pocsag_state));
         pocsag_history_reset(&app->pocsag_state->history);
+        (void)pager_history_storage_load(&app->pocsag_state->history);
+        app->pocsag_state->filter_address = 1U;
         app->pocsag_state->profile_index = SUBGHZ_PAGER_MODEM_POCSAG;
         app->pocsag_state->tx_config.protocol = PAGER_TX_PROTOCOL_POCSAG;
         app->pocsag_state->tx_config.ric = 1U;

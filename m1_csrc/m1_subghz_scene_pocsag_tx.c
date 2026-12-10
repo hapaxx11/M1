@@ -66,9 +66,6 @@ static bool prepare_encoder(pocsag_receiver_app_state_t *state)
 static bool write_waveform(SubGhzApp *app)
 {
     pocsag_receiver_app_state_t *state = app->pocsag_state;
-    if (!prepare_encoder(state))
-        return false;
-
     FIL file;
     if (f_open(&file, PAGER_TX_PATH, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK)
         return false;
@@ -122,6 +119,11 @@ static void tx_start(SubGhzApp *app)
         return;
     }
 
+    if (!write_waveform(app))
+    {
+        tx_finish(app, PAGER_TX_RESULT_ERROR);
+        return;
+    }
     uint8_t result = sub_ghz_replay_prepare_datafile(PAGER_TX_PATH,
                                                      tx_frequency(state), MODULATION_FSK);
     if (result == 0U)

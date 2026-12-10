@@ -1,15 +1,20 @@
 /* See COPYING.txt for license details. */
 
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "m1_display.h"
 #include "m1_scene.h"
 #include "m1_subghz_scene.h"
+#include "m1_virtual_kb.h"
 #include "subghz_pager_modem_profile.h"
+#include "pager_filter.h"
 
 #define PAGER_CONFIG_FREQUENCY  0U
 #define PAGER_CONFIG_MODULATION 1U
-#define PAGER_CONFIG_ITEMS      2U
+#define PAGER_CONFIG_ADDRESS    2U
+#define PAGER_CONFIG_KIND       3U
+#define PAGER_CONFIG_ITEMS      4U
 
 static uint8_t config_selection;
 
@@ -30,10 +35,31 @@ static void change_value(pocsag_receiver_app_state_t *state, int8_t direction)
         state->channel_index = pocsag_pager_channel_next(state->channel_index, direction);
         state->tx_config_customized = true;
     }
-    else
+    else if (config_selection == PAGER_CONFIG_MODULATION)
     {
         state->profile_index = next_profile(state->profile_index, direction);
     }
+    else if (config_selection == PAGER_CONFIG_KIND)
+    {
+        state->filter_kind = (state->filter_kind + PAGER_KIND_FILTER_COUNT +
+                              (direction > 0 ? 1U : PAGER_KIND_FILTER_COUNT - 1U)) %
+                             PAGER_KIND_FILTER_COUNT;
+    }
+}
+
+static void edit_address(pocsag_receiver_app_state_t *state)
+{
+    char current[12];
+    char updated[12] = "";
+    (void)snprintf(current, sizeof(current), "%lu", (unsigned long)state->filter_address);
+    if (!m1_vkb_get_text("RIC / CAP:", current, updated, sizeof(updated)))
+        return;
+    char *end = NULL;
+    const unsigned long value = strtoul(updated, &end, 10);
+    if (end == updated || end == NULL || *end != '\0' || value > UINT32_MAX)
+        return;
+    state->filter_address = (uint32_t)value;
+    state->filter_address_enabled = true;
 }
 
 static void scene_on_enter(SubGhzApp *app)
@@ -64,11 +90,17 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             config_selection = (config_selection + 1U) % PAGER_CONFIG_ITEMS;
             break;
         case SubGhzEventLeft:
-            change_value(state, -1);
+            if (config_selection == PAGER_CONFIG_ADDRESS)
+                state->filter_address_enabled = false;
+            else
+                change_value(state, -1);
             break;
         case SubGhzEventRight:
         case SubGhzEventOk:
-            change_value(state, 1);
+            if (config_selection == PAGER_CONFIG_ADDRESS)
+                edit_address(state);
+            else
+                change_value(state, 1);
             break;
         default:
             return false;
@@ -83,12 +115,18 @@ static void draw(SubGhzApp *app)
     const SubGhzModemProfile *profile = state == NULL ? NULL :
         subghz_pager_modem_profile_get(state->profile_index);
     char frequency[20] = "—";
+    char address[12] = "All";
     if (state != NULL)
     {
         uint32_t hz = pocsag_pager_channel_hz(state->channel_index);
         (void)snprintf(frequency, sizeof(frequency), "%lu.%04lu MHz",
                        (unsigned long)(hz / 1000000UL),
                        (unsigned long)((hz % 1000000UL) / 100UL));
+        if (state->filter_address_enabled)
+        {
+            (void)snprintf(address, sizeof(address), "%lu",
+                           (unsigned long)state->filter_address);
+        }
     }
 
     m1_u8g2_firstpage();
@@ -101,10 +139,15 @@ static void draw(SubGhzApp *app)
     for (uint8_t row = 0; row < PAGER_CONFIG_ITEMS; row++)
     {
         uint8_t y = 12U + row * m1_menu_item_h();
-        const char *label = row == PAGER_CONFIG_FREQUENCY ? "Freq:" : "Mod:";
+        const char *label = row == PAGER_CONFIG_FREQUENCY ? "Freq:" :
+                            row == PAGER_CONFIG_MODULATION ? "Mod:" :
+                            row == PAGER_CONFIG_ADDRESS ? "RIC:" : "Kind:";
         const char *value = row == PAGER_CONFIG_FREQUENCY ? frequency :
-                            profile != NULL ?
-                                subghz_pager_modem_profile_short_label(profile) : "POCSAG";
+                            row == PAGER_CONFIG_MODULATION ?
+                                (profile != NULL ?
+                                    subghz_pager_modem_profile_short_label(profile) : "POCSAG") :
+                            row == PAGER_CONFIG_ADDRESS ? address :
+                            state != NULL ? pager_kind_filter_name(state->filter_kind) : "All";
         u8g2_uint_t value_x = 124U - u8g2_GetStrWidth(&m1_u8g2, value);
         if (row == config_selection)
         {

@@ -81,6 +81,9 @@ typedef struct {
     uint8_t tx_phase;
     int16_t tx_result;
     bool tx_config_customized;
+    uint32_t filter_address;
+    uint8_t filter_kind;
+    bool filter_address_enabled;
     bool pager_session_active;
 } pocsag_receiver_app_state_t;
 
