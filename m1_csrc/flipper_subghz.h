@@ -63,6 +63,9 @@ typedef struct {
 	uint32_t bit_count;
 	uint64_t key;
 	uint32_t te;                        /* Timing element */
+	uint32_t serial;                    /* Optional ProtoPirate Serial field */
+	uint32_t button;                    /* Optional ProtoPirate Btn field */
+	uint32_t counter;                   /* Optional ProtoPirate Cnt field */
 	/* For raw data */
 	int16_t  raw_data[FLIPPER_SUBGHZ_RAW_MAX_SAMPLES];
 	uint16_t raw_count;

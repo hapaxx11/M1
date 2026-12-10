@@ -162,6 +162,9 @@ OOK PWM key encoder can replay.  **Never gate on protocol name strings — use t
 | **Security+ 2.0** | ❌ No | FSK + bidirectional challenge-response; replay not feasible | ❌ |
 | **Hormann BiSecur** | ❌ No | Manchester + AES-128; no known feasible attack | ❌ |
 | **Beninca ARC** | ❌ No | AES-128 rolling code; no known feasible attack | ❌ |
+| **Fiat V1** | ✅ Special | HiTag2; verified known/imported key generates fresh frames | ❌ (custom path) |
+| **Fiat V2** | ✅ Special | Exact replay by default; verified known/imported key advances supported layouts; real FCA flags and Maserati are replay-only | ❌ (custom path) |
+| **Renault V1** | ✅ Special | Exact replay, recovered-seed TX, or verified imported-key fresh-frame TX | ❌ (custom path) |
 
 > **¹ KeeLoq note:** The KeeLoq cipher is fully implemented in `Sub_Ghz/subghz_keeloq.c`
 > (528-round NLFSR, Normal Learning, Simple Learning, counter-mode increment).
@@ -604,6 +607,27 @@ Consequences for agents:
   the hop using the four Fiat V1 IV combinations. Real FCA button-flag frames
   and checked Maserati frames are replay-only: never synthesize their hops.
   See KAT `docs/fiat_v2.md` and `Sub_Ghz/subghz_fiat_v2.c`.
+- `0:/SUBGHZ/assets/hitag2_keys.txt` uses Flipper/doctor-firmware records:
+  `UID KEY EPOCH SEED`. Fiat keys use cipher order (standard rotated left two
+  bytes); Renault keys use standard order. Parsing and both-order verification
+  live in `subghz_hitag2_keys.c`; FatFs lookup/upsert lives in
+  `m1_csrc/subghz_hitag2_key_store.c`. Never use an imported key until it
+  reproduces the captured hop. Renault verification tries the recorded epoch
+  and the next seven; Fiat V1/V2 use the recorded epoch.
+- Proto Pirate Brute Force keeps PSA and Renault seed searches and adds
+  two-capture Fiat V1/V2 HiTag2 recovery. The second capture must have the same
+  UID and a different hop. `subghz_hitag2_hell.c` streams all 2^19 layer-0
+  candidates through the public qDoctor 32-lane CPU kernel, verifies states
+  immediately against the second hop, and supports all four Fiat V2 IV readings
+  without large candidate/state arrays. It runs on the existing low-priority
+  worker with cancellation and saves the recovered standard key through the
+  verified key store. Renault V1 keeps its much faster seed-recovery path.
+  `hitag2hell_f.inc` and `hitag2hell_kernel.inc` are qDoctor's GPL-3.0 kernel;
+  preserve their provenance and the public vectors in `test_hitag2_hell.c`.
+  Full on-device recovery is intentionally long; do not replace it with a
+  reduced candidate range or run it as a routine HIL case. For scene lifecycle
+  validation select only `subghz-proto-pirate-recovery`; do not run the full
+  recursive Add Manually matrix for localized automotive changes.
 
 ## Sub-GHz Protocol Coverage Status
 

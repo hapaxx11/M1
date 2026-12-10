@@ -2,27 +2,20 @@
 
 /**
  * @file   m1_subghz_scene_proto_pirate_bruteforce.c
- * @brief  Proto Pirate — brute-force key recovery scene (PSA + Renault V1).
+ * @brief  Proto Pirate — brute-force key recovery scene.
  *
  * Flow:
- *   1. on_enter opens the file browser (0:/SUBGHZ); the user picks a capture
- *      in Flipper Key .sub or M1 native .sgh format carrying `Key:` and
- *      `Key_2:` (written by the Read scene, or exported by ProtoPirate).
- *      Supported protocols:
- *        - PSA (TEA mode / type 0x36): two-phase TEA key search,
- *          2 × 2^24 candidates (Sub_Ghz/subghz_psa_bruteforce.c).
- *        - Renault V1: Hitag2 IV (seed) search, 2^18 candidates
- *          (Sub_Ghz/subghz_renault_v1_bruteforce.c).
+ *   1. on_enter opens the file browser (0:/SUBGHZ); the user picks a capture.
+ *      PSA runs a two-phase TEA search and Renault V1 runs the 2^18 seed
+ *      search. Fiat V1/V2 prompt for a second same-UID, different-hop capture
+ *      and run the streaming HiTag2 Hell search over all 2^19 candidates.
  *   2. The search runs on a low-priority worker task; the scene polls
  *      completion on its 100 ms tick and draws a live progress bar.
- *      BACK cancels.
- *   3. On FOUND the recovered material is shown and OK saves a
- *      `<name>_recovered.sub` copy patched with the recovered fields.
- *      RIGHT (Emulate) synthesizes a fresh frame with an incremented counter
- *      — Renault V1 via subghz_renault_v1_encoder.c (seed path), PSA via
- *      subghz_psa_encoder.c (type 0x36 TEA re-encryption) — writes it as a
- *      temp Flipper RAW .sub and hands off to the Read Raw scene in Loaded
- *      state, where Send transmits it via the async TX path.
+ *      BACK cancels. HiTag2 candidates and states are verified immediately,
+ *      so the search needs no large candidate or result arrays.
+ *   3. On FOUND the recovered material is shown. OK saves a recovered capture
+ *      for PSA/Renault, or the standard key in SUBGHZ/assets/hitag2_keys.txt
+ *      for Fiat. RIGHT emulates the fresh frame through the normal TX path.
  *
  * Async pattern: bounded one-shot worker + binary semaphore + cancel flag
  * (same pattern as the WiFi-scan RPC worker), polled from the scene tick —
@@ -53,6 +46,9 @@
 #include "subghz_psa_encoder.h"
 #include "subghz_renault_v1_bruteforce.h"
 #include "subghz_renault_v1_encoder.h"
+#include "subghz_hitag2_hell.h"
+#include "subghz_hitag2_key_store.h"
+#include "subghz_fiat_v2.h"
 #include "ff.h"
 
 /*============================================================================*/
@@ -72,6 +68,7 @@ typedef enum {
 typedef enum {
     PP_BF_KIND_PSA,
     PP_BF_KIND_RENAULT_V1,
+    PP_BF_KIND_HITAG2,
 } pp_bf_kind_t;
 
 /** Temp waveform file (Flipper RAW format) handed to the Read Raw scene. */
@@ -104,6 +101,9 @@ typedef struct {
     uint32_t rv1_counter;   /* full counter reconstructed from the seed */
     uint32_t rv1_tx_cnt;    /* session TX counter (increments per Emulate) */
     uint8_t  rv1_button;
+    SubGhzHitag2HellRequest requests[HITAG2_HELL_MAX_REQUESTS];
+    SubGhzHitag2HellResult hitag2;
+    uint8_t request_count;
 } pp_bf_ctx_t;
 
 static pp_bf_ctx_t *s_ctx;
@@ -141,11 +141,16 @@ static void pp_bf_worker(void *arg)
         (void)subghz_psa_bf_run(&ctx->job, ctx->key1, (uint16_t)ctx->key2,
                                 &ctx->psa);
     }
-    else
+    else if (ctx->kind == PP_BF_KIND_RENAULT_V1)
     {
         uint8_t frame[RENAULT_V1_BF_FRAME_BYTES];
         subghz_renault_v1_bf_frame_from_capture(frame, ctx->key1, ctx->key2);
         (void)subghz_renault_v1_bf_run(&ctx->job, frame, ctx->rv1_iv);
+    }
+    else
+    {
+        (void)subghz_hitag2_hell_run(&ctx->job, ctx->requests,
+                                     ctx->request_count, &ctx->hitag2);
     }
 
     xSemaphoreGive(ctx->done);
@@ -181,9 +186,101 @@ static void pp_bf_stop_worker(void)
     }
 }
 
+static uint8_t pp_bf_fiat_v2_button(const uint8_t *raw, uint8_t combo)
+{
+    const uint8_t selector = (raw[7] >> 6) & 0x03u;
+    if ((combo & 1u) == 0)
+        return selector;
+    switch (selector)
+    {
+        case 1: return 2;
+        case 2: return 4;
+        case 3: return 8;
+        default: return 0;
+    }
+}
+
+static uint16_t pp_bf_fiat_v2_control(const uint8_t *raw, uint8_t combo)
+{
+    uint32_t counter;
+    if (!m1_fiat_v2_parse_frame(raw, NULL, NULL, NULL, &counter))
+        return 0;
+    counter &= 0x03FFu;
+    return (combo & 2u) ? (uint16_t)(~counter & 0x03FFu) : (uint16_t)counter;
+}
+
+static bool pp_bf_fiat_v2_requests(pp_bf_ctx_t *ctx, const uint8_t *raw,
+                                   bool second)
+{
+    const uint32_t flags = ((uint32_t)(uint8_t)~raw[6] << 8) | (uint8_t)~raw[7];
+    if ((flags & 0x1Fu) == 0x04u && (flags & 0xFE0u) != 0)
+        return false;
+    uint32_t uid, hop;
+    if (!m1_fiat_v2_parse_frame(raw, &uid, NULL, &hop, NULL) || hop == 0)
+        return false;
+    for (uint8_t combo = 0; combo < 4; combo++)
+    {
+        SubGhzHitag2HellRequest *req = &ctx->requests[combo];
+        if (!second)
+        {
+            memset(req, 0, sizeof(*req));
+            req->uid = uid;
+            req->hop = hop;
+            req->cnt = pp_bf_fiat_v2_control(raw, combo);
+            req->btn = pp_bf_fiat_v2_button(raw, combo);
+        }
+        else
+        {
+            if (req->uid != uid || req->hop == hop)
+                return false;
+            req->hop2 = hop;
+            req->cnt2 = pp_bf_fiat_v2_control(raw, combo);
+            req->btn2 = pp_bf_fiat_v2_button(raw, combo);
+            req->has_second = true;
+        }
+    }
+    if (!second)
+        ctx->request_count = 4;
+    return true;
+}
+
+static bool pp_bf_hitag2_second(pp_bf_ctx_t *ctx, const char *path)
+{
+    bool ok = false;
+    flipper_subghz_signal_t *sig = malloc(sizeof(*sig));
+    if (!sig)
+        return false;
+    memset(sig, 0, sizeof(*sig));
+    if (flipper_subghz_load(path, sig) && sig->type == FLIPPER_SUBGHZ_TYPE_PARSED)
+    {
+        if (pp_str_ieq(sig->protocol, "Fiat V2") && ctx->request_count == 4 &&
+            sig->raw_len == FIAT_V2_WIRE_BYTES)
+        {
+            uint8_t raw[FIAT_V2_WIRE_BYTES];
+            for (uint8_t i = 0; i < 8; i++)
+                raw[i] = (uint8_t)(sig->key >> (56u - i * 8u));
+            for (uint8_t i = 8; i < FIAT_V2_WIRE_BYTES; i++)
+                raw[i] = (uint8_t)(sig->key_2 >> ((13u - i) * 8u));
+            ok = pp_bf_fiat_v2_requests(ctx, raw, true);
+        }
+        else if ((pp_str_ieq(sig->protocol, "Fiat V1") ||
+                  pp_str_ieq(sig->protocol, "Renault V1")) &&
+                 ctx->request_count == 1 && sig->serial == ctx->requests[0].uid &&
+                 (uint32_t)sig->key != ctx->requests[0].hop)
+        {
+            ctx->requests[0].hop2 = (uint32_t)sig->key;
+            ctx->requests[0].cnt2 = sig->counter & 0x03FFu;
+            ctx->requests[0].btn2 = sig->button & 0x0Fu;
+            ctx->requests[0].has_second = true;
+            ok = true;
+        }
+    }
+    free(sig);
+    return ok;
+}
+
 /** Load and validate the picked file.  Returns true when the capture is a
- *  BF-able PSA or Renault V1 key file carrying Key_2 and the context fields
- *  are populated. */
+ *  BF-able PSA, Renault V1, or two-capture HiTag2 key file. */
 static bool pp_bf_load_capture(pp_bf_ctx_t *ctx)
 {
     bool ok = false;
@@ -207,6 +304,27 @@ static bool pp_bf_load_capture(pp_bf_ctx_t *ctx)
             ctx->kind = PP_BF_KIND_RENAULT_V1;
             ok = true;
         }
+        else if (pp_str_ieq(sig->protocol, "Fiat V1") && sig->serial != 0)
+        {
+            ctx->kind = PP_BF_KIND_HITAG2;
+            ctx->request_count = 1;
+            ctx->requests[0].hop = (uint32_t)sig->key;
+            ctx->requests[0].uid = sig->serial;
+            ctx->requests[0].cnt = sig->counter & 0x03FFu;
+            ctx->requests[0].btn = sig->button & 0x0Fu;
+            ok = true;
+        }
+        else if (pp_str_ieq(sig->protocol, "Fiat V2") &&
+                 sig->raw_len == FIAT_V2_WIRE_BYTES)
+        {
+            uint8_t raw[FIAT_V2_WIRE_BYTES];
+            for (uint8_t i = 0; i < 8; i++)
+                raw[i] = (uint8_t)(sig->key >> (56u - i * 8u));
+            for (uint8_t i = 8; i < FIAT_V2_WIRE_BYTES; i++)
+                raw[i] = (uint8_t)(sig->key_2 >> ((13u - i) * 8u));
+            ctx->kind = PP_BF_KIND_HITAG2;
+            ok = pp_bf_fiat_v2_requests(ctx, raw, false);
+        }
     }
 
     if (ok)
@@ -229,7 +347,8 @@ static bool pp_bf_start_worker(pp_bf_ctx_t *ctx)
     subghz_bruteforce_job_init(&ctx->job);
     if (!subghz_bruteforce_job_begin(
             &ctx->job, ctx->kind == PP_BF_KIND_PSA ? PSA_BF_TOTAL
-                                                   : RENAULT_V1_BF_CANDIDATES))
+                         : ctx->kind == PP_BF_KIND_RENAULT_V1
+                             ? RENAULT_V1_BF_CANDIDATES : HITAG2_HELL_CANDIDATES))
         return false;
 
     ctx->done = xSemaphoreCreateBinary();
@@ -249,6 +368,14 @@ static bool pp_bf_start_worker(pp_bf_ctx_t *ctx)
 /** Save the recovered capture next to the source as "<stem>_recovered.sub". */
 static bool pp_bf_save_recovered(pp_bf_ctx_t *ctx)
 {
+    if (ctx->kind == PP_BF_KIND_HITAG2)
+    {
+        uint8_t key[6];
+        subghz_hitag2_key_to_bytes(ctx->hitag2.key, key);
+        return subghz_hitag2_key_store_save(ctx->hitag2.uid, key, 0,
+                                            HITAG2_KEY_ORDER_FIAT_BCM);
+    }
+
     char path[SUBGHZ_SAVED_FULL_PATH_MAX + 16];
     if (!subghz_saved_path_recovered_build(path, sizeof(path), ctx->src_path))
         return false;
@@ -368,9 +495,10 @@ static bool pp_bf_write_waveform(const char *path,
 
 /** Hand the temp waveform (Flipper RAW .sub) to Read Raw: Loaded state,
  *  async Send via sub_ghz_replay_prepare_flipper(). */
-static void pp_bf_handoff_to_read_raw(SubGhzApp *app, pp_bf_ctx_t *ctx)
+static void pp_bf_handoff_to_read_raw(SubGhzApp *app, pp_bf_ctx_t *ctx,
+                                      const char *path)
 {
-    strncpy(app->raw_load_path, PP_BF_TX_TMP_PATH, SUBGHZ_SAVED_PATH_MAX - 1U);
+    strncpy(app->raw_load_path, path, SUBGHZ_SAVED_PATH_MAX - 1U);
     app->raw_load_path[SUBGHZ_SAVED_PATH_MAX - 1U] = '\0';
     app->raw_load_is_native = false;
     app->raw_load_freq_hz = ctx->frequency > 0 ? ctx->frequency : 433920000UL;
@@ -413,7 +541,7 @@ static bool pp_bf_rv1_emulate(SubGhzApp *app, pp_bf_ctx_t *ctx)
         return false;
 
     ctx->rv1_tx_cnt++;
-    pp_bf_handoff_to_read_raw(app, ctx);
+    pp_bf_handoff_to_read_raw(app, ctx, PP_BF_TX_TMP_PATH);
     return true;
 }
 
@@ -451,7 +579,7 @@ static bool pp_bf_psa_emulate(SubGhzApp *app, pp_bf_ctx_t *ctx)
 
     ctx->psa_tx_cnt =
         subghz_psa_bf_counter_advance(ctx->psa_tx_cnt, ctx->psa.phase);
-    pp_bf_handoff_to_read_raw(app, ctx);
+    pp_bf_handoff_to_read_raw(app, ctx, PP_BF_TX_TMP_PATH);
     return true;
 }
 
@@ -497,6 +625,29 @@ static void scene_on_enter(SubGhzApp *app)
         s_ctx->state = PP_BF_STATE_INVALID;
         app->need_redraw = true;
         return;
+    }
+
+    if (s_ctx->kind == PP_BF_KIND_HITAG2)
+    {
+        if (m1_message_box_choice(&m1_u8g2, "HiTag2 key recovery",
+                                  "Select second capture",
+                                  "Same UID, different hop", "OK\nCancel") != 1)
+        {
+            pp_bf_ctx_free();
+            subghz_scene_pop(app);
+            return;
+        }
+        f_info = storage_browse("0:/SUBGHZ");
+        char second_path[SUBGHZ_SAVED_FULL_PATH_MAX];
+        if (f_info == NULL || !f_info->file_is_selected ||
+            !subghz_saved_path_build(second_path, sizeof(second_path),
+                                     f_info->dir_name, f_info->file_name) ||
+            !pp_bf_hitag2_second(s_ctx, second_path))
+        {
+            s_ctx->state = PP_BF_STATE_INVALID;
+            app->need_redraw = true;
+            return;
+        }
     }
 
     if (!pp_bf_start_worker(s_ctx))
@@ -579,10 +730,23 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             if (s_ctx->state == PP_BF_STATE_FOUND ||
                 s_ctx->state == PP_BF_STATE_SAVED)
             {
-                const bool ok =
-                    (s_ctx->kind == PP_BF_KIND_RENAULT_V1)
-                        ? pp_bf_rv1_emulate(app, s_ctx)
-                        : pp_bf_psa_emulate(app, s_ctx);
+                bool ok;
+                if (s_ctx->kind == PP_BF_KIND_HITAG2)
+                {
+                    ok = (s_ctx->state == PP_BF_STATE_SAVED ||
+                          pp_bf_save_recovered(s_ctx));
+                    if (ok)
+                    {
+                        s_ctx->state = PP_BF_STATE_SAVED;
+                        pp_bf_handoff_to_read_raw(app, s_ctx, s_ctx->src_path);
+                    }
+                }
+                else
+                {
+                    ok = (s_ctx->kind == PP_BF_KIND_RENAULT_V1)
+                             ? pp_bf_rv1_emulate(app, s_ctx)
+                             : pp_bf_psa_emulate(app, s_ctx);
+                }
                 if (!ok)
                 {
                     s_ctx->state = PP_BF_STATE_ERROR;
@@ -621,9 +785,10 @@ static void draw(SubGhzApp *app)
 
     u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_B);
     u8g2_DrawStr(&m1_u8g2, 2, 10,
-                 (s_ctx != NULL && s_ctx->kind == PP_BF_KIND_RENAULT_V1)
-                     ? "Renault V1 Brute Force"
-                     : "PSA Brute Force");
+                 (s_ctx != NULL && s_ctx->kind == PP_BF_KIND_HITAG2)
+                     ? "HiTag2 Key Recovery"
+                     : (s_ctx != NULL && s_ctx->kind == PP_BF_KIND_RENAULT_V1)
+                           ? "Renault V1 Brute Force" : "PSA Brute Force");
 
     u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
 
@@ -641,7 +806,8 @@ static void draw(SubGhzApp *app)
         {
             u8g2_DrawStr(&m1_u8g2, 2, 24,
                          s_ctx->kind == PP_BF_KIND_PSA ? "Searching TEA key..."
-                                                       : "Recovering seed...");
+                             : s_ctx->kind == PP_BF_KIND_RENAULT_V1
+                                   ? "Recovering seed..." : "Recovering 48-bit key...");
 
             /* Progress bar with a real fill. */
             uint32_t cur;
@@ -663,7 +829,18 @@ static void draw(SubGhzApp *app)
 
         case PP_BF_STATE_FOUND:
         case PP_BF_STATE_SAVED:
-            if (s_ctx->kind == PP_BF_KIND_PSA)
+            if (s_ctx->kind == PP_BF_KIND_HITAG2)
+            {
+                u8g2_DrawStr(&m1_u8g2, 2, 24, "HiTag2 key found!");
+                snprintf(line, sizeof(line), "%04llX%08llX",
+                         (unsigned long long)((s_ctx->hitag2.key >> 32) & 0xFFFFu),
+                         (unsigned long long)(s_ctx->hitag2.key & 0xFFFFFFFFu));
+                u8g2_DrawStr(&m1_u8g2, 2, 34, line);
+                snprintf(line, sizeof(line), "UID: %08lX",
+                         (unsigned long)s_ctx->hitag2.uid);
+                u8g2_DrawStr(&m1_u8g2, 2, 44, line);
+            }
+            else if (s_ctx->kind == PP_BF_KIND_PSA)
             {
                 u8g2_DrawStr(&m1_u8g2, 2, 24, "Key found!");
                 snprintf(line, sizeof(line), "Ser: %06lX",
@@ -686,7 +863,9 @@ static void draw(SubGhzApp *app)
                 u8g2_DrawStr(&m1_u8g2, 2, 44, line);
             }
             if (s_ctx->state == PP_BF_STATE_SAVED)
-                u8g2_DrawStr(&m1_u8g2, 2, 54, "Saved _recovered.sub");
+                u8g2_DrawStr(&m1_u8g2, 2, 54,
+                             s_ctx->kind == PP_BF_KIND_HITAG2
+                                 ? "Saved hitag2_keys.txt" : "Saved _recovered.sub");
             subghz_button_bar_draw(NULL, NULL, ok_circle_8x8, "Save",
                                    NULL, "Emulate");
             break;
@@ -702,7 +881,9 @@ static void draw(SubGhzApp *app)
 
         case PP_BF_STATE_INVALID:
             u8g2_DrawStr(&m1_u8g2, 2, 24, "Unsupported capture");
-            u8g2_DrawStr(&m1_u8g2, 2, 36, "Need PSA/Renault Key_2");
+            u8g2_DrawStr(&m1_u8g2, 2, 36,
+                         s_ctx->kind == PP_BF_KIND_HITAG2
+                             ? "Need 2 Fiat, same UID" : "Need PSA/Renault Key_2");
             break;
 
         case PP_BF_STATE_ERROR:

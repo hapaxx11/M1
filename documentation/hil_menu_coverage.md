@@ -51,7 +51,7 @@ in `tests/test_m1_hil_test.py` at the same time.
 
 | Menu or feature area | Registered recursive coverage | Focused cases to select when relevant |
 |---|---|---|
-| Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` | Add a focused case for new radio state transitions |
+| Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` | `subghz-proto-pirate-recovery`; add focused cases for new radio state transitions |
 | RFID, all manual protocols, utilities, and saved actions | `rfid-menu-audit` | `rfid-read-stability` |
 | NFC, Extra, NDEF, manual card types, saved and card actions | `nfc-menu-audit` | — |
 | Infrared, GPIO/CAN, Games, BadUSB, and Apps | `misc-menu-audit` | — |

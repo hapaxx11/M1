@@ -118,6 +118,47 @@ static void test_known_key_advances_counter_and_hop(void)
     assert_current_raw(expected);
 }
 
+static void test_imported_key_advances_counter_and_hop(void)
+{
+    const uint8_t imported[6] = {0xDE, 0x9C, 0x28, 0x13, 0xE9, 0x9B};
+    uint8_t raw[FIAT_V2_WIRE_BYTES];
+    make_raw(raw);
+    set_nonfca_counter(raw, 0x123);
+    const uint32_t hop = m1_fiat_v1_bcm_generate_authenticator(
+        0x12345678, 2, 0x123, imported, 0);
+    raw[9] = (uint8_t)(hop >> 24);
+    raw[10] = (uint8_t)(hop >> 16);
+    raw[11] = (uint8_t)(hop >> 8);
+    raw[12] = (uint8_t)hop;
+
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Fiat V2");
+    params.bit_count = FIAT_V2_WIRE_BITS;
+    params.cnt = 0x123;
+    params.cnt_present = true;
+    params.btn = 2;
+    memcpy(params.extra, raw, sizeof(raw));
+    memcpy(params.hitag2_key, imported, 6);
+    params.hitag2_key_present = true;
+
+    SubGhzRawPair out[FIAT_V2_MAX_PAIRS];
+    const uint32_t count = subghz_fiat_v2_encode(&params, out,
+                                                 FIAT_V2_MAX_PAIRS, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, count);
+    decode_first_frame(out, count);
+    TEST_ASSERT_EQUAL_HEX32(0x124, subghz_decenc_ctl.n32_rollingcode);
+    const uint32_t expected_hop = m1_fiat_v1_bcm_generate_authenticator(
+        0x12345678, 2, 0x124, imported, 0);
+    uint8_t expected[FIAT_V2_WIRE_BYTES];
+    make_raw(expected);
+    set_nonfca_counter(expected, 0x124);
+    expected[9] = (uint8_t)(expected_hop >> 24);
+    expected[10] = (uint8_t)(expected_hop >> 16);
+    expected[11] = (uint8_t)(expected_hop >> 8);
+    expected[12] = (uint8_t)expected_hop;
+    assert_current_raw(expected);
+}
+
 static void test_real_fca_flags_replay_without_inventing_a_hop(void)
 {
     uint8_t raw[FIAT_V2_WIRE_BYTES] = {0};
@@ -188,6 +229,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_unknown_key_replays_exact_frame);
     RUN_TEST(test_known_key_advances_counter_and_hop);
+    RUN_TEST(test_imported_key_advances_counter_and_hop);
     RUN_TEST(test_real_fca_flags_replay_without_inventing_a_hop);
     RUN_TEST(test_maserati_replay_preserves_checked_frame);
     RUN_TEST(test_invalid_raw_is_rejected);

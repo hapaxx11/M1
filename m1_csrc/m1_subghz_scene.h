@@ -88,7 +88,7 @@ typedef enum {
     SubGhzSceneProtoPirateMenu,    /**< Proto Pirate sub-menu (Receiver/SubDecode/Timing Tuner/Emulate/Brute Force) */
     SubGhzSceneProtoPirateTuner,   /**< Proto Pirate async Timing Tuner */
     SubGhzSceneProtoPirateEmulate, /**< Proto Pirate Emulate: pick automotive protocol + send */
-    SubGhzSceneProtoPirateBruteForce, /**< Proto Pirate PSA TEA brute-force key recovery */
+    SubGhzSceneProtoPirateBruteForce, /**< Proto Pirate PSA/Renault/Fiat key recovery */
     SubGhzSceneProtoPirateModels,  /**< Proto Pirate Models DB: pick car model → apply preset → Read */
     SubGhzSceneProtoPirateAnalyzer, /**< Proto Pirate Remote Analyzer: async freq/RSSI/modulation sweep */
     SubGhzSceneSignalIdentifier, /**< Smart ID sweep + fingerprint identifier */

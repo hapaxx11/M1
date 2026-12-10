@@ -28,14 +28,15 @@
 
 ### Phase 5 — Imported HiTag2 keys and on-device recovery
 - **Description**: Verify imported UID keys, enable keyed fresh-frame TX for Fiat V1 and Renault V1, and implement cancellable incremental on-device recovery.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add HiTag2 key import and on-device recovery`
 
 ### Phase 6 — Documentation and final verification
 - **Description**: Update protocol skills, fork research, changelog fragments and deferred-work records; run focused host tests, firmware build/RAM check and focused HIL; remove this checklist before PR creation.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Document automotive protocol coverage and verification`
 
 ## Deferred work
 - Ford V3 fresh-code TX remains deferred: no working reference encoder and its rolling code is not HiTag2. Raw replay remains available.
 - No deferred WDS or key-recovery work remains in this branch. FM24K is implemented and on-device HiTag2 recovery is incremental and cancellable.
+- Maserati fresh-frame TX remains deferred pending a validated hop layout for its longer checked frame. Complete checked-frame replay is implemented; no hop is invented.

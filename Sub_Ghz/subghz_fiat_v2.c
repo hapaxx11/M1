@@ -77,7 +77,8 @@ static uint16_t fiat_v2_iv_control(const uint8_t *raw, uint8_t combo)
     return (combo & 2u) ? (uint16_t)(~counter & 0x03FFu) : counter;
 }
 
-static bool fiat_v2_find_key(const uint8_t *raw, uint8_t key[6], uint8_t *combo_out)
+static bool fiat_v2_find_key(const SubGhzKeyParams *params, const uint8_t *raw,
+                             uint8_t key[6], uint8_t *combo_out)
 {
     const uint32_t flags = ((uint32_t)(uint8_t)~raw[6] << 8) | (uint8_t)~raw[7];
     const uint32_t hop = fiat_v2_hop_of(raw);
@@ -85,6 +86,17 @@ static bool fiat_v2_find_key(const uint8_t *raw, uint8_t key[6], uint8_t *combo_
         return false;
     for (uint8_t combo = 0; combo < 4u; combo++)
     {
+        if (params->hitag2_key_present &&
+            m1_fiat_v1_bcm_generate_authenticator(
+                fiat_v2_uid_of(raw), fiat_v2_iv_button(raw, combo),
+                fiat_v2_iv_control(raw, combo), params->hitag2_key,
+                params->hitag2_epoch) == hop)
+        {
+            memcpy(key, params->hitag2_key, 6);
+            if (combo_out)
+                *combo_out = combo;
+            return true;
+        }
         if (m1_fiat_v1_find_known_key(fiat_v2_uid_of(raw),
                                       fiat_v2_iv_button(raw, combo),
                                       fiat_v2_iv_control(raw, combo), hop, key))
@@ -233,7 +245,7 @@ uint32_t subghz_fiat_v2_encode(const SubGhzKeyParams *params,
         return 0;
 
     uint8_t key[6], combo = 0;
-    if (fiat_v2_find_key(raw, key, &combo))
+    if (fiat_v2_find_key(params, raw, key, &combo))
     {
         uint16_t counter = params->cnt_present ? (uint16_t)(params->cnt + 1u)
                                                : (uint16_t)(fiat_v2_counter_of(raw) + 1u);
@@ -243,7 +255,7 @@ uint32_t subghz_fiat_v2_encode(const SubGhzKeyParams *params,
         fiat_v2_patch_counter(raw, counter);
         const uint32_t hop = m1_fiat_v1_bcm_generate_authenticator(
             fiat_v2_uid_of(raw), fiat_v2_iv_button(raw, combo),
-            fiat_v2_iv_control(raw, combo), key, 0u);
+            fiat_v2_iv_control(raw, combo), key, params->hitag2_epoch);
         fiat_v2_patch_hop(raw, hop);
     }
 

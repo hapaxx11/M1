@@ -209,7 +209,10 @@ Read checks for every other modem profile (`subghz-am270-rx`,
 `subghz-msk100k-rx`, `subghz-gfsk10k-rx`, and Ford's `subghz-fm24k-rx`),
 `subghz-smart-scan-config` (toggle/restore plus clean Read exit), and
 `subghz-read-hopper` (empty-cache frequency progression, exit/re-entry, and
-original-setting restoration). The recursive `subghz-menu-audit` also covers
+original-setting restoration), and `subghz-proto-pirate-recovery` (two bounded
+entry/file-browser-cancel cycles without starting a search). Select the latter
+for Fiat/HiTag2 recovery scene changes; full key searches remain host-tested
+and are not routine HIL. The recursive `subghz-menu-audit` also covers
 Protocol Filter, which is Config row 12 and must be identity-checked before a
 pass is recorded. Profile and tuner cases restore the original modulation in a
 `finally` path from Config, Read, or the tuner. A navigation/connection failure

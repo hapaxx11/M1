@@ -30,6 +30,7 @@
 #include "subghz_weather_history.h"
 #include "subghz_key_encoder.h"
 #include "subghz_proto_pirate.h"
+#include "subghz_hitag2_key_store.h"
 #include "subghz_vag_encoder.h"   /* subghz_vag_parse_key2() */
 #include "subghz_raw_pairs_writer.h"
 #include "subghz_raw_line_parser.h"
@@ -2094,6 +2095,9 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint64_t tail_raw = 0;
 	uint8_t raw_frame[14] = {0};
 	uint8_t raw_frame_len = 0;
+	uint8_t hitag2_file_key[6] = {0};
+	uint32_t hitag2_file_epoch = 0;
+	bool hitag2_file_key_present = false;
 	/* Optional `CounterMode:` field on KeeLoq-family
 	 * .sub files.  Defaults to INCREMENT for files that omit the
 	 * field (matches the parse behaviour in flipper_subghz_load). */
@@ -2395,6 +2399,17 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			for (uint8_t i = 8u; i < raw_frame_len; i++)
 				key2_wide = (key2_wide << 8) | raw_frame[i];
 		}
+		else if (strncmp(line_buf, "Hitag2 Key:", 11) == 0)
+		{
+			hitag2_file_key_present =
+			    ff_parse_hex_bytes(line_buf + 11, hitag2_file_key,
+			                       sizeof(hitag2_file_key)) == sizeof(hitag2_file_key);
+		}
+		else if (strncmp(line_buf, "Hitag2 Epoch:", 13) == 0)
+		{
+			hitag2_file_epoch = (uint32_t)strtoul(line_buf + 13, NULL, 0) &
+			                    HITAG2_KEY_EPOCH_MASK;
+		}
 		else if (strncmp(line_buf, "RAW_Data:", 9) == 0)
 		{
 			/* Parse signed values, write absolute values as Data: lines.
@@ -2493,6 +2508,40 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 
 		const SubGhzProtoPirateId pirate_id =
 		    subghz_proto_pirate_find_by_name(key_params.protocol);
+		if (pirate_id == SubGhzProtoPirate_FiatV1 ||
+		    pirate_id == SubGhzProtoPirate_FiatV2 ||
+		    pirate_id == SubGhzProtoPirate_RenaultV1)
+		{
+			const SubGhzHitag2KeyOrder order =
+			    subghz_hitag2_key_protocol_order(key_protocol);
+			const uint32_t uid = key_serial_present
+			                         ? key_serial : (uint32_t)(key_value >> 32);
+			const uint32_t hop = (uint32_t)key_value;
+			const uint16_t counter = key_cnt_present
+			                             ? (uint16_t)key_cnt
+			                             : (uint16_t)((key_value >> 16) & 0x03FFu);
+			const uint8_t button = key_btn ? (uint8_t)key_btn
+			                               : (uint8_t)((key_value >> 60) & 0x0Fu);
+			if (hitag2_file_key_present)
+			{
+				SubGhzHitag2KeyRecord record = {
+				    .has_key = true, .epoch = hitag2_file_epoch};
+				if (order == HITAG2_KEY_ORDER_FIAT_BCM)
+					subghz_hitag2_key_rotate(hitag2_file_key, record.key);
+				else
+					memcpy(record.key, hitag2_file_key, 6);
+				key_params.hitag2_key_present = subghz_hitag2_key_verify(
+				    &record, order, uid, counter, button, hop,
+				    order == HITAG2_KEY_ORDER_STANDARD ? 8u : 1u,
+				    key_params.hitag2_key, &key_params.hitag2_epoch);
+			}
+			else
+			{
+				key_params.hitag2_key_present = subghz_hitag2_key_store_lookup(
+				    key_protocol, uid, counter, button, hop,
+				    key_params.hitag2_key, &key_params.hitag2_epoch);
+			}
+		}
 		if (pirate_id == SubGhzProtoPirate_FordV1)
 		{
 			/* Natural upstream layout: Key = raw[0..6], Key_2 = raw[7..14],
@@ -2527,6 +2576,12 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			key_params.extra[1] = (uint8_t)(key2_wide >> 8);
 			key_params.extra[2] = (uint8_t)key2_wide;
 		}
+		else if (pirate_id == SubGhzProtoPirate_RenaultV1)
+		{
+			key_params.extra[0] = (uint8_t)(key2_wide >> 16);
+			key_params.extra[1] = (uint8_t)(key2_wide >> 8);
+			key_params.extra[2] = (uint8_t)key2_wide;
+		}
 		else if (pirate_id == SubGhzProtoPirate_FiatV1)
 		{
 			/* Packed Key_2 (m1_fiat_v1_pack_key2): 6-byte matched Hitag2
@@ -2550,7 +2605,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		    pirate_id == SubGhzProtoPirate_KiaV3 ||
 		    pirate_id == SubGhzProtoPirate_KiaV4 ||
 		    pirate_id == SubGhzProtoPirate_ScherKhan ||
-		    pirate_id == SubGhzProtoPirate_FiatV2)
+		    pirate_id == SubGhzProtoPirate_FiatV2 ||
+		    pirate_id == SubGhzProtoPirate_RenaultV1)
 		{
 			uint32_t initial_counter = key_cnt;
 			if (pirate_id == SubGhzProtoPirate_KiaV6 &&

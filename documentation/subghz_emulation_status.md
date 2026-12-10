@@ -82,8 +82,8 @@ are separate from the generic job lifecycle in `subghz_bruteforce_job.c`.
 
 Evaluated against RocketGod-git/ProtoPirate commit `dc3446b9` on 2026-10-17.
 The remaining items are not equivalent blockers: the app helpers and all 19
-placeholder automotive protocols have upstream source, while the Renault V1
-full-key path still lacks a public key source.
+placeholder automotive protocols have upstream source. Renault V1 full-key TX
+now uses verified imported UID keys or the existing IV/seed recovery path.
 
 | Item | Assessment | M1 implementation boundary |
 |------|------------|----------------------------|
@@ -91,7 +91,7 @@ full-key path still lacks a public key source.
 | Models DB | **Implemented in this branch** | Bounded host-tested v2 parser (`Sub_Ghz/subghz_models_db.c`) + "Models DB" scene in the Proto Pirate menu: entries map Flipper preset names to M1's SI4463 AM/FM modulation presets (the Honda custom CC1101 blob is acknowledged but never consumed — it maps to FM476); selecting an entry applies the frequency/modulation and opens the Read scene with the ProtoPirate filter. Ships as `subghz_database/models_db/models.txt` → install at `SubGHz/models_db/models.txt`. |
 | Remote Analyzer | **Implemented in this branch** | Reuse the detection concepts, not the CC1101 worker: two-stage RSSI sweep (6 region-aware hopper frequencies coarse, ±300 kHz @ 20 kHz fine), AM classification by >6 dB neighbor drop, adaptive frequency smoothing, and the 5-frame sample hold are pure host-tested logic (`Sub_Ghz/subghz_remote_analyzer.c`); the async scene (`m1_subghz_scene_proto_pirate_analyzer.c`) tunes the SI4463 directly, pauses/resumes on OK, adjusts the trigger with LEFT/RIGHT, and shares the tuner scene's radio lifecycle. |
 | Name-only automotive decoders | **Portable as RX decoders** | Replace all 19 placeholders with host-tested parsers and waveform decoders. A real decoder does not by itself add TX, key recovery, or private key material. **All 19 done** (Honda ×3, Ford ×3, Kia ×7, Fiat V0/V1, Renault V0, Mazda V0, Subaru, Chrysler V0). |
-| Renault V1 Hitag2 full-key path | **Still blocked** | No public full-key source exists upstream. The existing IV/seed recovery and TX-after-recovery remain unchanged; Renault V0 decoding is a separate, feasible item. |
+| Renault V1 Hitag2 full-key path | **Implemented** | Verified `hitag2_keys.txt` records generate fresh frames; unverified captures replay exactly. The faster IV/seed recovery and TX-after-recovery remain available. |
 
 Implementation phases (each requires host tests, a firmware build, and a RAM
 headroom check):
@@ -145,14 +145,12 @@ headroom check):
    rebuild model does not fold the serial into the parity bits and fails
    the decoder's checksum gate for ~255/256 serials (an upstream
    limitation, documented here rather than silently "fixed" with invented
-   crypto).  Fiat V1 TX keeps its existing encoder (key via `extra[0..5]`
-   loaded from the saved `Key_2`, default key otherwise) and always emits
-   timing variant A; Fiat V1 variant-B captures only reach the decoder
+   crypto). Fiat V1 TX uses a verified known/imported key when available and
+   emits timing variant A. Fiat V1 variant-B captures only reach the decoder
    once a ≥1.5 ms gap or the buffer cap ends the capture, so a continuous
    >6-frame variant-B stream would overflow before decode — not observed
-   with normal button presses.  Fiat V1's key-dependent TX/key-resolution
-   features beyond this and the Renault V1 full-key path stay out of
-   scope.
+   with normal button presses. Fiat V1/V2 and Renault V1 also accept verified
+   keys from `SubGHz/assets/hitag2_keys.txt`; see below.
 6. **Remaining automotive decoders — implemented in this branch.** Mazda V0
    (Manchester, 0xD7/0x5A sync-tail bytes, bytewise-sum checksum), Subaru
    (PWM 800/1600 µs, structural only — upstream has no checksum and its own
@@ -263,6 +261,24 @@ Read Raw scene for async TX, and the recovered capture is saved with Seed +
 Recovered: 01 (upstream write-back set).  Kia V6 and VAG AUT64 have **no**
 search upstream — both use provisioned keys there exactly as M1's
 build-injected keystores do.
+
+### HiTag2 key import and full-key recovery
+
+`SubGHz/assets/hitag2_keys.txt` accepts Flipper/doctor-firmware `UID KEY EPOCH
+SEED` records. Keys and epochs are used only after reproducing the captured
+hop; Fiat and standard byte orders are both tried. Fiat V1/V2 and Renault V1
+then generate fresh frames through the normal saved-file TX path, while
+unverified Fiat V2 and Renault V1 captures replay their complete frames.
+
+The same Brute Force scene also performs two-capture Fiat V1/V2 full-key
+recovery. The second capture must have the same UID and a different hop.
+`Sub_Ghz/subghz_hitag2_hell.c` streams all 2^19 candidates through qDoctor's
+32-lane Hitag2 Hell CPU kernel and verifies each state immediately, avoiding
+multi-megabyte candidate and result arrays. All four Fiat V2 IV interpretations
+are checked. The existing low-priority worker reports progress and BACK cancels;
+a successful key is saved in the UID database for subsequent fresh-frame TX.
+Real FCA button-flag frames and checked Maserati frames remain exact-replay
+only; no unvalidated hop is synthesized.
 
 ## ProtoPirate TX encoders (PSA / Kia V6 / VAG)
 

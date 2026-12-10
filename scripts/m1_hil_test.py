@@ -21,6 +21,7 @@ import m1_resume
 import m1_ux_audit
 from m1_hil import BUTTONS, M1Hil, connect, write_png
 from m1_bt_menu_audit import run as run_bt_menu_tree
+from m1_bt_menu_audit import _audit_path, _reboot_menu
 from m1_misc_menu_audit import run as run_misc_menu_tree
 from m1_nfc_menu_audit import run as run_nfc_menu_tree
 from m1_rfid_menu_audit import run as run_rfid_menu_tree
@@ -365,6 +366,15 @@ def open_subghz_read(client: M1Hil) -> None:
     click(client, "ok")
 
 
+def run_subghz_proto_pirate_recovery(client: M1Hil, artifacts: Path) -> str:
+    del artifacts
+    for _ in range(2):
+        client = _reboot_menu(client, 0)
+        _audit_path(client, (4, 5, 6), False, 8.0)
+    client.info()
+    return "Proto Pirate recovery entry, file-browser cancel, and re-entry passed"
+
+
 def run_subghz_read_raw_start(client: M1Hil, artifacts: Path) -> str:
     click(client, "ok")
     click(client, "ok")
@@ -558,6 +568,7 @@ CASES = (
     HilCase("subghz-fm24k-rx", "Sub-GHz Ford FM24K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 7)),
     HilCase("subghz-smart-scan-config", "Sub-GHz Smart Scan configuration", run_subghz_smart_scan_config),
     HilCase("subghz-read-hopper", "Sub-GHz Read hopper lifecycle", run_subghz_read_hopper),
+    HilCase("subghz-proto-pirate-recovery", "Sub-GHz Proto Pirate recovery entry lifecycle", run_subghz_proto_pirate_recovery),
     HilCase("wifi-airtime", "WiFi Channel Airtime lifecycle", run_wifi_airtime),
     HilCase("wifi-peer-link", "WiFi Peer Link lifecycle", run_wifi_peer_link),
     HilCase("wifi-menu-audit", "Recursive WiFi menu responsiveness", run_wifi_menu_audit),

@@ -24,6 +24,9 @@
 #include "subghz_manchester_encoder.h"
 #include "subghz_protopirate_keys_builtin.h"
 #include "subghz_vag_encoder.h"
+#include "subghz_hitag2_hell.h"
+#include "subghz_hitag2_keys.h"
+#include "subghz_renault_v1_bruteforce.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -34,6 +37,9 @@ uint16_t m1_kia_v5_mixer_decode(uint32_t encrypted, uint64_t mfkey);
 uint8_t subghz_decode_renault_v0(uint16_t protocol_index, uint16_t pulse_count);
 /* Real Chrysler V0 decoder (linked into this target). */
 uint8_t subghz_decode_chrysler_v0(uint16_t protocol_index, uint16_t pulse_count);
+uint8_t subghz_decode_renault_v1(uint16_t protocol_index, uint16_t pulse_count);
+bool m1_renault_v1_parse_frame(const uint8_t full[13], uint32_t *serial,
+                               uint8_t *button, uint16_t *counter, uint32_t *hop);
 
 /* ===================================================================
  * Catalog <-> registry consistency: the catalog's te values are
@@ -1597,6 +1603,98 @@ void test_vag_encode_matches_upload_builder(void)
     }
 }
 
+static SubGhzKeyParams make_renault_v1_params(const uint8_t key[6], uint32_t *hop_out)
+{
+    const uint32_t serial = 0x12345678, counter = 0x13D;
+    const uint8_t button = 4;
+    const uint32_t hop = subghz_hitag2_hell_authenticator(
+        subghz_hitag2_key_from_bytes(key), serial, counter, button);
+    uint8_t raw[11] = {0};
+    raw[0] = 0x12; raw[1] = 0x34; raw[2] = 0x56; raw[3] = 0x78;
+    raw[4] = (button << 4) | ((counter >> 6) & 0x0F);
+    raw[5] = ((counter & 0x3F) << 2) | (hop >> 30);
+    raw[6] = hop >> 22; raw[7] = hop >> 14; raw[8] = hop >> 6;
+    raw[9] = (hop << 2) | 2;
+    for (uint8_t i = 0; i < 10; i++) raw[10] ^= raw[i];
+    SubGhzKeyParams params = make_params("Renault V1", 0, 88);
+    for (uint8_t i = 0; i < 8; i++)
+        params.key_value = (params.key_value << 8) | raw[i];
+    params.extra[0] = raw[8]; params.extra[1] = raw[9]; params.extra[2] = raw[10];
+    if (key)
+    {
+        memcpy(params.hitag2_key, key, 6);
+        params.hitag2_key_present = true;
+    }
+    *hop_out = hop;
+    return params;
+}
+
+static void renault_v1_encode_and_decode(const SubGhzKeyParams *params)
+{
+    const uint32_t capacity = subghz_key_custom_required_pairs(params, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, capacity);
+    SubGhzRawPair *pairs = calloc(capacity, sizeof(*pairs));
+    TEST_ASSERT_NOT_NULL(pairs);
+    const uint32_t count = subghz_key_encode_custom(params, pairs, capacity, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, count);
+    uint16_t pulses = pairs_to_pulse_times(pairs, count);
+    free(pairs);
+    TEST_ASSERT_GREATER_THAN_UINT16(500, pulses);
+    memmove(subghz_decenc_ctl.pulse_times, subghz_decenc_ctl.pulse_times + 500,
+            (pulses - 500) * sizeof(subghz_decenc_ctl.pulse_times[0]));
+    pulses = pulses > 710 ? 210 : (uint16_t)(pulses - 500);
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_renault_v1(RENAULT_V1, pulses));
+}
+
+void test_renault_v1_verified_key_generates_fresh_frame(void)
+{
+    const uint8_t key[6] = {0x4D, 0x34, 0x3F, 0xD4, 0xE7, 0xB6};
+    uint32_t captured_hop;
+    SubGhzKeyParams params = make_renault_v1_params(key, &captured_hop);
+    renault_v1_encode_and_decode(&params);
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(0x13E, subghz_decenc_ctl.n32_rollingcode);
+    const uint32_t expected = subghz_hitag2_hell_authenticator(
+        subghz_hitag2_key_from_bytes(key), 0x12345678, 0x13E, 4);
+    uint8_t frame[11];
+    subghz_renault_v1_bf_frame_from_capture(frame, subghz_decenc_ctl.n64_decodedvalue,
+                                            subghz_decenc_ctl.n32_key2);
+    uint32_t decoded_hop;
+    subghz_renault_v1_bf_unpack_frame(frame, NULL, NULL, NULL, &decoded_hop);
+    TEST_ASSERT_EQUAL_HEX32(expected, decoded_hop);
+}
+
+void test_renault_v1_without_key_replays_capture(void)
+{
+    const uint8_t key[6] = {0x4D, 0x34, 0x3F, 0xD4, 0xE7, 0xB6};
+    uint32_t captured_hop;
+    SubGhzKeyParams params = make_renault_v1_params(key, &captured_hop);
+    params.hitag2_key_present = false;
+    params.cnt = 0x222;
+    params.cnt_present = true;
+    uint8_t full[13] = {0, 1};
+    subghz_renault_v1_bf_frame_from_capture(full + 2, params.key_value,
+        ((uint32_t)params.extra[0] << 16) |
+        ((uint32_t)params.extra[1] << 8) | params.extra[2]);
+    uint32_t parsed_hop;
+    TEST_ASSERT_TRUE(m1_renault_v1_parse_frame(full, NULL, NULL, NULL, &parsed_hop));
+    TEST_ASSERT_EQUAL_HEX32(captured_hop, parsed_hop);
+    SubGhzKeyParams replay = params;
+    replay.cnt = 0x333;
+    const uint32_t capacity = subghz_key_custom_required_pairs(&params, 1);
+    SubGhzRawPair *first = calloc(capacity, sizeof(*first));
+    SubGhzRawPair *second = calloc(capacity, sizeof(*second));
+    TEST_ASSERT_NOT_NULL(first);
+    TEST_ASSERT_NOT_NULL(second);
+    const uint32_t first_count = subghz_key_encode_custom(&params, first, capacity, 1);
+    const uint32_t second_count = subghz_key_encode_custom(&replay, second, capacity, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, first_count);
+    TEST_ASSERT_EQUAL_UINT32(first_count, second_count);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(first, second, first_count * sizeof(*first));
+    free(first);
+    free(second);
+}
+
 int main(void)
 {    UNITY_BEGIN();
 
@@ -1654,6 +1752,8 @@ int main(void)
     RUN_TEST(test_renault_v0_encode_upstream_timings);
     RUN_TEST(test_chrysler_v0_rebuild_capture_verbatim_round_trip);
     RUN_TEST(test_catalog_timings_match_registry);
+    RUN_TEST(test_renault_v1_verified_key_generates_fresh_frame);
+    RUN_TEST(test_renault_v1_without_key_replays_capture);
     RUN_TEST(test_kia_v1_encode_nonzero);
     RUN_TEST(test_kia_v2_encode_nonzero);
     RUN_TEST(test_renault_v0_encode_nonzero);

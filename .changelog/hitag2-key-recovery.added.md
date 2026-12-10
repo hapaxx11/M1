@@ -1,0 +1,1 @@
+**Sub-GHz: HiTag2 key import and recovery** — Verify Flipper/doctor-firmware `hitag2_keys.txt` records against captures and use them for fresh Fiat V1, Fiat V2, and Renault V1 transmissions. Add cancellable two-capture Fiat V1/V2 key recovery in Proto Pirate, with all Fiat V2 IV variants and no large search buffers. Unverified captures retain exact replay behavior.

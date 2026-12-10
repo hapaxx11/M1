@@ -695,6 +695,22 @@ class TestTransmitReview(unittest.TestCase):
             self.assertIn(f"subghz-{profile}-rx", ids)
         self.assertEqual(hil.SUBGHZ_MOD_PRESET_COUNT, 8)
 
+    def test_proto_pirate_recovery_case_is_bounded_and_reentrant(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(hil, "_reboot_menu", return_value=client) as reboot,
+            mock.patch.object(hil, "_audit_path") as audit,
+        ):
+            result = hil.run_subghz_proto_pirate_recovery(client, pathlib.Path("."))
+        self.assertIn("re-entry passed", result)
+        self.assertEqual(2, reboot.call_count)
+        self.assertEqual([
+            mock.call(client, (4, 5, 6), False, 8.0),
+            mock.call(client, (4, 5, 6), False, 8.0),
+        ], audit.call_args_list)
+        self.assertIn("subghz-proto-pirate-recovery",
+                      {case.test_id for case in hil.CASES})
+
 
     def test_protocol_filter_audit_uses_row_12_and_verifies_destination(self):
         client = mock.MagicMock()

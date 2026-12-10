@@ -343,6 +343,32 @@ corrections rather than copying the older Flipper-ARF behavior.
 
 ---
 
+## 12. HiTag2 Hell recovery kernel (GPLv3)
+
+The 32-lane bitsliced recovery kernel in `Sub_Ghz/hitag2hell_kernel.inc` and
+`Sub_Ghz/hitag2hell_f.inc` comes from qDoctor and the factoritbv Hitag2 Hell
+implementation referenced by the WOOT 2018 paper. `subghz_hitag2_hell.c` adapts
+qDoctor's cipher, candidate generation, state recovery, and verification into a
+streaming, cancellable search that does not allocate candidate or match arrays.
+
+### Reference Projects
+
+- https://github.com/thedoctorz/qDoctor
+- https://github.com/factoritbv/hitag2hell
+- https://github.com/KaraZajac/KAT
+
+### License
+
+GNU General Public License v3.0 (GPLv3)
+
+### Modifications
+
+The M1 driver verifies candidates immediately against a second capture, supports
+four Fiat V2 IV interpretations, reports progress through the existing worker
+lifecycle, and stores verified keys in Flipper/doctor-firmware format.
+
+---
+
 ## License Copies
 
 Copies of applicable open source licenses are provided in the `LICENSES/` directory:

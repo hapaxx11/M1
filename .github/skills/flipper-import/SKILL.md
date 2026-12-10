@@ -369,6 +369,15 @@ are **ports derived from RocketGod-git/ProtoPirate** (GPLv3), each carrying that
 in its file header, and are tracked in the [`forks-tracker`](../forks-tracker/SKILL.md) skill
 rather than as Flipper-origin files.
 
+**ProtoPirate capture metadata:** preserve `Raw` (14 bytes for Fiat V2, 13 for
+Ford V3), `Key_2`, `Serial`, `Btn`, and `Cnt` through load/edit/save paths.
+Fiat V2 and Renault V1 replay exactly when no verified key is available.
+`Hitag2 Key` in a capture uses standard byte order; the UID database at
+`0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
+standard order for Renault records. Always verify the key and epoch against the
+captured hop before forward transmission. See the Sub-GHz skill for the
+two-capture HiTag2 recovery workflow and qDoctor kernel provenance.
+
 | M1 file | Flipper origin | Notes |
 |---------|---------------|-------|
 | `Sub_Ghz/protocols/m1_chamberlain_decode.c` | `lib/subghz/protocols/secplus_v1.c` | Contains direct port of argilo/secplus ternary algorithm; GPLv3 attribution present |

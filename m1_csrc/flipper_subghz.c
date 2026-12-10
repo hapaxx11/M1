@@ -265,6 +265,18 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 			if (expected != 0u)
 				(void)subghz_parse_raw_frame(ff_get_value(ctx), out, expected);
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Serial") == 0)
+		{
+			out->serial = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Btn") == 0)
+		{
+			out->button = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0)
+		{
+			out->counter = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Variant") == 0)
 		{
 			out->variant = (uint8_t)strtoul(ff_get_value(ctx), NULL, 10);
@@ -429,6 +441,18 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u : 0u;
 			if (expected != 0u)
 				(void)subghz_parse_raw_frame(ff_get_value(ctx), out, expected);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Serial") == 0)
+		{
+			out->serial = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Btn") == 0)
+		{
+			out->button = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0)
+		{
+			out->counter = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Variant") == 0)
 		{

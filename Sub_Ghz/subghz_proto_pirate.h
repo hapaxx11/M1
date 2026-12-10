@@ -63,6 +63,7 @@ typedef enum {
     SubGhzProtoPirate_VAG,
     SubGhzProtoPirate_ScherKhan,
     SubGhzProtoPirate_FiatV2,
+    SubGhzProtoPirate_RenaultV1,
 
     SubGhzProtoPirate_Count,
     SubGhzProtoPirate_Unknown = -1,

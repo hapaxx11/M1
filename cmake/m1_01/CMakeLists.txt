@@ -393,6 +393,9 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_bruteforce_job.c
     ../../Sub_Ghz/subghz_psa_bruteforce.c
     ../../Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ../../Sub_Ghz/subghz_hitag2_hell.c
+    ../../Sub_Ghz/subghz_hitag2_keys.c
+    ../../m1_csrc/subghz_hitag2_key_store.c
     ../../Sub_Ghz/subghz_renault_v1_encoder.c
     ../../Sub_Ghz/subghz_psa_encoder.c
     ../../Sub_Ghz/subghz_kia_v6_encoder.c

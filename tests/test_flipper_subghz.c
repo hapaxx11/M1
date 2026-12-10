@@ -1674,6 +1674,9 @@ void test_save_fiat_v2_capture_preserves_raw_frame(void)
 	TEST_ASSERT_EQUAL_UINT8(14, sig.raw_len);
 	TEST_ASSERT_EQUAL_HEX64(0x00011234567800C0ULL, sig.key);
 	TEST_ASSERT_EQUAL_HEX64(0x9ABCDEF01234ULL, sig.key_2);
+	TEST_ASSERT_EQUAL_HEX32(0x12345678, sig.serial);
+	TEST_ASSERT_EQUAL_UINT32(3, sig.button);
+	TEST_ASSERT_EQUAL_HEX32(0x2345, sig.counter);
 	remove(path);
 }
 

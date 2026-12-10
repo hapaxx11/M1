@@ -1076,6 +1076,11 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
     ${M1_ROOT}/Sub_Ghz/subghz_kia_v6_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_vag_encoder.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_aut64.c
@@ -1341,6 +1346,7 @@ add_test(NAME fiat_decode COMMAND test_fiat_decode)
 add_executable(test_renault_v0_decode
     test_renault_v0_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_renault_v0_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_renault_v1_decode.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${STUBS_DIR}/subghz_decode_impl.c
 )
@@ -1502,6 +1508,7 @@ add_test(NAME subghz_renault_v1_bruteforce COMMAND test_subghz_renault_v1_brutef
 add_executable(test_subghz_renault_v1_encoder
     test_subghz_renault_v1_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
     ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
 )
@@ -4283,11 +4290,17 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
     ${M1_ROOT}/Sub_Ghz/subghz_kia_v6_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_vag_encoder.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_aut64.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_kia_v5_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_renault_v0_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_renault_v1_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_chrysler_v0_decode.c
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
     ${M1_ROOT}/NFC/amiibo/tiny_aes.c
@@ -4302,7 +4315,7 @@ add_executable(test_subghz_proto_pirate
 target_compile_definitions(test_subghz_proto_pirate PRIVATE
     M1_TEST_REAL_KIA_V5_DECODE M1_TEST_REAL_RENAULT_V0_DECODE
     M1_TEST_REAL_CHRYSLER_V0_DECODE M1_TEST_REAL_FIAT_V1_DECODE
-    M1_TEST_REAL_FIAT_V2_DECODE)
+    M1_TEST_REAL_FIAT_V2_DECODE M1_TEST_REAL_RENAULT_V1_DECODE)
 target_include_directories(test_subghz_proto_pirate PRIVATE
     ${STUBS_DIR}
     ${M1_ROOT}/m1_csrc
@@ -5151,3 +5164,30 @@ if(TARGET sanitizers)
     target_link_libraries(test_text_scroll PRIVATE sanitizers)
 endif()
 add_test(NAME text_scroll COMMAND test_text_scroll)
+
+# ---------- subghz_hitag2_hell (streaming Hitag2 Hell recovery) ----------
+add_executable(test_hitag2_hell
+    test_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+)
+target_include_directories(test_hitag2_hell PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_hitag2_hell PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_hitag2_hell PRIVATE sanitizers)
+endif()
+add_test(NAME hitag2_hell COMMAND test_hitag2_hell)
+
+# ---------- subghz_hitag2_keys (UID key database parsing/verification) ----------
+add_executable(test_hitag2_keys
+    test_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+)
+target_include_directories(test_hitag2_keys PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_hitag2_keys PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_hitag2_keys PRIVATE sanitizers)
+endif()
+add_test(NAME hitag2_keys COMMAND test_hitag2_keys)

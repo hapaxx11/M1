@@ -152,7 +152,9 @@ uint8_t subghz_decode_fiat_v1(uint16_t a, uint16_t b) { (void)a; (void)b; return
 #ifndef M1_TEST_REAL_FIAT_V2_DECODE
 uint8_t subghz_decode_fiat_v2(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 #endif
+#ifndef M1_TEST_REAL_RENAULT_V1_DECODE
 uint8_t subghz_decode_renault_v1(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+#endif
 uint8_t subghz_decode_psa(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_ford_v3(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_vag(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }

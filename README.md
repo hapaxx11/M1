@@ -95,7 +95,7 @@ project discussion, and related project resources:
 - **Smart ID (signal identifier)** — passive signal identification: fingerprints captured signals by physical characteristics (band, modulation, timing, repetition) and scores against a protocol database with security metadata — including per-protocol signatures for the ProtoPirate automotive keyfob families; works on both sub-GHz and 2.4 GHz domains (BLE/WiFi/802.15.4 via ESP32-C6). Select a sub-GHz hit with OK to open Read at its exact frequency/modulation, or enable **Smart Scan** in Read Config to guide hopping with the identified channels. Evolved from the RF Rosetta project (github.com/joelewis012/RF_Rosetta)
 - **Fixed-Code Brute Force** — sequentially transmit candidate codes for fixed-code protocols (Princeton, CAME, Nice FLO, Linear, Holtek, Security+ 1.0 counter)
 - **Playlist Player** — load `.txt` playlist files from `SubGHz/playlist/` and transmit each `.sub` file sequentially; supports repeat count, progress display, and Flipper path remapping
-- **Proto Pirate** — rolling-code analysis toolkit: live capture with real decoders for all 19 ProtoPirate automotive protocols (Honda, Ford, Kia, Fiat, Renault, Mazda, Subaru, Chrysler families), offline `.sub` decode, timing analysis, saved-capture match/update, receiver-preset models database, a Remote Analyzer frequency finder, protocol-specific key recovery from saved captures (PSA TEA / Renault V1), and exact-replay or verified-key forward transmission for Fiat V2; separate from fixed-code code-space transmission above
+- **Proto Pirate** — rolling-code analysis toolkit: live capture with real decoders for all 19 ProtoPirate automotive protocols (Honda, Ford, Kia, Fiat, Renault, Mazda, Subaru, Chrysler families), offline `.sub` decode, timing analysis, saved-capture match/update, receiver-preset models database, a Remote Analyzer frequency finder, protocol-specific key recovery from saved captures (PSA TEA / Renault V1 seed / two-capture Fiat HiTag2), Flipper-compatible `hitag2_keys.txt` import, and exact-replay or verified-key forward transmission for Fiat V1, Fiat V2, and Renault V1; separate from fixed-code code-space transmission above
 - **Add Manually** — select a protocol, enter a hex key, and transmit a single-burst RF signal
 - **Create from Scratch** — protocol picker with per-field editors for KeeLoq/Star Line/Jarolift (serial, button, counter, manufacturer key)
 - **Radio Settings** — adjustable TX power, custom frequency entry (300–932 MHz)
@@ -252,6 +252,8 @@ Imported from [UberGuidoZ/Flipper](https://github.com/UberGuidoZ/Flipper) (GPLv3
 ### Getting the databases onto your SD card
 
 Copy the directories manually: `ir_database/` contents → `IR/`, `subghz_database/` contents → `SubGHz/`, `subghz_playlist/` contents → `SubGHz/playlist/`.
+
+Flipper/doctor-firmware HiTag2 UID keys can be copied to `SubGHz/assets/hitag2_keys.txt`. Each key is verified against the captured hop before use. Fiat V1/V2 recovery in Proto Pirate requires two captures of the same UID with different hops and saves recovered keys to the same file.
 
 ## Hardware
 
