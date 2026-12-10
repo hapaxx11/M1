@@ -312,6 +312,7 @@ class TestAuditSafety(unittest.TestCase):
             mock.patch.object(settings_audit, "_click"),
             mock.patch.object(settings_audit, "_wait_change"),
             mock.patch.object(settings_audit, "connect", return_value=client),
+            mock.patch.object(settings_audit, "_open_main_menu", return_value=b"menu"),
         ):
             settings_audit._audit_power_reboot(client)
         reopen.assert_called_once_with(client)
@@ -631,7 +632,9 @@ class TestTransmitReview(unittest.TestCase):
             mock.patch.object(settings_audit, "_wait_title", return_value=original),
         ):
             settings_audit._audit_lcd_row(client, 12)
-        click.assert_has_calls([mock.call(client, "right"), mock.call(client, "left")])
+        click.assert_has_calls([mock.call(client, "up", 2),
+                                mock.call(client, "right"), mock.call(client, "left")])
+        self.assertEqual(1, click.call_args_list.count(mock.call(client, "up", 2)))
 
     def test_text_scroll_toggle_is_changed_and_restored(self):
         original, changed = b"original", b"changed"
@@ -797,6 +800,7 @@ class TestScreenTransitions(unittest.TestCase):
             mock.patch.object(hil, "open_subghz_read") as open_read,
             mock.patch.object(hil, "config_set_modulation") as set_modulation,
             mock.patch.object(hil, "connect", return_value=fresh) as reconnect,
+            mock.patch.object(hil, "_open_main_menu") as menu_ready,
             mock.patch.object(hil.time, "sleep") as sleep,
         ):
             hil.restore_subghz_modulation(client, pathlib.Path("."), 2468, "read")
@@ -806,7 +810,7 @@ class TestScreenTransitions(unittest.TestCase):
         sleep.assert_not_called()
         self.assertIs(client.port, fresh.port)
         self.assertEqual(fresh.sequence, client.sequence)
-        self.assertIn(mock.call(client, "ok"), click.call_args_list)
+        menu_ready.assert_called_once_with(client)
         open_read.assert_called_once_with(client)
         set_modulation.assert_called_once_with(
             client, pathlib.Path("."), "subghz-restore-mod", 2468
@@ -878,6 +882,28 @@ class TestScreenTransitions(unittest.TestCase):
 
 
 class TestRecovery(unittest.TestCase):
+    def setUp(self):
+        self._menu_ready_patch = mock.patch("m1_hil_test._open_main_menu",
+                                            return_value=b"menu")
+        self._menu_ready_patch.start()
+
+    def tearDown(self):
+        self._menu_ready_patch.stop()
+
+    def test_early_rpc_success_still_waits_for_main_menu(self):
+        client = mock.MagicMock()
+        home, main = b"home", b"main"
+        with (
+            mock.patch.object(wifi_audit, "_frame", side_effect=[home, main]),
+            mock.patch.object(wifi_audit, "_title_crc",
+                              side_effect=[0, wifi_audit.MAIN_MENU_TITLE_CRC]),
+            mock.patch.object(wifi_audit, "_wait_change", return_value=main),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            result = wifi_audit._open_main_menu(client)
+        self.assertEqual(main, result)
+        click.assert_called_once_with(client, "ok")
+
     @mock.patch("m1_hil_test.time.sleep", return_value=None)
     @mock.patch("m1_hil_test.recover_device")
     @mock.patch("m1_hil_test.connect")

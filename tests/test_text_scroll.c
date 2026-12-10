@@ -100,6 +100,23 @@ void test_large_position_wraps_without_overflow(void)
                              text_scroll_offset(7, 3, false));
 }
 
+void test_value_position_keeps_full_mode_names_and_arrows_in_bounds(void)
+{
+    const uint8_t area = 122;
+    const uint8_t standard_width = 40;
+    const uint8_t marquee_width = 35;
+    const uint8_t label_width = 60;
+    uint8_t x = text_scroll_value_x(area, standard_width);
+
+    TEST_ASSERT_EQUAL_UINT8(74, x);
+    TEST_ASSERT_TRUE(4 + label_width < x - 6);
+    TEST_ASSERT_TRUE(x + standard_width + 2 + 6 <= area);
+    x = text_scroll_value_x(area, marquee_width);
+    TEST_ASSERT_EQUAL_UINT8(79, x);
+    TEST_ASSERT_TRUE(x + marquee_width + 2 + 6 <= area);
+    TEST_ASSERT_EQUAL_UINT8(4, text_scroll_value_x(20, 18));
+}
+
 void test_timed_advance_uses_momentum_interval(void)
 {
     TEST_ASSERT_EQUAL_UINT32(7, text_scroll_advance(7, TEXT_SCROLL_INTERVAL_MS - 1U));
@@ -120,6 +137,7 @@ int main(void)
     RUN_TEST(test_marquee_reaches_tail_pauses_and_reverses);
     RUN_TEST(test_standard_cycles_forward_and_reveals_tail);
     RUN_TEST(test_large_position_wraps_without_overflow);
+    RUN_TEST(test_value_position_keeps_full_mode_names_and_arrows_in_bounds);
     RUN_TEST(test_timed_advance_uses_momentum_interval);
     return UNITY_END();
 }

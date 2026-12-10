@@ -20,5 +20,6 @@ size_t text_scroll_hidden(const char *text, size_t width,
                           text_scroll_width_fn measure, void *context);
 size_t text_scroll_offset(size_t position, size_t hidden, bool marquee);
 uint32_t text_scroll_advance(uint32_t counter, uint32_t elapsed_ms);
+uint8_t text_scroll_value_x(uint8_t area_width, uint8_t value_width);
 
 #endif /* TEXT_SCROLL_H_ */

@@ -28,8 +28,10 @@ from m1_rfid_menu_audit import run_read_stability
 from m1_settings_menu_audit import run as run_settings_menu_tree
 from m1_settings_menu_audit import _audit_lcd_row, _reboot_settings
 from m1_subghz_menu_audit import run as run_subghz_menu_tree
+from m1_text_scroll_audit import run as run_text_scroll_audit
 from m1_tx_menu_audit import run as run_tx_menu_tree
 from m1_wifi_menu_audit import run as run_wifi_menu_tree
+from m1_wifi_menu_audit import _open_main_menu
 
 RESULT_START = "<!-- M1_HIL_RESULTS:START -->"
 RESULT_END = "<!-- M1_HIL_RESULTS:END -->"
@@ -335,9 +337,7 @@ def run_settings_show_keys(client: M1Hil, artifacts: Path) -> str:
 
 
 def run_settings_text_scroll(client: M1Hil, artifacts: Path) -> str:
-    client = _reboot_settings(client)
-    _audit_lcd_row(client, 13)
-    return "Text Scroll navigation, mode toggle, and restore passed"
+    return run_text_scroll_audit(client)
 
 
 def run_misc_menu_audit(client: M1Hil, artifacts: Path) -> str:
@@ -423,7 +423,7 @@ def restore_subghz_modulation(client: M1Hil, artifacts: Path,
         fresh = connect(port, baud, timeout=20)
         client.port = fresh.port
         client.sequence = fresh.sequence
-        click(client, "ok")
+        _open_main_menu(client)
         restore_subghz_modulation_from_location(client, artifacts, original_crc, "main")
 
 
@@ -709,11 +709,12 @@ def execute_case(case: HilCase, port: str, baud: int, output_dir: Path,
             stage = "reboot"
             try:
                 client.request(0x05, timeout=5)
-            except TimeoutError:
+            except (OSError, TimeoutError):
                 pass
         stage = "boot"
         with connect(port, baud, timeout=20) as client:
             stage = "test"
+            _open_main_menu(client)
             detail = case.run(client, artifacts)
         status = "PASS"
     except AssertionError as error:

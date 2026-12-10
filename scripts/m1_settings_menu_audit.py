@@ -9,7 +9,7 @@ from m1_resume import log_pass, resume_targets
 from m1_bt_menu_audit import (
     _audit_path, _click, _frame, _open_settings_menu, _reboot_settings, _title_crc,
 )
-from m1_wifi_menu_audit import _wait_change, _wait_title
+from m1_wifi_menu_audit import _wait_change, _wait_title, _open_main_menu
 
 
 TOP_LEVEL_TARGETS = (
@@ -73,18 +73,17 @@ def _audit_power_reboot(client: M1Hil) -> M1Hil:
     _click(client, "right")
     client.close()
     fresh = connect(port, baud, timeout=20)
-    _frame(fresh)
+    _open_main_menu(fresh)
     return fresh
 
 
-def _audit_lcd_row(client: M1Hil, selection: int) -> None:
-    expected_title = _title_crc(_frame(client))
+def _open_lcd_row(client: M1Hil, selection: int) -> bytes:
     _click(client, "down")
     _click(client, "ok")
     previous = _frame(client)
     m1_ux_audit.observe(previous)
     if selection == 12:
-        _click(client, "up")
+        _click(client, "up", 2)
         current = _wait_change(client, previous, 4.0)
         if current == previous:
             raise AssertionError("Show Keys row navigation did not change")
@@ -97,6 +96,12 @@ def _audit_lcd_row(client: M1Hil, selection: int) -> None:
             if current == previous:
                 raise AssertionError("LCD row navigation did not change")
             previous = current
+    return previous
+
+
+def _audit_lcd_row(client: M1Hil, selection: int) -> None:
+    expected_title = _title_crc(_frame(client))
+    previous = _open_lcd_row(client, selection)
     if selection in (12, 13):
         label = "Show Keys" if selection == 12 else "Text Scroll"
         _click(client, "right")

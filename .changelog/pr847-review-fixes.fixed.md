@@ -1,0 +1,1 @@
+**Text Scroll: review hardening** — Fit full mode names and arrows at every text size, keep Show Keys on the correct setting, wait for Main Menu readiness before HIL navigation, and cover animation, suffix visibility, reboot persistence, and cleanup in `settings-text-scroll`.

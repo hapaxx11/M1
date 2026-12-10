@@ -6,7 +6,7 @@ from __future__ import annotations
 import m1_ux_audit
 from m1_hil import BUTTONS, M1Hil, connect
 from m1_resume import log_pass, resume_targets
-from m1_wifi_menu_audit import _click, _frame, _title_crc, _wait_change, _wait_title
+from m1_wifi_menu_audit import _click, _frame, _title_crc, _wait_change, _wait_title, _open_main_menu
 
 
 TOP_LEVEL_TARGETS = (
@@ -52,12 +52,11 @@ def _reboot_main(client: M1Hil) -> M1Hil:
     baud = client.port.baudrate
     try:
         client.request(0x05, timeout=5)
-    except TimeoutError:
+    except (OSError, TimeoutError):
         pass
     client.close()
     fresh = connect(port, baud, timeout=20)
-    _click(fresh, "ok")
-    _frame(fresh)
+    _open_main_menu(fresh)
     return fresh
 
 

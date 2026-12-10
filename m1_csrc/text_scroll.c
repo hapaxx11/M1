@@ -90,3 +90,10 @@ uint32_t text_scroll_advance(uint32_t counter, uint32_t elapsed_ms)
 {
     return counter + elapsed_ms / TEXT_SCROLL_INTERVAL_MS;
 }
+
+uint8_t text_scroll_value_x(uint8_t area_width, uint8_t value_width)
+{
+    if (area_width <= value_width + 8U)
+        return 4;
+    return area_width - value_width - 8U;
+}

@@ -343,6 +343,16 @@ void settings_lcd_and_notifications(void)
                 uint8_t i = scroll + v;
                 uint8_t y = LCD_CFG_AREA_TOP + v * item_h;
                 const char *val = lcd_cfg_get_value(i);
+                bool compact = (i == LCD_SET_TEXT_SCROLL);
+                u8g2_SetFont(&m1_u8g2, compact ? M1_DISP_SUB_MENU_FONT_N : m1_menu_font());
+                u8g2_uint_t row_val_x = val_x;
+                u8g2_uint_t row_arrow_x = arrow_x;
+                u8g2_uint_t vw = u8g2_GetStrWidth(&m1_u8g2, val);
+                if (compact)
+                {
+                    row_val_x = text_scroll_value_x(LCD_CFG_TEXT_W, vw);
+                    row_arrow_x = (row_val_x >= 6) ? row_val_x - 6 : 0;
+                }
 
                 if (i == sel)
                 {
@@ -357,14 +367,13 @@ void settings_lcd_and_notifications(void)
                 /* Value on right with < > arrows for selected item */
                 if (i == sel)
                 {
-                    u8g2_DrawStr(&m1_u8g2, arrow_x, y + text_ofs, "<");
-                    u8g2_DrawStr(&m1_u8g2, val_x, y + text_ofs, val);
-                    u8g2_uint_t vw = u8g2_GetStrWidth(&m1_u8g2, val);
-                    u8g2_DrawStr(&m1_u8g2, val_x + vw + 2, y + text_ofs, ">");
+                    u8g2_DrawStr(&m1_u8g2, row_arrow_x, y + text_ofs, "<");
+                    u8g2_DrawStr(&m1_u8g2, row_val_x, y + text_ofs, val);
+                    u8g2_DrawStr(&m1_u8g2, row_val_x + vw + 2, y + text_ofs, ">");
                 }
                 else
                 {
-                    u8g2_DrawStr(&m1_u8g2, val_x, y + text_ofs, val);
+                    u8g2_DrawStr(&m1_u8g2, row_val_x, y + text_ofs, val);
                 }
 
                 u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
