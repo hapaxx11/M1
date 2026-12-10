@@ -49,6 +49,17 @@ typedef struct {
     char text[PAGER_MESSAGE_TEXT_MAX];
 } flex_fragment_slot_t;
 
+typedef struct {
+    uint8_t cycle;
+    uint8_t frame;
+    uint8_t hour;
+    uint32_t tick_ms;
+    uint32_t sequence;
+    bool chase;
+    bool clock_valid;
+    bool standard_time;
+} FlexFrameTiming;
+
 typedef void (*flex_receiver_message_fn)(void *context,
                                          const pager_message_t *message);
 
@@ -82,6 +93,11 @@ typedef struct {
     uint32_t now_ms;
     bool page_truncated;
     uint32_t page_hash;
+    uint32_t timing_tick_ms;
+    uint32_t timing_sequence;
+    uint8_t timing_clock;
+    bool timing_valid;
+    bool timing_chase;
 } flex_receiver_t;
 
 void flex_receiver_init(flex_receiver_t *receiver,
@@ -94,5 +110,7 @@ void flex_receiver_feed_symbol(flex_receiver_t *receiver, uint8_t symbol,
                                uint32_t now_ms);
 void flex_receiver_poll(flex_receiver_t *receiver, uint32_t now_ms);
 void flex_receiver_flush_fragments(flex_receiver_t *receiver);
+bool flex_receiver_get_frame_timing(const flex_receiver_t *receiver,
+                                    FlexFrameTiming *timing);
 
 #endif

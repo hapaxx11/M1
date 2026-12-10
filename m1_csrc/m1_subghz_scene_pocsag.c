@@ -18,6 +18,8 @@
 #include "subghz_flex4_serial.h"
 #include "pager_filter.h"
 #include "pager_history_storage.h"
+#include "pager_time_sync.h"
+#include "m1_system.h"
 
 extern const char *subghz_freq_labels[];
 extern const char *subghz_mod_labels[];
@@ -110,6 +112,29 @@ static void drain_flex4(SubGhzApp *app)
     }
 }
 
+static void sync_flex_time(pocsag_receiver_app_state_t *state, uint32_t now_ms)
+{
+    if (state->time_sync_mode == PAGER_TIME_SYNC_OFF)
+        return;
+    FlexFrameTiming timing;
+    if (!flex_receiver_get_frame_timing(&state->flex, &timing) ||
+        timing.sequence == state->time_sync_sequence)
+        return;
+    state->time_sync_sequence = timing.sequence;
+
+    m1_time_t current;
+    clock_time_t source;
+    clock_time_t adjusted;
+    m1_get_datetime(&current);
+    memcpy(&source, &current, sizeof(source));
+    if (pager_time_sync_adjust(state->time_sync_mode, &timing, now_ms,
+                               &source, &adjusted))
+    {
+        memcpy(&current, &adjusted, sizeof(current));
+        m1_set_datetime(&current);
+    }
+}
+
 static void start_rx(SubGhzApp *app)
 {
     pocsag_receiver_app_state_t *state = app->pocsag_state;
@@ -119,6 +144,7 @@ static void start_rx(SubGhzApp *app)
     stop_rx(state);
     pocsag_receiver_reset(&state->receiver);
     flex_receiver_reset(&state->flex);
+    state->time_sync_sequence = 0U;
     subghz_record_mode_flag = 0;
     const uint32_t frequency_hz = pocsag_pager_channel_hz(state->channel_index);
     subghz_set_user_custom_freq_ext(frequency_hz);
@@ -323,6 +349,7 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                 if (state->flex4_active)
                     drain_flex4(app);
                 flex_receiver_poll(&state->flex, now_ms);
+                sync_flex_time(state, now_ms);
                 if (now_ms - state->rssi_tick_ms >= POCSAG_RSSI_PERIOD_MS)
                 {
                     state->rssi_tick_ms = now_ms;

@@ -18,12 +18,12 @@
 
 ### Phase 3 — Optional FLEX time synchronization
 - **Description**: Extract valid FLEX clock metadata and add opt-in partial/full RTC synchronization with pure time-conversion tests and safe defaults.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add optional FLEX clock synchronization`
 
 ### Phase 4 — Focused validation and documentation
 - **Description**: Add opt-in FLEX4 loopback HIL and menu coverage, update pager/Sub-GHz documentation and changelog fragments, run affected host tests and firmware build, and execute only new or directly affected hardware cases.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Validate and document complete pager support`
 
 ### Phase 5 — Finalize existing draft PR

@@ -4830,6 +4830,21 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME pager_history COMMAND test_pager_history)
 
+add_executable(test_pager_time_sync
+    test_pager_time_sync.c
+    ${M1_ROOT}/m1_csrc/pager_time_sync.c
+    ${M1_ROOT}/m1_csrc/m1_clock_util.c
+)
+target_include_directories(test_pager_time_sync PRIVATE
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_pager_time_sync PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pager_time_sync PRIVATE sanitizers)
+endif()
+add_test(NAME pager_time_sync COMMAND test_pager_time_sync)
+
 # ------------------------------------------------------------------
 # Module under test: FLEX receiver framing and page decoding
 # ------------------------------------------------------------------

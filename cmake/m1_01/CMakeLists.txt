@@ -724,6 +724,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/pager_filter.c
     ../../Sub_Ghz/pager_history_format.c
     ../../m1_csrc/pager_history_storage.c
+    ../../m1_csrc/pager_time_sync.c
     ../../m1_csrc/m1_subghz_scene_config.c
     ../../m1_csrc/m1_subghz_scene_pocsag_actions.c
     ../../m1_csrc/m1_subghz_scene_pocsag_config.c

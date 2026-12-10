@@ -84,6 +84,8 @@ typedef struct {
     uint32_t filter_address;
     uint8_t filter_kind;
     bool filter_address_enabled;
+    uint32_t time_sync_sequence;
+    uint8_t time_sync_mode;
     bool pager_session_active;
 } pocsag_receiver_app_state_t;
 

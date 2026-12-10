@@ -19,6 +19,10 @@
 #define FLEX_MAX_RUN_SYMBOLS 512U
 #define FLEX_NO_WORD 0xFFU
 #define FLEX_NUMERIC_MAX_WORDS 9U
+#define FLEX_CLOCK_HOUR_MASK 0x1FU
+#define FLEX_CLOCK_HAVE_HOUR 0x20U
+#define FLEX_CLOCK_HAVE_ZONE 0x40U
+#define FLEX_CLOCK_STANDARD 0x80U
 #define FLEX_FRAGMENT_TIMEOUT_MS (4U * 60U * 1000U)
 #define FLEX_DUPLICATE_WINDOW_MS (5U * 60U * 1000U)
 #define FLEX_GAP_MARK "[...]"
@@ -240,6 +244,10 @@ static bool flex_decode_fiw(flex_receiver_t *receiver)
         return false;
     receiver->cycle = cycle;
     receiver->frame = (fiw >> 8) & 0x7FU;
+    receiver->timing_tick_ms = receiver->now_ms;
+    receiver->timing_sequence++;
+    receiver->timing_valid = true;
+    receiver->timing_chase = false;
     return true;
 }
 
@@ -739,6 +747,39 @@ static void flex_fragment_add(flex_receiver_t *receiver, uint32_t capcode,
     }
 }
 
+static void flex_decode_clock(flex_receiver_t *receiver, const uint32_t *words,
+                              const bool *valid, uint8_t address_offset)
+{
+    if (!receiver->timing_valid || receiver->timing_chase)
+        return;
+    uint8_t clock = receiver->timing_clock;
+    for (uint8_t i = 1U; i < address_offset; i++)
+    {
+        if (!valid[i] || !flex_checksum_valid(words[i]))
+            continue;
+        const uint32_t word = words[i];
+        const uint8_t type = (word >> 4) & 7U;
+        if (type == 2U)
+        {
+            const uint8_t hour = (word >> 7) & 31U;
+            if (hour < 24U)
+                clock = (clock & ~FLEX_CLOCK_HOUR_MASK) | hour | FLEX_CLOCK_HAVE_HOUR;
+        }
+        else if (type == 5U && (((word >> 7) & 15U) == 4U ||
+                               ((word >> 7) & 15U) == 5U))
+        {
+            clock = (clock & ~FLEX_CLOCK_STANDARD) | FLEX_CLOCK_HAVE_ZONE;
+            if ((word & (1UL << 20)) != 0U)
+                clock |= FLEX_CLOCK_STANDARD;
+        }
+    }
+    if (clock != receiver->timing_clock)
+    {
+        receiver->timing_sequence++;
+        receiver->timing_clock = clock;
+    }
+}
+
 static void flex_decode_phase(flex_receiver_t *receiver, uint32_t *words,
                               char phase)
 {
@@ -761,6 +802,7 @@ static void flex_decode_phase(flex_receiver_t *receiver, uint32_t *words,
     {
         return;
     }
+    flex_decode_clock(receiver, words, valid, address_offset);
 
     for (uint8_t address_index = address_offset;
          address_index < vector_offset; ++address_index)
@@ -1061,4 +1103,22 @@ void flex_receiver_feed_symbol(flex_receiver_t *receiver, uint8_t symbol,
     receiver->now_ms = now_ms;
     receiver->symbol_input = true;
     flex_process_symbol(receiver, symbol);
+}
+
+bool flex_receiver_get_frame_timing(const flex_receiver_t *receiver,
+                                    FlexFrameTiming *timing)
+{
+    if (receiver == NULL || timing == NULL || !receiver->timing_valid)
+        return false;
+    timing->cycle = receiver->cycle;
+    timing->frame = receiver->frame;
+    timing->hour = receiver->timing_clock & FLEX_CLOCK_HOUR_MASK;
+    timing->tick_ms = receiver->timing_tick_ms;
+    timing->sequence = receiver->timing_sequence;
+    timing->chase = receiver->timing_chase;
+    timing->clock_valid =
+        (receiver->timing_clock & (FLEX_CLOCK_HAVE_HOUR | FLEX_CLOCK_HAVE_ZONE)) ==
+        (FLEX_CLOCK_HAVE_HOUR | FLEX_CLOCK_HAVE_ZONE);
+    timing->standard_time = (receiver->timing_clock & FLEX_CLOCK_STANDARD) != 0U;
+    return true;
 }

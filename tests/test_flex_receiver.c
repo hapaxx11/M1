@@ -11,6 +11,7 @@ static uint8_t captured_count;
 static int test_vector_length_override = -1;
 static int test_message_start_override = -1;
 static uint16_t test_sync_code_override;
+static bool test_clock_fields;
 
 void setUp(void)
 {
@@ -19,6 +20,7 @@ void setUp(void)
     test_vector_length_override = -1;
     test_message_start_override = -1;
     test_sync_code_override = 0U;
+    test_clock_fields = false;
 }
 
 void tearDown(void) { }
@@ -215,8 +217,13 @@ static void build_frame(test_frame_t *frame, uint16_t baud, uint32_t capcode,
     uint32_t words[TEST_PHASE_WORDS];
     for (uint8_t i = 0; i < TEST_PHASE_WORDS; ++i)
         words[i] = (i & 1U) ? 0U : 0xFFFFFFFFUL;
-    const uint8_t address_start = 1U;
-    const uint8_t vector_start = long_address ? 3U : 2U;
+    const uint8_t address_start = test_clock_fields ? 3U : 1U;
+    const uint8_t vector_start = address_start + (long_address ? 2U : 1U);
+    if (test_clock_fields)
+    {
+        words[1] = encode_word(with_checksum((2UL << 4) | (13UL << 7)));
+        words[2] = encode_word(with_checksum((5UL << 4) | (4UL << 7) | (1UL << 20)));
+    }
     const uint8_t message_start = test_message_start_override >= 0 ?
         (uint8_t)test_message_start_override : vector_start + (long_address ? 2U : 1U);
     words[0] = encode_word(with_checksum(
@@ -673,6 +680,30 @@ static void test_alpha_6400_4fsk(void)
     }
 }
 
+static void test_frame_timing_and_clock_metadata(void)
+{
+    flex_receiver_t receiver;
+    flex_receiver_init(&receiver, capture_message, NULL);
+    uint32_t page[8];
+    const uint8_t count = make_alpha_page("TIME", 3U, false, 1U,
+                                          text_signature("TIME"), page, 8U);
+    test_clock_fields = true;
+    test_frame_t frame;
+    build_frame(&frame, 1600U, 123456UL, false, 5U, page, count);
+    feed_frame(&receiver, &frame, 1600U, 1000U);
+
+    FlexFrameTiming timing;
+    TEST_ASSERT_TRUE(flex_receiver_get_frame_timing(&receiver, &timing));
+    TEST_ASSERT_EQUAL_UINT8(2U, timing.cycle);
+    TEST_ASSERT_EQUAL_UINT8(9U, timing.frame);
+    TEST_ASSERT_EQUAL_UINT8(13U, timing.hour);
+    TEST_ASSERT_EQUAL_UINT32(1000U, timing.tick_ms);
+    TEST_ASSERT_NOT_EQUAL(0U, timing.sequence);
+    TEST_ASSERT_TRUE(timing.clock_valid);
+    TEST_ASSERT_TRUE(timing.standard_time);
+    TEST_ASSERT_FALSE(timing.chase);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -692,5 +723,6 @@ int main(void)
     RUN_TEST(test_sequence_gap_marks_join_partial);
     RUN_TEST(test_alpha_3200_4fsk);
     RUN_TEST(test_alpha_6400_4fsk);
+    RUN_TEST(test_frame_timing_and_clock_metadata);
     return UNITY_END();
 }

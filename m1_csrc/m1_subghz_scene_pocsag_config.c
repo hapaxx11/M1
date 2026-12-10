@@ -9,12 +9,14 @@
 #include "m1_virtual_kb.h"
 #include "subghz_pager_modem_profile.h"
 #include "pager_filter.h"
+#include "pager_time_sync.h"
 
 #define PAGER_CONFIG_FREQUENCY  0U
 #define PAGER_CONFIG_MODULATION 1U
 #define PAGER_CONFIG_ADDRESS    2U
 #define PAGER_CONFIG_KIND       3U
-#define PAGER_CONFIG_ITEMS      4U
+#define PAGER_CONFIG_TIME_SYNC  4U
+#define PAGER_CONFIG_ITEMS      5U
 
 static uint8_t config_selection;
 
@@ -44,6 +46,12 @@ static void change_value(pocsag_receiver_app_state_t *state, int8_t direction)
         state->filter_kind = (state->filter_kind + PAGER_KIND_FILTER_COUNT +
                               (direction > 0 ? 1U : PAGER_KIND_FILTER_COUNT - 1U)) %
                              PAGER_KIND_FILTER_COUNT;
+    }
+    else if (config_selection == PAGER_CONFIG_TIME_SYNC)
+    {
+        state->time_sync_mode = (state->time_sync_mode + PAGER_TIME_SYNC_COUNT +
+                                 (direction > 0 ? 1U : PAGER_TIME_SYNC_COUNT - 1U)) %
+                                PAGER_TIME_SYNC_COUNT;
     }
 }
 
@@ -136,20 +144,27 @@ static void draw(SubGhzApp *app)
     u8g2_DrawHLine(&m1_u8g2, 0, 10, M1_LCD_DISPLAY_WIDTH);
     u8g2_SetFont(&m1_u8g2, m1_menu_font());
 
-    for (uint8_t row = 0; row < PAGER_CONFIG_ITEMS; row++)
+    const uint8_t visible = M1_MENU_VIS(PAGER_CONFIG_ITEMS);
+    const uint8_t first = config_selection >= visible ? config_selection - visible + 1U : 0U;
+    for (uint8_t row = 0; row < visible; row++)
     {
+        const uint8_t index = first + row;
         uint8_t y = 12U + row * m1_menu_item_h();
-        const char *label = row == PAGER_CONFIG_FREQUENCY ? "Freq:" :
-                            row == PAGER_CONFIG_MODULATION ? "Mod:" :
-                            row == PAGER_CONFIG_ADDRESS ? "RIC:" : "Kind:";
-        const char *value = row == PAGER_CONFIG_FREQUENCY ? frequency :
-                            row == PAGER_CONFIG_MODULATION ?
+        const char *label = index == PAGER_CONFIG_FREQUENCY ? "Freq:" :
+                            index == PAGER_CONFIG_MODULATION ? "Mod:" :
+                            index == PAGER_CONFIG_ADDRESS ? "RIC:" :
+                            index == PAGER_CONFIG_KIND ? "Kind:" : "Clock:";
+        const char *value = index == PAGER_CONFIG_FREQUENCY ? frequency :
+                            index == PAGER_CONFIG_MODULATION ?
                                 (profile != NULL ?
                                     subghz_pager_modem_profile_short_label(profile) : "POCSAG") :
-                            row == PAGER_CONFIG_ADDRESS ? address :
-                            state != NULL ? pager_kind_filter_name(state->filter_kind) : "All";
+                            index == PAGER_CONFIG_ADDRESS ? address :
+                            index == PAGER_CONFIG_KIND ?
+                                (state != NULL ? pager_kind_filter_name(state->filter_kind) : "All") :
+                            state != NULL && state->time_sync_mode == PAGER_TIME_SYNC_FULL ? "Full" :
+                            state != NULL && state->time_sync_mode == PAGER_TIME_SYNC_PARTIAL ? "MM:SS" : "Off";
         u8g2_uint_t value_x = 124U - u8g2_GetStrWidth(&m1_u8g2, value);
-        if (row == config_selection)
+        if (index == config_selection)
         {
             u8g2_DrawRBox(&m1_u8g2, 1, y, 124, m1_menu_item_h(), 2);
             u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
