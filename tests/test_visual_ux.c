@@ -381,9 +381,21 @@ void test_update_progress_bars_are_rounded(void)
     char *quick = read_file("m1_csrc/m1_ir_quick_remote.c");
     assert_contains(quick, "u8g2_DrawRFrame(&m1_u8g2, 4, 40");
     assert_absent(quick, "u8g2_DrawFrame(&m1_u8g2, 4, 40");
+    assert_contains(quick, "bar_w > 4 ? 1 : 0");
     free(quick);
 
+    char *esp_update = read_file("m1_csrc/m1_esp32_fw_update.c");
+    assert_contains(esp_update, "fillw > 2 ? 1 : 0");
+    free(esp_update);
+    char *stm_update = read_file("m1_csrc/m1_fw_update_bl.c");
+    assert_contains(stm_update, "fillw > 2 ? 1 : 0");
+    free(stm_update);
+    char *esp_download = read_file("m1_csrc/m1_esp32_fw_download.c");
+    assert_contains(esp_download, "bar_fill > 4 ? 1 : 0");
+    free(esp_download);
+
     char *firmware = read_file("m1_csrc/m1_fw_download.c");
+    assert_contains(firmware, "bar_fill > 4 ? 1 : 0");
     assert_absent(firmware, "M1_DISP_MAIN_MENU_FONT_N");
     free(firmware);
     char *esp32 = read_file("m1_csrc/m1_esp32_fw_download.c");
@@ -407,6 +419,12 @@ void test_portrait_lists_use_display_dimensions(void)
     assert_contains(quick, "draw_grid_single_button(dw");
     assert_absent(quick, "m1_button_bar_draw(NULL, NULL, ok_circle_8x8, \"Found\"");
     free(quick);
+
+    char *bar = read_file("m1_csrc/m1_button_bar.c");
+    assert_contains(bar, "u8g2_GetDisplayWidth(&m1_u8g2)");
+    assert_contains(bar, "u8g2_GetDisplayHeight(&m1_u8g2)");
+    assert_contains(bar, "compact");
+    free(bar);
 }
 
 void test_downloads_handoff_to_preselected_update(void)
@@ -424,6 +442,12 @@ void test_downloads_handoff_to_preselected_update(void)
     char *esp32_scene = read_file("m1_csrc/m1_settings_scene_esp32.c");
     assert_contains(esp32_scene, "m1_scene_replace(app, SettingsSceneEsp32Update)");
     free(esp32_scene);
+
+    char *update = read_file("m1_csrc/m1_esp32_fw_update.c");
+    assert_contains(update, "static bool esp32_image_app_only");
+    assert_contains(update, "esp32_ota_use_rpc_app(esp32_image_app_only");
+    assert_absent(update, "esp32_ota_image_is_app(pfullpath)");
+    free(update);
 }
 
 int main(void)

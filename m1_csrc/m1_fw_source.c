@@ -27,6 +27,7 @@
 /* GitHub API URL template — releases list (returns JSON array) */
 #define GITHUB_API_RELEASES_FMT "https://api.github.com/repos/%s/%s/releases?per_page=%u&page=%u"
 #define GITHUB_RELEASES_PER_PAGE 2
+#define GITHUB_MAX_REQUESTS 12
 
 /*
  * GitHub API response buffer.
@@ -559,14 +560,17 @@ static uint8_t github_fetch_releases(const fw_source_t *source, fw_release_t *re
 {
 	char url[256];
 	uint8_t count = 0;
-	uint8_t page = 1;
+	uint8_t requests = 0;
+	uint16_t offset = 0;
 	uint8_t page_size = GITHUB_RELEASES_PER_PAGE;
 
-	while (count < source->max_releases)
+	while (count < source->max_releases && requests < GITHUB_MAX_REQUESTS)
 	{
+		uint16_t page = offset / page_size + 1;
 		snprintf(url, sizeof(url), GITHUB_API_RELEASES_FMT,
 		         source->github.owner, source->github.repo, page_size, page);
 		http_status_t status = http_get(url, s_api_buf, sizeof(s_api_buf), 30);
+		requests++;
 		if (out_status) *out_status = status;
 
 		if (status == HTTP_ERR_RESPONSE_TOO_LARGE && page_size > 1)
@@ -587,9 +591,9 @@ static uint8_t github_fetch_releases(const fw_source_t *source, fw_release_t *re
 			return 0;
 		}
 		count += page_count;
+		offset += objects;
 		if (objects < page_size)
 			break;
-		page++;
 	}
 
 	return count;

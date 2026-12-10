@@ -69,6 +69,7 @@
 static char *pfullpath = NULL;
 static char *pfilename_md5 = NULL;
 static uint8_t esp32_update_status = M1_FW_UPDATE_NOT_READY;
+static bool esp32_image_app_only = false;
 static uint32_t start_address = ESP32_START_ADDRESS_MIN;
 static size_t image_size = 0;
 static uint8_t progress_percent_count = 0;
@@ -110,12 +111,13 @@ void setting_esp32_init(void)
 	assert(pfilename_md5!=NULL);
 
 	start_address = ESP32_START_ADDRESS_MIN;
-	/* Preserve M1_FW_UPDATE_READY so a validated image file survives the
-	 * scene re-entry that happens when esp32_image_on_enter() pops back to
-	 * the ESP32 menu.  Without this guard the status was always reset
-	 * and "Firmware update" would silently do nothing. */
+	/* Preserve the validated status and app-only route across scene re-entry;
+	 * the path scratch buffers are allowed to be freed by scene exit. */
 	if ( esp32_update_status != M1_FW_UPDATE_READY )
+	{
 		esp32_update_status = M1_FW_UPDATE_NOT_READY;
+		esp32_image_app_only = false;
+	}
 } // void setting_esp32_init(void)
 
 
@@ -172,6 +174,7 @@ static bool esp32_load_selected_image(bool show_success)
 		return false;
 	}
 
+	esp32_image_app_only = false;
 	esp32_update_status = M1_FW_IMAGE_FILE_TYPE_ERROR; // reset
 	if ( f_info->file_is_selected )
 	{
@@ -192,6 +195,7 @@ static bool esp32_load_selected_image(bool show_success)
 				break;
 			if ( strcmp(&pfilename_md5[uret], ".bin" ))
 				break;
+			esp32_image_app_only = esp32_ota_image_is_app(f_info->file_name);
 			// Get the filename of the md5
 			strcpy(&pfilename_md5[uret + 1], "md5");
 			// Open MD5 file to check its existing
@@ -433,7 +437,8 @@ static void esp32_update_draw_progress_bar(size_t remainder)
 	{
 		int fillw = ((bw - 2) * (int)percent) / 100;
 		if (fillw > 0)
-			u8g2_DrawRBox(&m1_u8g2, bx + 1, by + 1, fillw, bh - 2, 1);
+			u8g2_DrawRBox(&m1_u8g2, bx + 1, by + 1, fillw, bh - 2,
+			              fillw > 2 ? 1 : 0);
 	}
 	m1_u8g2_nextpage();
 }
@@ -469,14 +474,14 @@ void setting_esp32_firmware_update(void)
 	m1_device_stat.op_mode = M1_OPERATION_MODE_FIRMWARE_UPDATE;
 	if (uret != M1_FW_UPDATE_LOW_BATTERY &&
 	    esp32_update_status == M1_FW_UPDATE_READY &&
-	    pfullpath && esp32_ota_image_is_app(pfullpath))
+	    esp32_image_app_only)
 	{
 		m1_esp32_rpc_foreground_acquire();
 		m1_esp32_ensure_init();
 		esp32_transport_acquired = true;
 		m1_esp32_caps_init();
-		use_rpc_ota = esp32_ota_use_rpc(pfullpath,
-		                                m1_esp32_caps_get_bitmap());
+		use_rpc_ota = esp32_ota_use_rpc_app(esp32_image_app_only,
+		                                    m1_esp32_caps_get_bitmap());
 		if (!use_rpc_ota)
 		{
 			uret = M1_FW_UPDATE_FAILED;

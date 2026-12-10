@@ -370,6 +370,8 @@ All M1 scene UI must follow the **Momentum / Flipper-inspired visual standard**:
   - **RIGHT slot**: center the combined text+icon block; text first, icon to its right.
 - **3-column bar** (`subghz_button_bar_draw`): each button is 42 px wide.
   Layout: `[42 px][1 px gap][42 px][1 px gap][42 px]` = 128 px.
+  In portrait, shared bars instead use compact text-only slots along the bottom
+  edge so every button remains within the 64 px viewport.
 - **2-column bar** (`m1_draw_bottom_bar`): each button is 63 px wide.
   Layout: `[63 px][2 px gap][63 px]` = 128 px.
   **`m1_draw_bottom_bar` has no OK/center column.** Its left slot maps to the

@@ -21,6 +21,18 @@ static void test_rpc_requires_app_and_capability(void)
     TEST_ASSERT_FALSE(esp32_ota_use_rpc("factory_ESP32C6-SPI.bin", M1_ESP32_CAP_OTA));
 }
 
+static void test_rpc_uses_persisted_app_metadata_for_sd_and_downloaded_images(void)
+{
+    bool sd_app = esp32_ota_image_is_app("app_m1-esp32-brain.bin");
+    bool downloaded_app = esp32_ota_image_is_app("0:/ESP32_FW/app_m1-esp32-brain.bin");
+    bool factory = esp32_ota_image_is_app("0:/ESP32_FW/factory_ESP32C6-SPI.bin");
+
+    TEST_ASSERT_TRUE(esp32_ota_use_rpc_app(sd_app, M1_ESP32_CAP_OTA));
+    TEST_ASSERT_TRUE(esp32_ota_use_rpc_app(downloaded_app, M1_ESP32_CAP_OTA));
+    TEST_ASSERT_FALSE(esp32_ota_use_rpc_app(factory, M1_ESP32_CAP_OTA));
+    TEST_ASSERT_FALSE(esp32_ota_use_rpc_app(downloaded_app, 0));
+}
+
 static void test_host_cleanup_owns_esp_reboot(void)
 {
     TEST_ASSERT_FALSE(esp32_ota_end_requests_reboot());
@@ -55,6 +67,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_app_image_names);
     RUN_TEST(test_rpc_requires_app_and_capability);
+    RUN_TEST(test_rpc_uses_persisted_app_metadata_for_sd_and_downloaded_images);
     RUN_TEST(test_host_cleanup_owns_esp_reboot);
     RUN_TEST(test_native_ota_does_not_reinit_uart);
     RUN_TEST(test_relay_pauses_for_ota);

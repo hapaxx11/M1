@@ -282,7 +282,8 @@ static void dl_draw_progress(uint32_t downloaded, uint32_t total)
 		/* Progress bar fill */
 		if (bar_fill > 2)
 			u8g2_DrawRBox(&m1_u8g2, DL_PROGRESS_BAR_X + 1, DL_PROGRESS_BAR_Y + 1,
-			              bar_fill - 2, DL_PROGRESS_BAR_H - 2, 1);
+			              bar_fill - 2, DL_PROGRESS_BAR_H - 2,
+			              bar_fill > 4 ? 1 : 0);
 
 		/* Size info */
 		u8g2_DrawStr(&m1_u8g2, 4, 52, size_str);

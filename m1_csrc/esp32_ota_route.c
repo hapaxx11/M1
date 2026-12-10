@@ -12,10 +12,14 @@ bool esp32_ota_image_is_app(const char *filename)
     return !strncmp(base, "app_", 4) || !strcmp(base, "m1-esp32-brain.bin");
 }
 
+bool esp32_ota_use_rpc_app(bool app_image, uint64_t cap_bitmap)
+{
+    return app_image && (cap_bitmap & M1_ESP32_CAP_OTA) != 0;
+}
+
 bool esp32_ota_use_rpc(const char *filename, uint64_t cap_bitmap)
 {
-    return esp32_ota_image_is_app(filename) &&
-           (cap_bitmap & M1_ESP32_CAP_OTA) != 0;
+    return esp32_ota_use_rpc_app(esp32_ota_image_is_app(filename), cap_bitmap);
 }
 
 bool esp32_ota_end_requests_reboot(void)

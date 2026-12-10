@@ -1392,7 +1392,8 @@ void ir_brute_force_scan(ir_category_t category)
                 uint8_t bar_w = (uint8_t)((uint32_t)bar_total * (i + 1) / s_qr_cmd_count);
                 u8g2_DrawRFrame(&m1_u8g2, 4, 40, bar_total, 8, 2);
                 if (bar_w > 2)
-                    u8g2_DrawRBox(&m1_u8g2, 5, 41, bar_w - 2, 6, 1);
+                    u8g2_DrawRBox(&m1_u8g2, 5, 41, bar_w - 2, 6,
+                                  bar_w > 4 ? 1 : 0);
             }
 
             draw_grid_single_button(dw, u8g2_GetDisplayHeight(&m1_u8g2),

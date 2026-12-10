@@ -193,7 +193,8 @@ static void edl_draw_progress(const char *label, uint32_t downloaded, uint32_t t
 		                DL_PROGRESS_BAR_W, DL_PROGRESS_BAR_H, 2);
 		if (bar_fill > 2)
 			u8g2_DrawRBox(&m1_u8g2, DL_PROGRESS_BAR_X + 1, DL_PROGRESS_BAR_Y + 1,
-			              bar_fill - 2, DL_PROGRESS_BAR_H - 2, 1);
+			              bar_fill - 2, DL_PROGRESS_BAR_H - 2,
+			              bar_fill > 4 ? 1 : 0);
 		u8g2_DrawStr(&m1_u8g2, 4, 52, size_str);
 	} while (m1_u8g2_nextpage());
 }

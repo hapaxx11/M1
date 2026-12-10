@@ -221,7 +221,7 @@ void test_ota_probes_caps_before_routing(void)
     const char *fn = strstr(content, "void setting_esp32_firmware_update(void)");
     TEST_ASSERT_NOT_NULL(fn);
     const char *probe = strstr(fn, "m1_esp32_caps_init();");
-    const char *route = strstr(fn, "esp32_ota_use_rpc(");
+    const char *route = strstr(fn, "esp32_ota_use_rpc_app(");
     TEST_ASSERT_NOT_NULL(probe);
     TEST_ASSERT_NOT_NULL(route);
     TEST_ASSERT_TRUE(probe < route);

@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define MOCK_MAX_CALLS 12
+#define MOCK_MAX_CALLS 32
 #define MOCK_URL_LEN   256
 
 static const char *s_responses[MOCK_MAX_CALLS];
@@ -90,8 +90,14 @@ static const char s_page_empty_assets[] =
     "{\"tag_name\":\"v1\",\"assets\":[{\"name\":\"notes.txt\",\"browser_download_url\":\"https://example.invalid/notes\",\"size\":10}]},"
     "{\"tag_name\":\"v2\",\"assets\":[]}"
     "]";
+static const char s_page_1[] =
+    "[{\"tag_name\":\"v1\",\"assets\":[{\"name\":\"M1_v1_wCRC.bin\",\"browser_download_url\":\"https://example.invalid/1\",\"size\":100}]}]";
+static const char s_page_2[] =
+    "[{\"tag_name\":\"v2\",\"assets\":[{\"name\":\"M1_v2_wCRC.bin\",\"browser_download_url\":\"https://example.invalid/2\",\"size\":100}]}]";
 static const char s_page_3[] =
     "[{\"tag_name\":\"v3\",\"assets\":[{\"name\":\"M1_v3_wCRC.bin\",\"browser_download_url\":\"https://example.invalid/3\",\"size\":100}]}]";
+static const char s_page_4[] =
+    "[{\"tag_name\":\"v4\",\"assets\":[{\"name\":\"M1_v4_wCRC.bin\",\"browser_download_url\":\"https://example.invalid/4\",\"size\":100}]}]";
 
 static void test_fetches_all_releases_across_bounded_pages(void)
 {
@@ -140,8 +146,10 @@ static void test_page_advances_by_objects_not_matching_assets(void)
 static void test_oversized_page_retries_one_release_without_truncating(void)
 {
     push_response_status(s_page_12, HTTP_ERR_RESPONSE_TOO_LARGE);
-    push_response(s_page_12);
-    push_response(s_page_34);
+    push_response(s_page_1);
+    push_response(s_page_2);
+    push_response(s_page_3);
+    push_response(s_page_4);
     push_response(s_page_5);
 
     fw_source_t source = hapax_source(5);
@@ -151,12 +159,60 @@ static void test_oversized_page_retries_one_release_without_truncating(void)
 
     TEST_ASSERT_EQUAL_UINT8(HTTP_OK, status);
     TEST_ASSERT_EQUAL_UINT8(5, count);
-    TEST_ASSERT_EQUAL_UINT8(4, s_call_count);
+    TEST_ASSERT_EQUAL_UINT8(6, s_call_count);
     TEST_ASSERT_NOT_NULL(strstr(s_urls[0], "per_page=2"));
     TEST_ASSERT_NOT_NULL(strstr(s_urls[1], "per_page=1"));
-    TEST_ASSERT_NOT_NULL(strstr(s_urls[1], "page=1"));
-    TEST_ASSERT_NOT_NULL(strstr(s_urls[2], "page=2"));
-    TEST_ASSERT_NOT_NULL(strstr(s_urls[3], "page=3"));
+    for (uint8_t i = 0; i < count; i++)
+    {
+        char tag[8];
+        char page[16];
+        snprintf(tag, sizeof(tag), "v%u", (unsigned)(i + 1U));
+        snprintf(page, sizeof(page), "page=%u", (unsigned)(i + 1U));
+        TEST_ASSERT_EQUAL_STRING(tag, releases[i].tag);
+        TEST_ASSERT_NOT_NULL(strstr(s_urls[i + 1U], page));
+    }
+}
+
+static void test_later_oversized_page_retries_at_the_same_offset(void)
+{
+    push_response(s_page_12);
+    push_response_status(s_page_34, HTTP_ERR_RESPONSE_TOO_LARGE);
+    push_response(s_page_3);
+    push_response(s_page_4);
+
+    fw_source_t source = hapax_source(4);
+    fw_release_t releases[FW_RELEASE_MAX];
+    http_status_t status = HTTP_ERR_TIMEOUT;
+    uint8_t count = fw_source_fetch_releases(&source, releases, &status);
+
+    TEST_ASSERT_EQUAL_UINT8(HTTP_OK, status);
+    TEST_ASSERT_EQUAL_UINT8(4, count);
+    TEST_ASSERT_EQUAL_UINT8(4, s_call_count);
+    TEST_ASSERT_NOT_NULL(strstr(s_urls[2], "per_page=1"));
+    TEST_ASSERT_NOT_NULL(strstr(s_urls[2], "page=3"));
+    TEST_ASSERT_NOT_NULL(strstr(s_urls[3], "page=4"));
+    for (uint8_t i = 0; i < count; i++)
+    {
+        char tag[8];
+        snprintf(tag, sizeof(tag), "v%u", (unsigned)(i + 1U));
+        TEST_ASSERT_EQUAL_STRING(tag, releases[i].tag);
+    }
+}
+
+static void test_missing_assets_stop_at_the_request_ceiling(void)
+{
+    for (uint8_t i = 0; i < MOCK_MAX_CALLS; i++)
+        push_response(s_page_empty_assets);
+
+    fw_source_t source = hapax_source(3);
+    snprintf(source.asset_filter, sizeof(source.asset_filter), "_missing.bin");
+    fw_release_t releases[FW_RELEASE_MAX];
+    http_status_t status = HTTP_ERR_TIMEOUT;
+    uint8_t count = fw_source_fetch_releases(&source, releases, &status);
+
+    TEST_ASSERT_EQUAL_UINT8(HTTP_OK, status);
+    TEST_ASSERT_EQUAL_UINT8(0, count);
+    TEST_ASSERT_EQUAL_UINT8(12, s_call_count);
 }
 
 int main(void)
@@ -165,5 +221,7 @@ int main(void)
     RUN_TEST(test_fetches_all_releases_across_bounded_pages);
     RUN_TEST(test_page_advances_by_objects_not_matching_assets);
     RUN_TEST(test_oversized_page_retries_one_release_without_truncating);
+    RUN_TEST(test_later_oversized_page_retries_at_the_same_offset);
+    RUN_TEST(test_missing_assets_stop_at_the_request_ceiling);
     return UNITY_END();
 }
