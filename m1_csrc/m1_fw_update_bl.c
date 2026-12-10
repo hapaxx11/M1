@@ -895,7 +895,8 @@ static void fw_update_draw_progress_bar(size_t remainder)
 	{
 		int fillw = ((bw - 2) * (int)percent) / 100;
 		if (fillw > 0)
-			u8g2_DrawRBox(&m1_u8g2, bx + 1, by + 1, fillw, bh - 2, 1);
+			u8g2_DrawRBox(&m1_u8g2, bx + 1, by + 1, fillw, bh - 2,
+			              fillw > 2 ? 1 : 0);
 	}
 	m1_u8g2_nextpage();
 } // static void fw_update_draw_progress_bar(size_t remainder)
