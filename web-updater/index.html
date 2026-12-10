@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>M1 Web Updater — Hapax Firmware</title>
-    <meta name="description" content="Browser-based firmware updater for MonstaTek M1 (Hapax fork). Flash via USB from Chrome or Edge with no software installation required.">
+    <meta name="description" content="Browser-based firmware updater for MonstaTek M1 (Hapax fork). Flash via USB from desktop Chrome/Edge or Android Chrome with no software installation required.">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -20,10 +20,10 @@
         <div id="browser-warning" class="browser-warning hidden">
             <h3>⚠️ Unsupported Browser</h3>
             <p>
-                Web Serial API is required. Please use
-                <strong>Google Chrome 89+</strong> or <strong>Microsoft Edge 89+</strong>
-                (desktop or Android).
-                Firefox and Safari are not supported.
+                Web Serial API is required. On desktop, use
+                <strong>Google Chrome 89+</strong> or <strong>Microsoft Edge 89+</strong>.
+                On Android, use <strong>Google Chrome 148+</strong> with USB OTG.
+                Firefox, Safari, and iOS are not supported.
             </p>
         </div>
 
@@ -93,16 +93,13 @@
                 <span id="local-file-name" class="file-name"></span>
                 <input type="file" id="local-file-input" accept=".bin" class="hidden">
             </div>
-            <div class="proxy-notice">
-                <span class="proxy-notice-icon" role="img" aria-label="Information">ℹ️</span>
+            <div class="download-notice">
+                <span class="download-notice-icon" role="img" aria-label="Information">ℹ️</span>
                 <span>
-                    Release downloads are routed through a CORS proxy
-                    (<a href="https://corsproxy.io/" target="_blank" rel="noopener">corsproxy.io</a>
-                    or <a href="https://proxy.corsfix.com/" target="_blank" rel="noopener">proxy.corsfix.com</a>)
-                    so your browser can receive the file from GitHub's CDN.
-                    A SHA-256 hash is shown in the log after each download — you can
-                    <a href="https://github.com/hapaxx11/M1/releases" target="_blank" rel="noopener">check it against the GitHub release page</a>
-                    if you'd like to confirm the file is unchanged.
+                    Release images are hosted on this GitHub Pages site and downloaded directly,
+                    without a CORS proxy. Every release image is checked against the SHA-256
+                    digest published with it before flashing. You can also
+                    <a href="https://github.com/hapaxx11/M1/releases" target="_blank" rel="noopener">browse the original GitHub releases</a>.
                 </span>
             </div>
         </div>
@@ -150,7 +147,7 @@
                 Firmware builds, releases, and this updater are all powered by GitHub<br>
                 <a href="https://github.com/hapaxx11/M1" target="_blank" rel="noopener">github.com/hapaxx11/M1</a>
                 · <a href="https://hapaxx11.github.io/M1/docs/" target="_blank" rel="noopener">API Docs</a>
-                · Requires Chrome or Edge (desktop/Android)
+                · Desktop: Chrome/Edge 89+ · Android: Chrome 148+
             </p>
         </footer>
 

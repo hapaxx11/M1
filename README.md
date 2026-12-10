@@ -25,11 +25,10 @@ project discussion, and related project resources:
   example, docs/database/IDE/workflow-only updates). No manual compilation,
   no "here's a .bin I built on my laptop."
 - **[Web Updater](https://hapaxx11.github.io/M1/)** — a GitHub Pages-hosted
-  browser-based flashing tool.  Plug in via USB, pick a release, and flash —
-  no desktop software required.  **Hapax original:** the updater also
-  automatically installs SD card assets (IR/SubGHz signal databases, 1,700+
-  files) directly to the device over USB — skip, overwrite, or cherry-pick
-  what gets installed.  No ZIP extraction, no SD card reader needed.
+  browser-based flashing tool. Plug in via USB, pick a release, and flash with
+  Web Serial — no desktop software required. Release metadata and CRC-enabled
+  images are served from the same site, with no third-party CORS proxy, and each
+  downloaded image is SHA-256 verified before flashing.
 - **[API Documentation](https://hapaxx11.github.io/M1/docs/)** — Doxygen-generated
   source documentation, auto-deployed on every push to `main` that touches firmware
   source files.
@@ -70,7 +69,6 @@ project discussion, and related project resources:
 | Sub-GHz signal database | — | **313** files included |
 | Sub-GHz playlist database | — | Included (Tesla, doorbells, fans) |
 | Browser-based flashing | ✗ | ✓ ([Web Updater](https://hapaxx11.github.io/M1/)) |
-| Browser SD card population (no reader needed) | ✗ | ✓ (Hapax original) |
 | CI/CD auto-releases | ✗ | ✓ (GitHub Actions, firmware-input changes merged to main) |
 | Automated unit tests | ✗ | ✓ (GitHub Actions, Unity + ASan/UBSan) |
 | Static analysis (cppcheck) | ✗ | ✓ (GitHub Actions, on-demand) |
@@ -330,21 +328,23 @@ You never need to compile firmware yourself — just pick a method below.
 
 ### Via Web Updater (recommended for updates)
 
-> 🚧 **Work in progress** — the Web Updater is functional for basic flashing but
-> is still being refined.  SD card asset population and error recovery may not
-> work in all cases.
+> 🚧 **Work in progress** — same-origin firmware downloads and the direct USB RPC
+> update path are implemented. Full browser-to-device update validation on desktop
+> and Android is still in progress.
 
-The Web Updater is hosted on GitHub Pages and fetches firmware directly from GitHub
-Releases.  Requires Hapax firmware already running on the M1 (connects over USB
-Serial via the Hapax RPC interface).  For a first install from stock firmware, use
-**Via DFU Mode** below.
+The Web Updater, its release catalog, and CRC-enabled firmware images are hosted
+together on GitHub Pages. Downloads are same-origin and require no third-party CORS
+proxy. Each release image is SHA-256 verified before flashing. Requires Hapax firmware
+already running on the M1 (connects over USB Serial via the Hapax RPC interface). For
+a first install from stock firmware, use **Via DFU Mode** below.
 
-1. Open the **[M1 Web Updater](https://hapaxx11.github.io/M1/)** in Chrome or Edge
+1. Open the **[M1 Web Updater](https://hapaxx11.github.io/M1/)** in a supported browser
 2. Power on the M1 normally so it boots to the regular UI
 3. Connect via USB-C
 4. Click **Connect**, select the M1 serial device, pick a firmware release, and flash
 
-Requires a browser with Web Serial support (Chrome 89+ or Edge 89+).
+Desktop requires Chrome 89+ or Edge 89+. Android requires Chrome 148+ and a USB OTG
+adapter/cable. iOS does not support Web Serial.
 Do **not** use DFU mode for the Web Updater. If the screen stays dark, the device is in DFU
 mode and will usually not appear as a serial port; use the **Via DFU Mode (recovery / first
 install)** section below instead.

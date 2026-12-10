@@ -1,8 +1,8 @@
 name: Documentation & Web Updater
 
 # Generates Doxygen API documentation and deploys it along with the
-# web updater to GitHub Pages.
-# Runs on pushes to main that touch source files, docs config, or web updater.
+# web updater and same-origin firmware images to GitHub Pages.
+# Runs for matching main-branch changes and after each automated release.
 on:
   push:
     branches: [main]
@@ -16,8 +16,12 @@ on:
       - 'lib/**'
       - 'Doxyfile'
       - 'web-updater/**'
+      - 'scripts/publish_web_firmware.py'
       - '.github/workflows/docs.yml'
+  release:
+    types: [published]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -37,6 +41,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          ref: main
 
       - name: Install Doxygen
         run: |
@@ -53,6 +59,15 @@ jobs:
           cp -r web-updater/* _site/
           # Doxygen API docs at /docs/
           cp -r docs/html _site/docs
+
+      - name: Publish release firmware for same-origin downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/publish_web_firmware.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --output _site/firmware \
+            --limit 20
 
       - name: Upload pages artifact
         uses: actions/upload-pages-artifact@v5

@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Copy GitHub release firmware into the GitHub Pages site."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+GITHUB_API = "https://api.github.com"
+JSON_ACCEPT = "application/vnd.github+json"
+BINARY_ACCEPT = "application/octet-stream"
+
+
+def read_url(url, accept, token=None):
+    headers = {
+        "Accept": accept,
+        "User-Agent": "m1-web-updater-publisher",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(url, headers=headers)
+    with urlopen(request, timeout=120) as response:
+        return response.read()
+
+
+def firmware_asset(release):
+    if release.get("draft"):
+        return None
+    return next(
+        (asset for asset in release.get("assets", []) if asset.get("name", "").endswith("_wCRC.bin")),
+        None,
+    )
+
+
+def checked_asset_name(asset):
+    name = asset.get("name", "")
+    if not name.endswith("_wCRC.bin") or name in {".", ".."} or "/" in name or "\\" in name:
+        raise ValueError(f"unsafe asset name: {name!r}")
+    return name
+
+
+def publish_firmware(repository, output_dir, token=None, limit=20, reader=read_url):
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    releases_url = f"{GITHUB_API}/repos/{repository}/releases?per_page={limit}"
+    releases = json.loads(reader(releases_url, JSON_ACCEPT, token))
+    manifest = []
+
+    for release in releases:
+        asset = firmware_asset(release)
+        if asset is None:
+            continue
+        name = checked_asset_name(asset)
+        release_id = release["id"]
+        data = reader(asset["url"], BINARY_ACCEPT, token)
+        if len(data) != asset.get("size"):
+            raise ValueError(
+                f"firmware size mismatch for {name}: expected {asset.get('size')}, received {len(data)}"
+            )
+        release_dir = output_dir / str(release_id)
+        release_dir.mkdir(parents=True, exist_ok=True)
+        (release_dir / name).write_bytes(data)
+        manifest.append({
+            "id": release_id,
+            "tagName": release["tag_name"],
+            "name": release.get("name") or release["tag_name"],
+            "prerelease": bool(release.get("prerelease")),
+            "publishedAt": release["published_at"],
+            "fwAsset": {
+                "name": name,
+                "size": len(data),
+                "downloadUrl": f"firmware/{release_id}/{quote(name)}",
+                "sha256": hashlib.sha256(data).hexdigest(),
+            },
+        })
+
+    manifest_path = output_dir / "releases.json"
+    manifest_path.write_text(
+        json.dumps({"releases": manifest}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    print(f"Published {len(manifest)} firmware release(s)")
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repository", required=True, help="GitHub owner/repository")
+    parser.add_argument("--output", required=True, type=Path, help="Pages firmware output directory")
+    parser.add_argument("--limit", type=int, default=20, choices=range(1, 101), metavar="1..100")
+    args = parser.parse_args()
+    publish_firmware(
+        args.repository,
+        args.output,
+        token=os.environ.get("GH_TOKEN"),
+        limit=args.limit,
+    )
+
+
+if __name__ == "__main__":
+    main()

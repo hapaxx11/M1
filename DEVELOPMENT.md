@@ -406,9 +406,11 @@ Hapax uses GitHub Actions as its authoritative CI/CD system:
   when its workflow runs for matching changes.
 - **Static analysis** (cppcheck, MISRA-C) is available on-demand via
   `static-analysis.yml`.
-- The **[Web Updater](https://hapaxx11.github.io/M1/)** is hosted on GitHub Pages
-  and pulls firmware directly from GitHub Releases — users can flash their M1
-  from a browser with zero software installation.
+- The **[Web Updater](https://hapaxx11.github.io/M1/)** is hosted on GitHub Pages.
+  `scripts/publish_web_firmware.py` copies CRC-enabled GitHub Release images and a
+  SHA-256 manifest into the Pages artifact, so browser downloads stay same-origin
+  without CORS proxies. The release workflow invokes the Pages workflow after
+  retention; users flash directly over Web Serial with zero software installation.
 - The M1 device itself can **download firmware over WiFi** directly from GitHub
   Releases (Settings → FW Update → Download).
 - Only changes to firmware inputs (`.c`/`.h`/`.inc`/`.s`/`.ld`, CMake files,
@@ -434,6 +436,16 @@ cmake -B build-tests -S tests -DCMAKE_BUILD_TYPE=Debug -DENABLE_SANITIZERS=ON
 cmake --build build-tests
 ctest --test-dir build-tests --output-on-failure
 ```
+
+Run the Python script tests and dependency-free Web Updater JavaScript tests with:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+node --test tests/test_web_updater.mjs
+```
+
+The JavaScript tests require Node.js 22 or newer and need no `npm install`.
+CI runs all three test groups when their path filters match.
 
 ### Preferred Modularization Pattern
 
@@ -492,7 +504,8 @@ and regressions will go undetected.
 | `NFC/**` | nfc_poller |
 | `Esp_spi_at/**` | esp_queue |
 | `tests/**` | all (test files themselves) |
-| `scripts/**` | assemble_changelog (Python) |
+| `scripts/**` | changelog/version utilities and Pages firmware publisher (Python) |
+| `web-updater/**` | Web Updater startup, same-origin downloads, integrity checks, and USB framing (JavaScript) |
 | `.github/workflows/tests.yml` | all (the workflow file itself) |
 
 **How to audit:** after adding a test to `tests/CMakeLists.txt`, run:

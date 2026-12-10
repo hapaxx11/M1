@@ -487,3 +487,15 @@ jobs:
           python3 scripts/release_retention.py \
             --repo "$GITHUB_REPOSITORY" \
             --tag  "${{ needs.build.outputs.tag }}"
+
+  # Reusable workflows called with the workflow token do not depend on a
+  # separate release-event trigger. This also runs after retention so the
+  # Pages manifest cannot reference a release that was just removed.
+  pages:
+    name: Publish Web Updater and firmware
+    needs: [retention]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml
