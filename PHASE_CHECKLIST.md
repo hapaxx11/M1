@@ -23,10 +23,10 @@
 
 ### Phase 4 — Focused validation and documentation
 - **Description**: Add opt-in FLEX4 loopback HIL and menu coverage, update pager/Sub-GHz documentation and changelog fragments, run affected host tests and firmware build, and execute only new or directly affected hardware cases.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Validate and document complete pager support`
 
 ### Phase 5 — Finalize existing draft PR
 - **Description**: Remove this checklist, push the existing PR head branch, update the PR summary/validation/remaining-work sections, and address any new review feedback.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Remove phase checklist before PR update`

@@ -604,60 +604,84 @@ Consequences for agents:
   | FLEX4-6400 | 4FSK synchronous | 6.400 ksps | 25.391 kHz | 58.036 kHz (61.05 kHz) |
 
   A separate PAGER-TX profile uses 2FSK, 38.4 ksps, 17.456 kHz deviation, and
-  58.036 kHz nominal RX bandwidth (58.76 kHz selected). It provides the direct-
-  TX sampling configuration used by the pager transmission scenes. Regenerate
-  all nine additional streams (Ford FM24K, HondaFM, six RX profiles, and TX)
-  from the committed TSV inputs with `python scripts/gen_subghz_wds_profiles.py`;
-  use `--check` for a no-write regeneration check. The script runs the installed
-  WDS `modem_calc_tb.exe`, emits complete 180-byte/16-command streams, and keeps
-  M1's RSSI threshold insertion. Host tests pin every stream hash and structure.
-  These parameters come from the current app's actual CC1101 register pairs;
-  several upstream comments describe older, narrower deviations. Do not
-  generate profiles from those stale comments.
+  58.036 kHz nominal RX bandwidth (58.76 kHz selected) for POCSAG/FLEX2 binary
+  replay. FLEX4 TX adds WDS-generated FLEX-SYNC 1600 (2FSK), FLEX4-TX32, and
+  FLEX4-TX64 profiles with 25.391 kHz deviation and 58.036 kHz nominal RX
+  bandwidth. Regenerate all twelve additional streams (Ford FM24K, HondaFM,
+  six RX profiles, and four TX profiles) from the committed TSV inputs with
+  `python scripts/gen_subghz_wds_profiles.py`; use `--check` for a no-write
+  regeneration check. The script runs the installed WDS `modem_calc_tb.exe`,
+  emits complete 180-byte/16-command streams, and keeps M1's RSSI threshold
+  insertion. Host tests pin every stream hash and structure. These parameters
+  come from the current app's actual CC1101 register pairs; several upstream
+  comments describe older, narrower deviations. Do not generate profiles from
+  those stale comments.
 - FLEX4 routes SI4463 GPIO0=`RX_DATA` (`0x14`) and GPIO1=`RX_DATA_CLK` (`0x11`)
-  with `MODEM_MOD_TYPE=0x04`. The EXTI ISR only packs clocked bits into a
-  256-byte heap-owned SPSC ring (1024 symbols); the pager scene drains dibits
-  into `flex_receiver_feed_symbol()` every 10 ms. Ordinary POCSAG/FLEX modes
-  retain TIM1 edge capture. Dropped complete bytes increment a bounded counter,
-  set the on-screen overrun indication, and reset FLEX framing instead of
-  decoding a misaligned stream. Start/stop and Pager Config transitions restore
+  with `MODEM_MOD_TYPE=0x04`. The EXTI ISR only packs clocked serial bits into
+  a 256-byte heap-owned SPSC ring (1024 dibit symbols); the pager scene joins
+  each pair into `subghz_flex4_symbol_from_bits()` and feeds
+  `flex_receiver_feed_symbol()` every 10 ms. Ordinary POCSAG/FLEX modes retain
+  TIM1 edge capture. Dropped complete bytes increment a bounded counter, set
+  the on-screen overrun indication, and reset FLEX framing instead of decoding
+  a misaligned stream. Start/stop and Pager Config transitions restore
   GPIO/EXTI/timer state without disabling the unrelated EXTI8 source.
 - `flex_receiver_feed_symbol()` and the host wire-format suites cover FLEX
   3200/4 and 6400/4 framing, while `subghz_flex_sample_buffer` tests cover byte
-  order, wraparound, full-ring drops, and reset behavior. These do not prove
-  live RF symbol mapping or decoding; that requires an external FLEX
-  transmitter. `subghz-pager-profiles` validates only profile/lifecycle safety.
+  order, wraparound, full-ring drops, and reset behavior. The opt-in
+  `subghz-flex4-tx-rx` case separately checks authorized RF TX completion and
+  the ARM encoder→receiver digital loopback through `mtest 65 <baud>`. The
+  Si4463 is time-division duplex, so one M1 cannot receive its own RF; neither
+  check is independent off-air validation, which still needs an external FLEX
+  receiver or transmitter. `subghz-pager-profiles` validates profile/lifecycle
+  safety only.
 - The pager message callback checks the Pagers ignore group explicitly because
   this dedicated decoder bypasses the registry. Keep that exclusion path in
   sync with Protocol Filter changes.
 - The pager action menu contains Receive Messages, Send Message, and Pager
-  Config. TX composition supports POCSAG 512/1200/2400 and FLEX 1600/2 short
-  capcodes with function/baud/polarity selection, full-message scrolling review,
-  and explicit Send confirmation. With no manual override, the latest received
-  page supplies protocol, RIC/capcode, a matching channel preset, and supported
-  baud/function via `pager_tx_config_from_message()`. Message text is never
-  copied, and unsupported FLEX rates leave the current settings unchanged.
-  Manual edits set `tx_config_customized`; a newly received page re-arms these
-  automatic defaults. `pager_transmitter.c` selects the bounded
-  encoder; `pager_tx_waveform.c` emits native unsigned NOISE durations through a
-  callback so serialization and write failures are host-tested. Both encoders
+  Config. TX composition supports POCSAG 512/1200/2400 and FLEX 1600/2,
+  3200/4, or 6400/4 short capcodes with function/baud/polarity selection,
+  full-message scrolling review, and explicit Send confirmation. With no
+  manual override, the latest received page supplies protocol, RIC/capcode, a
+  matching channel preset, and supported baud/function via
+  `pager_tx_config_from_message()`. Message text is never copied, and
+  unsupported FLEX rates leave the current settings unchanged. Manual edits
+  set `tx_config_customized`; a newly received page re-arms these automatic
+  defaults. `pager_transmitter.c` selects the bounded encoder;
+  `pager_tx_waveform.c` emits native unsigned NOISE durations through a
+  callback so serialization and write failures are host-tested. All encoders
   round-trip through the existing receivers at every supported rate and
   polarity, including 80-character messages. POCSAG function 0 uses five
   reverse-nibble numeric digits per word, function 1 sends a tone-only page
   without payload words, and functions 2/3 use seven-bit text. Duration-line
   wrapping must terminate the old line before starting the next `Data:` line;
   the serializer regression compares every duration with the encoder stream.
-- TX stops active RX, writes `/SUBGHZ/_pager_tx.sgh`, and uses the existing
-  async TIM1/DMA path with the PAGER-TX profile consumed once by the next TX
-  opmode (`sub_ghz_replay_set_modem_profile_once_ext`). Do not route pager TX
-  through generic FM238 or expose modem selection to the user. Regional TX
-  checks remain in `sub_ghz_replay_start_async`; explicit Send is always
-  required. Completion, BACK cancellation, start errors, and scene exit remove
-  the temp file and restore or stop the selected RX profile as appropriate.
-- FLEX4 TX is not implemented. It needs a separate four-level engine using
-  synchronous TX clock/data or packet-handler operation and dibit mapping; the
-  binary asynchronous path cannot emit it. Address/kind display filtering,
-  persistent SD history, and FLEX time synchronization remain unported.
+- Binary TX stops active RX, writes `/SUBGHZ/_pager_tx.sgh`, and uses the
+  existing async TIM1/DMA path with the PAGER-TX profile consumed once by the
+  next TX opmode (`sub_ghz_replay_set_modem_profile_once_ext`). Do not route
+  pager TX through generic FM238 or expose modem selection to the user.
+  Regional TX checks remain in `sub_ghz_replay_start_async`; explicit Send is
+  always required. Completion, BACK cancellation, start errors, and scene exit
+  remove the temp file and restore or stop the selected RX profile as
+  appropriate.
+- FLEX4 TX instead sends the 1600-baud acquisition/header and the 4FSK body in
+  two bounded phases. `subghz_flex4_tx_start_ext()` selects synchronous direct
+  mode, configures GPIO1=`TX_DATA_CLK` and GPIO2 as data input, and advances a
+  bounded bit cursor on the radio's falling clock edge. The 3200 body repeats
+  each dibit for phases A/B; 6400 alternates A/B with C/D. Both expand Sync2 to
+  25 ms and preserve the receiver's polarity and mapping. The encoder never
+  routes through the binary waveform serializer. Completion, cancellation,
+  errors, and scene exit share `subghz_flex4_tx_abort_ext()` and restore
+  GPIO/charger/radio state before the selected RX profile resumes.
+- Pager Config also filters display/history admission by exact RIC/capcode and
+  kind (All, Alpha, Numeric, Tone, Binary). Filtering occurs before recent-page
+  TX defaults or persistence. The latest ten unique pages persist in
+  `/SUBGHZ/pager_history.dat` with bounded records, hexadecimal text, a synced
+  temporary file, and backup/rollback replacement. Load is once per state
+  allocation and malformed files never replace valid RAM history.
+- FLEX clock sync defaults Off and offers MM:SS or Full. Valid FIW supplies
+  cycle/frame/timestamp; BIW hour and zone fields are required only for Full.
+  Partial mode adjusts minute/second with date carry, Full preserves the date,
+  and stale/chased frames and adjustments under two seconds are ignored.
 
 ---
 

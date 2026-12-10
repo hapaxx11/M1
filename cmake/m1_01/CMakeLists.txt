@@ -723,6 +723,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/pager_tx_waveform.c
     ../../Sub_Ghz/pager_filter.c
     ../../Sub_Ghz/pager_history_format.c
+    ../../Sub_Ghz/pager_flex4_selftest.c
     ../../m1_csrc/pager_history_storage.c
     ../../m1_csrc/pager_time_sync.c
     ../../m1_csrc/m1_subghz_scene_config.c

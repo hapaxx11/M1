@@ -354,7 +354,7 @@ def run_tx_menu_audit(client: M1Hil, artifacts: Path) -> str:
     return run_tx_menu_tree(client)
 
 
-OPT_IN_CASE_IDS = frozenset({"ble-spam", "tx-menu-audit"})
+OPT_IN_CASE_IDS = frozenset({"ble-spam", "tx-menu-audit", "subghz-flex4-tx-rx"})
 
 
 def select_cases(cases: tuple[HilCase, ...], requested: list[str] | None) -> list[HilCase]:
@@ -488,6 +488,53 @@ def run_subghz_profile_stability(client: M1Hil, artifacts: Path, profile_index: 
     finally:
         restore_subghz_modulation(client, artifacts, original_crc, location)
     return f"{labels[profile_index]} Read remained responsive; original modulation restored"
+
+
+def run_subghz_flex4_tx_rx(client: M1Hil, artifacts: Path) -> str:
+    for baud, changes in ((3200, 2), (6400, 3)):
+        location = "actions"
+        try:
+            client = reboot_subghz_menu(client, 0)
+            click(client, "down", 5)
+            click(client, "ok")
+            click(client, "down")
+            click(client, "ok")
+            location = "compose"
+            click(client, "right", changes)
+            click(client, "down", 6)
+            click(client, "ok")
+            review = capture(client, artifacts, f"flex4-{baud}-review")
+            click(client, "ok")
+            location = "sending"
+            sending = capture_until_change(
+                client, artifacts, f"flex4-{baud}-sending", review, 4.0
+            )
+            capture_until_change(
+                client, artifacts, f"flex4-{baud}-result", sending, 12.0
+            )
+            location = "result"
+            click(client, "ok")
+            location = "actions"
+            click(client, "back")
+            location = "menu"
+            click(client, "back")
+            location = "main"
+            response = client.request(
+                0x60, {0x61}, f"mtest 65 {baud}".encode(), timeout=10
+            )
+            if b"FLEX4 LOOPBACK OK" not in response:
+                raise AssertionError(f"FLEX4 {baud} on-target decode loopback failed")
+            client.info()
+        finally:
+            if location in {"compose", "sending", "result"}:
+                click(client, "back")
+                location = "actions"
+            if location == "actions":
+                click(client, "back")
+                location = "menu"
+            if location == "menu":
+                click(client, "back")
+    return "3200/6400 RF TX completed; on-target digital decode passed (not self-RF reception)"
 
 
 def pager_modulation_crc(framebuffer: bytes) -> int:
@@ -627,6 +674,7 @@ CASES = (
     HilCase("subghz-gfsk10k-rx", "Sub-GHz GFSK10K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 6)),
     HilCase("subghz-fm24k-rx", "Sub-GHz Ford FM24K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 7)),
     HilCase("subghz-hondafm-rx", "Sub-GHz HondaFM RX stability", lambda c, a: run_subghz_profile_stability(c, a, 8)),
+    HilCase("subghz-flex4-tx-rx", "Authorized FLEX4 RF TX and on-target digital decode", run_subghz_flex4_tx_rx),
     HilCase("subghz-pager-profiles", "Sub-GHz pager modem profile lifecycle", run_subghz_pager_profiles),
     HilCase("subghz-smart-scan-config", "Sub-GHz Smart Scan configuration", run_subghz_smart_scan_config),
     HilCase("subghz-read-hopper", "Sub-GHz Read hopper lifecycle", run_subghz_read_hopper),

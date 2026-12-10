@@ -4867,6 +4867,7 @@ add_executable(test_flex_tx_encoder
     ${M1_ROOT}/Sub_Ghz/pocsag_tx_encoder.c
     ${M1_ROOT}/Sub_Ghz/flex_tx_encoder.c
     ${M1_ROOT}/Sub_Ghz/flex_receiver.c
+    ${M1_ROOT}/Sub_Ghz/pager_flex4_selftest.c
 )
 target_include_directories(test_flex_tx_encoder PRIVATE ${M1_ROOT}/Sub_Ghz)
 target_link_libraries(test_flex_tx_encoder PRIVATE unity)

@@ -148,7 +148,7 @@ focused case and a recursive audit.
 | Shared helper with identical callers | One representative caller; add another only for materially different lifecycle or event-loop behavior. |
 | Shared queue, transport, reboot, or memory behavior | Relevant focused cases; use a module or full default suite only for demonstrated cross-cutting risk. |
 | Visual-only UI work | Targeted visual HIL that observes the changed pixels or frames; a toggle or responsiveness audit alone is insufficient. |
-| RF-active transmission | Opt-in `tx-menu-audit` or `ble-spam` only when that path changed or explicit RF validation is authorized. |
+| RF-active transmission | Opt-in `tx-menu-audit`, `subghz-flex4-tx-rx`, or `ble-spam` only when that path changed or explicit RF validation is authorized. |
 
 Use `--list` to choose exact IDs and repeat `--test <id>` for a small set. Run
 each affected case once per candidate firmware, not repeatedly for unchanged
@@ -167,8 +167,11 @@ changes; host decoder/encoder suites own per-protocol correctness. Set
 `M1_SUBGHZ_FULL_ADD_MANUALLY=1` only when the full matrix is specifically
 requested or a shared protocol-specific editor change makes it relevant.
 
-The active `ble-spam` and `tx-menu-audit` cases run only when selected explicitly
-with `--test`; they are excluded from default runs and unfiltered PR updates. Recursive
+The active `ble-spam`, `tx-menu-audit`, and `subghz-flex4-tx-rx` cases run only
+when selected explicitly with `--test`; they are excluded from default runs and
+unfiltered PR updates. `subghz-flex4-tx-rx` performs authorized RF TX at both
+rates and then an on-target digital decode loopback; the Si4463 is half-duplex,
+so this is not self-RF reception or independent off-air validation. Recursive
 menu audits checkpoint each passed destination under `build/hil-results/`.
 Rerun the same command after a failure to resume at the first unfinished
 destination. Use `--fresh` only when deliberately ignoring checkpoints and

@@ -37,7 +37,8 @@ class TestRegistry(unittest.TestCase):
         default_ids = {case.test_id for case in hil.select_cases(hil.CASES, None)}
         self.assertNotIn("ble-spam", default_ids)
         self.assertNotIn("tx-menu-audit", default_ids)
-        self.assertEqual(len(hil.CASES) - 2, len(default_ids))
+        self.assertNotIn("subghz-flex4-tx-rx", default_ids)
+        self.assertEqual(len(hil.CASES) - 3, len(default_ids))
         explicit_ids = {case.test_id for case in hil.select_cases(hil.CASES, ["ble-spam"])}
         self.assertEqual({"ble-spam"}, explicit_ids)
         tx_ids = {case.test_id for case in hil.select_cases(hil.CASES, ["tx-menu-audit"])}
@@ -792,6 +793,25 @@ class TestTransmitReview(unittest.TestCase):
         self.assertEqual(0, click.call_args_list.count(mock.call(client, "left")))
         self.assertEqual(14, click.call_args_list.count(mock.call(client, "back")))
 
+    def test_flex4_tx_rx_case_covers_both_rates_and_is_opt_in(self):
+        client = mock.MagicMock()
+        client.request.return_value = b"FLEX4 LOOPBACK OK"
+        frames = (bytes([value]) * 1024 for value in range(1, 255))
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture", side_effect=lambda *_args: next(frames)),
+            mock.patch.object(hil, "click") as click,
+        ):
+            result = hil.run_subghz_flex4_tx_rx(client, pathlib.Path("."))
+        self.assertIn("not self-RF reception", result)
+        self.assertEqual(2, client.info.call_count)
+        self.assertEqual(1, click.call_args_list.count(mock.call(client, "right", 2)))
+        self.assertEqual(1, click.call_args_list.count(mock.call(client, "right", 3)))
+        cli_commands = [call.args[2] for call in client.request.call_args_list]
+        self.assertEqual([b"mtest 65 3200", b"mtest 65 6400"], cli_commands)
+        self.assertIn("subghz-flex4-tx-rx", hil.OPT_IN_CASE_IDS)
+        self.assertIn("subghz-flex4-tx-rx", {case.test_id for case in hil.CASES})
+
     def test_pager_config_audit_enters_changes_and_leaves(self):
         client = mock.MagicMock()
         with (
@@ -809,6 +829,10 @@ class TestTransmitReview(unittest.TestCase):
             mock.call(client, "ok"),
             mock.call(client, "down"),
             mock.call(client, "right"),
+            mock.call(client, "down", 2),
+            mock.call(client, "right", 2),
+            mock.call(client, "down"),
+            mock.call(client, "right", 3),
             mock.call(client, "back"),
             mock.call(client, "back"),
         ], click.call_args_list)

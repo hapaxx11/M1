@@ -4,6 +4,7 @@
 #include "pager_transmitter.h"
 #include "flex_receiver.h"
 #include "subghz_flex4_serial.h"
+#include "pager_flex4_selftest.h"
 #include <string.h>
 
 static pager_message_t captured[4];
@@ -134,6 +135,13 @@ void test_flex4_3200_and_6400_roundtrip_through_symbol_receiver(void)
     assert_four_level_roundtrip(6400U, true);
 }
 
+void test_flex4_diagnostic_loopback_covers_both_rates(void)
+{
+    TEST_ASSERT_TRUE(pager_flex4_loopback_selftest(3200U));
+    TEST_ASSERT_TRUE(pager_flex4_loopback_selftest(6400U));
+    TEST_ASSERT_FALSE(pager_flex4_loopback_selftest(1600U));
+}
+
 void test_invalid_flex_configs_are_rejected(void)
 {
     PagerTxEncoder encoder;
@@ -161,6 +169,7 @@ int main(void)
     RUN_TEST(test_flex_roundtrip_standard_and_inverted_polarity);
     RUN_TEST(test_flex_maximum_message_roundtrip);
     RUN_TEST(test_flex4_3200_and_6400_roundtrip_through_symbol_receiver);
+    RUN_TEST(test_flex4_diagnostic_loopback_covers_both_rates);
     RUN_TEST(test_invalid_flex_configs_are_rejected);
     return UNITY_END();
 }

@@ -43,6 +43,7 @@
 #include "m1_fusb302.h"
 #include "m1_nfc.h"
 #include "battery.h"
+#include "pager_flex4_selftest.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -913,6 +914,19 @@ void cmd_m1_mtest_subghz(char *pconsole, char *input_params[], uint8_t n_params,
     		input1_val = strtol(input_params[1], NULL, 10);
     		SI446x_Select_Frontend(input1_val);
     		break;
+
+        case 65:
+            if (n_params < 2)
+            {
+                strcpy(pconsole, "Error: missing baud (3200 or 6400)!\r\n");
+                break;
+            }
+            input1_val = strtol(input_params[1], NULL, 10);
+            if (pager_flex4_loopback_selftest((uint16_t)input1_val))
+                sprintf(pconsole, "FLEX4 LOOPBACK OK %lu\r\n", (unsigned long)input1_val);
+            else
+                strcpy(pconsole, "FLEX4 LOOPBACK FAILED\r\n");
+            break;
 
     	case 68:
     		M1_LOG_N(M1_LOGDB_TAG, "CLI mtest: Sub-GHz - get RSSI\r\n");

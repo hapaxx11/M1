@@ -285,16 +285,27 @@ load + config reset, restoring the radio to a known good state.
   waveform or configuring radio state.
 - `sub_ghz_replay_set_modem_profile_once_ext()` applies the PAGER-TX WDS
   profile to exactly the next TX opmode and then clears itself. Do not leave a
-  persistent override that could alter unrelated replay.
+  persistent override that could alter unrelated replay. This path is only for
+  POCSAG/FLEX2; never route FLEX4 through the binary serializer.
+- FLEX4 uses `subghz_flex4_tx_start_ext()` for the 1600-baud header and selected
+  4FSK body in two phases. The Si4463 supplies `TX_DATA_CLK` on GPIO1; the MCU
+  advances GPIO2's serial bit on each falling clock edge. Start initializes the
+  first bit before `Radio_Start_Tx`, and completion is posted only after the
+  final bit's sampling edge. Do not generate this clock from TIM1 or update data
+  in an SPI-dependent ISR.
 - Successful completion, BACK cancellation, start failure, and scene exit share
-  the existing async replay cleanup. Remove `/SUBGHZ/_pager_tx.sgh` on every
-  path. Result handling restores the selected RX profile; returning to the
-  action menu or exiting the app stops it again. Regional transmit checks and
-  the ISM-block result path remain intact.
+  the existing async replay cleanup for binary TX or
+  `subghz_flex4_tx_abort_ext()` for FLEX4. Remove `/SUBGHZ/_pager_tx.sgh` on
+  every binary path. Both abort paths restore the selected RX profile and the
+  shared GPIO1/charger mapping; returning to the action menu or exiting the app
+  stops it again. Regional transmit checks and the ISM-block result path remain
+  intact.
 - The recursive `subghz-menu-audit` covers action/receiver/config entry and
   compose/review/cancel without RF. Actual POCSAG/FLEX2 transmission is only in
-  the opt-in `tx-menu-audit` path and requires an authorized test channel; it
-  proves lifecycle/completion, not off-air message decoding.
+  the opt-in `tx-menu-audit` path and requires an authorized test channel.
+  `subghz-flex4-tx-rx` separately validates authorized RF completion and an
+  on-target digital decode loopback; the time-division-duplex radio cannot
+  receive its own RF, so neither proves independent off-air decoding.
 
 ### ESP32 Coprocessor State Management — `m1_esp32_init()` / `m1_esp32_deinit()`
 
