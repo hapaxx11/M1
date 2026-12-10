@@ -1,0 +1,1 @@
+**Sub-GHz: exact Honda modem profile** — Added a WDS-generated HondaFM SI4463 profile matching the Proto Pirate Models DB custom CC1101 parameters (15.362 ksps, 15.874 kHz deviation, 67.708 kHz nominal RX bandwidth), replacing the FM476 approximation throughout Models DB, Config, guided Read/hopping, settings, raw recording/replay, and registry modulation masks.

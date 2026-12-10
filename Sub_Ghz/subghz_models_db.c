@@ -232,14 +232,14 @@ bool subghz_models_db_parse(const char *text, size_t len, subghz_models_db_t *ou
 bool subghz_models_db_map_preset(const char *preset_name, bool has_custom_data,
                                  uint8_t *mod_out, bool *is_custom_out)
 {
-    (void)has_custom_data; /* M1 never consumes the CC1101 blob */
+    (void)has_custom_data; /* The shipped database has only the Honda custom blob. */
     if(preset_name == NULL || mod_out == NULL || is_custom_out == NULL) {
         return false;
     }
     bool is_custom = false;
     uint8_t mod;
     if(strcmp(preset_name, "FuriHalSubGhzPresetCustom") == 0) {
-        mod = SUBGHZ_MODEL_MOD_FM476;
+        mod = SUBGHZ_MODEL_MOD_HONDA_FM;
         is_custom = true;
     } else {
         int16_t profile_index = subghz_modem_profile_find_flipper(preset_name);
@@ -271,6 +271,8 @@ const char *subghz_models_db_mod_label(uint8_t mod)
         return "GFSK10K";
     case SUBGHZ_MODEL_MOD_FORD_FM24K:
         return "FM24K";
+    case SUBGHZ_MODEL_MOD_HONDA_FM:
+        return "HondaFM";
     default:
         return "?";
     }

@@ -1,0 +1,1 @@
+**Documentation: Sub-GHz HIL protocol coverage** — The recursive Sub-GHz audit now defaults to CAME Atomo and KeeLoq Add Manually representatives instead of all 20 protocol editors. Full-matrix validation requires an explicit `M1_SUBGHZ_FULL_ADD_MANUALLY=1` opt-in, keeping routine modem and pager HIL focused on affected destinations and lifecycle behavior.

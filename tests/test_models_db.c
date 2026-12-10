@@ -101,8 +101,8 @@ static void test_parse_upstream_full_db(void)
         {"315 Mhz FM476", 315000000, SUBGHZ_MODEL_MOD_FM476, false},
         {"Ford 433.92 Mhz AM", 433920000, SUBGHZ_MODEL_MOD_AM650, false},
         {"Ford 433.92 Mhz FM", 433920000, SUBGHZ_MODEL_MOD_FM476, false},
-        {"Honda 433.92 Mhz FM", 433920000, SUBGHZ_MODEL_MOD_FM476, true},
-        {"Honda 315 Mhz FM", 315000000, SUBGHZ_MODEL_MOD_FM476, true},
+        {"Honda 433.92 Mhz FM", 433920000, SUBGHZ_MODEL_MOD_HONDA_FM, true},
+        {"Honda 315 Mhz FM", 315000000, SUBGHZ_MODEL_MOD_HONDA_FM, true},
         {"KIA 433.92 Mhz AM", 433920000, SUBGHZ_MODEL_MOD_AM650, false},
         {"KIA 433.92 Mhz FM", 433920000, SUBGHZ_MODEL_MOD_FM476, false},
         {"VAG 434.42 Mhz AM", 434420000, SUBGHZ_MODEL_MOD_AM650, false},
@@ -411,13 +411,13 @@ static void test_map_preset_custom_with_and_without_data(void)
 
     TEST_ASSERT_TRUE(subghz_models_db_map_preset("FuriHalSubGhzPresetCustom",
                                                  true, &mod, &custom));
-    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_MODEL_MOD_FM476, mod);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_MODEL_MOD_HONDA_FM, mod);
     TEST_ASSERT_TRUE(custom);
 
     custom = false;
     TEST_ASSERT_TRUE(subghz_models_db_map_preset("FuriHalSubGhzPresetCustom",
                                                  false, &mod, &custom));
-    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_MODEL_MOD_FM476, mod);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_MODEL_MOD_HONDA_FM, mod);
     TEST_ASSERT_TRUE(custom);
 }
 
@@ -444,6 +444,7 @@ static void test_mod_label_strings(void)
     TEST_ASSERT_EQUAL_STRING("MSK100K", subghz_models_db_mod_label(SUBGHZ_MODEL_MOD_MSK100K));
     TEST_ASSERT_EQUAL_STRING("GFSK10K", subghz_models_db_mod_label(SUBGHZ_MODEL_MOD_GFSK10K));
     TEST_ASSERT_EQUAL_STRING("FM24K", subghz_models_db_mod_label(SUBGHZ_MODEL_MOD_FORD_FM24K));
+    TEST_ASSERT_EQUAL_STRING("HondaFM", subghz_models_db_mod_label(SUBGHZ_MODEL_MOD_HONDA_FM));
     TEST_ASSERT_EQUAL_STRING("?", subghz_models_db_mod_label(99));
 }
 

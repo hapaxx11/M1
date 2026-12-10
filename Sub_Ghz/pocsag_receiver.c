@@ -438,6 +438,38 @@ bool pocsag_receiver_take_message(pocsag_receiver_t *receiver,
     return true;
 }
 
+static const uint32_t pager_channels[POCSAG_PAGER_CHANNEL_COUNT] = {
+    439987500UL, 448425000UL, 465970000UL, 466075000UL,
+    929362500UL, 929387500UL, 929462500UL, 929537500UL,
+    929587500UL, 929612500UL, 929662500UL, 929937500UL,
+    931062500UL, 931212500UL, 931337500UL, 931862500UL, 931937500UL,
+    433920000UL,
+};
+
+uint32_t pocsag_pager_channel_hz(uint8_t index)
+{
+    return index < POCSAG_PAGER_CHANNEL_COUNT ? pager_channels[index] : 0;
+}
+
+int16_t pocsag_pager_channel_find_hz(uint32_t frequency_hz)
+{
+    for (uint8_t i = 0; i < POCSAG_PAGER_CHANNEL_COUNT; i++)
+    {
+        if (pager_channels[i] == frequency_hz)
+            return i;
+    }
+    return -1;
+}
+
+uint8_t pocsag_pager_channel_next(uint8_t index, int8_t direction)
+{
+    if (index >= POCSAG_PAGER_CHANNEL_COUNT)
+        index = 0;
+    if (direction > 0)
+        return (uint8_t)((index + 1U) % POCSAG_PAGER_CHANNEL_COUNT);
+    return index > 0 ? (uint8_t)(index - 1U) : POCSAG_PAGER_CHANNEL_COUNT - 1U;
+}
+
 void pocsag_receiver_app_state_enter(pocsag_receiver_app_state_t *state,
                                      bool resume_from_child,
                                      uint32_t custom_frequency_hz,

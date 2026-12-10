@@ -1,6 +1,6 @@
 ---
 name: subghz-protocols
-description: Sub-GHz protocol reference: the four file-format types and two replay paths (.sub/.sgh taxonomy), rolling-code replay philosophy and feasibility registry, the Bind New Remote wizard rules, the 10-item Sub-GHz menu structure (with the Analyzer sub-menu), and the remaining Momentum-parity work. Load for any Sub-GHz protocol, replay, emulation, freq-preset, or bind-wizard work.
+description: Sub-GHz protocol reference: the four file-format types and two replay paths (.sub/.sgh taxonomy), rolling-code replay philosophy and feasibility registry, the Bind New Remote wizard rules, the 13-item Sub-GHz menu structure (with the Analyzer sub-menu), and the remaining Momentum-parity work. Load for any Sub-GHz protocol, replay, emulation, freq-preset, or bind-wizard work.
 ---
 
 # Sub-GHz Protocols
@@ -337,7 +337,7 @@ Generated files are saved to `0:/SUBGHZ/NewRemote_<prefix>_<12-hex>.sub`.
 
 ## Sub-GHz Menu Structure
 
-The top-level Sub-GHz scene menu (`m1_subghz_scene_menu.c`) must contain **exactly 10 items**
+The top-level Sub-GHz scene menu (`m1_subghz_scene_menu.c`) must contain **exactly 13 items**
 in this order.  Do not remove items, reorder, or add "Back" entries.
 
 | # | Label | Scene ID | Implementation |
@@ -347,11 +347,14 @@ in this order.  Do not remove items, reorder, or add "Back" entries.
 | 3 | Saved | SubGhzSceneSaved | Scene-native (file browser) |
 | 4 | Playlist | SubGhzScenePlaylist | Blocking delegate |
 | 5 | Analyzer | SubGhzSceneAnalyzerMenu | Scene-native sub-menu (see Analyzer table below) |
-| 6 | Weather Station | SubGhzSceneWeatherStation | Blocking delegate → `sub_ghz_weather_station()` |
-| 7 | Brute Force | SubGhzSceneBruteForce | Blocking delegate → `sub_ghz_brute_force()` |
-| 8 | Add Manually | SubGhzSceneSetType | Scene-native (protocol picker → SetKey hex editor → Transmitter) |
-| 9 | Remote | SubGhzSceneRemote | Scene-native (multi-button .rem remote control) |
-| 10 | Bind Remote | SubGhzSceneBindWizard | Scene-native (guided rolling-code binding wizard) |
+| 6 | POCSAG/FLEX | SubGhzScenePocsag | Scene-native pager receiver; Pager Config child selects dedicated modem profiles |
+| 7 | Restaurant Pager | SubGhzSceneRestaurantPager | Scene-native restaurant pager receiver/editor |
+| 8 | TPMS | SubGhzSceneTpms | Scene-native TPMS receiver and history |
+| 9 | Weather Station | SubGhzSceneWeatherStation | Blocking delegate → `sub_ghz_weather_station()` |
+| 10 | Brute Force | SubGhzSceneBruteForce | Blocking delegate → `sub_ghz_brute_force()` |
+| 11 | Add Manually | SubGhzSceneSetType | Scene-native (protocol picker → SetKey hex editor → Transmitter) |
+| 12 | Remote | SubGhzSceneRemote | Scene-native (multi-button .rem remote control) |
+| 13 | Bind Remote | SubGhzSceneBindWizard | Scene-native (guided rolling-code binding wizard) |
 
 ### Analyzer sub-menu
 
@@ -398,13 +401,18 @@ the scene manager without rewriting each tool.
 - Single-device HIL covers Read Raw Start/REC entry and re-entry
   (`subghz-read-raw-start`), FM238 Timing Tuner stability
   (`subghz-fsk-tuner-stability`), independent clean-boot Read checks for the
-  other seven modem profiles (`subghz-am270-rx`, `subghz-am650-rx`,
+  other eight general modem profiles (`subghz-am270-rx`, `subghz-am650-rx`,
   `subghz-fm476-rx`, `subghz-fm12k-rx`, `subghz-msk100k-rx`,
-  `subghz-gfsk10k-rx`, and Ford's `subghz-fm24k-rx`), Config toggle/restore
-  (`subghz-smart-scan-config`), and
-  empty-cache hopper progression/re-entry (`subghz-read-hopper`). Live Smart ID
-  selection and Honda V1/Kia capture require external transmitters and
-  therefore remain guided, bounded on-device validations.
+  `subghz-gfsk10k-rx`, Ford's `subghz-fm24k-rx`, and `subghz-hondafm-rx`), all
+  six pager profiles (`subghz-pager-profiles`), Config toggle/restore
+  (`subghz-smart-scan-config`), and empty-cache hopper progression/re-entry
+  (`subghz-read-hopper`). The recursive `subghz-menu-audit` covers destinations
+  but defaults to only CAME Atomo and KeeLoq Add Manually representatives; all
+  20 editors require the explicit `M1_SUBGHZ_FULL_ADD_MANUALLY=1` opt-in and are
+  not appropriate for routine modem, pager, or localized automotive changes.
+  Use `subghz-proto-pirate-recovery` for Fiat/HiTag2 scene lifecycle validation.
+  Live Smart ID selection and Honda V1/Kia capture require external transmitters
+  and therefore remain guided, bounded on-device validations.
 
 ---
 
@@ -445,6 +453,11 @@ decoder, so the ignore filter is honoured **everywhere protocols are decoded**:
 - **Read Raw / Decode Raw / Playlist / Smart ID** —
   `subghz_registry_decode_try_fn()` in `Sub_Ghz/subghz_decode_try_fn.c`
   (the shared `SubGhzRawDecodeTryFn` used by `subghz_decode_raw_offline()`).
+- **Dedicated POCSAG/FLEX pager** — `pager_scene_message()` in
+  `m1_subghz_scene_pocsag.c` checks `subghz_ignore_group_get(SubGhzIgnoreGroupPagers)`
+  before admitting a decoded page to history. This direct decoder does not pass
+  through the registry, so do not remove that gate or assume the registry checks
+  cover it.
 
 Because Smart ID's decode stage runs through `subghz_registry_decode_try_fn()`,
 protocols in an ignored group never produce a "decoded" hit there either.
@@ -470,8 +483,9 @@ protocols in an ignored group never produce a "decoded" hit there either.
 ## Flipper modulation profiles on SI4463
 
 M1 exposes seven Flipper-compatible modulation presets plus the WDS-generated
-Ford FM24K profile. Indices 0–3 are frozen
-for settings, Smart ID, and saved-state compatibility. `subghz_modem_profile.c`
+Ford FM24K and HondaFM profiles. Indices 0–3 are frozen for settings, Smart ID,
+and saved-state compatibility; Ford FM24K is index 7 and HondaFM is index 8.
+`subghz_modem_profile.c`
 is the single mapping used by radio setup and the Models DB. The FSK rates and
 asynchronous capture model are checked against Momentum's
 [`cc1101_configs.c`](https://github.com/Next-Flip/Momentum-Firmware/blob/dev/lib/subghz/devices/cc1101_configs.c).
@@ -486,6 +500,13 @@ asynchronous capture model are checked against Momentum's
 | 5 | MSK100K | MSK | 47.607 kHz | 325 kHz | 99.97 ksps |
 | 6 | GFSK10K | 2GFSK | 19.043 kHz | 101.563 kHz | 9.996 ksps |
 | 7 | FM24K | 2FSK | 24.000 kHz | 219.870 kHz | 4.167 ksps |
+| 8 | HondaFM | 2FSK | 15.874 kHz | 67.708 kHz nominal (73.29 kHz selected) | 15.362 ksps |
+
+HondaFM replaces the Proto Pirate Models DB's former FM476 approximation for
+its `FuriHalSubGhzPresetCustom` Honda entries. It remains in the general profile
+array so Config, settings, Models DB → Read, guided Smart ID hops, raw
+recording/replay, and registry FM masks all preserve the exact profile. Its M1
+preset name is `M1SubGhzPresetHondaFMAsync`; do not change that serialized name.
 
 `SI446x_Set_Modem_Profile()` streams the selected preset's complete constant
 command table from `subghz_modem_profile_data.h`. Silicon Labs WDS 3.2.11.0 /
@@ -503,13 +524,13 @@ on GPIO0, matching Silicon Labs' Direct RX example, with a 20 µs decode-mode
 edge filter (80 µs remains the OOK RAW-recording threshold). FM238 also
 selects direct asynchronous data sourcing (`MODEM_MOD_TYPE=0x0A`). Never restore the shared 200
 kHz configuration for all FSK labels or drop the three newer presets from
-Config, settings parsing (`subghz_mod_idx=0..7`), or the Models DB. Ford FM24K
+Config, settings parsing (`subghz_mod_idx=0..8`), or the Models DB. Ford FM24K
 is generated by `scripts/gen_subghz_wds_profiles.py` from
 `Sub_Ghz/radio_config/wds/ford_fm24k.tsv`; its complete stream and FNV hash are
 covered by `test_subghz_modem_profile`. Ford V3 FSK autosaves select it via
 `M1SubGhzPresetFordFM24KAsync`, while imported files retain their declared preset. The
 registry and Proto Pirate modulation masks must likewise enable every FSK-family
-index (2–6) when a protocol has `SubGhzProtocolFlag_FM`.
+index (2–8) when a protocol has `SubGhzProtocolFlag_FM`.
 
 The band-specific OOK and FSK/TX headers were also audited against fresh WDS
 calculations. Their modem/filter/BCR/synthesizer/frequency/PA values match;
@@ -570,15 +591,69 @@ Consequences for agents:
   message words as `?` erasures, preserving subsequent numeric/alphanumeric
   alignment and marking the message partial. Keep the first-batch and later-
   batch sync regression cases in `tests/test_pocsag_receiver.c`.
+- Pager Config selects six receive profiles, isolated from the general Read
+  modulation picker so FLEX4 cannot be selected for binary-only capture paths:
+
+  | Pager profile | SI4463 mode | Data rate | Deviation | Nominal RX BW (WDS-selected) |
+  |---------------|-------------|-----------|-----------|------------------------------|
+  | FM95 | 2FSK async | 4.798 ksps | 9.521 kHz | 270.833 kHz (293.16 kHz) |
+  | POCSAG | 2FSK async | 2.400 ksps | 31.738 kHz | 58.036 kHz (61.05 kHz) |
+  | POCSAG-W | 2FSK async | 2.400 ksps | 31.738 kHz | 116.071 kHz (122.09 kHz) |
+  | FLEX | 2FSK async | 4.798 ksps | 31.738 kHz | 58.036 kHz (61.05 kHz) |
+  | FLEX4-3200 | 4FSK synchronous | 3.200 ksps | 25.391 kHz | 58.036 kHz (61.05 kHz) |
+  | FLEX4-6400 | 4FSK synchronous | 6.400 ksps | 25.391 kHz | 58.036 kHz (61.05 kHz) |
+
+  A separate PAGER-TX profile uses 2FSK, 38.4 ksps, 17.456 kHz deviation, and
+  58.036 kHz nominal RX bandwidth (58.76 kHz selected). It provides the direct-
+  TX sampling configuration but does not implement a pager TX application.
+  Regenerate all eight additional streams (HondaFM, six RX profiles, and TX)
+  from the committed TSV inputs with `python scripts/gen_subghz_wds_profiles.py`;
+  use `--check` for a no-write regeneration check. The script runs the installed
+  WDS `modem_calc_tb.exe`, emits complete 180-byte/16-command streams, and keeps
+  M1's RSSI threshold insertion. Host tests pin every stream hash and structure.
+  These parameters come from the current app's actual CC1101 register pairs;
+  several upstream comments describe older, narrower deviations. Do not
+  generate profiles from those stale comments.
+- FLEX4 routes SI4463 GPIO0=`RX_DATA` (`0x14`) and GPIO1=`RX_DATA_CLK` (`0x11`)
+  with `MODEM_MOD_TYPE=0x04`. The EXTI ISR only packs clocked bits into a
+  256-byte heap-owned SPSC ring (1024 symbols); the pager scene drains dibits
+  into `flex_receiver_feed_symbol()` every 10 ms. Ordinary POCSAG/FLEX modes
+  retain TIM1 edge capture. Dropped complete bytes increment a bounded counter,
+  set the on-screen overrun indication, and reset FLEX framing instead of
+  decoding a misaligned stream. Start/stop and Pager Config transitions restore
+  GPIO/EXTI/timer state without disabling the unrelated EXTI8 source.
 - `flex_receiver_feed_symbol()` and the host wire-format suites cover FLEX
-  3200/4 and 6400/4 framing. This is not evidence of on-hardware 4-FSK support:
-  the scene still uses binary edge input. A hardware implementation needs an
-  exact WDS-generated Si4463 synchronous direct-RX (`RX_DATA`/`RX_DATA_CLK`)
-  profile, mode/rate switching, dibit alignment tests, and on-device validation.
-  Do not substitute the existing FM238 profile or infer register values.
-- Transmission, address/kind filtering, persistent SD history, and FLEX time
-  synchronization remain unported application features, not completed decoder
-  capabilities.
+  3200/4 and 6400/4 framing, while `subghz_flex_sample_buffer` tests cover byte
+  order, wraparound, full-ring drops, and reset behavior. These do not prove
+  live RF symbol mapping or decoding; that requires an external FLEX
+  transmitter. `subghz-pager-profiles` validates only profile/lifecycle safety.
+- The pager message callback checks the Pagers ignore group explicitly because
+  this dedicated decoder bypasses the registry. Keep that exclusion path in
+  sync with Protocol Filter changes.
+- The pager action menu contains Receive Messages, Send Message, and Pager
+  Config. TX composition supports POCSAG 512/1200/2400 and FLEX 1600/2 short
+  capcodes with function/baud/polarity selection, full-message scrolling review,
+  and explicit Send confirmation. With no manual override, the latest received
+  page supplies protocol, RIC/capcode, a matching channel preset, and supported
+  baud/function via `pager_tx_config_from_message()`. Message text is never
+  copied, and unsupported FLEX rates leave the current settings unchanged.
+  Manual edits set `tx_config_customized`; a newly received page re-arms these
+  automatic defaults. `pager_transmitter.c` selects the bounded
+  encoder; `pager_tx_waveform.c` emits native unsigned NOISE durations through a
+  callback so serialization and write failures are host-tested. Both encoders
+  round-trip through the existing receivers at every supported rate and
+  polarity, including 80-character messages.
+- TX stops active RX, writes `/SUBGHZ/_pager_tx.sgh`, and uses the existing
+  async TIM1/DMA path with the PAGER-TX profile consumed once by the next TX
+  opmode (`sub_ghz_replay_set_modem_profile_once_ext`). Do not route pager TX
+  through generic FM238 or expose modem selection to the user. Regional TX
+  checks remain in `sub_ghz_replay_start_async`; explicit Send is always
+  required. Completion, BACK cancellation, start errors, and scene exit remove
+  the temp file and restore or stop the selected RX profile as appropriate.
+- FLEX4 TX is not implemented. It needs a separate four-level engine using
+  synchronous TX clock/data or packet-handler operation and dibit mapping; the
+  binary asynchronous path cannot emit it. Address/kind display filtering,
+  persistent SD history, and FLEX time synchronization remain unported.
 
 ---
 

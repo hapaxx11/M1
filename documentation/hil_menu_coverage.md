@@ -51,7 +51,7 @@ in `tests/test_m1_hil_test.py` at the same time.
 
 | Menu or feature area | Registered recursive coverage | Focused cases to select when relevant |
 |---|---|---|
-| Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` | `subghz-proto-pirate-recovery`; add focused cases for new radio state transitions |
+| Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` includes pager action/receiver/config and compose/review/cancel, but only CAME Atomo and KeeLoq Add Manually representatives by default; full 20-editor matrix requires `M1_SUBGHZ_FULL_ADD_MANUALLY=1` and an explicit reason | `subghz-hondafm-rx` for HondaFM; `subghz-fm24k-rx` for Ford FM24K; `subghz-pager-profiles` for all six pager RX profiles; `subghz-proto-pirate-recovery` for recovery entry/cancel/re-entry; opt-in `tx-menu-audit` covers POCSAG/FLEX2 TX completion on an authorized ISM test channel, without off-air decode claims |
 | RFID, all manual protocols, utilities, and saved actions | `rfid-menu-audit` | `rfid-read-stability` |
 | NFC, Extra, NDEF, manual card types, saved and card actions | `nfc-menu-audit` | — |
 | Infrared, GPIO/CAN, Games, BadUSB, and Apps | `misc-menu-audit` | — |

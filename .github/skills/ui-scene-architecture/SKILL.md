@@ -13,7 +13,10 @@ Whenever a change could have altered menu destinations, labels, ordering,
 navigation, actions, or lifecycle, inspect and update the module's recursive
 single-device HIL audit in the same change, even if no UI change was intended.
 Include safe nested action menus and do not assume a refactor preserved audit
-coverage. Use `documentation/hil_menu_coverage.md` to choose the exact
+coverage. This does not mean running every protocol variant: `subghz-menu-audit`
+uses CAME Atomo and KeeLoq as the default Add Manually representatives, with
+`M1_SUBGHZ_FULL_ADD_MANUALLY=1` reserved for an explicitly requested or directly
+relevant full matrix. Use `documentation/hil_menu_coverage.md` to choose the exact
 registered test IDs for PR descriptions and review suggestions. Safe entry/exit
 coverage is the minimum; document external-dependent functional paths as skips,
 never as passes.

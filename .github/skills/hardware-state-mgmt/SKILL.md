@@ -252,6 +252,45 @@ load + config reset, restoring the radio to a known good state.
   blocking delegate may have run and powered off the radio between the
   user's last scene and yours.
 
+### Pager FLEX4 synchronous RX lifecycle
+
+- Pager Config uses `subghz_pager_rx_configure_ext()` to load a pager-only WDS
+  profile and retune the active channel after `menu_sub_ghz_init()`. Do not put
+  pager-only or FLEX4 indices into the general `subghz_modem_profiles` array;
+  ordinary Read and Raw paths accept only binary edge input.
+- POCSAG, FM95, and FLEX2 use normal TIM1 input capture. FLEX4 instead routes
+  GPIO0=`RX_DATA` and GPIO1=`RX_DATA_CLK`, then starts EXTI sampling without
+  starting TIM1. The ISR only calls the allocation-free bit packer; it never
+  allocates, logs, posts per-symbol events, or decodes.
+- The 256-byte sample ring lives in the heap-owned pager state. The scene drains
+  it every 10 ms, and a dropped complete byte resets FLEX framing and sets the
+  overrun indication rather than allowing dibit misalignment.
+- Every stop path calls `subghz_flex_sampler_stop_ext()` before radio teardown.
+  It clears the buffer pointer, returns GPIO1 to plain input, clears pending
+  EXTI status, and leaves EXTI8 enabled for its other interrupt source. A
+  Pager Config transition stops the old mode before applying the new one;
+  final scene exit also flushes partial FLEX fragments and restores the saved
+  generic Sub-GHz frequency/modulation settings.
+
+### Pager TX lifecycle
+
+- The pager action menu owns Receive / Send / Pager Config. Entering actions
+  stops RX; entering the receiver starts it. TX always begins with an explicit
+  review/confirmation and stops the active receiver before writing the native
+  waveform or configuring radio state.
+- `sub_ghz_replay_set_modem_profile_once_ext()` applies the PAGER-TX WDS
+  profile to exactly the next TX opmode and then clears itself. Do not leave a
+  persistent override that could alter unrelated replay.
+- Successful completion, BACK cancellation, start failure, and scene exit share
+  the existing async replay cleanup. Remove `/SUBGHZ/_pager_tx.sgh` on every
+  path. Result handling restores the selected RX profile; returning to the
+  action menu or exiting the app stops it again. Regional transmit checks and
+  the ISM-block result path remain intact.
+- The recursive `subghz-menu-audit` covers action/receiver/config entry and
+  compose/review/cancel without RF. Actual POCSAG/FLEX2 transmission is only in
+  the opt-in `tx-menu-audit` path and requires an authorized test channel; it
+  proves lifecycle/completion, not off-air message decoding.
+
 ### ESP32 Coprocessor State Management — `m1_esp32_init()` / `m1_esp32_deinit()`
 
 > **Every blocking delegate that uses the ESP32 MUST call `m1_esp32_deinit()`

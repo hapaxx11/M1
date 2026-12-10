@@ -227,8 +227,11 @@ GNU General Public License v3.0 or later (GPLv3-or-later)
 
 Flipper/Furi dependencies and the CC1101 sampler were replaced with bounded M1
 protocol state, host-testable callbacks, shared POCSAG/FLEX history, and the
-existing SI4463 receive lifecycle. FLEX 4-FSK sampling and transmission are not
-included.
+SI4463 receive lifecycle. FLEX4 reception uses WDS-generated synchronous modem
+profiles and an ISR-fed dibit ring. POCSAG and FLEX 1600/2 transmission uses
+bounded host-tested encoders and the existing binary async DMA path with an
+explicit review/confirmation step. FLEX4 transmission, display filters,
+persistent SD history, and FLEX time synchronization are not included.
 
 ---
 

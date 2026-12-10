@@ -22,10 +22,11 @@ repository.
 was imported from
 [RocketGod-git/ProtoPirate](https://github.com/RocketGod-git/ProtoPirate)
 commit `dc3446b9` (GPLv3), import date 2026-10-22.  Install to
-`SubGHz/models_db/models.txt` on the SD card; the M1 parser reads the preset
-names and frequencies only — CC1101 custom-preset register blobs are
-acknowledged but never consumed (the published Honda custom profile maps to
-M1's FM476 SI4463 preset).
+`SubGHz/models_db/models.txt` on the SD card. Named Flipper presets map to M1's
+shared SI4463 profiles. The published Honda CC1101 custom-preset blob maps to a
+dedicated WDS-generated HondaFM profile (15.362 ksps, 15.874 kHz deviation,
+67.708 kHz nominal RX bandwidth) instead of the former approximate FM476
+fallback; the CC1101 register blob itself is not executed on the SI4463.
 
 ## Imported Categories
 

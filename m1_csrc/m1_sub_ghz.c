@@ -404,6 +404,7 @@ typedef enum {
 
 TIM_HandleTypeDef   timerhdl_subghz_tx;
 TIM_HandleTypeDef   timerhdl_subghz_rx;
+static SubGhzFlexSampleBuffer *s_flex_samples;
 EXTI_HandleTypeDef 	si4463_exti_hdl;
 DMA_HandleTypeDef hdma_subghz_tx;
 
@@ -438,6 +439,7 @@ static S_M1_file_info *f_info = NULL;
 static S_M1_SDM_DatFileInfo_t datfile_info;
 S_M1_Q_Union_t *subghz_rx_q = NULL;
 const SubGhzModemProfile *subghz_active_modem_profile = NULL;
+static const SubGhzModemProfile *s_replay_profile_once;
 S_M1_SubGHz_Scan_Config subghz_scan_config =
 {
 	.band = SUB_GHZ_BAND_300,
@@ -717,9 +719,13 @@ static void sub_ghz_set_opmode(uint8_t opmode, uint8_t band, uint8_t channel, ui
 
 	radio_init_rx_tx(init_freq, mod_type, SI446x_Get_Reset_Stat());
 
-	const SubGhzModemProfile *profile = subghz_modem_profile_get(
-		subghz_modem_profile_resolve(subghz_scan_config.modulation,
-		                             subghz_scan_config.profile_idx));
+	const SubGhzModemProfile *profile = s_replay_profile_once;
+	if (opmode == SUB_GHZ_OPMODE_TX)
+		s_replay_profile_once = NULL;
+	if (profile == NULL)
+		profile = subghz_modem_profile_get(
+			subghz_modem_profile_resolve(subghz_scan_config.modulation,
+			                             subghz_scan_config.profile_idx));
 	if (profile != NULL)
 	{
 		subghz_active_modem_profile = profile;
@@ -7271,6 +7277,67 @@ void subghz_apply_custom_config_ext(uint32_t freq_hz, uint8_t mod_idx)
 	subghz_scan_config.band = subghz_freq_hz_to_band(freq_hz);
 	subghz_scan_config.modulation = subghz_mod_presets[mod_idx].mod;
 	subghz_scan_config.profile_idx = mod_idx;
+}
+
+void sub_ghz_replay_set_modem_profile_once_ext(const SubGhzModemProfile *profile)
+{
+	s_replay_profile_once = profile;
+}
+
+void subghz_pager_rx_configure_ext(const SubGhzModemProfile *profile, uint32_t frequency_hz)
+{
+	if (profile == NULL)
+		return;
+
+	subghz_apply_custom_config_ext(frequency_hz, 2U);
+	sub_ghz_set_opmode(SUB_GHZ_OPMODE_RX, subghz_scan_config.band, 0, 0);
+	SI446x_Set_Modem_Profile(profile);
+	SI446x_Set_Frequency(frequency_hz);
+	SI446x_GPIO_Config(0x14, profile->si446x_mod_type == 4U ? 0x11 : 0x00,
+	                   0x13, 0x00, 0x00, 0x00, 0x00);
+	SI446x_Change_State(SI446X_CMD_CHANGE_STATE_ARG_NEXT_STATE1_NEW_STATE_ENUM_READY);
+	SI446x_Start_Rx(0);
+}
+
+void subghz_flex_sampler_start_ext(SubGhzFlexSampleBuffer *buffer)
+{
+	GPIO_InitTypeDef gpio_init = {0};
+	if (buffer == NULL)
+		return;
+
+	subghz_flex_sampler_stop_ext();
+	subghz_flex_sample_buffer_reset(buffer);
+	HAL_NVIC_DisableIRQ(EXTI8_IRQn);
+	gpio_init.Pin = SI4463_GPIO1_Pin;
+	gpio_init.Mode = GPIO_MODE_IT_RISING;
+	gpio_init.Pull = GPIO_NOPULL;
+	gpio_init.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+	HAL_GPIO_Init(SI4463_GPIO1_GPIO_Port, &gpio_init);
+	__HAL_GPIO_EXTI_CLEAR_FLAG(SI4463_GPIO1_Pin);
+	s_flex_samples = buffer;
+	HAL_NVIC_SetPriority(EXTI8_IRQn, configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY, 0);
+	HAL_NVIC_EnableIRQ(EXTI8_IRQn);
+}
+
+void subghz_flex_sampler_stop_ext(void)
+{
+	GPIO_InitTypeDef gpio_init = {0};
+	HAL_NVIC_DisableIRQ(EXTI8_IRQn);
+	s_flex_samples = NULL;
+	gpio_init.Pin = SI4463_GPIO1_Pin;
+	gpio_init.Mode = GPIO_MODE_INPUT;
+	gpio_init.Pull = GPIO_NOPULL;
+	HAL_GPIO_Init(SI4463_GPIO1_GPIO_Port, &gpio_init);
+	__HAL_GPIO_EXTI_CLEAR_FLAG(SI4463_GPIO1_Pin);
+	HAL_NVIC_EnableIRQ(EXTI8_IRQn);
+}
+
+void subghz_flex_sampler_clock_isr(void)
+{
+	SubGhzFlexSampleBuffer *buffer = s_flex_samples;
+	if (buffer != NULL)
+		subghz_flex_sample_buffer_push_bit(buffer,
+			(SUBGHZ_RX_GPIO_PORT->IDR & SUBGHZ_RX_GPIO_PIN) != 0U);
 }
 
 /* Protocol static check */

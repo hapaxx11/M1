@@ -23,6 +23,7 @@ static const uint8_t profile_fm12k_commands[] = { SUBGHZ_PROFILE_FM12K_COMMANDS 
 static const uint8_t profile_msk100k_commands[] = { SUBGHZ_PROFILE_MSK100K_COMMANDS };
 static const uint8_t profile_gfsk10k_commands[] = { SUBGHZ_PROFILE_GFSK10K_COMMANDS };
 static const uint8_t profile_ford_fm24k_commands[] = { SUBGHZ_PROFILE_FORD_FM24K_COMMANDS };
+static const uint8_t profile_honda_fm_commands[] = { SUBGHZ_PROFILE_HONDA_FM_COMMANDS };
 
 const SubGhzModemProfile subghz_modem_profiles[SUBGHZ_MOD_PRESET_COUNT] = {
     { "AM270",  "FuriHalSubGhzPresetOok270Async",       SCAN_MOD_OOK,  SI446X_MOD_OOK,   0,     3794,  270833,
@@ -41,6 +42,8 @@ const SubGhzModemProfile subghz_modem_profiles[SUBGHZ_MOD_PRESET_COUNT] = {
       profile_gfsk10k_commands, sizeof(profile_gfsk10k_commands) },
     { "FM24K", "M1SubGhzPresetFordFM24KAsync", SCAN_MOD_FSK, SI446X_MOD_2FSK, 24000, 4167, 219870,
       profile_ford_fm24k_commands, sizeof(profile_ford_fm24k_commands) },
+    { "HondaFM", "M1SubGhzPresetHondaFMAsync", SCAN_MOD_FSK, SI446X_MOD_2FSK, 15874, 15362, 67708,
+      profile_honda_fm_commands, sizeof(profile_honda_fm_commands) },
 };
 
 const SubGhzModemProfile *subghz_modem_profile_get(uint8_t index)

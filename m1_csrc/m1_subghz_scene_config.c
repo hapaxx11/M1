@@ -41,7 +41,7 @@
  * SUBGHZ_FREQ_PRESET_COUNT real entries (indices 0..COUNT-1) + 1 Custom entry
  * at index SUBGHZ_FREQ_PRESET_CUSTOM (== COUNT). */
 #define CFG_FREQ_COUNT  (SUBGHZ_FREQ_PRESET_COUNT + 1)
-#define CFG_MOD_COUNT    SUBGHZ_MOD_PRESET_CNT
+#define CFG_MOD_COUNT    SUBGHZ_MOD_PRESET_COUNT
 
 /* We need these string labels for display — pull from the same source */
 extern const char *subghz_freq_labels[CFG_FREQ_COUNT];
@@ -106,7 +106,7 @@ static SubGhzConfigFilterMode cfg_filter_mode = SubGhzConfigFilterNone;
 
 /* Cached allowed masks for the current filter mode.  Computed on enter so
  * cycling remains O(1). */
-static uint32_t cfg_allowed_mod_mask = 0;   /* bits 0..6 */
+static uint32_t cfg_allowed_mod_mask = 0;   /* bits 0..8 */
 static SubGhzFreqMask cfg_allowed_freq_mask;  /* bits 0..SUBGHZ_FREQ_PRESET_CUSTOM */
 
 /* Effective item count and display→real item index mapping.

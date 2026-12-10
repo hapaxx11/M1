@@ -92,7 +92,10 @@ static const SubGhzSceneHandlers *scene_registry[SubGhzSceneCount] = {
     [SubGhzSceneSmartSignalId]    = &subghz_scene_smart_signal_id_handlers,
     [SubGhzSceneAnalyzerMenu]     = &subghz_scene_analyzer_menu_handlers,
     [SubGhzSceneProtocolFilter]   = &subghz_scene_protocol_filter_handlers,
+    [SubGhzScenePocsagActions]    = &subghz_scene_pocsag_actions_handlers,
     [SubGhzScenePocsag]           = &subghz_scene_pocsag_handlers,
+    [SubGhzScenePocsagConfig]     = &subghz_scene_pocsag_config_handlers,
+    [SubGhzScenePocsagTx]         = &subghz_scene_pocsag_tx_handlers,
     [SubGhzSceneTpms]             = &subghz_scene_tpms_handlers,
     [SubGhzSceneRestaurantPager]  = &subghz_scene_restaurant_pager_handlers,
 };

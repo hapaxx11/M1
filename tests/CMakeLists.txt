@@ -4769,6 +4769,34 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME pocsag_receiver COMMAND test_pocsag_receiver)
 
+add_executable(test_pocsag_tx_encoder
+    test_pocsag_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/pager_transmitter.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/flex_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_receiver.c
+)
+target_include_directories(test_pocsag_tx_encoder PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_pocsag_tx_encoder PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pocsag_tx_encoder PRIVATE sanitizers)
+endif()
+add_test(NAME pocsag_tx_encoder COMMAND test_pocsag_tx_encoder)
+
+add_executable(test_pager_tx_waveform
+    test_pager_tx_waveform.c
+    ${M1_ROOT}/Sub_Ghz/pager_tx_waveform.c
+    ${M1_ROOT}/Sub_Ghz/pager_transmitter.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/flex_tx_encoder.c
+)
+target_include_directories(test_pager_tx_waveform PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_pager_tx_waveform PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pager_tx_waveform PRIVATE sanitizers)
+endif()
+add_test(NAME pager_tx_waveform COMMAND test_pager_tx_waveform)
+
 # ------------------------------------------------------------------
 # Module under test: FLEX receiver framing and page decoding
 # ------------------------------------------------------------------
@@ -4784,6 +4812,20 @@ if(TARGET sanitizers)
     target_link_libraries(test_flex_receiver PRIVATE sanitizers)
 endif()
 add_test(NAME flex_receiver COMMAND test_flex_receiver)
+
+add_executable(test_flex_tx_encoder
+    test_flex_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/pager_transmitter.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/flex_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/flex_receiver.c
+)
+target_include_directories(test_flex_tx_encoder PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_flex_tx_encoder PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_flex_tx_encoder PRIVATE sanitizers)
+endif()
+add_test(NAME flex_tx_encoder COMMAND test_flex_tx_encoder)
 
 # ------------------------------------------------------------------
 # Module under test: restaurant pager field decoding and editing
@@ -5131,6 +5173,28 @@ if(TARGET sanitizers)
     target_link_libraries(test_subghz_modem_profile PRIVATE sanitizers)
 endif()
 add_test(NAME subghz_modem_profile COMMAND test_subghz_modem_profile)
+
+add_executable(test_subghz_pager_modem_profile
+    test_subghz_pager_modem_profile.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pager_modem_profile.c
+)
+target_include_directories(test_subghz_pager_modem_profile PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_subghz_pager_modem_profile PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_pager_modem_profile PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_pager_modem_profile COMMAND test_subghz_pager_modem_profile)
+
+add_executable(test_subghz_flex_sample_buffer
+    test_subghz_flex_sample_buffer.c
+    ${M1_ROOT}/Sub_Ghz/subghz_flex_sample_buffer.c
+)
+target_include_directories(test_subghz_flex_sample_buffer PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_subghz_flex_sample_buffer PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_flex_sample_buffer PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_flex_sample_buffer COMMAND test_subghz_flex_sample_buffer)
 
 add_executable(test_ring_buffer
     test_ring_buffer.c

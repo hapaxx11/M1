@@ -1,0 +1,1 @@
+**Sub-GHz: pager TX defaults from received pages** — Send Message now defaults to the latest received page's protocol, RIC/capcode, matching frequency preset, and supported baud/function settings when no manual override is active. Received message text is never copied, unsupported FLEX rates leave settings unchanged, and manual edits remain preserved.

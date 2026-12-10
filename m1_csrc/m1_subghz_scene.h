@@ -95,7 +95,10 @@ typedef enum {
     SubGhzSceneSmartSignalId,    /**< Smart ID: pre-scan then fingerprint identifier */
     SubGhzSceneAnalyzerMenu,   /**< Analyzer sub-menu (Smart ID + RF analysis tools) */
     SubGhzSceneProtocolFilter, /**< Protocol-group ignore filter (Weather/TPMS/Vehicles/Gates/Sensors/Pagers) */
-    SubGhzScenePocsag,         /**< POCSAG pager receiver and message history */
+    SubGhzScenePocsagActions,  /**< Pager actions: Receive / Send / Pager Config */
+    SubGhzScenePocsag,         /**< POCSAG/FLEX pager receiver and message history */
+    SubGhzScenePocsagConfig,   /**< Pager-specific frequency and modem profile selection */
+    SubGhzScenePocsagTx,       /**< Pager message composition, review, and transmission */
     SubGhzSceneTpms,           /**< TPMS sensor receiver and history */
     SubGhzSceneRestaurantPager, /**< Restaurant pager receiver/editor */
     SubGhzSceneCount           /**< Number of scenes */
@@ -174,7 +177,7 @@ typedef enum {
 /** Frequency presets (defined in m1_sub_ghz.c, referenced here) */
 #define SUBGHZ_FREQ_PRESET_CNT  17
 #define SUBGHZ_FREQ_DEFAULT_ID  10  /* 433.92 MHz */
-#define SUBGHZ_MOD_PRESET_CNT   8
+#define SUBGHZ_MOD_PRESET_CNT   9
 
 struct restaurant_pager_app_state;
 
@@ -603,7 +606,13 @@ extern const SubGhzSceneHandlers subghz_scene_signal_identifier_handlers;
 extern const SubGhzSceneHandlers subghz_scene_smart_signal_id_handlers;
 extern const SubGhzSceneHandlers subghz_scene_analyzer_menu_handlers;
 extern const SubGhzSceneHandlers subghz_scene_protocol_filter_handlers;
+extern const SubGhzSceneHandlers subghz_scene_pocsag_actions_handlers;
 extern const SubGhzSceneHandlers subghz_scene_pocsag_handlers;
+extern const SubGhzSceneHandlers subghz_scene_pocsag_config_handlers;
+extern const SubGhzSceneHandlers subghz_scene_pocsag_tx_handlers;
+bool subghz_pocsag_scene_ensure_state(SubGhzApp *app);
+void subghz_pocsag_scene_stop_rx(SubGhzApp *app);
+void subghz_pocsag_scene_start_rx(SubGhzApp *app);
 extern const SubGhzSceneHandlers subghz_scene_tpms_handlers;
 extern const SubGhzSceneHandlers subghz_scene_restaurant_pager_handlers;
 

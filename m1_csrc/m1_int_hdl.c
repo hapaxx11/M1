@@ -80,6 +80,11 @@ void EXTI6_IRQHandler(void)
 /*============================================================================*/
 void EXTI8_IRQHandler(void)
 {
+	if (__HAL_GPIO_EXTI_GET_FLAG(SI4463_GPIO1_Pin))
+	{
+		subghz_flex_sampler_clock_isr();
+		HAL_GPIO_EXTI_IRQHandler(SI4463_GPIO1_Pin);
+	}
 	HAL_GPIO_EXTI_IRQHandler(I2C_INT_Pin);
 } // void EXTI8_IRQHandler(void)
 
