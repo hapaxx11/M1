@@ -1597,8 +1597,8 @@ bool subghz_protocol_is_tpms(uint16_t index)
 /* Registry capability filtering                                               */
 /*============================================================================*/
 
-/* M1 modulation presets (indices 0..6).  Kept in sync with m1_sub_ghz.c:
- *   0 = AM270, 1 = AM650 → OOK; 2–6 = FSK/GFSK/MSK */
+/* M1 modulation presets (indices 0..7).  Kept in sync with m1_sub_ghz.c:
+ *   0 = AM270, 1 = AM650 → OOK; 2–7 = FSK/GFSK/MSK */
 #include "subghz_modem_profile.h"
 
 /* Map a modulation preset index to the registry modulation flag. */

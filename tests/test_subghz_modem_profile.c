@@ -18,14 +18,14 @@ static uint32_t profile_fnv1a(const SubGhzModemProfile *profile)
 void test_all_flipper_presets_have_distinct_si4463_profiles(void)
 {
     static const char *labels[] = {
-        "AM270", "AM650", "FM238", "FM476", "FM12K", "MSK100K", "GFSK10K"
+        "AM270", "AM650", "FM238", "FM476", "FM12K", "MSK100K", "GFSK10K", "HondaFM"
     };
-    static const uint32_t deviations[] = { 0, 0, 2380, 47607, 12695, 47607, 19043 };
-    static const uint32_t rates[] = { 3794, 3794, 4798, 4798, 4798, 99970, 9996 };
-    static const uint32_t bandwidths[] = { 270833, 650000, 270833, 270833, 270833, 325000, 101563 };
-    static const uint8_t types[] = { 1, 1, 2, 2, 2, 6, 3 };
+    static const uint32_t deviations[] = { 0, 0, 2380, 47607, 12695, 47607, 19043, 15874 };
+    static const uint32_t rates[] = { 3794, 3794, 4798, 4798, 4798, 99970, 9996, 15362 };
+    static const uint32_t bandwidths[] = { 270833, 650000, 270833, 270833, 270833, 325000, 101563, 67708 };
+    static const uint8_t types[] = { 1, 1, 2, 2, 2, 6, 3, 2 };
 
-    TEST_ASSERT_EQUAL_UINT8(7, SUBGHZ_MOD_PRESET_COUNT);
+    TEST_ASSERT_EQUAL_UINT8(8, SUBGHZ_MOD_PRESET_COUNT);
     for (uint8_t i = 0; i < SUBGHZ_MOD_PRESET_COUNT; i++)
     {
         const SubGhzModemProfile *profile = subghz_modem_profile_get(i);
@@ -42,9 +42,9 @@ void test_complete_wds_profile_streams_are_preserved(void)
 {
     static const uint32_t hashes[] = {
         0x7229581BUL, 0x8F2BCBEEUL, 0xBCF99C0CUL, 0x6943DA91UL,
-        0x99D313F6UL, 0xDC33DF78UL, 0xC428D911UL
+        0x99D313F6UL, 0xDC33DF78UL, 0xC428D911UL, 0xBF8DF148UL
     };
-    static const uint8_t rate_scales[] = { 10, 10, 10, 10, 10, 20, 40 };
+    static const uint8_t rate_scales[] = { 10, 10, 10, 10, 10, 20, 40, 10 };
 
     for (uint8_t i = 0; i < SUBGHZ_MOD_PRESET_COUNT; i++)
     {
@@ -106,6 +106,7 @@ void test_flipper_lookup_covers_new_and_existing_presets(void)
     TEST_ASSERT_EQUAL_INT16(4, subghz_modem_profile_find_flipper("FuriHalSubGhzPreset2FSKDev12KAsync"));
     TEST_ASSERT_EQUAL_INT16(5, subghz_modem_profile_find_flipper("FuriHalSubGhzPresetMSK99_97KbAsync"));
     TEST_ASSERT_EQUAL_INT16(6, subghz_modem_profile_find_flipper("FuriHalSubGhzPresetGFSK9_99KbAsync"));
+    TEST_ASSERT_EQUAL_INT16(7, subghz_modem_profile_find_flipper("M1SubGhzPresetHondaFMAsync"));
 }
 
 void test_operation_profile_resolution_has_explicit_family_fallbacks(void)

@@ -544,6 +544,16 @@ class TestResume(unittest.TestCase):
                     self.assertIn(targets[1][0], {target[0] for target in remaining})
                     m1_resume.finish(False)
 
+    def test_add_manually_defaults_to_representatives_with_full_opt_in(self):
+        with mock.patch.dict(subghz_audit.os.environ, {}, clear=True):
+            targets = subghz_audit.add_manually_targets()
+            self.assertEqual(2, len(targets))
+            self.assertEqual("Add Manually/CAME Atomo 433 editor (cancel)", targets[0][0])
+            self.assertEqual("Add Manually/KeeLoq 433 editor (cancel)", targets[1][0])
+        with mock.patch.dict(subghz_audit.os.environ,
+                             {"M1_SUBGHZ_FULL_ADD_MANUALLY": "1"}, clear=True):
+            self.assertEqual(20, len(subghz_audit.add_manually_targets()))
+
     def test_completed_manual_editor_is_skipped_after_checkpoint_reload(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
@@ -581,7 +591,7 @@ class TestTransmitReview(unittest.TestCase):
         client = mock.MagicMock()
         state = {"client": client}
         with (
-            mock.patch.object(tx_audit, "should_run", side_effect=(True, False)),
+            mock.patch.object(tx_audit, "should_run", side_effect=(True, False, False, False)),
             mock.patch.object(tx_audit, "_reboot_menu", return_value=client),
             mock.patch.object(tx_audit, "select_first_file", return_value=True),
             mock.patch.object(tx_audit, "_frame", side_effect=(b"ready", b"stopped")),
@@ -594,6 +604,24 @@ class TestTransmitReview(unittest.TestCase):
         self.assertEqual(3, click.call_args_list.count(mock.call(client, "ok")))
         self.assertEqual(1, click.call_args_list.count(mock.call(client, "back")))
         observe.assert_called_once_with(b"active")
+
+    def test_pager_tx_opt_in_covers_both_protocols(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(tx_audit, "_reboot_menu", return_value=client),
+            mock.patch.object(tx_audit, "_frame", return_value=b"ready"),
+            mock.patch.object(tx_audit, "_wait_change", side_effect=(b"sending", b"result") * 2) as wait_change,
+            mock.patch.object(tx_audit, "_click") as click,
+            mock.patch.object(tx_audit.m1_ux_audit, "observe") as observe,
+            mock.patch.object(tx_audit, "log_pass") as log_pass,
+        ):
+            self.assertEqual(b"result", tx_audit._run_pager_tx(client, False))
+            self.assertEqual(b"result", tx_audit._run_pager_tx(client, True))
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "down", 5)))
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "down", 6)))
+        self.assertEqual(2, observe.call_count)
+        self.assertEqual(2, log_pass.call_count)
+        self.assertEqual(4, wait_change.call_count)
 
     def test_cleanup_closes_latest_reconnected_client(self):
         original = mock.MagicMock()
@@ -691,10 +719,73 @@ class TestTransmitReview(unittest.TestCase):
         self.assertIn("subghz-read-hopper", ids)
         self.assertIn("subghz-read-raw-start", ids)
         self.assertIn("subghz-fsk-tuner-stability", ids)
-        for profile in ("am270", "am650", "fm476", "fm12k", "msk100k", "gfsk10k"):
+        for profile in ("am270", "am650", "fm476", "fm12k", "msk100k", "gfsk10k", "hondafm"):
             self.assertIn(f"subghz-{profile}-rx", ids)
-        self.assertEqual(hil.SUBGHZ_MOD_PRESET_COUNT, 7)
+        self.assertIn("subghz-pager-profiles", ids)
+        self.assertEqual(hil.SUBGHZ_MOD_PRESET_COUNT, 8)
 
+
+    def test_pager_profile_case_reenters_every_modem(self):
+        client = mock.MagicMock()
+
+        def frame(_client, _artifacts, prefix):
+            value = int(prefix.rsplit("-", 1)[1]) if prefix.startswith("pager-profile-") else 0
+            return bytes([value]) * 1024
+
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture", side_effect=frame),
+            mock.patch.object(hil, "click") as click,
+            mock.patch.object(hil.time, "sleep", return_value=None),
+        ):
+            result = hil.run_subghz_pager_profiles(client, pathlib.Path("."))
+        self.assertIn("live RF decoding not exercised", result)
+        self.assertEqual(6, client.info.call_count)
+        self.assertEqual(6, click.call_args_list.count(mock.call(client, "down")))
+        self.assertEqual(6, click.call_args_list.count(mock.call(client, "down", 2)))
+        self.assertEqual(5, click.call_args_list.count(mock.call(client, "right")))
+        self.assertEqual(0, click.call_args_list.count(mock.call(client, "left")))
+        self.assertEqual(8, click.call_args_list.count(mock.call(client, "back")))
+
+    def test_pager_config_audit_enters_changes_and_leaves(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(subghz_audit, "_reboot_menu", return_value=client),
+            mock.patch.object(subghz_audit, "_click") as click,
+            mock.patch.object(subghz_audit, "_frame", return_value=b"frame"),
+        ):
+            subghz_audit._audit_pager_config(client)
+        self.assertEqual([
+            mock.call(client, "down", 5),
+            mock.call(client, "ok"),
+            mock.call(client, "ok"),
+            mock.call(client, "back"),
+            mock.call(client, "down", 2),
+            mock.call(client, "ok"),
+            mock.call(client, "down"),
+            mock.call(client, "right"),
+            mock.call(client, "back"),
+            mock.call(client, "back"),
+        ], click.call_args_list)
+
+    def test_pager_tx_review_audit_cancels_before_rf(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(subghz_audit, "_reboot_menu", return_value=client),
+            mock.patch.object(subghz_audit, "_click") as click,
+            mock.patch.object(subghz_audit, "_frame", return_value=b"frame"),
+        ):
+            subghz_audit._audit_pager_tx_review(client)
+        self.assertEqual([
+            mock.call(client, "down", 5),
+            mock.call(client, "ok"),
+            mock.call(client, "down"),
+            mock.call(client, "ok"),
+            mock.call(client, "down", 6),
+            mock.call(client, "ok"),
+            mock.call(client, "left"),
+            mock.call(client, "back"),
+        ], click.call_args_list)
 
     def test_protocol_filter_audit_uses_row_12_and_verifies_destination(self):
         client = mock.MagicMock()

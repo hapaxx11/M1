@@ -13,6 +13,8 @@
 #include "m1_subghz_scene.h"
 #include "subghz_freq_presets.h"
 #include "m1_settings.h"
+#include "subghz_pager_modem_profile.h"
+#include "subghz_protocol_ignore.h"
 
 extern const char *subghz_freq_labels[];
 extern const char *subghz_mod_labels[];
@@ -36,17 +38,15 @@ extern void SI446x_Change_Modem_OOK_PDTC(uint8_t value);
 #define POCSAG_FSK_MODULATION_IDX  2U
 #define POCSAG_GAP_RESET_US        16000U
 #define POCSAG_HISTORY_ROWS        4U
-
-static const uint32_t pager_channels[] = {
-    439987500UL, 448425000UL, 465970000UL, 466075000UL,
-    929362500UL, 929387500UL, 929462500UL, 929537500UL,
-    929587500UL, 929612500UL, 929662500UL, 929937500UL,
-    931062500UL, 931212500UL, 931337500UL, 931862500UL, 931937500UL,
-};
-#define PAGER_CHANNEL_COUNT (sizeof(pager_channels) / sizeof(pager_channels[0]))
+#define POCSAG_RSSI_PERIOD_MS      200U
 
 static void stop_rx(pocsag_receiver_app_state_t *state)
 {
+    if (state->flex4_active)
+    {
+        subghz_flex_sampler_stop_ext();
+        state->flex4_active = false;
+    }
     if (state->radio_active)
     {
         sub_ghz_rx_pause_ext();
@@ -61,10 +61,31 @@ static void stop_rx(pocsag_receiver_app_state_t *state)
 static void pager_scene_message(void *context, const pager_message_t *message)
 {
     SubGhzApp *app = context;
+    if (subghz_ignore_group_get(SubGhzIgnoreGroupPagers))
+        return;
+    app->pocsag_state->tx_config_customized = false;
     (void)pocsag_history_add(&app->pocsag_state->history, message,
                              app->current_freq_hz);
     pocsag_receiver_app_state_select_newest(app->pocsag_state);
     app->need_redraw = true;
+}
+
+static void drain_flex4(SubGhzApp *app)
+{
+    pocsag_receiver_app_state_t *state = app->pocsag_state;
+    uint8_t packed;
+    while (subghz_flex_sample_buffer_pop_byte(&state->flex_samples, &packed))
+    {
+        for (int8_t shift = 6; shift >= 0; shift -= 2)
+            flex_receiver_feed_symbol(&state->flex, (packed >> shift) & 0x03U,
+                                      HAL_GetTick());
+    }
+    if (subghz_flex_sample_buffer_take_dropped_bits(&state->flex_samples) != 0U)
+    {
+        state->flex_overrun = true;
+        flex_receiver_reset(&state->flex);
+        app->need_redraw = true;
+    }
 }
 
 static void start_rx(SubGhzApp *app)
@@ -81,31 +102,73 @@ static void start_rx(SubGhzApp *app)
         (app->freq_idx == SUBGHZ_FREQ_PRESET_CUSTOM) ?
             subghz_get_user_custom_freq_ext() :
             subghz_get_freq_hz_ext(app->freq_idx));
-    subghz_apply_config_ext(app->freq_idx, POCSAG_FSK_MODULATION_IDX);
+    const SubGhzModemProfile *profile = subghz_pager_modem_profile_get(state->profile_index);
+    if (profile == NULL)
+    {
+        state->profile_index = SUBGHZ_PAGER_MODEM_POCSAG;
+        profile = subghz_pager_modem_profile_get(state->profile_index);
+    }
     menu_sub_ghz_init();
+    subghz_pager_rx_configure_ext(profile, subghz_get_freq_hz_ext(app->freq_idx));
 
-    subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
-    sub_ghz_set_opmode_ext(SUB_GHZ_OPMODE_RX, subghz_scan_config.band, 0, 0);
-    sub_ghz_rx_init_ext();
-    sub_ghz_rx_start_ext();
+    state->flex4_active = subghz_pager_modem_profile_is_flex4(profile);
+    state->flex_overrun = false;
+    if (state->flex4_active)
+    {
+        subghz_flex_sampler_start_ext(&state->flex_samples);
+    }
+    else
+    {
+        subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
+        sub_ghz_rx_init_ext();
+        sub_ghz_rx_start_ext();
+    }
+    state->rssi_tick_ms = HAL_GetTick();
     state->radio_active = true;
     app->current_freq_hz = subghz_get_freq_hz_ext(app->freq_idx);
+}
+
+bool subghz_pocsag_scene_ensure_state(SubGhzApp *app)
+{
+    if (app == NULL)
+        return false;
+    if (app->pocsag_state == NULL)
+    {
+        /* Bounded ~9 KB: decoders, history, FLEX4 ring, and TX stream state. */
+        app->pocsag_state = malloc(sizeof(*app->pocsag_state));
+        if (app->pocsag_state == NULL)
+            return false;
+        memset(app->pocsag_state, 0, sizeof(*app->pocsag_state));
+        pocsag_history_reset(&app->pocsag_state->history);
+        app->pocsag_state->profile_index = SUBGHZ_PAGER_MODEM_POCSAG;
+        app->pocsag_state->tx_config.protocol = PAGER_TX_PROTOCOL_POCSAG;
+        app->pocsag_state->tx_config.ric = 1U;
+        app->pocsag_state->tx_config.baud = 1200U;
+        app->pocsag_state->tx_config.function = 3U;
+        strcpy(app->pocsag_state->tx_config.message, "TEST");
+    }
+    return true;
+}
+
+void subghz_pocsag_scene_stop_rx(SubGhzApp *app)
+{
+    if (app != NULL && app->pocsag_state != NULL)
+        stop_rx(app->pocsag_state);
+}
+
+void subghz_pocsag_scene_start_rx(SubGhzApp *app)
+{
+    if (app != NULL && app->pocsag_state != NULL)
+        start_rx(app);
 }
 
 static void scene_on_enter(SubGhzApp *app)
 {
     bool resume_from_child = app->resume_from_child;
-    if (app->pocsag_state == NULL)
+    if (!subghz_pocsag_scene_ensure_state(app))
     {
-        /* Bounded ~8 KB: both decoders, fragments, and ten long messages. */
-        app->pocsag_state = malloc(sizeof(*app->pocsag_state));
-        if (app->pocsag_state == NULL)
-        {
-            app->need_redraw = true;
-            return;
-        }
-        memset(app->pocsag_state, 0, sizeof(*app->pocsag_state));
-        pocsag_history_reset(&app->pocsag_state->history);
+        app->need_redraw = true;
+        return;
     }
 
     pocsag_receiver_app_state_enter(app->pocsag_state, resume_from_child,
@@ -122,7 +185,7 @@ static void scene_on_enter(SubGhzApp *app)
     app->mod_idx = POCSAG_FSK_MODULATION_IDX;
     flex_receiver_init(&app->pocsag_state->flex, pager_scene_message, app);
     start_rx(app);
-    subghz_scene_set_tick_period(app, 200U);
+    subghz_scene_set_tick_period(app, 10U);
     app->need_redraw = true;
 }
 
@@ -164,16 +227,15 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             {
                 stop_rx(state);
                 app->resume_from_child = true;
-                app->config_filter_mode = SubGhzConfigFilterNone;
-                subghz_scene_push(app, SubGhzSceneConfig);
+                subghz_scene_push(app, SubGhzScenePocsagConfig);
             }
             return true;
 
         case SubGhzEventRight:
             if (!state->detail_view)
             {
-                state->channel_index = (state->channel_index + 1U) % PAGER_CHANNEL_COUNT;
-                subghz_set_user_custom_freq_ext(pager_channels[state->channel_index]);
+                state->channel_index = pocsag_pager_channel_next(state->channel_index, 1);
+                subghz_set_user_custom_freq_ext(pocsag_pager_channel_hz(state->channel_index));
                 app->freq_idx = SUBGHZ_FREQ_PRESET_CUSTOM;
                 start_rx(app);
                 app->need_redraw = true;
@@ -212,7 +274,7 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             return true;
 
         case SubGhzEventRxData:
-            if (state->radio_active)
+            if (state->radio_active && !state->flex4_active)
             {
                 pocsag_message_t message;
                 uint16_t duration = app->pocsag_pulse_duration_us;
@@ -233,9 +295,16 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
         case SubGhzEventTick:
             if (state->radio_active)
             {
-                flex_receiver_poll(&state->flex, HAL_GetTick());
-                app->rssi = subghz_read_rssi_ext();
-                app->need_redraw = true;
+                uint32_t now_ms = HAL_GetTick();
+                if (state->flex4_active)
+                    drain_flex4(app);
+                flex_receiver_poll(&state->flex, now_ms);
+                if (now_ms - state->rssi_tick_ms >= POCSAG_RSSI_PERIOD_MS)
+                {
+                    state->rssi_tick_ms = now_ms;
+                    app->rssi = subghz_read_rssi_ext();
+                    app->need_redraw = true;
+                }
             }
             return true;
 
@@ -250,6 +319,8 @@ static void scene_on_exit(SubGhzApp *app)
     if (state == NULL)
         return;
 
+    if (!app->resume_from_child)
+        flex_receiver_flush_fragments(&state->flex);
     stop_rx(state);
     if (!app->resume_from_child)
     {
@@ -331,10 +402,15 @@ static void draw(SubGhzApp *app)
                            subghz_freq_labels[app->freq_idx] : "???");
     }
 
+    const SubGhzModemProfile *profile = state == NULL ? NULL :
+        subghz_pager_modem_profile_get(state->profile_index);
     m1_u8g2_firstpage();
     do
     {
-        subghz_status_bar_draw(frequency, "FM238", "PAGER", false);
+        subghz_status_bar_draw(frequency,
+                               profile != NULL ?
+                                   subghz_pager_modem_profile_short_label(profile) : "POCSAG",
+                               "PAGER", false);
         subghz_rssi_bar_draw(app->rssi);
         if (state == NULL)
         {
@@ -354,8 +430,9 @@ static void draw(SubGhzApp *app)
             u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
             if (state->history.count == 0U)
             {
-                u8g2_DrawStr(&m1_u8g2, 0, 32, "Listening for pages");
-                u8g2_DrawStr(&m1_u8g2, 0, 42, "Default: 439.9875 MHz");
+                u8g2_DrawStr(&m1_u8g2, 0, 32,
+                             state->flex_overrun ? "Sampler overrun: resync" : "Listening for pages");
+                u8g2_DrawStr(&m1_u8g2, 0, 42, "POCSAG / FLEX receiver");
             }
             else
             {

@@ -28,6 +28,7 @@ from m1_rfid_menu_audit import run_read_stability
 from m1_settings_menu_audit import run as run_settings_menu_tree
 from m1_settings_menu_audit import _audit_lcd_row, _reboot_settings
 from m1_subghz_menu_audit import run as run_subghz_menu_tree
+from m1_bt_menu_audit import _reboot_menu as reboot_subghz_menu
 from m1_text_scroll_audit import run as run_text_scroll_audit
 from m1_tx_menu_audit import run as run_tx_menu_tree
 from m1_wifi_menu_audit import run as run_wifi_menu_tree
@@ -86,7 +87,7 @@ def config_modulation_crc(framebuffer: bytes) -> int:
     return zlib.crc32(region)
 
 
-SUBGHZ_MOD_PRESET_COUNT = 7
+SUBGHZ_MOD_PRESET_COUNT = 8
 
 
 def config_set_modulation(
@@ -366,8 +367,7 @@ def open_subghz_read(client: M1Hil) -> None:
 
 
 def run_subghz_read_raw_start(client: M1Hil, artifacts: Path) -> str:
-    click(client, "ok")
-    click(client, "ok")
+    client = reboot_subghz_menu(client, 0)
     click(client, "down")
     click(client, "ok")
     first = capture(client, artifacts, "read-raw-start")
@@ -456,7 +456,7 @@ def run_subghz_fsk_tuner_stability(client: M1Hil, artifacts: Path) -> str:
 
 
 def run_subghz_profile_stability(client: M1Hil, artifacts: Path, profile_index: int) -> str:
-    labels = ("AM270", "AM650", "FM238", "FM476", "FM12K", "MSK100K", "GFSK10K")
+    labels = ("AM270", "AM650", "FM238", "FM476", "FM12K", "MSK100K", "GFSK10K", "HondaFM")
     open_subghz_read(client)
     click(client, "left")
     click(client, "down", 3)
@@ -478,6 +478,61 @@ def run_subghz_profile_stability(client: M1Hil, artifacts: Path, profile_index: 
     finally:
         restore_subghz_modulation(client, artifacts, original_crc, location)
     return f"{labels[profile_index]} Read remained responsive; original modulation restored"
+
+
+def pager_modulation_crc(framebuffer: bytes) -> int:
+    if len(framebuffer) != 1024:
+        raise ValueError("expected a 1024-byte framebuffer")
+    region = bytes(
+        (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+        for y in range(20, 28)
+        for x in range(60, 124)
+    )
+    return zlib.crc32(region)
+
+
+def run_subghz_pager_profiles(client: M1Hil, artifacts: Path) -> str:
+    location = "pager"
+    try:
+        client = reboot_subghz_menu(client, 0)
+        click(client, "down", 5)
+        click(client, "ok")
+        capture(client, artifacts, "pager-receiver")
+        click(client, "down", 2)
+        click(client, "ok")
+        location = "config"
+        seen = set()
+        for index in range(6):
+            click(client, "down")
+            frame = capture(client, artifacts, f"pager-profile-{index}")
+            seen.add(pager_modulation_crc(frame))
+            if index + 1 < 6:
+                click(client, "right")
+            click(client, "back")
+            location = "pager"
+            time.sleep(0.5)
+            capture(client, artifacts, f"pager-receiver-{index}")
+            client.info()
+            if index + 1 < 6:
+                click(client, "down", 2)
+                click(client, "ok")
+                location = "config"
+        if len(seen) != 6:
+            raise AssertionError("pager modulation picker did not expose six distinct RX profiles")
+        click(client, "back")
+        location = "menu"
+        click(client, "back")
+        location = "main"
+    finally:
+        if location == "config":
+            click(client, "back")
+            location = "pager"
+        if location == "pager":
+            click(client, "back")
+            location = "menu"
+        if location == "menu":
+            click(client, "back")
+    return "all six pager RX profiles configured and re-entered cleanly; live RF decoding not exercised"
 
 
 def run_subghz_smart_scan_config(client: M1Hil, artifacts: Path) -> str:
@@ -555,6 +610,8 @@ CASES = (
     HilCase("subghz-fm12k-rx", "Sub-GHz FM12K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 4)),
     HilCase("subghz-msk100k-rx", "Sub-GHz MSK100K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 5)),
     HilCase("subghz-gfsk10k-rx", "Sub-GHz GFSK10K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 6)),
+    HilCase("subghz-hondafm-rx", "Sub-GHz HondaFM RX stability", lambda c, a: run_subghz_profile_stability(c, a, 7)),
+    HilCase("subghz-pager-profiles", "Sub-GHz pager modem profile lifecycle", run_subghz_pager_profiles),
     HilCase("subghz-smart-scan-config", "Sub-GHz Smart Scan configuration", run_subghz_smart_scan_config),
     HilCase("subghz-read-hopper", "Sub-GHz Read hopper lifecycle", run_subghz_read_hopper),
     HilCase("wifi-airtime", "WiFi Channel Airtime lifecycle", run_wifi_airtime),

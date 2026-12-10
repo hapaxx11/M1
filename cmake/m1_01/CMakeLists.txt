@@ -709,7 +709,16 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/subghz_config_cycle.c
     ../../Sub_Ghz/subghz_guided_scan.c
     ../../Sub_Ghz/subghz_modem_profile.c
+    ../../Sub_Ghz/subghz_pager_modem_profile.c
+    ../../Sub_Ghz/subghz_flex_sample_buffer.c
+    ../../Sub_Ghz/pager_transmitter.c
+    ../../Sub_Ghz/pocsag_tx_encoder.c
+    ../../Sub_Ghz/flex_tx_encoder.c
+    ../../Sub_Ghz/pager_tx_waveform.c
     ../../m1_csrc/m1_subghz_scene_config.c
+    ../../m1_csrc/m1_subghz_scene_pocsag_actions.c
+    ../../m1_csrc/m1_subghz_scene_pocsag_config.c
+    ../../m1_csrc/m1_subghz_scene_pocsag_tx.c
     ../../m1_csrc/m1_subghz_scene_saved.c
     ../../m1_csrc/m1_subghz_scene_save_name.c
     ../../m1_csrc/m1_subghz_scene_save_success.c

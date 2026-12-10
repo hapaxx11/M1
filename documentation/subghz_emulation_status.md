@@ -88,7 +88,7 @@ full-key path still lacks a public key source.
 | Item | Assessment | M1 implementation boundary |
 |------|------------|----------------------------|
 | Saved-capture match/update | **Portable** | Match protocol plus serial (or key when no serial is available), apply the upstream 50-count margin, and update the matched `.sub` or `.sgh` file from Receiver Info. |
-| Models DB | **Implemented in this branch** | Bounded host-tested v2 parser (`Sub_Ghz/subghz_models_db.c`) + "Models DB" scene in the Proto Pirate menu: entries map Flipper preset names to M1's SI4463 AM/FM modulation presets (the Honda custom CC1101 blob is acknowledged but never consumed — it maps to FM476); selecting an entry applies the frequency/modulation and opens the Read scene with the ProtoPirate filter. Ships as `subghz_database/models_db/models.txt` → install at `SubGHz/models_db/models.txt`. |
+| Models DB | **Implemented in this branch** | Bounded host-tested v2 parser (`Sub_Ghz/subghz_models_db.c`) + "Models DB" scene in the Proto Pirate menu: entries map Flipper preset names to M1's SI4463 AM/FM modulation presets. The Honda custom CC1101 blob has a dedicated WDS-generated HondaFM profile (15.362 ksps, 15.874 kHz deviation, 67.708 kHz nominal RX bandwidth), replacing the former FM476 approximation; selecting an entry applies the frequency/modulation and opens Read with the ProtoPirate filter. Ships as `subghz_database/models_db/models.txt` → install at `SubGHz/models_db/models.txt`. |
 | Remote Analyzer | **Implemented in this branch** | Reuse the detection concepts, not the CC1101 worker: two-stage RSSI sweep (6 region-aware hopper frequencies coarse, ±300 kHz @ 20 kHz fine), AM classification by >6 dB neighbor drop, adaptive frequency smoothing, and the 5-frame sample hold are pure host-tested logic (`Sub_Ghz/subghz_remote_analyzer.c`); the async scene (`m1_subghz_scene_proto_pirate_analyzer.c`) tunes the SI4463 directly, pauses/resumes on OK, adjusts the trigger with LEFT/RIGHT, and shares the tuner scene's radio lifecycle. |
 | Name-only automotive decoders | **Portable as RX decoders** | Replace all 19 placeholders with host-tested parsers and waveform decoders. A real decoder does not by itself add TX, key recovery, or private key material. **All 19 done** (Honda ×3, Ford ×3, Kia ×7, Fiat V0/V1, Renault V0, Mazda V0, Subaru, Chrysler V0). |
 | Renault V1 Hitag2 full-key path | **Still blocked** | No public full-key source exists upstream. The existing IV/seed recovery and TX-after-recovery remain unchanged; Renault V0 decoding is a separate, feasible item. |
@@ -174,9 +174,10 @@ headroom check):
    (`Sub_Ghz/subghz_models_db.c`, pure logic, 20 host tests) validates the
    header, bounds names/frequencies, skips unknown presets and out-of-range
    frequencies, and maps Flipper preset names to M1's SI4463 modulation
-   presets (Ook270/Ook650/2FSKDev238/2FSKDev476; the published Honda
-   `FuriHalSubGhzPresetCustom` CC1101 blob is acknowledged but never
-   consumed — it maps to FM476).  The "Models DB" scene in the Proto Pirate
+   presets. The published Honda `FuriHalSubGhzPresetCustom` CC1101 blob maps to
+   the dedicated WDS-generated HondaFM profile (15.362 ksps, 15.874 kHz
+   deviation, 67.708 kHz nominal RX bandwidth) instead of the former FM476
+   approximation. The "Models DB" scene in the Proto Pirate
    menu lists entries from `SubGHz/models_db/models.txt` on the SD card
    (shipped in the repo as `subghz_database/models_db/models.txt`), applies
    frequency + modulation through the existing config seam, and opens the

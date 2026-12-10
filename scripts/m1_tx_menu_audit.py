@@ -79,6 +79,36 @@ def _run_bluetooth(state: dict) -> None:
         log_pass(label)
 
 
+def _run_pager_tx(client: M1Hil, flex: bool) -> None:
+    label = "POCSAG/FLEX/FLEX2 TX" if flex else "POCSAG/FLEX/POCSAG TX"
+    print(f"RUN  {label}", flush=True)
+    client = _reboot_menu(client, 0)
+    _click(client, "down", 5)
+    _click(client, "ok")
+    _click(client, "down", 2)
+    _click(client, "ok")
+    _click(client, "left")
+    _click(client, "back")
+    _click(client, "down")
+    _click(client, "ok")
+    if flex:
+        _click(client, "right")
+    _click(client, "down", 6)
+    _click(client, "ok")
+    ready = _frame(client)
+    _click(client, "ok")
+    sending = _wait_change(client, ready, 10.0)
+    if sending == ready:
+        raise AssertionError("pager TX did not start")
+    active = _wait_change(client, sending, 30.0)
+    if active == sending:
+        raise AssertionError("pager TX did not reach a result screen")
+    m1_ux_audit.observe(active)
+    _click(client, "back")
+    log_pass(label)
+    return active
+
+
 def _run_subghz(state: dict) -> None:
     for label, path in resume_targets(SUBGHZ_TX):
         print(f"RUN  {label}", flush=True)
@@ -115,6 +145,11 @@ def _run_subghz(state: dict) -> None:
         _audit_path(state["client"], (0,), False, 10.0, reentry=False)
         log_pass("Sub-GHz/Saved Emulate")
 
+    if should_run("POCSAG/FLEX/POCSAG TX"):
+        _run_pager_tx(state["client"], False)
+    if should_run("POCSAG/FLEX/FLEX2 TX"):
+        _run_pager_tx(state["client"], True)
+
 
 def _run_ir_nfc(state: dict) -> None:
     if should_run("Infrared/ESL/Broadcast Page 0"):
@@ -147,7 +182,7 @@ def run(client: M1Hil) -> str:
         _run_bluetooth(state)
         completed += len(BT_TX)
         _run_subghz(state)
-        completed += len(SUBGHZ_TX) + 2
+        completed += len(SUBGHZ_TX) + 4
         _run_ir_nfc(state)
         completed += 3
         _frame(state["client"])

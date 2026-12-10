@@ -18,6 +18,7 @@
 #include "subghz_weather_app.h"
 #include "subghz_guided_scan.h"
 #include "subghz_modem_profile.h"
+#include "subghz_flex_sample_buffer.h"
 #include <stdbool.h>
 
 #define SUBGHZ_RX_TIMER                 TIM1        /*!< Timer used for Sub-GHz decoding */
@@ -361,4 +362,11 @@ extern volatile uint16_t subghz_tx_tc_count;
 extern S_M1_RingBuffer subghz_rx_rawdata_rb;
 extern uint8_t subghz_record_mode_flag;
 extern const SubGhzModemProfile *subghz_active_modem_profile;
+
+void subghz_pager_rx_configure_ext(const SubGhzModemProfile *profile, uint32_t frequency_hz);
+void sub_ghz_replay_set_modem_profile_once_ext(const SubGhzModemProfile *profile);
+void subghz_flex_sampler_start_ext(SubGhzFlexSampleBuffer *buffer);
+void subghz_flex_sampler_stop_ext(void);
+void subghz_flex_sampler_clock_isr(void);
+
 #endif /* M1_SUB_GHZ_H_ */
