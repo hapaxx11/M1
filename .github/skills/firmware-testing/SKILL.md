@@ -185,8 +185,10 @@ For every new or changed hardware behavior, a self-contained single-M1 HIL test
 is **required whenever the scenario can be deterministic without an external
 fixture**. Use `scripts/m1_hil_test.py`; do not create a one-off automation
 script. The test must use native USB RPC, start from a known state, bound every
-wait, clean up active hardware, and leave the device responsive. It must not
-require a second M1, BLE peer, AP, internet service, qMonstatek, or manual intervention.
+wait, clean up active hardware, and leave the device responsive. Use screen or
+state readiness barriers instead of fixed startup sleeps where possible, so the
+case neither waits unnecessarily nor injects buttons before a scene can service
+them. It must not require a second M1, BLE peer, AP, internet service, qMonstatek, or manual intervention.
 If those constraints cannot be met, explain the omission in the PR. Do not embed
 personal ambient information from the test environment in cases, fixtures,
 assertions, logs, screenshots, result details, or PR descriptions. Use synthetic
@@ -201,11 +203,14 @@ Missing hardware or dependencies must report `SKIP`, leave the box unchecked,
 and return success rather than blocking development or merge.
 
 Before a draft becomes ready/non-draft, strongly recommend that the user run
-the applicable HIL suite locally and update the PR with actual results. With a
-connected M1 and explicit permission to edit the PR, the command is:
+only the applicable focused HIL cases locally and update the PR with actual
+results. Recursive registration does not imply running the full recursive
+audit; select it only for structural, shared-lifecycle, or broad regression
+risk. With a connected M1 and explicit permission to edit the PR, select exact
+case IDs before updating:
 
 ```bash
-python scripts/m1_hil_test.py --update-pr <PR_NUMBER>
+python scripts/m1_hil_test.py --test <case-id> --update-pr <PR_NUMBER>
 ```
 
 Only observed `PASS` results may check boxes. `FAIL`, `SKIP`, and unexecuted

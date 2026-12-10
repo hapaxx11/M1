@@ -116,8 +116,27 @@ def _wait_title(client: M1Hil, expected: int, timeout_s: float) -> bytes:
         time.sleep(0.1)
 
 
+MAIN_MENU_TITLE_CRC = 0xDE388FBB
+
+
+def _open_main_menu(client: M1Hil, timeout_s: float = 20.0) -> bytes:
+    current = _frame(client)
+    if _title_crc(current) == MAIN_MENU_TITLE_CRC:
+        return current
+
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        previous = current
+        _click(client, "ok")
+        current = _wait_change(client, previous, 4.0)
+        if _title_crc(current) == MAIN_MENU_TITLE_CRC:
+            return current
+        time.sleep(0.2)
+    raise AssertionError("main menu did not become ready before timeout")
+
+
 def _open_wifi(client: M1Hil) -> int:
-    _click(client, "ok")
+    _open_main_menu(client)
     _click(client, "down", 5)
     _click(client, "ok")
     return _title_crc(_frame(client))
@@ -128,10 +147,9 @@ def _reboot_wifi(client: M1Hil) -> M1Hil:
     baud = client.port.baudrate
     try:
         client.request(0x05, timeout=5)
-    except TimeoutError:
+    except (OSError, TimeoutError):
         pass
     client.close()
-    time.sleep(15.0)
     fresh = connect(port, baud, timeout=20)
     _open_wifi(fresh)
     return fresh

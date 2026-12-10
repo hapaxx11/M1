@@ -339,6 +339,7 @@ target_sources(m1_01 INTERFACE
     ../../NFC/app_x-cube-nfcx.c
     ../../Sub_Ghz/datatypes_utils.c
     ../../Sub_Ghz/m1_sub_ghz_api.c
+    ../../Sub_Ghz/subghz_cts_wait.c
     ../../Sub_Ghz/m1_sub_ghz_decenc.c
     ../../Sub_Ghz/subghz_protocol_registry.c
     ../../Sub_Ghz/subghz_decode_try_fn.c
@@ -678,6 +679,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_sdcard.c
     ../../m1_csrc/m1_sdcard_man.c
     ../../m1_csrc/settings_key_visibility.c
+    ../../m1_csrc/text_scroll.c
     ../../m1_csrc/m1_settings.c
     ../../m1_csrc/m1_settings_scene.c
     ../../m1_csrc/m1_settings_scene_menu.c

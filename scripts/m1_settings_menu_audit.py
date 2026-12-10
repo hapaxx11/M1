@@ -3,15 +3,13 @@
 
 from __future__ import annotations
 
-import time
-
 import m1_ux_audit
 from m1_hil import M1Hil, connect
 from m1_resume import log_pass, resume_targets
 from m1_bt_menu_audit import (
     _audit_path, _click, _frame, _open_settings_menu, _reboot_settings, _title_crc,
 )
-from m1_wifi_menu_audit import _wait_change, _wait_title
+from m1_wifi_menu_audit import _wait_change, _wait_title, _open_main_menu
 
 
 TOP_LEVEL_TARGETS = (
@@ -29,6 +27,7 @@ TOP_LEVEL_TARGETS = (
     ("LCD/RGB Backlight", (1, 10), False),
     ("LCD/External IR", (1, 11), False),
     ("LCD/Show Keys", (1, 12), False),
+    ("LCD/Text Scroll", (1, 13), False),
     ("Storage/About SD Card", (2, 0), False),
     ("Storage/Explore SD Card", (2, 1), False),
     ("Storage/Mount SD Card", (2, 2), False),
@@ -73,20 +72,18 @@ def _audit_power_reboot(client: M1Hil) -> M1Hil:
     m1_ux_audit.observe(confirmation)
     _click(client, "right")
     client.close()
-    time.sleep(15.0)
     fresh = connect(port, baud, timeout=20)
-    _frame(fresh)
+    _open_main_menu(fresh)
     return fresh
 
 
-def _audit_lcd_row(client: M1Hil, selection: int) -> None:
-    expected_title = _title_crc(_frame(client))
+def _open_lcd_row(client: M1Hil, selection: int) -> bytes:
     _click(client, "down")
     _click(client, "ok")
     previous = _frame(client)
     m1_ux_audit.observe(previous)
     if selection == 12:
-        _click(client, "up")
+        _click(client, "up", 2)
         current = _wait_change(client, previous, 4.0)
         if current == previous:
             raise AssertionError("Show Keys row navigation did not change")
@@ -99,15 +96,22 @@ def _audit_lcd_row(client: M1Hil, selection: int) -> None:
             if current == previous:
                 raise AssertionError("LCD row navigation did not change")
             previous = current
-    if selection == 12:
+    return previous
+
+
+def _audit_lcd_row(client: M1Hil, selection: int) -> None:
+    expected_title = _title_crc(_frame(client))
+    previous = _open_lcd_row(client, selection)
+    if selection in (12, 13):
+        label = "Show Keys" if selection == 12 else "Text Scroll"
         _click(client, "right")
         changed = _wait_change(client, previous, 4.0)
         if changed == previous:
-            raise AssertionError("Show Keys did not change")
+            raise AssertionError(f"{label} did not change")
         _click(client, "left")
         restored = _wait_change(client, changed, 4.0)
         if restored != previous:
-            raise AssertionError("Show Keys was not restored")
+            raise AssertionError(f"{label} was not restored")
         _frame(client)
     _click(client, "back")
     if selection == 12:

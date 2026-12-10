@@ -97,6 +97,11 @@ static int fb_char_lower(int c)
 	return (c >= 'A' && c <= 'Z') ? c + ('a' - 'A') : c;
 }
 
+static size_t fb_text_width(const char *text, void *context)
+{
+	return (size_t)u8g2_GetStrWidth((u8g2_t *)context, text);
+}
+
 /******************************************************************************/
 /*
 *	Comparator for qsort: directories first, then alphabetical.
@@ -169,6 +174,8 @@ S_M1_file_browser_hdl *m1_fb_init(u8g2_t *lcd_hdl)
 	pfb_hdl->font_h = m1_menu_item_h();   /* respects user text-size setting */
 	pfb_hdl->font_h_spacing = 0;          /* m1_menu_item_h() includes spacing */
 	pfb_hdl->info.file_is_selected = FALSE;
+	pfb_hdl->scroll_selection = UINT16_MAX;
+	pfb_hdl->scroll_last_tick = HAL_GetTick();
 
 	assert(lcd_hdl!=NULL);
 	plcd_hdl = lcd_hdl;
@@ -205,6 +212,9 @@ void m1_fb_set_dir(const char *dir)
 	pfb_hdl->info.dir_name = malloc(strlen(dir) + 1);
 	assert(pfb_hdl->info.dir_name != NULL);
 	strcpy(pfb_hdl->info.dir_name, dir);
+	pfb_hdl->scroll_selection = UINT16_MAX;
+	pfb_hdl->scroll_counter = 0;
+	pfb_hdl->scroll_last_tick = HAL_GetTick();
 } // void m1_fb_set_dir(const char *dir)
 
 
@@ -595,6 +605,7 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 	uint8_t disp_max_column, ext_len;
 	static bool scroll_ok;
 	bool flag;
+	uint32_t now = HAL_GetTick();
 
 	if (!fb_gui_check)
 	{
@@ -620,6 +631,7 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 	{
 		if (button_status==NULL)
 		{
+			pfb_hdl->scroll_selection = UINT16_MAX;
 			res = f_opendir(&directory, pfb_hdl->info.dir_name);
 
 			if (res != FR_OK)
@@ -811,6 +823,19 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 		} // else
 		// if (button_status==NULL)
 
+	if (pfb_hdl->scroll_selection != pfb_hdl->listing_index)
+	{
+		pfb_hdl->scroll_selection = pfb_hdl->listing_index;
+		pfb_hdl->scroll_counter = 0;
+		pfb_hdl->scroll_last_tick = now;
+	}
+	else
+	{
+		uint32_t elapsed = now - pfb_hdl->scroll_last_tick;
+		pfb_hdl->scroll_counter = text_scroll_advance(pfb_hdl->scroll_counter, elapsed);
+		pfb_hdl->scroll_last_tick += (elapsed / TEXT_SCROLL_INTERVAL_MS) * TEXT_SCROLL_INTERVAL_MS;
+	}
+
 	/* Display uses the pre-sorted fb_sorted[] array instead of
 	 * re-reading the directory, so no rewind is needed.  Index 0 is
 	 * the ".." entry; indices 1..fb_sorted_count map to fb_sorted[]. */
@@ -958,6 +983,25 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 				{
 					memcpy(&this_file, &file_info, sizeof(FILINFO));
 				}
+
+				if (count == pfb_hdl->listing_index)
+				{
+					uint8_t text_width = M1_MENU_TEXT_W - fb_icon->icon_w - 4;
+					if (u8g2_GetStrWidth(plcd_hdl, file_info.fname) > text_width)
+					{
+						size_t hidden = text_scroll_hidden(file_info.fname, text_width,
+						                                   fb_text_width, plcd_hdl);
+
+						size_t offset = text_scroll_offset(pfb_hdl->scroll_counter,
+						                                   hidden, text_scroll_marquee());
+						size_t name_len = strlen(file_info.fname);
+						if (offset > name_len)
+							offset = name_len;
+						strcpy(name, &file_info.fname[offset]);
+						while (name[0] != '\0' && u8g2_GetStrWidth(plcd_hdl, name) > text_width)
+							name[strlen(name) - 1] = '\0';
+					}
+				}
 			} // else (!count)
 
 			/* Compute layout for this visible row.
@@ -1016,6 +1060,12 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 
 } // S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 
+void m1_fb_animate(void)
+{
+	S_M1_Buttons_Status no_input = { 0 };
+	if (pfb_hdl != NULL)
+		(void)m1_fb_display(&no_input);
+}
 
 
 

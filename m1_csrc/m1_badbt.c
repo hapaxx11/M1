@@ -1190,9 +1190,12 @@ void badbt_run(void)
     /* File browser event loop — stays connected until BACK */
     while (1)
     {
-        ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
+        ret = xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(M1_FB_SCROLL_WAIT_MS));
         if (ret != pdTRUE)
+        {
+            m1_fb_animate();
             continue;
+        }
 
         if (q_item.q_evt_type != Q_EVENT_KEYPAD)
             continue;

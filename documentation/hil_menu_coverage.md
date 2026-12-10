@@ -2,32 +2,42 @@
 
 # Menu-to-HIL coverage and PR test selection
 
-Every user-visible menu feature must be covered by at least one registered
-single-device HIL case. A safe entry/exit/re-entry check in a recursive menu
-audit is the minimum. Add a focused lifecycle case when the feature needs
-specific state transitions or regression coverage beyond responsiveness.
+Every user-visible menu feature must have registered coverage in its module's
+recursive audit. Add a focused case when the feature needs specific state
+transitions or regression coverage beyond responsiveness. **Registration and
+execution are separate decisions:** adding a destination to an audit does not
+mean that audit must run for that feature.
 
 ## Choose individual tests or a group
 
-Run the smallest relevant case that exercises the changed behavior; do not run
-an entire recursive menu tree solely because one file in that module changed.
+Run the smallest case that proves the changed behavior. This applies to every
+current and future HIL selection, not only new features. A focused case is the
+default. Run a recursive audit only for menu-tree restructuring, shared
+navigation/lifecycle changes, multiple affected destinations, or broad regression
+risk. An unfiltered/full regression runs only when specifically requested or
+recommended. Do not run both a recursive audit and a focused case when they
+assert the same transition; use the focused case for behavior the recursive
+audit cannot check.
 
 | Change | Test selection |
 |--------|----------------|
 | Pure logic or parser work with no hardware-path change | Relevant host suites only; HIL is unnecessary. |
-| One scene or feature | Focused registered case when available; otherwise bounded entry/BACK/re-entry and affected state transitions in that scene. |
-| New menu destination, multiple destinations, or shared scene/lifecycle code | The module's recursive audit plus focused cases for changed transitions. |
-| Shared queue, transport, reboot, or memory behavior | Relevant focused cases and module audits; full default suite only for broad regression risk. |
-| Visual-only UI work | Targeted visual HIL; recursive audit only when menu structure or coverage changed. |
+| One scene, setting, or menu destination | Its focused registered case; otherwise a bounded entry/BACK/re-entry check and the affected transition in that scene. Do not run the whole module audit. |
+| New setting value or persisted preference | Focused toggle/restore plus reboot persistence when relevant. Do not audit unrelated settings. |
+| Multiple affected destinations, reordered menu indices, or shared navigation/lifecycle semantics | The affected recursive audit plus only focused cases for additional behavior it cannot verify. |
+| Shared helper with identical callers | One representative caller. Add another only when its lifecycle or event loop differs materially; do not repeat the same assertion in every module. |
+| Shared queue, transport, reboot, or memory behavior | Relevant focused cases; use a module or full default suite only for demonstrated cross-cutting risk. |
+| Visual-only UI work | Targeted visual HIL that observes the changed pixels or frames. A settings toggle or recursive responsiveness audit alone does not prove animation/rendering. |
 | RF-active transmission | Opt-in `tx-menu-audit` or `ble-spam` only for a changed transmit path or explicit authorized RF validation. |
 
 Use `python scripts/m1_hil_test.py --list` to select exact IDs and repeat
 `--test <id>` for a small set. Run affected cases once per candidate firmware,
-not repeatedly for unchanged code. Resume checkpoints after a failure instead
-of using `--fresh`; a complete rerun must be intentional. Full recursive audits
-are not a merge requirement. Only an observed `PASS` checks a box; `FAIL`,
-`SKIP`, and unrun cases remain unchecked. External-dependent functionality
-needs a documented limitation, not a broad responsiveness-only audit.
+not repeatedly for unchanged code. The unfiltered default suite is intentional
+broad validation, not the default for a localized feature. Resume checkpoints
+after a failure instead of using `--fresh`; a complete rerun must be intentional.
+Full recursive audits are not a merge requirement. Only an observed `PASS`
+checks a box; `FAIL`, `SKIP`, and unrun cases remain unchecked. External-dependent
+functionality needs a documented limitation, not a broad responsiveness-only audit.
 
 The authoritative destinations are the target tables and saved-item actions in
 `scripts/m1_*_menu_audit.py`. Whenever a change could have altered menu
@@ -39,7 +49,7 @@ in `tests/test_m1_hil_test.py` at the same time.
 
 ## Test IDs to suggest in PRs and reviews
 
-| Menu or feature area | Required recursive HIL case | Additional focused cases when relevant |
+| Menu or feature area | Registered recursive coverage | Focused cases to select when relevant |
 |---|---|---|
 | Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` | Add a focused case for new radio state transitions |
 | RFID, all manual protocols, utilities, and saved actions | `rfid-menu-audit` | `rfid-read-stability` |
@@ -47,7 +57,7 @@ in `tests/test_m1_hil_test.py` at the same time.
 | Infrared, GPIO/CAN, Games, BadUSB, and Apps | `misc-menu-audit` | — |
 | WiFi, Target, Net Scan, General, 802.15.4, and Peer Link | `wifi-menu-audit` | `wifi-airtime`, `wifi-peer-link` |
 | Bluetooth, sniffers, spam, detectors, GATT, Bad-BT, and saved devices | `bluetooth-menu-audit` | `ble-signal-finder`, `ble-gatt-discovery`, `ble-airtag-monitor`, `ble-spam` |
-| Settings, LCD, Storage, Power, STM32/ESP32 update screens, Bluetooth Direct | `settings-menu-audit` | `settings-show-keys` |
+| Settings, LCD, Storage, Power, STM32/ESP32 update screens, Bluetooth Direct | `settings-menu-audit` | `settings-show-keys`, `settings-text-scroll` |
 | Authorized transmit-only scenes across WiFi, Bluetooth, NFC, Infrared, and Sub-GHz | `tx-menu-audit` | — |
 
 Run `python scripts/m1_hil_test.py --list` for the registered case IDs and
@@ -74,8 +84,9 @@ the scene implementation before declaring compliance or making a correction.
 1. Add the destination to the appropriate recursive audit. Cover safe nested
    action menus as well as the top-level entry.
 2. Exercise entry, BACK cleanup, and re-entry where the scene owns hardware.
-   Use bounded waits and static log labels. Never retain ambient filenames,
-   network identifiers, device identifiers, or screen captures in output.
+   Use bounded screen/state readiness waits instead of fixed startup sleeps, and
+   use static log labels. Never retain ambient filenames, network identifiers,
+   device identifiers, or screen captures in output.
 3. Do not execute user scripts/apps, transmit RF, write or wipe tags, delete or
    rename files, install firmware, format storage, or power off as an audit side
    effect. Enter configuration screens and cancel without saving where safe.
@@ -88,6 +99,8 @@ the scene implementation before declaring compliance or making a correction.
    deterministic; otherwise list the operation as an explicit skip.
 6. Add a focused registered case when responsiveness alone would not catch the
    changed behavior. Keep ordinary host tests for reporting and coverage rules.
+7. Run the focused case by default. Run the recursive audit only when the
+   selection rules above require it, and do not duplicate equivalent transitions.
 
 ## PR author and reviewer rule
 
@@ -98,9 +111,10 @@ that the audit and its count tests were updated accordingly, and suggest the
 exact existing case IDs from the table above. A review comment should name the
 changed menu and the command to run, for example:
 
-> The RFID manual-editor path changed. Please run
-> `python scripts/m1_hil_test.py --test rfid-menu-audit` and include its
-> unchecked result in the PR HIL section.
+> The Text Scroll setting changed. Please run
+> `python scripts/m1_hil_test.py --test settings-text-scroll` and include its
+> unchecked result in the PR HIL section. Do not run the full Settings audit
+> for this localized setting.
 
 Only an observed on-device `PASS` may check a result box. `FAIL`, `SKIP`, and
 unrun cases remain unchecked. Remote PR edits require explicit permission;

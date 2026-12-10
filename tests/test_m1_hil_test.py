@@ -47,6 +47,15 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual((), tx_audit.SUBGHZ_TX)
         self.assertIn("Add Manually transmitter handoff", tx_audit.SKIPPED[0])
 
+    def test_pr_template_requires_targeted_hil_selection(self):
+        template = (pathlib.Path(__file__).resolve().parents[1] /
+                    ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
+        self.assertIn("--test <case-id> --update-pr", template)
+        self.assertIn("unfiltered/full regression", template)
+        self.assertIn("`<case-id>` — NOT RUN", template)
+        self.assertNotIn("`wifi-airtime` — NOT RUN", template)
+        self.assertNotIn("`ble-signal-finder` — NOT RUN", template)
+
     def test_every_top_level_menu_has_registered_recursive_audit(self):
         expected = {
             "wifi-menu-audit", "bluetooth-menu-audit", "rfid-menu-audit",
@@ -107,12 +116,14 @@ class TestRegistry(unittest.TestCase):
         self.assertIn("rfid-read-stability", {case.test_id for case in hil.CASES})
 
     def test_settings_audit_covers_safe_destinations(self):
-        self.assertEqual(27, len(settings_audit.TOP_LEVEL_TARGETS))
+        self.assertEqual(28, len(settings_audit.TOP_LEVEL_TARGETS))
         self.assertEqual(7, len(settings_audit.SKIPPED_DESTRUCTIVE))
         labels = [label for label, _path, _edit in settings_audit.TOP_LEVEL_TARGETS]
         self.assertEqual(len(labels), len(set(labels)))
         for _label, path, _edit in settings_audit.TOP_LEVEL_TARGETS:
             self.assertIn(path[0], range(7))
+        self.assertIn(("LCD/Text Scroll", (1, 13), False),
+                      settings_audit.TOP_LEVEL_TARGETS)
 
     def test_misc_audit_covers_remaining_non_subghz_menus(self):
         self.assertEqual(17, len(misc_audit.IR_TARGETS))
@@ -301,7 +312,7 @@ class TestAuditSafety(unittest.TestCase):
             mock.patch.object(settings_audit, "_click"),
             mock.patch.object(settings_audit, "_wait_change"),
             mock.patch.object(settings_audit, "connect", return_value=client),
-            mock.patch.object(settings_audit.time, "sleep"),
+            mock.patch.object(settings_audit, "_open_main_menu", return_value=b"menu"),
         ):
             settings_audit._audit_power_reboot(client)
         reopen.assert_called_once_with(client)
@@ -621,6 +632,23 @@ class TestTransmitReview(unittest.TestCase):
             mock.patch.object(settings_audit, "_wait_title", return_value=original),
         ):
             settings_audit._audit_lcd_row(client, 12)
+        click.assert_has_calls([mock.call(client, "up", 2),
+                                mock.call(client, "right"), mock.call(client, "left")])
+        self.assertEqual(1, click.call_args_list.count(mock.call(client, "up", 2)))
+
+    def test_text_scroll_toggle_is_changed_and_restored(self):
+        original, changed = b"original", b"changed"
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(settings_audit, "_frame", return_value=original),
+            mock.patch.object(settings_audit, "_title_crc", return_value=1),
+            mock.patch.object(settings_audit, "_click") as click,
+            mock.patch.object(settings_audit, "_wait_change",
+                              side_effect=[f"row{i}".encode() for i in range(13)] +
+                                          [changed, b"row12"]),
+            mock.patch.object(settings_audit, "_wait_title", return_value=original),
+        ):
+            settings_audit._audit_lcd_row(client, 13)
         click.assert_has_calls([mock.call(client, "right"), mock.call(client, "left")])
 
     def test_show_keys_rejects_unchanged_navigation(self):
@@ -655,6 +683,7 @@ class TestTransmitReview(unittest.TestCase):
     def test_show_keys_case_is_registered(self):
         ids = {case.test_id for case in hil.CASES}
         self.assertIn("settings-show-keys", ids)
+        self.assertIn("settings-text-scroll", ids)
 
     def test_subghz_guided_capture_cases_are_registered(self):
         ids = {case.test_id for case in hil.CASES}
@@ -742,6 +771,17 @@ class TestScreenTransitions(unittest.TestCase):
         self.assertEqual(5678, set_modulation.call_args_list[-1].args[3])
         self.assertIn(mock.call(client, "back", 3), click.call_args_list)
 
+    def test_connect_retries_until_rpc_is_ready(self):
+        fresh = mock.MagicMock()
+        with (
+            mock.patch.object(driver, "M1Hil", side_effect=[TimeoutError(), fresh]) as construct,
+            mock.patch.object(driver.time, "sleep") as sleep,
+        ):
+            client = driver.connect("TEST", 115200, timeout=1)
+        self.assertIs(client, fresh)
+        self.assertEqual(2, construct.call_count)
+        sleep.assert_called_once_with(1)
+
     def test_modulation_cleanup_recovers_navigation_with_reboot_and_reconnect(self):
         client = mock.MagicMock()
         client.port.port = "TEST"
@@ -760,16 +800,17 @@ class TestScreenTransitions(unittest.TestCase):
             mock.patch.object(hil, "open_subghz_read") as open_read,
             mock.patch.object(hil, "config_set_modulation") as set_modulation,
             mock.patch.object(hil, "connect", return_value=fresh) as reconnect,
+            mock.patch.object(hil, "_open_main_menu") as menu_ready,
             mock.patch.object(hil.time, "sleep") as sleep,
         ):
             hil.restore_subghz_modulation(client, pathlib.Path("."), 2468, "read")
         client.request.assert_called_once_with(0x05, timeout=5)
         client.close.assert_called_once_with()
         reconnect.assert_called_once_with("TEST", 115200, timeout=20)
-        sleep.assert_called_once_with(hil.BOOT_WAIT_SECONDS)
+        sleep.assert_not_called()
         self.assertIs(client.port, fresh.port)
         self.assertEqual(fresh.sequence, client.sequence)
-        self.assertIn(mock.call(client, "ok"), click.call_args_list)
+        menu_ready.assert_called_once_with(client)
         open_read.assert_called_once_with(client)
         set_modulation.assert_called_once_with(
             client, pathlib.Path("."), "subghz-restore-mod", 2468
@@ -841,6 +882,28 @@ class TestScreenTransitions(unittest.TestCase):
 
 
 class TestRecovery(unittest.TestCase):
+    def setUp(self):
+        self._menu_ready_patch = mock.patch("m1_hil_test._open_main_menu",
+                                            return_value=b"menu")
+        self._menu_ready_patch.start()
+
+    def tearDown(self):
+        self._menu_ready_patch.stop()
+
+    def test_early_rpc_success_still_waits_for_main_menu(self):
+        client = mock.MagicMock()
+        home, main = b"home", b"main"
+        with (
+            mock.patch.object(wifi_audit, "_frame", side_effect=[home, main]),
+            mock.patch.object(wifi_audit, "_title_crc",
+                              side_effect=[0, wifi_audit.MAIN_MENU_TITLE_CRC]),
+            mock.patch.object(wifi_audit, "_wait_change", return_value=main),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            result = wifi_audit._open_main_menu(client)
+        self.assertEqual(main, result)
+        click.assert_called_once_with(client, "ok")
+
     @mock.patch("m1_hil_test.time.sleep", return_value=None)
     @mock.patch("m1_hil_test.recover_device")
     @mock.patch("m1_hil_test.connect")
@@ -1055,6 +1118,8 @@ class TestPrReporting(unittest.TestCase):
         )
         self.assertTrue(updated.startswith("Existing PR body\n\n## Single-device HIL"))
         self.assertIn("never a merge blocker", updated)
+        self.assertIn("--test <case-id> --update-pr", updated)
+        self.assertIn("only when specifically requested or recommended", updated)
         self.assertIn("- [ ] `wifi-peer-link` — SKIP — no hardware", updated)
 
     def test_reports_include_json_and_pr_markdown(self):

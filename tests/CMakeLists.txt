@@ -5058,3 +5058,25 @@ if(TARGET sanitizers)
     target_link_libraries(test_ring_buffer PRIVATE sanitizers)
 endif()
 add_test(NAME ring_buffer COMMAND test_ring_buffer)
+
+add_executable(test_subghz_cts_wait
+    test_subghz_cts_wait.c
+    ${M1_ROOT}/Sub_Ghz/subghz_cts_wait.c
+)
+target_include_directories(test_subghz_cts_wait PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_subghz_cts_wait PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_cts_wait PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_cts_wait COMMAND test_subghz_cts_wait)
+
+add_executable(test_text_scroll
+    test_text_scroll.c
+    ${M1_ROOT}/m1_csrc/text_scroll.c
+)
+target_include_directories(test_text_scroll PRIVATE ${M1_ROOT}/m1_csrc)
+target_link_libraries(test_text_scroll PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_text_scroll PRIVATE sanitizers)
+endif()
+add_test(NAME text_scroll COMMAND test_text_scroll)

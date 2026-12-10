@@ -28,14 +28,13 @@ from m1_rfid_menu_audit import run_read_stability
 from m1_settings_menu_audit import run as run_settings_menu_tree
 from m1_settings_menu_audit import _audit_lcd_row, _reboot_settings
 from m1_subghz_menu_audit import run as run_subghz_menu_tree
+from m1_text_scroll_audit import run as run_text_scroll_audit
 from m1_tx_menu_audit import run as run_tx_menu_tree
 from m1_wifi_menu_audit import run as run_wifi_menu_tree
+from m1_wifi_menu_audit import _open_main_menu
 
 RESULT_START = "<!-- M1_HIL_RESULTS:START -->"
 RESULT_END = "<!-- M1_HIL_RESULTS:END -->"
-BOOT_WAIT_SECONDS = 15.0
-
-
 @dataclass(frozen=True)
 class HilCase:
     test_id: str
@@ -337,6 +336,10 @@ def run_settings_show_keys(client: M1Hil, artifacts: Path) -> str:
     return "Show Keys navigation, toggle, and restore passed"
 
 
+def run_settings_text_scroll(client: M1Hil, artifacts: Path) -> str:
+    return run_text_scroll_audit(client)
+
+
 def run_misc_menu_audit(client: M1Hil, artifacts: Path) -> str:
     return run_misc_menu_tree(client)
 
@@ -417,11 +420,10 @@ def restore_subghz_modulation(client: M1Hil, artifacts: Path,
         except (OSError, RuntimeError, TimeoutError):
             pass
         client.close()
-        time.sleep(BOOT_WAIT_SECONDS)
         fresh = connect(port, baud, timeout=20)
         client.port = fresh.port
         client.sequence = fresh.sequence
-        click(client, "ok")
+        _open_main_menu(client)
         restore_subghz_modulation_from_location(client, artifacts, original_crc, "main")
 
 
@@ -564,6 +566,7 @@ CASES = (
     HilCase("nfc-menu-audit", "Recursive NFC menu responsiveness", run_nfc_menu_audit),
     HilCase("settings-menu-audit", "Recursive Settings menu responsiveness", run_settings_menu_audit),
     HilCase("settings-show-keys", "Settings Show Keys lifecycle", run_settings_show_keys),
+    HilCase("settings-text-scroll", "Settings Text Scroll lifecycle", run_settings_text_scroll),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
     HilCase("subghz-menu-audit", "Recursive SubGhz menu responsiveness", run_subghz_menu_audit),
     HilCase("tx-menu-audit", "Authorized transmit-scene UX audit", run_tx_menu_audit),
@@ -613,8 +616,9 @@ def update_pr_body(body: str, results: list[dict]) -> str:
     block = f"{RESULT_START}\n{render_pr_results(results)}\n{RESULT_END}"
     section = (
         "## Single-device HIL\n"
-        "Run `python scripts/m1_hil_test.py --update-pr <PR>` locally. "
-        "HIL is recommended, never a merge blocker.\n"
+        "Select affected cases with `python scripts/m1_hil_test.py --test <case-id> "
+        "--update-pr <PR>`; run unfiltered/full regression only when specifically "
+        "requested or recommended. HIL is recommended, never a merge blocker.\n"
         f"{block}"
     )
     return body.rstrip() + "\n\n" + section + "\n"
@@ -705,12 +709,12 @@ def execute_case(case: HilCase, port: str, baud: int, output_dir: Path,
             stage = "reboot"
             try:
                 client.request(0x05, timeout=5)
-            except TimeoutError:
+            except (OSError, TimeoutError):
                 pass
         stage = "boot"
-        time.sleep(BOOT_WAIT_SECONDS)
         with connect(port, baud, timeout=20) as client:
             stage = "test"
+            _open_main_menu(client)
             detail = case.run(client, artifacts)
         status = "PASS"
     except AssertionError as error:

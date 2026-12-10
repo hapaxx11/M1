@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.7.2] - 2026-12-10
+
+### Added
+
+- **File Browser: animated long filenames** — Selected names now scroll far enough to reveal their rightmost characters, with Momentum-style `Marquee` (default) and `Standard` modes under Settings → LCD & Notifications → Text Scroll. The preference persists across reboots.
+
+### Changed
+
+- **HIL: targeted cases and readiness barriers** — All current and future HIL selections now default to focused behavior cases. Recursive audits are coverage libraries rather than default suites, and unfiltered/full regression runs require a specific request or recommendation. PR tooling uses explicit case IDs instead of unrelated default tests, and shared reboot/connection helpers wait for RPC readiness instead of fixed startup sleeps.
+
+### Fixed
+
+- **Text Scroll: review hardening** — Fit full mode names and arrows at every text size, keep Show Keys on the correct setting, wait for Main Menu readiness before HIL navigation, and cover animation, suffix visibility, reboot persistence, and cleanup in `settings-text-scroll`.
+- **Sub-GHz: bounded CTS wait** — A stuck or faulty SI4463 CTS line no longer causes an unbounded wait that can hang firmware radio paths.
+
 ## [0.9.7.1] - 2026-12-09
 
 ### Added

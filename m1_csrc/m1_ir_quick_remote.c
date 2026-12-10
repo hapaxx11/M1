@@ -853,9 +853,12 @@ static bool browse_for_device(ir_category_t cat, char *out_path, uint16_t path_l
 
                     while (1)
                     {
-                        fb_ret = xQueueReceive(main_q_hdl, &fb_q, portMAX_DELAY);
+                        fb_ret = xQueueReceive(main_q_hdl, &fb_q, pdMS_TO_TICKS(M1_FB_SCROLL_WAIT_MS));
                         if (fb_ret != pdTRUE)
+                        {
+                            m1_fb_animate();
                             continue;
+                        }
                         if (fb_q.q_evt_type != Q_EVENT_KEYPAD)
                             continue;
                         fb_ret = xQueueReceive(button_events_q_hdl, &fb_btn, 0);

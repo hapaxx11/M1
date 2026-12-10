@@ -138,8 +138,10 @@ Terminology used when communicating with the agent about the M1 UI.
   Only an observed on-device `PASS` may check a HIL box. Keep draft and non-draft
   PR descriptions updated with specific unchecked HIL items between the
   `M1_HIL_RESULTS` markers. Before marking a PR ready/non-draft, strongly
-  recommend that the user run `python scripts/m1_hil_test.py --update-pr <PR>`
-  locally with their connected M1 and permission to edit the PR. If hardware is
+  recommend that the user select exact cases with `--test <id>` and then use
+  `--update-pr <PR>` locally with their connected M1 and permission to edit the
+  PR. All current and future HIL selections must target affected behavior; run
+  unfiltered/full regression only when specifically requested or recommended. If hardware is
   unavailable, record that fact and proceed without treating it as a failure.
   See the [`hardware-in-the-loop`](.github/skills/hardware-in-the-loop/SKILL.md)
   skill for the reporting and test-authoring workflow.
@@ -148,7 +150,10 @@ Terminology used when communicating with the agent about the M1 UI.
   lifecycle, inspect and update the recursive audit for that module, even when
   no UI change was intended. Do not assume coverage is unchanged after a
   refactor. Safe entry/exit coverage is the minimum; add a focused case for
-  state transitions that responsiveness cannot verify. External-dependent
+  state transitions that responsiveness cannot verify. Registration does not
+  require running the recursive audit: focused cases are the default for
+  localized features, while recursive audits are for structural/shared-lifecycle
+  or broad regression risk. Do not run duplicate transitions in both. External-dependent
   functionality keeps its safe entry check and documents the functional skip.
 - **PR authors and reviewers must name exact HIL case IDs** — use
   [`documentation/hil_menu_coverage.md`](documentation/hil_menu_coverage.md)
