@@ -54,11 +54,11 @@ documentation workflows are automated through GitHub services:
 | Service | Purpose | Configuration |
 |---------|---------|---------------|
 | **GitHub Actions** — `ci.yml` | Build check on matching firmware-input pull requests to `main` | `.github/workflows/ci.yml` |
-| **GitHub Actions** — `build-release.yml` | Auto-create GitHub Release when firmware-input changes reach `main` | `.github/workflows/build-release.yml` |
-| **GitHub Actions** — `tests.yml` | Host-side unit tests (Unity + ASan/UBSan) on push/pull request events for matching paths | `.github/workflows/tests.yml` |
+| **GitHub Actions** — `build-release.yml` | Auto-create GitHub Release when firmware-input changes reach `main`, then invoke Pages deployment after retention | `.github/workflows/build-release.yml` |
+| **GitHub Actions** — `tests.yml` | C host tests (Unity + ASan/UBSan), Python script tests, and Web Updater JavaScript tests on matching paths | `.github/workflows/tests.yml` |
 | **GitHub Actions** — `static-analysis.yml` | Cppcheck + MISRA analysis (on-demand) | `.github/workflows/static-analysis.yml` |
-| **GitHub Actions** — `docs.yml` | Auto-deploy Doxygen API docs to GitHub Pages | `.github/workflows/docs.yml` |
-| **GitHub Pages** — Web Updater | Browser-based firmware flashing tool at [`hapaxx11.github.io/M1`](https://hapaxx11.github.io/M1/) | `web-updater/` |
+| **GitHub Actions** — `docs.yml` | Auto-deploy Doxygen docs, the Web Updater, and same-origin release images to GitHub Pages | `.github/workflows/docs.yml`, `scripts/publish_web_firmware.py` |
+| **GitHub Pages** — Web Updater | Web Serial firmware flashing with same-origin release metadata and SHA-256-verified images at [`hapaxx11.github.io/M1`](https://hapaxx11.github.io/M1/) | `web-updater/` |
 | **GitHub Pages** — API Docs | Doxygen-generated documentation | Auto-deployed by `docs.yml` |
 | **GitHub Releases** | Versioned firmware downloads (`.bin`, `_wCRC.bin`) | Created by `build-release.yml` |
 | **GitHub Security Advisories** | Vulnerability reporting | `.github/SECURITY.md` |

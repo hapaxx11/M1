@@ -25,11 +25,10 @@ project discussion, and related project resources:
   example, docs/database/IDE/workflow-only updates). No manual compilation,
   no "here's a .bin I built on my laptop."
 - **[Web Updater](https://hapaxx11.github.io/M1/)** — a GitHub Pages-hosted
-  browser-based flashing tool.  Plug in via USB, pick a release, and flash —
-  no desktop software required.  **Hapax original:** the updater also
-  automatically installs SD card assets (IR/SubGHz signal databases, 1,700+
-  files) directly to the device over USB — skip, overwrite, or cherry-pick
-  what gets installed.  No ZIP extraction, no SD card reader needed.
+  browser-based flashing tool. Plug in via USB, pick a release, and flash with
+  Web Serial — no desktop software required. Release metadata and CRC-enabled
+  images are served from the same site, with no third-party CORS proxy, and each
+  downloaded image is SHA-256 verified before flashing.
 - **[API Documentation](https://hapaxx11.github.io/M1/docs/)** — Doxygen-generated
   source documentation, auto-deployed on every push to `main` that touches firmware
   source files.
@@ -70,7 +69,6 @@ project discussion, and related project resources:
 | Sub-GHz signal database | — | **313** files included |
 | Sub-GHz playlist database | — | Included (Tesla, doorbells, fans) |
 | Browser-based flashing | ✗ | ✓ ([Web Updater](https://hapaxx11.github.io/M1/)) |
-| Browser SD card population (no reader needed) | ✗ | ✓ (Hapax original) |
 | CI/CD auto-releases | ✗ | ✓ (GitHub Actions, firmware-input changes merged to main) |
 | Automated unit tests | ✗ | ✓ (GitHub Actions, Unity + ASan/UBSan) |
 | Static analysis (cppcheck) | ✗ | ✓ (GitHub Actions, on-demand) |
@@ -330,9 +328,9 @@ You never need to compile firmware yourself — just pick a method below.
 
 ### Via Web Updater (recommended for updates)
 
-> 🚧 **Work in progress** — the Web Updater is functional for basic flashing but
-> is still being refined.  SD card asset population and error recovery may not
-> work in all cases.
+> 🚧 **Work in progress** — same-origin firmware downloads and the direct USB RPC
+> update path are implemented. Full browser-to-device update validation on desktop
+> and Android is still in progress.
 
 The Web Updater, its release catalog, and CRC-enabled firmware images are hosted
 together on GitHub Pages. Downloads are same-origin and require no third-party CORS

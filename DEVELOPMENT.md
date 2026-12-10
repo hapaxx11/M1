@@ -437,6 +437,16 @@ cmake --build build-tests
 ctest --test-dir build-tests --output-on-failure
 ```
 
+Run the Python script tests and dependency-free Web Updater JavaScript tests with:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+node --test tests/test_web_updater.mjs
+```
+
+The JavaScript tests require Node.js 22 or newer and need no `npm install`.
+CI runs all three test groups when their path filters match.
+
 ### Preferred Modularization Pattern
 
 When a source file mixes pure logic (parsers, encoders, filters, data conversion)
@@ -494,7 +504,8 @@ and regressions will go undetected.
 | `NFC/**` | nfc_poller |
 | `Esp_spi_at/**` | esp_queue |
 | `tests/**` | all (test files themselves) |
-| `scripts/**` | assemble_changelog (Python) |
+| `scripts/**` | changelog/version utilities and Pages firmware publisher (Python) |
+| `web-updater/**` | Web Updater startup, same-origin downloads, integrity checks, and USB framing (JavaScript) |
 | `.github/workflows/tests.yml` | all (the workflow file itself) |
 
 **How to audit:** after adding a test to `tests/CMakeLists.txt`, run:
