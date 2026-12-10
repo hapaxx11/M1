@@ -338,13 +338,13 @@ proxy. Each release image is SHA-256 verified before flashing. Requires Hapax fi
 already running on the M1 (connects over USB Serial via the Hapax RPC interface). For
 a first install from stock firmware, use **Via DFU Mode** below.
 
-1. Open the **[M1 Web Updater](https://hapaxx11.github.io/M1/)** in Chrome or Edge
+1. Open the **[M1 Web Updater](https://hapaxx11.github.io/M1/)** in a supported browser
 2. Power on the M1 normally so it boots to the regular UI
 3. Connect via USB-C
 4. Click **Connect**, select the M1 serial device, pick a firmware release, and flash
 
-Requires a browser with Web Serial support (Chrome 89+ or Edge 89+) on desktop or
-Android. Android also requires a USB OTG adapter/cable; iOS does not support Web Serial.
+Desktop requires Chrome 89+ or Edge 89+. Android requires Chrome 148+ and a USB OTG
+adapter/cable. iOS does not support Web Serial.
 Do **not** use DFU mode for the Web Updater. If the screen stays dark, the device is in DFU
 mode and will usually not appear as a serial port; use the **Via DFU Mode (recovery / first
 install)** section below instead.

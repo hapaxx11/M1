@@ -55,13 +55,16 @@ class TestPublishWebFirmware(unittest.TestCase):
                 "example/project", output, token="test-token", reader=reader
             )
 
-            self.assertEqual((output / self.release["assets"][1]["name"]).read_bytes(), self.image)
+            self.assertEqual(
+                (output / "10" / self.release["assets"][1]["name"]).read_bytes(),
+                self.image,
+            )
             manifest = json.loads((output / "releases.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["releases"], releases)
             asset = releases[0]["fwAsset"]
             self.assertEqual(
                 asset["downloadUrl"],
-                "firmware/M1_Hapax_v0.0.0.1_wCRC.bin",
+                "firmware/10/M1_Hapax_v0.0.0.1_wCRC.bin",
             )
             self.assertEqual(asset["sha256"], hashlib.sha256(self.image).hexdigest())
             self.assertNotIn("rawAsset", releases[0])
@@ -83,6 +86,46 @@ class TestPublishWebFirmware(unittest.TestCase):
             releases = publisher.publish_firmware("example/project", Path(temp_dir), reader=reader)
 
         self.assertEqual([release["id"] for release in releases], [4, 10])
+
+    def test_duplicate_filenames_use_release_specific_paths(self):
+        older_image = b"older-synthetic-firmware"
+        older_release = dict(self.release, id=9, tag_name="v0.0.0.0")
+        older_release["assets"] = [
+            dict(
+                self.release["assets"][1],
+                size=len(older_image),
+                url="https://api.github.test/assets/older-crc",
+            )
+        ]
+
+        def reader(url, accept, token=None):
+            if accept == "application/vnd.github+json":
+                return json.dumps([self.release, older_release]).encode()
+            if url == "https://api.github.test/assets/crc":
+                return self.image
+            if url == "https://api.github.test/assets/older-crc":
+                return older_image
+            raise AssertionError(f"unexpected asset URL: {url}")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir)
+            releases = publisher.publish_firmware("example/project", output, reader=reader)
+            name = self.release["assets"][1]["name"]
+
+            self.assertEqual((output / "10" / name).read_bytes(), self.image)
+            self.assertEqual((output / "9" / name).read_bytes(), older_image)
+            self.assertNotEqual(
+                releases[0]["fwAsset"]["downloadUrl"],
+                releases[1]["fwAsset"]["downloadUrl"],
+            )
+            self.assertEqual(
+                releases[0]["fwAsset"]["sha256"],
+                hashlib.sha256(self.image).hexdigest(),
+            )
+            self.assertEqual(
+                releases[1]["fwAsset"]["sha256"],
+                hashlib.sha256(older_image).hexdigest(),
+            )
 
     def test_rejects_size_mismatch(self):
         def reader(url, accept, token=None):

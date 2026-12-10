@@ -337,7 +337,8 @@ function renderReleases() {
 
 async function handleConnect() {
     if (!M1Serial.isSupported()) {
-        log('Web Serial API not supported in this browser. Use Chrome or Edge.', 'error');
+        const requirement = isAndroid ? 'Chrome 148+ on Android' : 'Chrome 89+ or Edge 89+ on desktop';
+        log(`Web Serial API not supported in this browser. Use ${requirement}.`, 'error');
         return;
     }
 
@@ -635,7 +636,10 @@ function init() {
     if (!M1Serial.isSupported()) {
         elements['browser-warning'].classList.remove('hidden');
         elements['btn-connect'].disabled = true;
-        log('Web Serial API not supported. Please use Chrome 89+ or Edge 89+.', 'error');
+        const browserRequirement = isAndroid
+            ? 'Android requires Chrome 148+ with USB OTG.'
+            : 'Desktop requires Chrome 89+ or Edge 89+.';
+        log(`Web Serial API not supported. ${browserRequirement}`, 'error');
     }
 
     // Wire up RPC parser

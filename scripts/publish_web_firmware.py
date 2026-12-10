@@ -55,14 +55,17 @@ def publish_firmware(repository, output_dir, token=None, limit=20, reader=read_u
         if asset is None:
             continue
         name = checked_asset_name(asset)
+        release_id = release["id"]
         data = reader(asset["url"], BINARY_ACCEPT, token)
         if len(data) != asset.get("size"):
             raise ValueError(
                 f"firmware size mismatch for {name}: expected {asset.get('size')}, received {len(data)}"
             )
-        (output_dir / name).write_bytes(data)
+        release_dir = output_dir / str(release_id)
+        release_dir.mkdir(parents=True, exist_ok=True)
+        (release_dir / name).write_bytes(data)
         manifest.append({
-            "id": release["id"],
+            "id": release_id,
             "tagName": release["tag_name"],
             "name": release.get("name") or release["tag_name"],
             "prerelease": bool(release.get("prerelease")),
@@ -70,7 +73,7 @@ def publish_firmware(repository, output_dir, token=None, limit=20, reader=read_u
             "fwAsset": {
                 "name": name,
                 "size": len(data),
-                "downloadUrl": f"firmware/{quote(name)}",
+                "downloadUrl": f"firmware/{release_id}/{quote(name)}",
                 "sha256": hashlib.sha256(data).hexdigest(),
             },
         })
