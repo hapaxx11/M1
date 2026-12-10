@@ -495,7 +495,7 @@ def pager_modulation_crc(framebuffer: bytes) -> int:
         raise ValueError("expected a 1024-byte framebuffer")
     region = bytes(
         (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
-        for y in range(20, 28)
+        for y in range(12, 52)
         for x in range(60, 124)
     )
     return zlib.crc32(region)
@@ -517,7 +517,7 @@ def run_subghz_pager_profiles(client: M1Hil, artifacts: Path) -> str:
             if index:
                 click(client, "right")
             click(client, "down")
-            time.sleep(0.2)
+            time.sleep(0.75)
             frame = capture(client, artifacts, f"pager-profile-{index}")
             seen.add(pager_modulation_crc(frame))
             click(client, "back")
