@@ -406,9 +406,11 @@ Hapax uses GitHub Actions as its authoritative CI/CD system:
   when its workflow runs for matching changes.
 - **Static analysis** (cppcheck, MISRA-C) is available on-demand via
   `static-analysis.yml`.
-- The **[Web Updater](https://hapaxx11.github.io/M1/)** is hosted on GitHub Pages
-  and pulls firmware directly from GitHub Releases — users can flash their M1
-  from a browser with zero software installation.
+- The **[Web Updater](https://hapaxx11.github.io/M1/)** is hosted on GitHub Pages.
+  `scripts/publish_web_firmware.py` copies CRC-enabled GitHub Release images and a
+  SHA-256 manifest into the Pages artifact, so browser downloads stay same-origin
+  without CORS proxies. The release workflow invokes the Pages workflow after
+  retention; users flash directly over Web Serial with zero software installation.
 - The M1 device itself can **download firmware over WiFi** directly from GitHub
   Releases (Settings → FW Update → Download).
 - Only changes to firmware inputs (`.c`/`.h`/`.inc`/`.s`/`.ld`, CMake files,

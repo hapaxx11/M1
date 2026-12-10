@@ -334,17 +334,19 @@ You never need to compile firmware yourself — just pick a method below.
 > is still being refined.  SD card asset population and error recovery may not
 > work in all cases.
 
-The Web Updater is hosted on GitHub Pages and fetches firmware directly from GitHub
-Releases.  Requires Hapax firmware already running on the M1 (connects over USB
-Serial via the Hapax RPC interface).  For a first install from stock firmware, use
-**Via DFU Mode** below.
+The Web Updater, its release catalog, and CRC-enabled firmware images are hosted
+together on GitHub Pages. Downloads are same-origin and require no third-party CORS
+proxy. Each release image is SHA-256 verified before flashing. Requires Hapax firmware
+already running on the M1 (connects over USB Serial via the Hapax RPC interface). For
+a first install from stock firmware, use **Via DFU Mode** below.
 
 1. Open the **[M1 Web Updater](https://hapaxx11.github.io/M1/)** in Chrome or Edge
 2. Power on the M1 normally so it boots to the regular UI
 3. Connect via USB-C
 4. Click **Connect**, select the M1 serial device, pick a firmware release, and flash
 
-Requires a browser with Web Serial support (Chrome 89+ or Edge 89+).
+Requires a browser with Web Serial support (Chrome 89+ or Edge 89+) on desktop or
+Android. Android also requires a USB OTG adapter/cable; iOS does not support Web Serial.
 Do **not** use DFU mode for the Web Updater. If the screen stays dark, the device is in DFU
 mode and will usually not appear as a serial port; use the **Via DFU Mode (recovery / first
 install)** section below instead.

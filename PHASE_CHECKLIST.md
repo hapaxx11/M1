@@ -13,5 +13,5 @@
 
 ### Phase 2 — Documentation and validation
 - **Description**: Update user/developer documentation and changelog fragment; run host tests, JavaScript tests, a local publishing rehearsal, and desktop/mobile browser checks.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Document and validate web updater`
