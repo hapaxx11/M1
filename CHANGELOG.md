@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.7.4] - 2026-12-11
+
+### Added
+
+- **Sub-GHz: Fiat V2 capture and transmission** — Preserve complete 14-byte FCA and Maserati frames, decode real button flags and checked layouts, and transmit the documented wake/frame waveform. Saved captures replay exactly, while verified known-key captures support counter advancement and fresh hop generation.
+- **Sub-GHz: Ford FM24K modem profile** — Add a WDS-generated 2FSK profile for Ford V3's 240 µs half-bit timing (24 kHz deviation, 4.167 ksps, 219.87 kHz WDS filter), integrated with Config, settings, Models DB, guided hopping, saved captures, and raw replay; covered by host tests and the focused subghz-fm24k-rx HIL case.
+- **Sub-GHz: HiTag2 key import and recovery** — Verify Flipper/doctor-firmware `hitag2_keys.txt` records against captures and use them for fresh Fiat V1, Fiat V2, and Renault V1 transmissions. Add cancellable two-capture Fiat V1/V2 key recovery in Proto Pirate, with all Fiat V2 IV variants and no large search buffers. Unverified captures retain exact replay behavior.
+- **Sub-GHz: exact Honda modem profile** — Added a WDS-generated HondaFM SI4463 profile matching the Proto Pirate Models DB custom CC1101 parameters (15.362 ksps, 15.874 kHz deviation, 67.708 kHz nominal RX bandwidth), replacing the FM476 approximation throughout Models DB, Config, guided Read/hopping, settings, raw recording/replay, and registry modulation masks.
+- **Sub-GHz: Pager filtering, persistent history, and clock sync** — Added exact RIC/capcode and message-kind display filters, atomic SD persistence for the latest ten unique pages, and optional MM:SS or full FLEX clock synchronization from validated FIW/BIW timing. Added an opt-in FLEX4 HIL case covering authorized RF transmission at both rates and on-target digital decode, without claiming self-RF reception or independent off-air validation.
+- **Sub-GHz: POCSAG and FLEX message transmission** — Added pager action-menu composition with destination, function, baud, polarity, full-message review, and explicit Send confirmation. Host-tested POCSAG 512/1200/2400 and FLEX 1600/2, 3200/4, or 6400/4 short-capcode encoders round-trip through the existing receivers. POCSAG/FLEX2 uses the WDS pager-TX profile and async binary DMA path; FLEX4 uses WDS-generated 1600/3200/6400 profiles with a two-phase, radio-clock-driven synchronous engine, regional checks, cancellation, and receiver-profile restoration.
+- **Sub-GHz: pager TX defaults from received pages** — Send Message now defaults to the latest received page's protocol, RIC/capcode, matching frequency preset, and supported baud/function settings when no manual override is active. Received message text is never copied, unsupported FLEX rates leave settings unchanged, and manual edits remain preserved.
+- **Sub-GHz: WDS pager profiles and FLEX4 reception** — Added exact WDS-generated profiles for FM95, narrow/wide POCSAG, FLEX2, FLEX4-3200/6400, and direct pager TX sampling. Pager Config now selects all six receive profiles; FLEX4 pairs synchronous `RX_DATA` bits into dibits with bounded ISR-to-scene buffering, overrun recovery, Pagers-group exclusion, and safe mode transitions.
+- **Sub-GHz: Scher-Khan Magic Code and Magicar PRO** — Add 35/51/57/63/64-bit AM/FM decoding with PRO1/PRO2 field recovery, complete capture metadata and filtering, and 51/57-bit forward transmission with counter advancement; typed 81/82-bit responses are decoded but not transmitted.
+
+### Changed
+
+- **Sub-GHz: automotive channel coverage** — Add the 434.25 MHz Ford preset, 315 MHz PSA/Ford V3 coverage, and FM reception metadata for Mazda V0 and Kia V2; widen frequency masks to support the added preset without dropping existing channels.
+- **Documentation: Sub-GHz HIL protocol coverage** — The recursive Sub-GHz audit now defaults to CAME Atomo and KeeLoq Add Manually representatives instead of all 20 protocol editors. Full-matrix validation requires an explicit `M1_SUBGHZ_FULL_ADD_MANUALLY=1` opt-in, keeping routine modem and pager HIL focused on affected destinations and lifecycle behavior.
+
+### Fixed
+
+- **Sub-GHz: Ford V3 reception** — Accept real US Escape and EU/LDV variants, reject trailing-frame and Revers RB2 false positives, and preserve complete 13-byte Raw captures with Variant metadata in both .sub and .sgh formats.
+- **Sub-GHz: Pager TX and FLEX4 lifecycle fixes** — Preserve every serialized duration across line wraps, implement numeric and tone-only POCSAG functions, enable FLEX4 data input and restore charger interrupts, honor Pager Config frequency, and restore general settings after send-first sessions. HIL helpers now enter each receiver profile and retain reconnected clients.
+- **Sub-GHz: Review follow-up fixes** — Migrate legacy frequency preset indices without remapping current files, accept HondaFM on reload, preserve UID keys after SD read errors, account for Scher-Khan’s implicit start bit, retain manual pager channel selection, return reconnected TX clients, and verify every pager profile in the receiver.
+- **Web Updater: reliable startup and direct firmware downloads** — fixed a JavaScript
+  syntax error that prevented initialization, and replaced third-party CORS proxies
+  with CRC-enabled firmware images and a SHA-256 manifest hosted alongside the updater
+  on GitHub Pages. Release downloads are now same-origin and integrity-checked before
+  direct USB flashing on desktop or Android.
+
 ## [0.9.7.3] - 2026-12-10
 
 ### Changed

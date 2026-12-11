@@ -1,1 +1,0 @@
-**Sub-GHz: Ford FM24K modem profile** — Add a WDS-generated 2FSK profile for Ford V3's 240 µs half-bit timing (24 kHz deviation, 4.167 ksps, 219.87 kHz WDS filter), integrated with Config, settings, Models DB, guided hopping, saved captures, and raw replay; covered by host tests and the focused subghz-fm24k-rx HIL case.

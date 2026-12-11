@@ -1,1 +1,0 @@
-**Sub-GHz: WDS pager profiles and FLEX4 reception** — Added exact WDS-generated profiles for FM95, narrow/wide POCSAG, FLEX2, FLEX4-3200/6400, and direct pager TX sampling. Pager Config now selects all six receive profiles; FLEX4 pairs synchronous `RX_DATA` bits into dibits with bounded ISR-to-scene buffering, overrun recovery, Pagers-group exclusion, and safe mode transitions.

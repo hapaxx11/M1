@@ -1,1 +1,0 @@
-**Sub-GHz: Scher-Khan Magic Code and Magicar PRO** — Add 35/51/57/63/64-bit AM/FM decoding with PRO1/PRO2 field recovery, complete capture metadata and filtering, and 51/57-bit forward transmission with counter advancement; typed 81/82-bit responses are decoded but not transmitted.

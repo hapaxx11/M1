@@ -1,1 +1,0 @@
-**Sub-GHz: Review follow-up fixes** — Migrate legacy frequency preset indices without remapping current files, accept HondaFM on reload, preserve UID keys after SD read errors, account for Scher-Khan’s implicit start bit, retain manual pager channel selection, return reconnected TX clients, and verify every pager profile in the receiver.
