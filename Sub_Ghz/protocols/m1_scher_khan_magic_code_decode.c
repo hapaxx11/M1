@@ -132,7 +132,9 @@ uint8_t subghz_decode_scher_khan_magic_code(uint16_t p, uint16_t pulsecount)
             }
             if (duration >= SK_TE_DELTA * 2u + SK_TE_LONG)
             {
-                if (bit_count >= SK_MIN_BITS && bit_count <= 82u)
+                if (bit_count >= SK_MIN_BITS && bit_count <= 82u &&
+                    (bit_count != 57u || subghz_scher_khan_pro_decode(
+                        data, NULL, NULL, NULL, NULL)))
                 {
                     sk_commit(data, bit_count, p);
                     return 0;
