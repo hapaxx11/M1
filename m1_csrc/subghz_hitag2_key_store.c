@@ -116,7 +116,10 @@ bool subghz_hitag2_key_store_save(uint32_t uid, const uint8_t standard_key[6],
     if (have_input && f_error(&input) != 0)
         ok = false;
     if (have_input)
-        ok = f_close(&input) == FR_OK && ok;
+    {
+        const bool read_ok = f_error(&input) == 0;
+        ok = f_close(&input) == FR_OK && read_ok && ok;
+    }
     ok = f_close(&output) == FR_OK && ok;
     if (ok)
     {
