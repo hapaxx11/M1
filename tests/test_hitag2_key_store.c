@@ -74,10 +74,28 @@ static void test_successful_save_replaces_database(void)
     TEST_ASSERT_NULL(fopen(STORE_BAK_PATH, "rb"));
 }
 
+static void test_interrupted_replacement_recovers_before_lookup_and_save(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, rename(SUBGHZ_HITAG2_KEY_STORE_PATH, STORE_BAK_PATH));
+    uint8_t key_out[6];
+    uint32_t epoch;
+    (void)subghz_hitag2_key_store_lookup("Fiat V2", 0x12345678, 0, 0, 0,
+                                         key_out, &epoch);
+    expect_text(SUBGHZ_HITAG2_KEY_STORE_PATH, original);
+
+    TEST_ASSERT_EQUAL_INT(0, rename(SUBGHZ_HITAG2_KEY_STORE_PATH, STORE_BAK_PATH));
+    const uint8_t key[6] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
+    TEST_ASSERT_TRUE(subghz_hitag2_key_store_save(
+        0x87654321, key, 0, HITAG2_KEY_ORDER_STANDARD));
+    expect_text(SUBGHZ_HITAG2_KEY_STORE_PATH,
+                "12345678 010203040506 0 -\n87654321 AABBCCDDEEFF 0 -\r\n");
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_read_error_preserves_original_database);
     RUN_TEST(test_successful_save_replaces_database);
+    RUN_TEST(test_interrupted_replacement_recovers_before_lookup_and_save);
     return UNITY_END();
 }

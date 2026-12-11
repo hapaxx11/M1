@@ -242,8 +242,14 @@ static bool flex_decode_fiw(flex_receiver_t *receiver)
     const uint8_t cycle = (fiw >> 4) & 0x0FU;
     if (cycle > 14U)
         return false;
+    const uint8_t frame = (fiw >> 8) & 0x7FU;
+    if (receiver->timing_valid &&
+        ((uint16_t)cycle * 128U + frame <
+             (uint16_t)receiver->cycle * 128U + receiver->frame ||
+         receiver->now_ms - receiver->timing_tick_ms >= 3600000U))
+        receiver->timing_clock &= (uint8_t)~FLEX_CLOCK_HAVE_HOUR;
     receiver->cycle = cycle;
-    receiver->frame = (fiw >> 8) & 0x7FU;
+    receiver->frame = frame;
     receiver->timing_tick_ms = receiver->now_ms;
     receiver->timing_sequence++;
     receiver->timing_valid = true;

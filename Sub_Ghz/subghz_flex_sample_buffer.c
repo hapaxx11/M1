@@ -8,7 +8,7 @@ void subghz_flex_sample_buffer_reset(SubGhzFlexSampleBuffer *buffer)
         return;
     buffer->head = 0;
     buffer->tail = 0;
-    buffer->dropped_bits = 0;
+    __atomic_store_n(&buffer->dropped_bits, 0, __ATOMIC_RELAXED);
     buffer->packed = 0;
     buffer->packed_count = 0;
 }
@@ -26,7 +26,7 @@ void subghz_flex_sample_buffer_push_bit(SubGhzFlexSampleBuffer *buffer, bool bit
     uint16_t next = (uint16_t)((buffer->head + 1U) % SUBGHZ_FLEX_SAMPLE_CAPACITY);
     if (next == buffer->tail)
     {
-        buffer->dropped_bits += 8U;
+        __atomic_fetch_add(&buffer->dropped_bits, 8U, __ATOMIC_RELAXED);
     }
     else
     {
@@ -51,7 +51,5 @@ uint32_t subghz_flex_sample_buffer_take_dropped_bits(SubGhzFlexSampleBuffer *buf
 {
     if (buffer == 0)
         return 0;
-    uint32_t dropped = buffer->dropped_bits;
-    buffer->dropped_bits = 0;
-    return dropped;
+    return __atomic_exchange_n(&buffer->dropped_bits, 0, __ATOMIC_RELAXED);
 }

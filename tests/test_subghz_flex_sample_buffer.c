@@ -2,6 +2,8 @@
 
 #include "unity.h"
 #include "subghz_flex_sample_buffer.h"
+#include <pthread.h>
+#include <stdatomic.h>
 #include <string.h>
 
 static SubGhzFlexSampleBuffer buffer;
@@ -85,6 +87,32 @@ void test_null_arguments_are_safe(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_flex_sample_buffer_take_dropped_bits(NULL));
 }
 
+static atomic_bool producer_done;
+
+static void *overflow_producer(void *unused)
+{
+    (void)unused;
+    for (unsigned i = 0; i < 100000U; i++)
+        push_byte(0xAA);
+    atomic_store(&producer_done, true);
+    return NULL;
+}
+
+void test_concurrent_overflow_snapshot_does_not_lose_samples(void)
+{
+    for (unsigned i = 0; i < SUBGHZ_FLEX_SAMPLE_CAPACITY - 1U; i++)
+        push_byte(0);
+    atomic_store(&producer_done, false);
+    pthread_t producer;
+    TEST_ASSERT_EQUAL_INT(0, pthread_create(&producer, NULL, overflow_producer, NULL));
+    uint32_t dropped = 0;
+    while (!atomic_load(&producer_done))
+        dropped += subghz_flex_sample_buffer_take_dropped_bits(&buffer);
+    TEST_ASSERT_EQUAL_INT(0, pthread_join(producer, NULL));
+    dropped += subghz_flex_sample_buffer_take_dropped_bits(&buffer);
+    TEST_ASSERT_EQUAL_UINT32(800000U, dropped);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -93,5 +121,6 @@ int main(void)
     RUN_TEST(test_full_ring_preserves_order_and_reports_dropped_complete_bytes);
     RUN_TEST(test_wraparound_reuses_capacity_without_growth);
     RUN_TEST(test_null_arguments_are_safe);
+    RUN_TEST(test_concurrent_overflow_snapshot_does_not_lose_samples);
     return UNITY_END();
 }

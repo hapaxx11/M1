@@ -13,29 +13,14 @@
 #define PAGER_HISTORY_BACKUP_PATH "0:/SUBGHZ/pager_history.bak"
 #endif
 
-static bool history_file_exists(const char *path)
+static bool history_read_file(FIL *file, pocsag_history_t *history)
 {
-    FIL file;
-    if (f_open(&file, path, FA_READ) != FR_OK)
-        return false;
-    (void)f_close(&file);
-    return true;
-}
-
-bool pager_history_storage_load(pocsag_history_t *history)
-{
-    if (history == NULL)
-        return false;
-    FIL file;
-    if (f_open(&file, PAGER_HISTORY_PATH, FA_READ) != FR_OK)
-        return false;
-
     pocsag_history_t loaded;
     pocsag_history_reset(&loaded);
     char line[PAGER_HISTORY_LINE_MAX];
-    bool valid = f_gets(line, sizeof(line), &file) != NULL &&
+    bool valid = f_gets(line, sizeof(line), file) != NULL &&
                  strcmp(line, PAGER_HISTORY_HEADER) == 0;
-    while (valid && f_gets(line, sizeof(line), &file) != NULL)
+    while (valid && f_gets(line, sizeof(line), file) != NULL)
     {
         const size_t length = strlen(line);
         if ((length == sizeof(line) - 1U && line[length - 1U] != '\n') ||
@@ -54,16 +39,44 @@ bool pager_history_storage_load(pocsag_history_t *history)
         if (pocsag_history_add(&loaded, &message, message.frequency_hz))
             loaded.entries[restored_index].repeat_count = message.repeat_count;
     }
-    if (f_error(&file) != 0 || f_close(&file) != FR_OK)
+    const bool read_ok = f_error(file) == 0;
+    if (f_close(file) != FR_OK || !read_ok)
         valid = false;
-    if (valid)
+    if (valid && history != NULL)
         *history = loaded;
     return valid;
 }
 
+static bool history_recover_backup(void)
+{
+    FIL file;
+    FRESULT result = f_open(&file, PAGER_HISTORY_PATH, FA_READ);
+    if (result == FR_OK)
+        return f_close(&file) == FR_OK;
+    if (result != FR_NO_FILE)
+        return false;
+    result = f_open(&file, PAGER_HISTORY_BACKUP_PATH, FA_READ);
+    if (result == FR_NO_FILE)
+        return true;
+    if (result != FR_OK || !history_read_file(&file, NULL))
+        return false;
+    return f_rename(PAGER_HISTORY_BACKUP_PATH, PAGER_HISTORY_PATH) == FR_OK;
+}
+
+bool pager_history_storage_load(pocsag_history_t *history)
+{
+    if (history == NULL || !history_recover_backup())
+        return false;
+    FIL file;
+    if (f_open(&file, PAGER_HISTORY_PATH, FA_READ) != FR_OK)
+        return false;
+    return history_read_file(&file, history);
+}
+
 bool pager_history_storage_save(const pocsag_history_t *history)
 {
-    if (history == NULL || history->count > POCSAG_HISTORY_CAPACITY)
+    if (history == NULL || history->count > POCSAG_HISTORY_CAPACITY ||
+        !history_recover_backup())
         return false;
     (void)f_unlink(PAGER_HISTORY_TEMP_PATH);
     FIL file;
@@ -90,7 +103,18 @@ bool pager_history_storage_save(const pocsag_history_t *history)
         return false;
     }
 
-    const bool had_previous = history_file_exists(PAGER_HISTORY_PATH);
+    FRESULT previous = f_open(&file, PAGER_HISTORY_PATH, FA_READ);
+    if (previous != FR_OK && previous != FR_NO_FILE)
+    {
+        (void)f_unlink(PAGER_HISTORY_TEMP_PATH);
+        return false;
+    }
+    const bool had_previous = previous == FR_OK;
+    if (had_previous && f_close(&file) != FR_OK)
+    {
+        (void)f_unlink(PAGER_HISTORY_TEMP_PATH);
+        return false;
+    }
     (void)f_unlink(PAGER_HISTORY_BACKUP_PATH);
     if (had_previous && f_rename(PAGER_HISTORY_PATH, PAGER_HISTORY_BACKUP_PATH) != FR_OK)
     {

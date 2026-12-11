@@ -5238,8 +5238,9 @@ add_executable(test_subghz_flex_sample_buffer
     test_subghz_flex_sample_buffer.c
     ${M1_ROOT}/Sub_Ghz/subghz_flex_sample_buffer.c
 )
+find_package(Threads REQUIRED)
 target_include_directories(test_subghz_flex_sample_buffer PRIVATE ${M1_ROOT}/Sub_Ghz)
-target_link_libraries(test_subghz_flex_sample_buffer PRIVATE unity)
+target_link_libraries(test_subghz_flex_sample_buffer PRIVATE unity Threads::Threads)
 if(TARGET sanitizers)
     target_link_libraries(test_subghz_flex_sample_buffer PRIVATE sanitizers)
 endif()

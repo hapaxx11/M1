@@ -12,6 +12,8 @@ static int test_vector_length_override = -1;
 static int test_message_start_override = -1;
 static uint16_t test_sync_code_override;
 static bool test_clock_fields;
+static uint8_t test_cycle;
+static uint8_t test_frame;
 
 void setUp(void)
 {
@@ -21,6 +23,8 @@ void setUp(void)
     test_message_start_override = -1;
     test_sync_code_override = 0U;
     test_clock_fields = false;
+    test_cycle = 2U;
+    test_frame = 9U;
 }
 
 void tearDown(void) { }
@@ -205,7 +209,8 @@ static void build_frame(test_frame_t *frame, uint16_t baud, uint32_t capcode,
     add_byte(frame, (uint8_t)~sync_low);
     add_byte(frame, 0xA6);
     add_byte(frame, 0xC6);
-    add_word(frame, encode_word(with_checksum((2UL << 4) | (9UL << 8))));
+    add_word(frame, encode_word(with_checksum(((uint32_t)test_cycle << 4) |
+                                              ((uint32_t)test_frame << 8))));
     for (size_t i = 0; i < sizeof(sync2); ++i)
         add_byte(frame, sync2[i]);
     if (baud == 3200U)
@@ -704,6 +709,39 @@ static void test_frame_timing_and_clock_metadata(void)
     TEST_ASSERT_FALSE(timing.chase);
 }
 
+static void test_clock_metadata_expires_at_hour_rollover(void)
+{
+    flex_receiver_t receiver;
+    flex_receiver_init(&receiver, capture_message, NULL);
+    uint32_t page[8];
+    const uint8_t count = make_alpha_page("TIME", 3U, false, 1U,
+                                          text_signature("TIME"), page, 8U);
+    test_frame_t frame;
+    test_cycle = 14U;
+    test_frame = 127U;
+    test_clock_fields = true;
+    build_frame(&frame, 1600U, 123456UL, false, 5U, page, count);
+    feed_frame(&receiver, &frame, 1600U, 1000U);
+    FlexFrameTiming timing;
+    TEST_ASSERT_TRUE(flex_receiver_get_frame_timing(&receiver, &timing));
+    TEST_ASSERT_TRUE(timing.clock_valid);
+
+    test_cycle = 0U;
+    test_frame = 0U;
+    test_clock_fields = false;
+    build_frame(&frame, 1600U, 123456UL, false, 5U, page, count);
+    feed_frame(&receiver, &frame, 1600U, 3000U);
+    TEST_ASSERT_TRUE(flex_receiver_get_frame_timing(&receiver, &timing));
+    TEST_ASSERT_FALSE(timing.clock_valid);
+
+    test_frame = 1U;
+    test_clock_fields = true;
+    build_frame(&frame, 1600U, 123456UL, false, 5U, page, count);
+    feed_frame(&receiver, &frame, 1600U, 5000U);
+    TEST_ASSERT_TRUE(flex_receiver_get_frame_timing(&receiver, &timing));
+    TEST_ASSERT_TRUE(timing.clock_valid);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -724,5 +762,6 @@ int main(void)
     RUN_TEST(test_alpha_3200_4fsk);
     RUN_TEST(test_alpha_6400_4fsk);
     RUN_TEST(test_frame_timing_and_clock_metadata);
+    RUN_TEST(test_clock_metadata_expires_at_hour_rollover);
     return UNITY_END();
 }

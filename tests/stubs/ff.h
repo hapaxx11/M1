@@ -9,6 +9,7 @@
 #define FF_H_STUB
 
 #include <stdint.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -120,7 +121,7 @@ static inline FRESULT f_open(FIL *fp, const char *path, unsigned char mode)
 	const char *m = (mode & FA_OPEN_APPEND) ? "ab" :
 	                (((mode & FA_WRITE) || (mode & FA_CREATE_ALWAYS)) ? "wb" : "rb");
 	fp->f = fopen(path, m);
-	return fp->f ? FR_OK : FR_DISK_ERR;
+	return fp->f ? FR_OK : (errno == ENOENT ? FR_NO_FILE : FR_DISK_ERR);
 }
 
 FRESULT ff_stub_close_result __attribute__((weak)) = FR_OK;

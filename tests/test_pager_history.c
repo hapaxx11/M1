@@ -73,6 +73,8 @@ void test_storage_roundtrip_restores_bounded_history(void)
     const pager_message_t second = sample(23456UL, "SECOND\tVALUE");
     TEST_ASSERT_TRUE(pocsag_history_add(&history, &first, first.frequency_hz));
     TEST_ASSERT_TRUE(pocsag_history_add(&history, &second, second.frequency_hz));
+    (void)pocsag_history_add(&history, &second, second.frequency_hz);
+    (void)pocsag_history_add(&history, &second, second.frequency_hz);
     TEST_ASSERT_TRUE(pager_history_storage_save(&history));
 
     pocsag_history_reset(&history);
@@ -84,6 +86,40 @@ void test_storage_roundtrip_restores_bounded_history(void)
     TEST_ASSERT_EQUAL_STRING(second.text, newest->text);
     TEST_ASSERT_EQUAL_UINT32(second.content_hash, newest->content_hash);
     TEST_ASSERT_EQUAL_UINT8(second.phase, newest->phase);
+    TEST_ASSERT_EQUAL_UINT8(3U, newest->repeat_count);
+}
+
+void test_interrupted_replacement_recovers_history_before_load_and_save(void)
+{
+    pocsag_history_t history;
+    pocsag_history_reset(&history);
+    const pager_message_t existing = sample(34567UL, "RECOVER");
+    TEST_ASSERT_TRUE(pocsag_history_add(&history, &existing, existing.frequency_hz));
+    TEST_ASSERT_TRUE(pager_history_storage_save(&history));
+    TEST_ASSERT_EQUAL_INT(0, rename(PAGER_HISTORY_PATH, PAGER_HISTORY_BACKUP_PATH));
+    pocsag_history_reset(&history);
+    TEST_ASSERT_TRUE(pager_history_storage_load(&history));
+    TEST_ASSERT_EQUAL_STRING("RECOVER", pocsag_history_get(&history, 0U)->text);
+
+    TEST_ASSERT_EQUAL_INT(0, rename(PAGER_HISTORY_PATH, PAGER_HISTORY_BACKUP_PATH));
+    TEST_ASSERT_TRUE(pager_history_storage_save(&history));
+    pocsag_history_reset(&history);
+    TEST_ASSERT_TRUE(pager_history_storage_load(&history));
+    TEST_ASSERT_EQUAL_STRING("RECOVER", pocsag_history_get(&history, 0U)->text);
+}
+
+void test_invalid_backup_is_not_deleted_by_save(void)
+{
+    FILE *file = fopen(PAGER_HISTORY_BACKUP_PATH, "wb");
+    TEST_ASSERT_NOT_NULL(file);
+    (void)fputs("invalid\n", file);
+    TEST_ASSERT_EQUAL_INT(0, fclose(file));
+    pocsag_history_t history;
+    pocsag_history_reset(&history);
+    TEST_ASSERT_FALSE(pager_history_storage_save(&history));
+    file = fopen(PAGER_HISTORY_BACKUP_PATH, "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    (void)fclose(file);
 }
 
 void test_malformed_load_preserves_existing_history(void)
@@ -124,6 +160,8 @@ int main(void)
     RUN_TEST(test_record_format_roundtrip_preserves_all_fields);
     RUN_TEST(test_record_parser_rejects_malformed_content);
     RUN_TEST(test_storage_roundtrip_restores_bounded_history);
+    RUN_TEST(test_interrupted_replacement_recovers_history_before_load_and_save);
+    RUN_TEST(test_invalid_backup_is_not_deleted_by_save);
     RUN_TEST(test_malformed_load_preserves_existing_history);
     RUN_TEST(test_close_failure_does_not_replace_valid_history);
     return UNITY_END();

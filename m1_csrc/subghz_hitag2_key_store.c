@@ -9,13 +9,31 @@
 #define STORE_BAK_PATH "0:/SUBGHZ/assets/hitag2_keys.bak"
 #define STORE_LINE_MAX 96u
 
+static bool store_recover_backup(void)
+{
+    FIL file;
+    FRESULT result = f_open(&file, SUBGHZ_HITAG2_KEY_STORE_PATH, FA_READ);
+    if (result == FR_OK)
+        return f_close(&file) == FR_OK;
+    if (result != FR_NO_FILE)
+        return false;
+    result = f_open(&file, STORE_BAK_PATH, FA_READ);
+    if (result == FR_NO_FILE)
+        return true;
+    if (result != FR_OK)
+        return false;
+    if (f_close(&file) != FR_OK)
+        return false;
+    return f_rename(STORE_BAK_PATH, SUBGHZ_HITAG2_KEY_STORE_PATH) == FR_OK;
+}
+
 bool subghz_hitag2_key_store_lookup(const char *protocol, uint32_t uid,
                                     uint32_t counter, uint8_t button,
                                     uint32_t hop, uint8_t key_out[6],
                                     uint32_t *epoch_out)
 {
     const SubGhzHitag2KeyOrder order = subghz_hitag2_key_protocol_order(protocol);
-    if (order == HITAG2_KEY_ORDER_UNKNOWN)
+    if (order == HITAG2_KEY_ORDER_UNKNOWN || !store_recover_backup())
         return false;
     FIL file;
     if (f_open(&file, SUBGHZ_HITAG2_KEY_STORE_PATH, FA_READ) != FR_OK)
@@ -58,6 +76,8 @@ bool subghz_hitag2_key_store_save(uint32_t uid, const uint8_t standard_key[6],
     FRESULT dir = f_mkdir("0:/SUBGHZ/assets");
     if (dir != FR_OK && dir != FR_EXIST)
         return false;
+    if (!store_recover_backup())
+        return false;
 
     SubGhzHitag2KeyRecord replacement = {.has_key = true,
                                          .epoch = epoch & HITAG2_KEY_EPOCH_MASK};
@@ -67,8 +87,10 @@ bool subghz_hitag2_key_store_save(uint32_t uid, const uint8_t standard_key[6],
         memcpy(replacement.key, standard_key, 6);
 
     FIL input;
-    const bool have_input = f_open(&input, SUBGHZ_HITAG2_KEY_STORE_PATH,
-                                   FA_READ) == FR_OK;
+    const FRESULT input_result = f_open(&input, SUBGHZ_HITAG2_KEY_STORE_PATH, FA_READ);
+    if (input_result != FR_OK && input_result != FR_NO_FILE)
+        return false;
+    const bool have_input = input_result == FR_OK;
     FIL output;
     if (f_open(&output, STORE_TMP_PATH, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
     {
