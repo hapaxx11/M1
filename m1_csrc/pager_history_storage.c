@@ -50,7 +50,9 @@ bool pager_history_storage_load(pocsag_history_t *history)
             valid = false;
             break;
         }
-        (void)pocsag_history_add(&loaded, &message, message.frequency_hz);
+        const uint8_t restored_index = loaded.next;
+        if (pocsag_history_add(&loaded, &message, message.frequency_hz))
+            loaded.entries[restored_index].repeat_count = message.repeat_count;
     }
     if (f_error(&file) != 0 || f_close(&file) != FR_OK)
         valid = false;
