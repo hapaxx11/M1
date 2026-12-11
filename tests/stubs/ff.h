@@ -215,9 +215,12 @@ static inline FRESULT f_getfree(const char *path, DWORD *nclust, FATFS **fatfs)
 	return FR_DISK_ERR;  /* no filesystem in test mode */
 }
 
+FRESULT ff_stub_rename_result __attribute__((weak)) = FR_OK;
+
 static inline FRESULT f_rename(const char *old_name, const char *new_name)
 {
 	if (!old_name || !new_name) return FR_DISK_ERR;
+	if (ff_stub_rename_result != FR_OK) return ff_stub_rename_result;
 	return (rename(old_name, new_name) == 0) ? FR_OK : FR_DISK_ERR;
 }
 

@@ -150,6 +150,17 @@ void test_pro_encode_decode_and_waveform(void)
                             subghz_decenc_ctl.n32_key2);
 }
 
+void test_pro_corrupted_checksum_waveform_is_rejected(void)
+{
+    const uint64_t encoded = subghz_scher_khan_pro_encode(
+        0x0123456789ABCDULL, 2, 0x1234, NULL);
+    const uint64_t corrupted = encoded ^ 1ULL;
+    TEST_ASSERT_FALSE(subghz_scher_khan_pro_decode(corrupted, NULL, NULL, NULL, NULL));
+    const uint16_t n = build_waveform(corrupted, 56);
+    TEST_ASSERT_NOT_EQUAL(0, subghz_decode_scher_khan_magic_code(
+        SCHER_KHAN_MAGIC_CODE, n));
+}
+
 void test_pro_key_only_wrapper_uses_decoded_fields(void)
 {
     const uint64_t captured = subghz_scher_khan_pro_encode(0x0123456789ABCDULL, 2, 0x1234, NULL);
@@ -229,6 +240,7 @@ int main(void)
     RUN_TEST(test_static_and_response_variants_decode);
     RUN_TEST(test_dynamic_encoder_matches_kat_sample);
     RUN_TEST(test_pro_encode_decode_and_waveform);
+    RUN_TEST(test_pro_corrupted_checksum_waveform_is_rejected);
     RUN_TEST(test_pro_key_only_wrapper_uses_decoded_fields);
     RUN_TEST(test_dynamic_encoder_decoder_roundtrip);
     RUN_TEST(test_pro_encoder_decoder_roundtrip);

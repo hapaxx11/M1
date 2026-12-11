@@ -39,11 +39,13 @@ void setUp(void)
     (void)mkdir("0:/SUBGHZ/assets", 0777);
     write_text(SUBGHZ_HITAG2_KEY_STORE_PATH, original);
     ff_stub_error_result = 0;
+    ff_stub_rename_result = FR_OK;
 }
 
 void tearDown(void)
 {
     ff_stub_error_result = 0;
+    ff_stub_rename_result = FR_OK;
     (void)remove(SUBGHZ_HITAG2_KEY_STORE_PATH);
     (void)remove(STORE_BAK_PATH);
     (void)remove(STORE_TMP_PATH);
@@ -91,11 +93,22 @@ static void test_interrupted_replacement_recovers_before_lookup_and_save(void)
                 "12345678 010203040506 0 -\n87654321 AABBCCDDEEFF 0 -\r\n");
 }
 
+static void test_failed_backup_recovery_preserves_database(void)
+{
+    TEST_ASSERT_EQUAL_INT(0, rename(SUBGHZ_HITAG2_KEY_STORE_PATH, STORE_BAK_PATH));
+    ff_stub_rename_result = FR_DISK_ERR;
+    const uint8_t key[6] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
+    TEST_ASSERT_FALSE(subghz_hitag2_key_store_save(
+        0x87654321, key, 0, HITAG2_KEY_ORDER_STANDARD));
+    expect_text(STORE_BAK_PATH, original);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_read_error_preserves_original_database);
     RUN_TEST(test_successful_save_replaces_database);
     RUN_TEST(test_interrupted_replacement_recovers_before_lookup_and_save);
+    RUN_TEST(test_failed_backup_recovery_preserves_database);
     return UNITY_END();
 }

@@ -14,11 +14,13 @@ void setUp(void)
     (void)remove(PAGER_HISTORY_TEMP_PATH);
     (void)remove(PAGER_HISTORY_BACKUP_PATH);
     ff_stub_close_result = FR_OK;
+    ff_stub_rename_result = FR_OK;
 }
 
 void tearDown(void)
 {
     ff_stub_close_result = FR_OK;
+    ff_stub_rename_result = FR_OK;
     (void)remove(PAGER_HISTORY_PATH);
     (void)remove(PAGER_HISTORY_TEMP_PATH);
     (void)remove(PAGER_HISTORY_BACKUP_PATH);
@@ -63,6 +65,17 @@ void test_record_parser_rejects_malformed_content(void)
     TEST_ASSERT_FALSE(pager_history_parse_entry(odd_hex, &message));
     TEST_ASSERT_FALSE(pager_history_parse_entry(bad_header, &message));
     TEST_ASSERT_FALSE(pager_history_parse_entry(NULL, &message));
+}
+
+void test_record_parser_rejects_values_that_would_truncate(void)
+{
+    char protocol[] = "E\t257\t2\t5\t6400\t4\t7\t91\tD\t0\t0\t433920000\t1\t41\n";
+    char function[] = "E\t1\t2\t261\t6400\t4\t7\t91\tD\t0\t0\t433920000\t1\t41\n";
+    char baud[] = "E\t1\t2\t5\t71936\t4\t7\t91\tD\t0\t0\t433920000\t1\t41\n";
+    pager_message_t message;
+    TEST_ASSERT_FALSE(pager_history_parse_entry(protocol, &message));
+    TEST_ASSERT_FALSE(pager_history_parse_entry(function, &message));
+    TEST_ASSERT_FALSE(pager_history_parse_entry(baud, &message));
 }
 
 void test_storage_roundtrip_restores_bounded_history(void)
@@ -122,6 +135,19 @@ void test_invalid_backup_is_not_deleted_by_save(void)
     (void)fclose(file);
 }
 
+void test_failed_backup_recovery_preserves_history(void)
+{
+    pocsag_history_t history;
+    pocsag_history_reset(&history);
+    TEST_ASSERT_TRUE(pager_history_storage_save(&history));
+    TEST_ASSERT_EQUAL_INT(0, rename(PAGER_HISTORY_PATH, PAGER_HISTORY_BACKUP_PATH));
+    ff_stub_rename_result = FR_DISK_ERR;
+    TEST_ASSERT_FALSE(pager_history_storage_save(&history));
+    FILE *file = fopen(PAGER_HISTORY_BACKUP_PATH, "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    (void)fclose(file);
+}
+
 void test_malformed_load_preserves_existing_history(void)
 {
     FILE *file = fopen(PAGER_HISTORY_PATH, "wb");
@@ -159,9 +185,11 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_record_format_roundtrip_preserves_all_fields);
     RUN_TEST(test_record_parser_rejects_malformed_content);
+    RUN_TEST(test_record_parser_rejects_values_that_would_truncate);
     RUN_TEST(test_storage_roundtrip_restores_bounded_history);
     RUN_TEST(test_interrupted_replacement_recovers_history_before_load_and_save);
     RUN_TEST(test_invalid_backup_is_not_deleted_by_save);
+    RUN_TEST(test_failed_backup_recovery_preserves_history);
     RUN_TEST(test_malformed_load_preserves_existing_history);
     RUN_TEST(test_close_failure_does_not_replace_valid_history);
     return UNITY_END();
