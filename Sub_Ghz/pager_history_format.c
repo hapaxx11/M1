@@ -92,6 +92,12 @@ bool pager_history_parse_entry(char *line, pager_message_t *message)
             return false;
     }
 
+    if (values[0] > UINT8_MAX || values[2] > UINT8_MAX ||
+        values[3] > UINT16_MAX || values[4] > UINT8_MAX ||
+        values[5] > UINT8_MAX || values[6] > UINT8_MAX ||
+        values[10] > UINT8_MAX)
+        return false;
+
     pager_message_t parsed;
     memset(&parsed, 0, sizeof(parsed));
     parsed.protocol = (uint8_t)values[0];
