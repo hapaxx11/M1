@@ -4,8 +4,8 @@
 
 #include <stddef.h>
 
-/* TODO: connect a future generic worker adapter here; protocol-specific search
- * and verification remain outside this lifecycle module. */
+/* Protocol-specific searches run on their own worker tasks and share this
+ * lifecycle for progress, cancellation, and result reporting. */
 
 void subghz_bruteforce_job_init(subghz_bruteforce_job_t *job)
 {

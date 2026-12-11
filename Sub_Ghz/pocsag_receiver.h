@@ -5,12 +5,15 @@
 
 #include "pager_message.h"
 #include "flex_receiver.h"
+#include "subghz_flex_sample_buffer.h"
+#include "pager_transmitter.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 
 #define POCSAG_MESSAGE_TEXT_MAX PAGER_MESSAGE_TEXT_MAX
 #define POCSAG_HISTORY_CAPACITY 10U
+#define POCSAG_PAGER_CHANNEL_COUNT 18U
 
 typedef pager_message_t pocsag_message_t;
 
@@ -61,8 +64,29 @@ typedef struct {
     uint8_t selected_message;
     uint16_t detail_offset;
     uint8_t channel_index;
+    uint8_t profile_index;
+    SubGhzFlexSampleBuffer flex_samples;
+    uint32_t rssi_tick_ms;
+    bool flex4_active;
+    bool flex_overrun;
+    bool flex_first_bit;
+    bool flex_bit_phase;
     bool detail_view;
     bool radio_active;
+    PagerTxConfig tx_config;
+    PagerTxEncoder tx_encoder;
+    uint8_t tx_view;
+    uint8_t tx_selection;
+    uint8_t tx_review_offset;
+    uint8_t tx_phase;
+    int16_t tx_result;
+    bool tx_config_customized;
+    uint32_t filter_address;
+    uint8_t filter_kind;
+    bool filter_address_enabled;
+    uint32_t time_sync_sequence;
+    uint8_t time_sync_mode;
+    bool pager_session_active;
 } pocsag_receiver_app_state_t;
 
 void pocsag_receiver_reset(pocsag_receiver_t *receiver);
@@ -83,5 +107,9 @@ bool pocsag_history_add(pocsag_history_t *history,
                         uint32_t frequency_hz);
 const pocsag_message_t *pocsag_history_get(const pocsag_history_t *history,
                                            uint8_t newest_index);
+
+uint32_t pocsag_pager_channel_hz(uint8_t index);
+int16_t pocsag_pager_channel_find_hz(uint32_t frequency_hz);
+uint8_t pocsag_pager_channel_next(uint8_t index, int8_t direction);
 
 #endif

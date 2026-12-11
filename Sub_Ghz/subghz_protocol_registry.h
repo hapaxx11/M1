@@ -28,6 +28,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include "subghz_freq_mask.h"
 
 /*============================================================================*/
 /* Protocol Type / Flag / Filter — mirrors Flipper's lib/subghz/types.h       */
@@ -263,17 +264,16 @@ uint32_t subghz_protocol_mod_mask_for_registry(const SubGhzProtocolDef *registry
  * @param count     Number of entries in @p registry.
  * @param mod_idx   Modulation preset index (0..3).
  * @return Bitmask where bit i is set iff frequency preset index i can produce
- *         a match in the registry for the selected modulation.  Returns 0
- *         if @p mod_idx is unsupported by the registry or out of range.
- *         A 64-bit mask is required because there are 63 real presets plus
- *         the Custom entry at index SUBGHZ_FREQ_PRESET_CUSTOM (63).
+ *         a match in the registry for the selected modulation.  Returns an
+ *         empty mask if @p mod_idx is unsupported or out of range.  The
+ *         two-word bitset covers 64 real presets plus Custom at index 64.
  */
-uint64_t subghz_protocol_freq_mask_for_registry(const SubGhzProtocolDef *registry,
-                                                 uint16_t count,
-                                                 uint8_t mod_idx);
+SubGhzFreqMask subghz_protocol_freq_mask_for_registry(const SubGhzProtocolDef *registry,
+                                                       uint16_t count,
+                                                       uint8_t mod_idx);
 
 uint32_t subghz_protocol_proto_pirate_mod_mask(void);
-uint64_t subghz_protocol_proto_pirate_freq_mask(uint8_t mod_idx);
+SubGhzFreqMask subghz_protocol_proto_pirate_freq_mask(uint8_t mod_idx);
 
 /*============================================================================*/
 /* Flipper-Compatible Building Blocks                                         */

@@ -148,7 +148,7 @@ focused case and a recursive audit.
 | Shared helper with identical callers | One representative caller; add another only for materially different lifecycle or event-loop behavior. |
 | Shared queue, transport, reboot, or memory behavior | Relevant focused cases; use a module or full default suite only for demonstrated cross-cutting risk. |
 | Visual-only UI work | Targeted visual HIL that observes the changed pixels or frames; a toggle or responsiveness audit alone is insufficient. |
-| RF-active transmission | Opt-in `tx-menu-audit` or `ble-spam` only when that path changed or explicit RF validation is authorized. |
+| RF-active transmission | Opt-in `tx-menu-audit`, `subghz-flex4-tx-rx`, or `ble-spam` only when that path changed or explicit RF validation is authorized. |
 
 Use `--list` to choose exact IDs and repeat `--test <id>` for a small set. Run
 each affected case once per candidate firmware, not repeatedly for unchanged
@@ -159,8 +159,19 @@ a merge requirement: only an observed `PASS` checks a box, while `FAIL`, `SKIP`,
 and unrun cases remain unchecked. External-dependent functionality needs a
 documented limitation, not a broad audit that proves only responsiveness.
 
-The active `ble-spam` and `tx-menu-audit` cases run only when selected explicitly
-with `--test`; they are excluded from default runs and unfiltered PR updates. Recursive
+Recursive audits cover destinations and lifecycle, not exhaustive protocol
+matrices. The default `subghz-menu-audit` runs only CAME Atomo (static) and
+KeeLoq (rolling-code) Add Manually editors plus the shared field-editor chain.
+Do not run all 20 protocol editors for modem, pager, or unrelated Sub-GHz
+changes; host decoder/encoder suites own per-protocol correctness. Set
+`M1_SUBGHZ_FULL_ADD_MANUALLY=1` only when the full matrix is specifically
+requested or a shared protocol-specific editor change makes it relevant.
+
+The active `ble-spam`, `tx-menu-audit`, and `subghz-flex4-tx-rx` cases run only
+when selected explicitly with `--test`; they are excluded from default runs and
+unfiltered PR updates. `subghz-flex4-tx-rx` performs authorized RF TX at both
+rates and then an on-target digital decode loopback; the Si4463 is half-duplex,
+so this is not self-RF reception or independent off-air validation. Recursive
 menu audits checkpoint each passed destination under `build/hil-results/`.
 Rerun the same command after a failure to resume at the first unfinished
 destination. Use `--fresh` only when deliberately ignoring checkpoints and
@@ -201,17 +212,22 @@ from that guide, including during review-only work. Select those IDs with
 an unfiltered full run. Add the unchecked IDs to the PR HIL section when
 authorized; otherwise put the suggestion in the review. Never invent IDs, mark
 unrun cases as passed, or edit a remote PR without permission.
-Sub-GHz has ten registered receiver cases: `subghz-read-raw-start`
+Sub-GHz has fourteen registered receiver cases: `subghz-read-raw-start`
 (fresh entry/re-entry in Start/REC mode), `subghz-fsk-tuner-stability`
 (FM238 Timing Tuner with the original setting restored), independent clean-boot
-Read checks for every other modem profile (`subghz-am270-rx`,
+Read checks for every other general modem profile (`subghz-am270-rx`,
 `subghz-am650-rx`, `subghz-fm476-rx`, `subghz-fm12k-rx`,
-`subghz-msk100k-rx`, and `subghz-gfsk10k-rx`),
-`subghz-smart-scan-config` (toggle/restore plus clean Read exit), and
-`subghz-read-hopper` (empty-cache frequency progression, exit/re-entry, and
-original-setting restoration). The recursive `subghz-menu-audit` also covers
+`subghz-msk100k-rx`, `subghz-gfsk10k-rx`, Ford's `subghz-fm24k-rx`, and
+`subghz-hondafm-rx`), `subghz-pager-profiles` (all six pager RX profiles entered in sequence, with
+picker and receiver identity checks plus cleanup; no live RF decode claim), `subghz-smart-scan-config` (toggle/restore
+plus clean Read exit), `subghz-read-hopper` (empty-cache frequency progression,
+exit/re-entry, and original-setting restoration), and
+`subghz-proto-pirate-recovery` (two bounded entry/file-browser-cancel cycles
+without starting a search). Select the latter for Fiat/HiTag2 recovery scene
+changes; full key searches remain host-tested and are not routine HIL. The
+recursive `subghz-menu-audit` also covers
 Protocol Filter, which is Config row 12 and must be identity-checked before a
-pass is recorded. Profile and tuner cases restore the original modulation in a
+pass is recorded, and the dedicated Pager Config scene. Profile and tuner cases restore the original modulation in a
 `finally` path from Config, Read, or the tuner. A navigation/connection failure
 triggers a bounded reboot/reconnect and retries restoration from Main; injected-
 failure `unittest` coverage exercises both cleanup paths. The hopper case compares title-region CRCs so

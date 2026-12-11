@@ -227,8 +227,11 @@ GNU General Public License v3.0 or later (GPLv3-or-later)
 
 Flipper/Furi dependencies and the CC1101 sampler were replaced with bounded M1
 protocol state, host-testable callbacks, shared POCSAG/FLEX history, and the
-existing SI4463 receive lifecycle. FLEX 4-FSK sampling and transmission are not
-included.
+SI4463 receive lifecycle. FLEX4 reception uses WDS-generated synchronous modem
+profiles and an ISR-fed dibit ring. POCSAG and FLEX 1600/2 transmission uses
+bounded host-tested encoders and the existing binary async DMA path with an
+explicit review/confirmation step. FLEX4 transmission, display filters,
+persistent SD history, and FLEX time synchronization are not included.
 
 ---
 
@@ -308,6 +311,64 @@ GNU General Public License v3.0 (GPLv3)
 
 The mbedTLS and Furi dependencies were replaced with a small local DES
 implementation, bounded stack state, and the existing M1 PicoPass API.
+
+---
+
+## 11. Automotive Sub-GHz protocol codecs (GPLv3)
+
+The Scher-Khan Magic Code and Magicar PRO decoder/encoder and the Fiat V2
+decoder/encoder are independently implemented from protocol behavior and
+validation notes in ProtoPirate, Flipper-ARF, KAT, and doctor-firmware.
+
+### Related Files
+
+- Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
+- Sub_Ghz/protocols/m1_fiat_v2_decode.c
+- Sub_Ghz/subghz_scher_khan.c / subghz_scher_khan.h
+- Sub_Ghz/subghz_fiat_v2.c / subghz_fiat_v2.h
+
+### Reference Projects
+
+- https://github.com/RocketGod-git/ProtoPirate
+- https://github.com/D4C1-Labs/Flipper-ARF
+- https://github.com/KaraZajac/KAT
+- https://github.com/D4C1-Labs/doctor-firmware
+
+### License
+
+GNU General Public License v3.0 (GPLv3)
+
+### Modifications
+
+M1 registry, capture, filtering, and TIM1/DMA transmit integration are local.
+The 51-bit serial mask and inverted-button handling follow KAT's documented
+corrections rather than copying the older Flipper-ARF behavior.
+
+---
+
+## 12. HiTag2 Hell recovery kernel (GPLv3)
+
+The 32-lane bitsliced recovery kernel in `Sub_Ghz/hitag2hell_kernel.inc` and
+`Sub_Ghz/hitag2hell_f.inc` comes from qDoctor and the factoritbv Hitag2 Hell
+implementation referenced by the WOOT 2018 paper. `subghz_hitag2_hell.c` adapts
+qDoctor's cipher, candidate generation, state recovery, and verification into a
+streaming, cancellable search that does not allocate candidate or match arrays.
+
+### Reference Projects
+
+- https://github.com/thedoctorz/qDoctor
+- https://github.com/factoritbv/hitag2hell
+- https://github.com/KaraZajac/KAT
+
+### License
+
+GNU General Public License v3.0 (GPLv3)
+
+### Modifications
+
+The M1 driver verifies candidates immediately against a second capture, supports
+four Fiat V2 IV interpretations, reports progress through the existing worker
+lifecycle, and stores verified keys in Flipper/doctor-firmware format.
 
 ---
 

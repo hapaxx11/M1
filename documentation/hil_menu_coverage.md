@@ -28,7 +28,7 @@ audit cannot check.
 | Shared helper with identical callers | One representative caller. Add another only when its lifecycle or event loop differs materially; do not repeat the same assertion in every module. |
 | Shared queue, transport, reboot, or memory behavior | Relevant focused cases; use a module or full default suite only for demonstrated cross-cutting risk. |
 | Visual-only UI work | Targeted visual HIL that observes the changed pixels or frames. A settings toggle or recursive responsiveness audit alone does not prove animation/rendering. |
-| RF-active transmission | Opt-in `tx-menu-audit` or `ble-spam` only for a changed transmit path or explicit authorized RF validation. |
+| RF-active transmission | Opt-in `tx-menu-audit`, `subghz-flex4-tx-rx`, or `ble-spam` only for a changed transmit path or explicit authorized RF validation. |
 
 Use `python scripts/m1_hil_test.py --list` to select exact IDs and repeat
 `--test <id>` for a small set. Run affected cases once per candidate firmware,
@@ -51,7 +51,7 @@ in `tests/test_m1_hil_test.py` at the same time.
 
 | Menu or feature area | Registered recursive coverage | Focused cases to select when relevant |
 |---|---|---|
-| Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` | Add a focused case for new radio state transitions |
+| Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` includes pager action/receiver/config and compose/review/cancel, but only CAME Atomo and KeeLoq Add Manually representatives by default; full 20-editor matrix requires `M1_SUBGHZ_FULL_ADD_MANUALLY=1` and an explicit reason | `subghz-hondafm-rx` for HondaFM; `subghz-fm24k-rx` for Ford FM24K; `subghz-pager-profiles` for all six pager RX profiles; `subghz-proto-pirate-recovery` for recovery entry/cancel/re-entry; opt-in `tx-menu-audit` covers POCSAG/FLEX2 TX completion on an authorized ISM test channel, without off-air decode claims; opt-in `subghz-flex4-tx-rx` covers authorized FLEX4 RF TX plus on-target digital decode, not self-RF reception |
 | RFID, all manual protocols, utilities, and saved actions | `rfid-menu-audit` | `rfid-read-stability` |
 | NFC, Extra, NDEF, manual card types, saved and card actions | `nfc-menu-audit` | — |
 | Infrared, GPIO/CAN, Games, BadUSB, and Apps | `misc-menu-audit` | — |
@@ -62,9 +62,9 @@ in `tests/test_m1_hil_test.py` at the same time.
 
 Run `python scripts/m1_hil_test.py --list` for the registered case IDs and
 `python scripts/m1_hil_test.py --test <id>` to run one case. Do not invent test
-IDs in a PR or review. The active `ble-spam` and `tx-menu-audit` cases are opt-in:
-they run only when selected explicitly and are excluded from default runs and
-unfiltered PR updates.
+IDs in a PR or review. The active `ble-spam`, `tx-menu-audit`, and
+`subghz-flex4-tx-rx` cases are opt-in: they run only when selected explicitly
+and are excluded from default runs and unfiltered PR updates.
 
 Recursive audits atomically checkpoint each passed destination under
 `build/hil-results/`. After a failure, rerun the same command to skip passed

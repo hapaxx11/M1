@@ -149,9 +149,13 @@ static void autosave_signal(const SubGHz_History_Entry_t *entry)
     const uint8_t k2_len = subghz_capture_key2_len(entry->info.protocol,
                                                    entry->info.serial_number);
     const uint64_t k2 = subghz_capture_key2_value(&entry->info);
+    const char *preset = "FuriHalSubGhzPresetOok650Async";
+    if (entry->info.protocol == FORD_V3 &&
+        subghz_scan_config.modulation == MODULATION_FSK)
+        preset = "M1SubGhzPresetFordFM24KAsync";
     flipper_subghz_key_capture_t capture = {
         .frequency = entry->frequency,
-        .preset = "FuriHalSubGhzPresetOok650Async",
+        .preset = preset,
         .protocol = protocol_text[entry->info.protocol],
         .bit_count = entry->info.bit_len,
         .key = entry->info.key,
@@ -163,6 +167,8 @@ static void autosave_signal(const SubGHz_History_Entry_t *entry)
         .counter = entry->info.rolling_code,
         .type = (uint8_t)((entry->info.key2 >> 16) & 0xFFu),
         .fx = (uint8_t)(entry->info.key2 & 0xFFu),
+        .raw_len = subghz_capture_raw_len(entry->info.protocol),
+        .variant = subghz_capture_ford_v3_variant(&entry->info),
     };
     bool saved = flipper_subghz_save_key_capture(path, fmt == 1, &capture);
 

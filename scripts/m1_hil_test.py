@@ -21,6 +21,7 @@ import m1_resume
 import m1_ux_audit
 from m1_hil import BUTTONS, M1Hil, connect, write_png
 from m1_bt_menu_audit import run as run_bt_menu_tree
+from m1_bt_menu_audit import _audit_path, _reboot_menu
 from m1_misc_menu_audit import run as run_misc_menu_tree
 from m1_nfc_menu_audit import run as run_nfc_menu_tree
 from m1_rfid_menu_audit import run as run_rfid_menu_tree
@@ -28,6 +29,7 @@ from m1_rfid_menu_audit import run_read_stability
 from m1_settings_menu_audit import run as run_settings_menu_tree
 from m1_settings_menu_audit import _audit_lcd_row, _reboot_settings
 from m1_subghz_menu_audit import run as run_subghz_menu_tree
+from m1_bt_menu_audit import _reboot_menu as reboot_subghz_menu
 from m1_text_scroll_audit import run as run_text_scroll_audit
 from m1_tx_menu_audit import run as run_tx_menu_tree
 from m1_wifi_menu_audit import run as run_wifi_menu_tree
@@ -86,7 +88,7 @@ def config_modulation_crc(framebuffer: bytes) -> int:
     return zlib.crc32(region)
 
 
-SUBGHZ_MOD_PRESET_COUNT = 7
+SUBGHZ_MOD_PRESET_COUNT = 9
 
 
 def config_set_modulation(
@@ -352,7 +354,7 @@ def run_tx_menu_audit(client: M1Hil, artifacts: Path) -> str:
     return run_tx_menu_tree(client)
 
 
-OPT_IN_CASE_IDS = frozenset({"ble-spam", "tx-menu-audit"})
+OPT_IN_CASE_IDS = frozenset({"ble-spam", "tx-menu-audit", "subghz-flex4-tx-rx"})
 
 
 def select_cases(cases: tuple[HilCase, ...], requested: list[str] | None) -> list[HilCase]:
@@ -365,9 +367,17 @@ def open_subghz_read(client: M1Hil) -> None:
     click(client, "ok")
 
 
+def run_subghz_proto_pirate_recovery(client: M1Hil, artifacts: Path) -> str:
+    del artifacts
+    for _ in range(2):
+        client = _reboot_menu(client, 0)
+        _audit_path(client, (4, 5, 6), False, 8.0)
+    client.info()
+    return "Proto Pirate recovery entry, file-browser cancel, and re-entry passed"
+
+
 def run_subghz_read_raw_start(client: M1Hil, artifacts: Path) -> str:
-    click(client, "ok")
-    click(client, "ok")
+    client = reboot_subghz_menu(client, 0)
     click(client, "down")
     click(client, "ok")
     first = capture(client, artifacts, "read-raw-start")
@@ -456,7 +466,7 @@ def run_subghz_fsk_tuner_stability(client: M1Hil, artifacts: Path) -> str:
 
 
 def run_subghz_profile_stability(client: M1Hil, artifacts: Path, profile_index: int) -> str:
-    labels = ("AM270", "AM650", "FM238", "FM476", "FM12K", "MSK100K", "GFSK10K")
+    labels = ("AM270", "AM650", "FM238", "FM476", "FM12K", "MSK100K", "GFSK10K", "FM24K", "HondaFM")
     open_subghz_read(client)
     click(client, "left")
     click(client, "down", 3)
@@ -478,6 +488,113 @@ def run_subghz_profile_stability(client: M1Hil, artifacts: Path, profile_index: 
     finally:
         restore_subghz_modulation(client, artifacts, original_crc, location)
     return f"{labels[profile_index]} Read remained responsive; original modulation restored"
+
+
+def run_subghz_flex4_tx_rx(client: M1Hil, artifacts: Path) -> str:
+    for baud, changes in ((3200, 2), (6400, 3)):
+        location = "actions"
+        try:
+            client = reboot_subghz_menu(client, 0)
+            click(client, "down", 5)
+            click(client, "ok")
+            click(client, "down")
+            click(client, "ok")
+            location = "compose"
+            click(client, "right", changes)
+            click(client, "down", 6)
+            click(client, "ok")
+            review = capture(client, artifacts, f"flex4-{baud}-review")
+            click(client, "ok")
+            location = "sending"
+            sending = capture_until_change(
+                client, artifacts, f"flex4-{baud}-sending", review, 4.0
+            )
+            capture_until_change(
+                client, artifacts, f"flex4-{baud}-result", sending, 12.0
+            )
+            location = "result"
+            click(client, "ok")
+            location = "actions"
+            click(client, "back")
+            location = "menu"
+            click(client, "back")
+            location = "main"
+            response = client.request(
+                0x60, {0x61}, f"mtest 65 {baud}".encode(), timeout=10
+            )
+            if b"FLEX4 LOOPBACK OK" not in response:
+                raise AssertionError(f"FLEX4 {baud} on-target decode loopback failed")
+            client.info()
+        finally:
+            if location in {"compose", "sending", "result"}:
+                click(client, "back")
+                location = "actions"
+            if location == "actions":
+                click(client, "back")
+                location = "menu"
+            if location == "menu":
+                click(client, "back")
+    return "3200/6400 RF TX completed; on-target digital decode passed (not self-RF reception)"
+
+
+def pager_modulation_crc(framebuffer: bytes) -> int:
+    if len(framebuffer) != 1024:
+        raise ValueError("expected a 1024-byte framebuffer")
+    region = bytes(
+        (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+        for y in range(12, 52)
+        for x in range(60, 124)
+    )
+    return zlib.crc32(region)
+
+
+def run_subghz_pager_profiles(client: M1Hil, artifacts: Path) -> str:
+    location = "actions"
+    try:
+        client = reboot_subghz_menu(client, 0)
+        click(client, "down", 5)
+        click(client, "ok")
+        capture(client, artifacts, "pager-actions")
+        click(client, "down", 2)
+        click(client, "ok")
+        location = "config"
+        seen = set()
+        entered = set()
+        for index in range(6):
+            if index:
+                click(client, "right")
+            click(client, "down")
+            time.sleep(0.75)
+            frame = capture(client, artifacts, f"pager-profile-{index}")
+            seen.add(pager_modulation_crc(frame))
+            click(client, "back")
+            location = "actions"
+            click(client, "ok")
+            location = "receiver"
+            time.sleep(0.5)
+            receiver_frame = capture(client, artifacts, f"pager-receiver-{index}")
+            entered.add(title_crc(receiver_frame))
+            client.info()
+            click(client, "back")
+            location = "actions"
+            if index + 1 < 6:
+                click(client, "down", 2)
+                click(client, "ok")
+                location = "config"
+        if len(seen) != 6 or len(entered) != 6:
+            raise AssertionError("pager modulation picker or receiver did not cover six distinct RX profiles")
+        click(client, "back")
+        location = "menu"
+    finally:
+        if location == "config" or location == "receiver":
+            click(client, "back")
+            location = "actions"
+        if location == "actions":
+            click(client, "back")
+            location = "menu"
+        if location == "menu":
+            click(client, "back")
+    return "all six pager RX profiles configured and re-entered cleanly; live RF decoding not exercised"
 
 
 def run_subghz_smart_scan_config(client: M1Hil, artifacts: Path) -> str:
@@ -555,8 +672,13 @@ CASES = (
     HilCase("subghz-fm12k-rx", "Sub-GHz FM12K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 4)),
     HilCase("subghz-msk100k-rx", "Sub-GHz MSK100K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 5)),
     HilCase("subghz-gfsk10k-rx", "Sub-GHz GFSK10K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 6)),
+    HilCase("subghz-fm24k-rx", "Sub-GHz Ford FM24K RX stability", lambda c, a: run_subghz_profile_stability(c, a, 7)),
+    HilCase("subghz-hondafm-rx", "Sub-GHz HondaFM RX stability", lambda c, a: run_subghz_profile_stability(c, a, 8)),
+    HilCase("subghz-flex4-tx-rx", "Authorized FLEX4 RF TX and on-target digital decode", run_subghz_flex4_tx_rx),
+    HilCase("subghz-pager-profiles", "Sub-GHz pager modem profile lifecycle", run_subghz_pager_profiles),
     HilCase("subghz-smart-scan-config", "Sub-GHz Smart Scan configuration", run_subghz_smart_scan_config),
     HilCase("subghz-read-hopper", "Sub-GHz Read hopper lifecycle", run_subghz_read_hopper),
+    HilCase("subghz-proto-pirate-recovery", "Sub-GHz Proto Pirate recovery entry lifecycle", run_subghz_proto_pirate_recovery),
     HilCase("wifi-airtime", "WiFi Channel Airtime lifecycle", run_wifi_airtime),
     HilCase("wifi-peer-link", "WiFi Peer Link lifecycle", run_wifi_peer_link),
     HilCase("wifi-menu-audit", "Recursive WiFi menu responsiveness", run_wifi_menu_audit),

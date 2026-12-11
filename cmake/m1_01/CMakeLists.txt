@@ -393,6 +393,9 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_bruteforce_job.c
     ../../Sub_Ghz/subghz_psa_bruteforce.c
     ../../Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ../../Sub_Ghz/subghz_hitag2_hell.c
+    ../../Sub_Ghz/subghz_hitag2_keys.c
+    ../../m1_csrc/subghz_hitag2_key_store.c
     ../../Sub_Ghz/subghz_renault_v1_encoder.c
     ../../Sub_Ghz/subghz_psa_encoder.c
     ../../Sub_Ghz/subghz_kia_v6_encoder.c
@@ -519,6 +522,8 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_hormann_bisecur_decode.c
     ../../Sub_Ghz/protocols/m1_nord_ice_decode.c
     ../../Sub_Ghz/subghz_proto_pirate.c
+    ../../Sub_Ghz/subghz_scher_khan.c
+    ../../Sub_Ghz/subghz_fiat_v2.c
     ../../Sub_Ghz/protocols/m1_ford_v0_decode.c
     ../../Sub_Ghz/protocols/m1_mazda_v0_decode.c
     ../../Sub_Ghz/protocols/m1_honda_static_decode.c
@@ -547,6 +552,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_vag_decode.c
     ../../Sub_Ghz/protocols/m1_kia_v6_decode.c
     ../../Sub_Ghz/protocols/m1_allstar_firefly_decode.c
+    ../../Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c
@@ -709,7 +715,21 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/subghz_config_cycle.c
     ../../Sub_Ghz/subghz_guided_scan.c
     ../../Sub_Ghz/subghz_modem_profile.c
+    ../../Sub_Ghz/subghz_pager_modem_profile.c
+    ../../Sub_Ghz/subghz_flex_sample_buffer.c
+    ../../Sub_Ghz/pager_transmitter.c
+    ../../Sub_Ghz/pocsag_tx_encoder.c
+    ../../Sub_Ghz/flex_tx_encoder.c
+    ../../Sub_Ghz/pager_tx_waveform.c
+    ../../Sub_Ghz/pager_filter.c
+    ../../Sub_Ghz/pager_history_format.c
+    ../../Sub_Ghz/pager_flex4_selftest.c
+    ../../m1_csrc/pager_history_storage.c
+    ../../m1_csrc/pager_time_sync.c
     ../../m1_csrc/m1_subghz_scene_config.c
+    ../../m1_csrc/m1_subghz_scene_pocsag_actions.c
+    ../../m1_csrc/m1_subghz_scene_pocsag_config.c
+    ../../m1_csrc/m1_subghz_scene_pocsag_tx.c
     ../../m1_csrc/m1_subghz_scene_saved.c
     ../../m1_csrc/m1_subghz_scene_save_name.c
     ../../m1_csrc/m1_subghz_scene_save_success.c

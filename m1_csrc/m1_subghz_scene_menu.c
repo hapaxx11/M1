@@ -65,7 +65,7 @@ static const SubGhzSceneId menu_targets[MENU_ITEM_COUNT] = {
     SubGhzSceneSaved,
     SubGhzScenePlaylist,
     SubGhzSceneAnalyzerMenu,
-    SubGhzScenePocsag,
+    SubGhzScenePocsagActions,
     SubGhzSceneRestaurantPager,
     SubGhzSceneTpms,
     SubGhzSceneWeatherStation,

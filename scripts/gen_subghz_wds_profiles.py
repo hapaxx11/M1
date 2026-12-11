@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+# See COPYING.txt for license details.
+"""Generate complete SI4463 command streams with the Silicon Labs WDS calculator."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+GROUPS = [
+    (0x20, 0x00, [
+        "MODEM_MOD_TYPE", "MODEM_MAP_CONTROL", "MODEM_DSM_CTRL",
+        "MODEM_DATA_RATE_2", "MODEM_DATA_RATE_1", "MODEM_DATA_RATE_0",
+        "MODEM_TX_NCO_MODE_3", "MODEM_TX_NCO_MODE_2", "MODEM_TX_NCO_MODE_1",
+        "MODEM_TX_NCO_MODE_0", "MODEM_FREQ_DEV_2", "MODEM_FREQ_DEV_1",
+    ]),
+    (0x20, 0x0C, ["MODEM_FREQ_DEV_0"]),
+    (0x20, 0x18, [
+        "MODEM_TX_RAMP_DELAY", "MODEM_MDM_CTRL", "MODEM_IF_CONTROL",
+        "MODEM_IF_FREQ_2", "MODEM_IF_FREQ_1", "MODEM_IF_FREQ_0",
+        "MODEM_DECIMATION_CFG1", "MODEM_DECIMATION_CFG0", "MODEM_DECIMATION_CFG2",
+        "MODEM_IFPKD_THRESHOLDS", "MODEM_BCR_OSR_1", "MODEM_BCR_OSR_0",
+    ]),
+    (0x20, 0x24, [
+        "MODEM_BCR_NCO_OFFSET_2", "MODEM_BCR_NCO_OFFSET_1", "MODEM_BCR_NCO_OFFSET_0",
+        "MODEM_BCR_GAIN_1", "MODEM_BCR_GAIN_0", "MODEM_BCR_GEAR",
+        "MODEM_BCR_MISC1", "MODEM_BCR_MISC0", "MODEM_AFC_GEAR", "MODEM_AFC_WAIT",
+        "MODEM_AFC_GAIN_1", "MODEM_AFC_GAIN_0",
+    ]),
+    (0x20, 0x30, ["MODEM_AFC_LIMITER_1", "MODEM_AFC_LIMITER_0", "MODEM_AFC_MISC"]),
+    (0x20, 0x35, ["MODEM_AGC_CONTROL"]),
+    (0x20, 0x38, [
+        "MODEM_AGC_WINDOW_SIZE", "MODEM_AGC_RFPD_DECAY", "MODEM_AGC_IFPD_DECAY",
+        "MODEM_FSK4_GAIN1", "MODEM_FSK4_GAIN0", "MODEM_FSK4_TH1", "MODEM_FSK4_TH0",
+        "MODEM_FSK4_MAP", "MODEM_OOK_PDTC", "MODEM_OOK_BLOPK", "MODEM_OOK_CNT1",
+        "MODEM_OOK_MISC",
+    ]),
+    (0x20, 0x45, [
+        "MODEM_RAW_CONTROL", "MODEM_RAW_EYE_1", "MODEM_RAW_EYE_0",
+        "MODEM_ANT_DIV_MODE", "MODEM_ANT_DIV_CONTROL", "MODEM_RSSI_THRESH",
+        "MODEM_RSSI_JUMP_THRESH", "MODEM_RSSI_CONTROL", "MODEM_RSSI_CONTROL2",
+        "MODEM_RSSI_COMP",
+    ]),
+    (0x20, 0x50, ["MODEM_RAW_SEARCH2", "MODEM_CLKGEN_BAND"]),
+    (0x20, 0x54, ["MODEM_SPIKE_DET", "MODEM_ONE_SHOT_AFC"]),
+    (0x20, 0x57, ["MODEM_RSSI_MUTE"]),
+    (0x20, 0x5B, [
+        "MODEM_DSA_CTRL1", "MODEM_DSA_CTRL2", "MODEM_DSA_QUAL", "MODEM_DSA_RSSI",
+        "MODEM_DSA_MISC",
+    ]),
+]
+
+RX1 = [f"MODEM_CHFLT_RX1_CHFLT_COE{i}_7_0" for i in range(13, -1, -1)]
+RX1 += [f"MODEM_CHFLT_RX1_CHFLT_COEM{i}" for i in range(4)]
+RX2 = [f"MODEM_CHFLT_RX2_CHFLT_COE{i}_7_0" for i in range(13, -1, -1)]
+RX2 += [f"MODEM_CHFLT_RX2_CHFLT_COEM{i}" for i in range(4)]
+FILTERS = RX1 + RX2
+GROUPS += [
+    (0x21, 0x00, FILTERS[:12]),
+    (0x21, 0x0C, FILTERS[12:24]),
+    (0x21, 0x18, FILTERS[24:36]),
+]
+GROUPS.append((0x23, 0x00, [
+    "SYNTH_PFDCP_CPFF", "SYNTH_PFDCP_CPINT", "SYNTH_VCO_KV", "SYNTH_LPFILT3",
+    "SYNTH_LPFILT2", "SYNTH_LPFILT1", "SYNTH_LPFILT0",
+]))
+
+SET_PROPERTY = re.compile(r"'SET_PROPERTY'\s+'([^']+)'\s+([0-9A-Fa-f]+)")
+FILTER_BW = re.compile(r"# (?:WB filter|NB-filter) .*?BW =\s*([0-9.]+) kHz")
+
+
+def default_wds_exe():
+    root = os.environ.get("ProgramFiles(x86)")
+    if root:
+        candidate = Path(root) / "SiliconLabs/WDS3/WDS_Resources/files/ModemCalculator/modem_calc_tb.exe"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def parse_tcl(path):
+    values = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = SET_PROPERTY.search(line)
+        if match:
+            values[match.group(1)] = int(match.group(2), 16)
+    values["MODEM_RSSI_THRESH"] = 0xFF
+    return values
+
+
+def command_bytes(values):
+    output = []
+    for group, start, names in GROUPS:
+        missing = [name for name in names if name not in values]
+        if missing:
+            raise ValueError(f"WDS output is missing {', '.join(missing)}")
+        if len(names) > 12:
+            raise ValueError("SET_PROPERTY command exceeds the SI4463 12-value limit")
+        output += [0x11, group, len(names), start]
+        output += [values[name] for name in names]
+    return output
+
+
+def generate(input_path, wds_exe, workdir):
+    subprocess.run([
+        str(wds_exe), "--radio", "pro2plus", "--apiformat", "legacy", "--apifile", "wds",
+        "--outdir", str(workdir), str(input_path),
+    ], check=True, stdout=subprocess.DEVNULL)
+    tcl_path = workdir / f"{input_path.stem}_WDS.tcl"
+    log_path = workdir / f"{input_path.stem}_calc_log.txt"
+    values = parse_tcl(tcl_path)
+    log = log_path.read_text(encoding="utf-8")
+    if "# Done successfully!" not in log:
+        raise ValueError(f"WDS did not report success for {input_path.name}")
+    match = FILTER_BW.search(log)
+    actual_bw = float(match.group(1)) if match else None
+    fields = input_path.read_text(encoding="utf-8").split()
+    return command_bytes(values), fields, actual_bw
+
+
+def render(profiles):
+    lines = [
+        "/* See COPYING.txt for license details. */",
+        "",
+        "/* Generated by scripts/gen_subghz_wds_profiles.py; do not edit by hand. */",
+        "/* Silicon Labs WDS calculator 1.2.1.18, Si4463 C2, 32 MHz. */",
+        "#ifndef SUBGHZ_ADDITIONAL_MODEM_PROFILE_DATA_H",
+        "#define SUBGHZ_ADDITIONAL_MODEM_PROFILE_DATA_H",
+        "",
+    ]
+    for name, data, fields, actual_bw in profiles:
+        macro = "SUBGHZ_PROFILE_" + name.upper() + "_COMMANDS"
+        lines.append(
+            f"/* {name}: modulation {fields[8]}, {fields[9]} sps, deviation {fields[10]} Hz, "
+            f"nominal RX BW {fields[11]} Hz; WDS filter {actual_bw:.2f} kHz. */"
+        )
+        lines.append(f"#define {macro} \\")
+        for offset in range(0, len(data), 16):
+            chunk = ", ".join(f"0x{value:02X}" for value in data[offset:offset + 16])
+            lines.append(f"    {chunk}, \\")
+        lines.append("")
+    lines += ["#endif /* SUBGHZ_ADDITIONAL_MODEM_PROFILE_DATA_H */", ""]
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wds-exe", type=Path, default=default_wds_exe())
+    parser.add_argument("--input-dir", type=Path, default=Path("Sub_Ghz/radio_config/wds"))
+    parser.add_argument("--output", type=Path,
+                        default=Path("Sub_Ghz/subghz_additional_modem_profile_data.h"))
+    parser.add_argument("--check", action="store_true",
+                        help="compare generated output without modifying it")
+    args = parser.parse_args()
+    if args.wds_exe is None or not args.wds_exe.is_file():
+        parser.error("pass --wds-exe pointing to Silicon Labs modem_calc_tb.exe")
+
+    inputs = sorted(args.input_dir.glob("*.tsv"))
+    if not inputs:
+        parser.error(f"no TSV inputs found in {args.input_dir}")
+    with tempfile.TemporaryDirectory(prefix="m1-wds-") as temp:
+        profiles = [generate(path, args.wds_exe, Path(temp)) for path in inputs]
+        rendered = render([(path.stem, *result) for path, result in zip(inputs, profiles)])
+
+    if args.check:
+        if not args.output.is_file() or args.output.read_text(encoding="utf-8") != rendered:
+            raise SystemExit(f"{args.output} is out of date")
+        print(f"{args.output} is up to date")
+    else:
+        args.output.write_text(rendered, encoding="utf-8", newline="\n")
+        print(f"Generated {args.output} from {len(inputs)} WDS profiles")
+
+
+if __name__ == "__main__":
+    main()

@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 uint8_t subghz_decode_allstar_firefly(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+uint8_t subghz_decode_scher_khan_magic_code(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_592txr(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_606tx(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
@@ -145,9 +146,15 @@ uint8_t subghz_decode_kia_v4(uint16_t a, uint16_t b) { (void)a; (void)b; return 
 uint8_t subghz_decode_kia_v5(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint16_t m1_kia_v5_mixer_decode(uint32_t a, uint64_t b) { (void)a; (void)b; return 0; }
 #endif
+#ifndef M1_TEST_REAL_FIAT_V1_DECODE
 uint8_t subghz_decode_fiat_v1(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+#endif
+#ifndef M1_TEST_REAL_FIAT_V2_DECODE
 uint8_t subghz_decode_fiat_v2(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+#endif
+#ifndef M1_TEST_REAL_RENAULT_V1_DECODE
 uint8_t subghz_decode_renault_v1(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+#endif
 uint8_t subghz_decode_psa(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_ford_v3(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_vag(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }

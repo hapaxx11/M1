@@ -52,7 +52,7 @@ project discussion, and related project resources:
 
 | Feature | Monstatek Stock (v0.8.1.0) | Hapax |
 |---------|---------------------------|-------|
-| Sub-GHz protocols | ~20 | **131** |
+| Sub-GHz protocols | ~20 | **132** |
 | LF-RFID protocols | ~10 | **26** |
 | Flipper `.sub`/`.rfid`/`.nfc`/`.ir` import | ✗ | ✓ |
 | Scene-based UI architecture | ✗ | ✓ (all modules) |
@@ -83,10 +83,10 @@ project discussion, and related project resources:
 - Furi compatibility layer for near-direct protocol porting from Flipper
 
 ### Sub-GHz Enhancements
-- **131 protocol decoders** — Princeton, CAME, Nice Flo, Keeloq, Security+ 1.0/2.0, Linear, Holtek, Hormann, Marantec, Somfy, Ansonic, BETT, Clemsa, Doitrand, FireFly, Allstar Firefly, CAME Twee/Atomo, Nice Flor S, Alutech AT-4N, Centurion, Kinggates Stylo, Megacode, Mastercode, Chamberlain 7/8/9-bit, Liftmaster 10-bit, Dooya, Honeywell, Intertechno, Elro, Nord ICE, Acurite (incl. 592TXR/986), Bresser, Oregon v1/v2/v3, LaCrosse, Scher-Khan, Toyota, Auriol AHFL, GT-WT-02, Kedsum-TH, ThermoPro TX-4, LaCrosse TX141THBv2, Wendox W6726, DITEC GOL4, Honeywell WDB, X10, FireCracker/CM17A, TX-8300, POCSAG pager decode, and more
-- **Seven Flipper modulation profiles** — AM270, AM650, FM238, FM476, FM12K, MSK100K, and GFSK10K with complete WDS-generated SI4463 modem, BCR/decimation, raw-data, channel-filter, AGC, and synthesizer configurations
+- **132 protocol decoders** — Princeton, CAME, Nice Flo, Keeloq, Security+ 1.0/2.0, Linear, Holtek, Hormann, Marantec, Somfy, Ansonic, BETT, Clemsa, Doitrand, FireFly, Allstar Firefly, CAME Twee/Atomo, Nice Flor S, Alutech AT-4N, Centurion, Kinggates Stylo, Megacode, Mastercode, Chamberlain 7/8/9-bit, Liftmaster 10-bit, Dooya, Honeywell, Intertechno, Elro, Nord ICE, Acurite (incl. 592TXR/986), Bresser, Oregon v1/v2/v3, LaCrosse, Scher-Khan, Toyota, Auriol AHFL, GT-WT-02, Kedsum-TH, ThermoPro TX-4, LaCrosse TX141THBv2, Wendox W6726, DITEC GOL4, Honeywell WDB, X10, FireCracker/CM17A, TX-8300, POCSAG pager decode, and more
+- **Nine general modulation profiles** — AM270, AM650, FM238, FM476, FM12K, MSK100K, GFSK10K, Ford FM24K, and HondaFM with complete WDS-generated SI4463 modem, BCR/decimation, raw-data, channel-filter, AGC, and synthesizer configurations; HondaFM replaces the Proto Pirate Models DB's approximate FM476 fallback with its exact custom-profile parameters
 - **Restaurant Pager app** — receive Princeton/SMC5326 restaurant pages; edit TD157/TD165/TD174 plus experimental L8R/L8S layouts; replay one pager or explicitly confirmed batches; save named stations by category; and configure pager limits and TX repeats. Uses the onboard SI4463.
-- **POCSAG/FLEX Pager app** — live POCSAG 512/1200/2400 and FLEX 1600/2 or 3200/2 reception with BCH correction, two-error sync tolerance, explicit erasures for unrecoverable message words, short/long capcodes, alphanumeric, numeric, tone and binary pages, fragmented-message joining, duplicate suppression, scrollable long-text details, and dedicated POCSAG/FLEX channel presets. FLEX 3200/4 and 6400/4 framing is covered by host wire-format tests, but the Si4463 4-FSK sampler is not currently supported on hardware.
+- **POCSAG/FLEX Pager app** — live POCSAG 512/1200/2400 and FLEX 1600/2, 3200/2, 3200/4, or 6400/4 reception with BCH correction, two-error sync tolerance, explicit erasures, short/long capcodes, alphanumeric, numeric, tone and binary pages, fragmented-message joining, duplicate suppression, and scrollable details. Six WDS receive profiles cover FM95, narrow/wide POCSAG, FLEX2, and both FLEX4 rates; FLEX4 pairs synchronous `RX_DATA` bits into dibits with bounded buffering and honors the Pagers exclusion group. The action menu also sends POCSAG 512/1200/2400 and FLEX 1600/2, 3200/4, or 6400/4 short-capcode messages with full-message review, explicit confirmation, automatic modem selection, and regional TX checks. FLEX4 uses a two-phase radio-clock-driven synchronous engine with WDS-generated 1600/3200/6400 TX profiles. Exact-address and message-kind filters control display/history admission; the latest ten pages persist on SD; optional MM:SS or full FLEX clock sync uses valid FIW/BIW timing. The latest received page supplies default protocol, address, frequency, and supported baud/function without copying its text, while manual edits remain preserved.
 - **Weather Station** — non-blocking receiver with regional frequency hopping enabled by default, automatic OOK/FSK scanning, sensor history and readings, and fixed-frequency configuration when hopping is disabled; decodes Oregon v2, Acurite 606TX/609TXC/592TXR/986, LaCrosse TX141THBv2, Auriol, GT-WT-02, Kedsum-TH, ThermoPro TX-4, Solight TE44, Vauno EN8822C, Emos E601x sensors
 - **TPMS app** — M1-native receiver for Schrader GG4 and generic TPMS frames, with bounded sensor history, tire pressure/temperature readings when supported, reception details, and frequency configuration.
 - **Spectrum Analyzer** — visual RF spectrum display with zoom, pan, and peak detection
@@ -95,7 +95,7 @@ project discussion, and related project resources:
 - **Smart ID (signal identifier)** — passive signal identification: fingerprints captured signals by physical characteristics (band, modulation, timing, repetition) and scores against a protocol database with security metadata — including per-protocol signatures for the ProtoPirate automotive keyfob families; works on both sub-GHz and 2.4 GHz domains (BLE/WiFi/802.15.4 via ESP32-C6). Select a sub-GHz hit with OK to open Read at its exact frequency/modulation, or enable **Smart Scan** in Read Config to guide hopping with the identified channels. Evolved from the RF Rosetta project (github.com/joelewis012/RF_Rosetta)
 - **Fixed-Code Brute Force** — sequentially transmit candidate codes for fixed-code protocols (Princeton, CAME, Nice FLO, Linear, Holtek, Security+ 1.0 counter)
 - **Playlist Player** — load `.txt` playlist files from `SubGHz/playlist/` and transmit each `.sub` file sequentially; supports repeat count, progress display, and Flipper path remapping
-- **Proto Pirate** — rolling-code analysis toolkit: live capture with real decoders for all 19 ProtoPirate automotive protocols (Honda, Ford, Kia, Fiat, Renault, Mazda, Subaru, Chrysler families), offline `.sub` decode, timing analysis, saved-capture match/update, receiver-preset models database, a Remote Analyzer frequency finder, and protocol-specific key recovery from saved captures (PSA TEA / Renault V1); separate from fixed-code code-space transmission above
+- **Proto Pirate** — rolling-code analysis toolkit: live capture with real decoders for all 19 ProtoPirate automotive protocols (Honda, Ford, Kia, Fiat, Renault, Mazda, Subaru, Chrysler families), offline `.sub` decode, timing analysis, saved-capture match/update, receiver-preset models database, a Remote Analyzer frequency finder, protocol-specific key recovery from saved captures (PSA TEA / Renault V1 seed / two-capture Fiat HiTag2), Flipper-compatible `hitag2_keys.txt` import, and exact-replay or verified-key forward transmission for Fiat V1, Fiat V2, and Renault V1; separate from fixed-code code-space transmission above
 - **Add Manually** — select a protocol, enter a hex key, and transmit a single-burst RF signal
 - **Create from Scratch** — protocol picker with per-field editors for KeeLoq/Star Line/Jarolift (serial, button, counter, manufacturer key)
 - **Radio Settings** — adjustable TX power, custom frequency entry (300–932 MHz)
@@ -253,6 +253,8 @@ Imported from [UberGuidoZ/Flipper](https://github.com/UberGuidoZ/Flipper) (GPLv3
 
 Copy the directories manually: `ir_database/` contents → `IR/`, `subghz_database/` contents → `SubGHz/`, `subghz_playlist/` contents → `SubGHz/playlist/`.
 
+Flipper/doctor-firmware HiTag2 UID keys can be copied to `SubGHz/assets/hitag2_keys.txt`. Each key is verified against the captured hop before use. Fiat V1/V2 recovery in Proto Pirate requires two captures of the same UID with different hops and saves recovered keys to the same file.
+
 ## Hardware
 
 - **MCU:** STM32H573VIT6 (Cortex-M33, 250 MHz, 2 MB dual-bank flash, 640 KB RAM)
@@ -317,7 +319,7 @@ Hapax runs automated quality checks through GitHub Actions:
 |------|-------------|-------|------|
 | **cppcheck** | `static-analysis.yml` | `m1_csrc/`, `Sub_Ghz/protocols/` | On-demand (`workflow_dispatch`) |
 | **cppcheck MISRA-C** | `static-analysis.yml` | `m1_csrc/` | On-demand (`workflow_dispatch`) |
-| **Unity + ASan/UBSan** | `tests.yml` | 241 C test files, 3,600+ test functions (Sub-GHz, WiFi, NFC, RFID, IR, BLE, crypto, and more) | Enforced (blocks PR) |
+| **Unity + ASan/UBSan** | `tests.yml` | 244 C test files, 3,600+ test functions (Sub-GHz, WiFi, NFC, RFID, IR, BLE, crypto, and more) | Enforced (blocks PR) |
 | **Doxygen** | `docs.yml` | Application source | Auto-deploy to Pages |
 
 ## Flashing
@@ -429,7 +431,8 @@ If you need to flash the firmware directly via USB using STM32CubeProgrammer (wi
 ├── RFID/            RFID tag .rfid files
 ├── SubGHz/          Sub-GHz signal .sub files (see subghz_database/)
 │   ├── playlist/    Playlist .txt files (see subghz_playlist/)
-│   └── Pagers/      Restaurant pager .sub files, grouped by category
+│   ├── Pagers/      Restaurant pager .sub files, grouped by category
+│   └── pager_history.dat  Last ten unique POCSAG/FLEX pages (auto-generated)
 ├── System/          System configuration files
 │   ├── fw_sources.txt  Firmware download sources (auto-generated, user-editable)
 │   └── restaurant_pager.cfg  Restaurant pager max ID and TX repeat settings

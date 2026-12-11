@@ -355,10 +355,10 @@ M1-specific wrappers/adapters derived from the Flipper HAL contract.
 
 Source: `lib/subghz/protocols/` in `flipperzero-firmware` (GPLv3)
 
-The 133 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
+The 134 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
 the same RF timing specifications as Flipper (so `.sub` files remain compatible), but the M1
 code is not a copy of Flipper source.  The sole Flipper-direct exception is noted below.  The
-total of 133 comprises 131 named protocol decoders plus utility files.
+total of 134 comprises 132 named protocol decoders plus utility files.
 
 **Exception — ProtoPirate provenance:** the 23 ProtoPirate automotive decoders
 (`m1_honda_static/v1/v2_decode.c`, `m1_ford_v0/v1/v2_decode.c`, `m1_kia_v0/v1/v2/v3/v4/v5/v6/v7_decode.c`
@@ -368,6 +368,15 @@ incl. the shared `m1_kia_v3_v4_decode.c` core, `m1_renault_v0/v1_decode.c`,
 are **ports derived from RocketGod-git/ProtoPirate** (GPLv3), each carrying that attribution
 in its file header, and are tracked in the [`forks-tracker`](../forks-tracker/SKILL.md) skill
 rather than as Flipper-origin files.
+
+**ProtoPirate capture metadata:** preserve `Raw` (14 bytes for Fiat V2, 13 for
+Ford V3), `Key_2`, `Serial`, `Btn`, and `Cnt` through load/edit/save paths.
+Fiat V2 and Renault V1 replay exactly when no verified key is available.
+`Hitag2 Key` in a capture uses standard byte order; the UID database at
+`0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
+standard order for Renault records. Always verify the key and epoch against the
+captured hop before forward transmission. See the Sub-GHz skill for the
+two-capture HiTag2 recovery workflow and qDoctor kernel provenance.
 
 | M1 file | Flipper origin | Notes |
 |---------|---------------|-------|
@@ -380,8 +389,9 @@ rather than as Flipper-origin files.
 | `Sub_Ghz/protocols/m1_oregon3_decode.c` | `lib/subghz/protocols/oregon3.c` | **Independent port** — Manchester inverted, 32-bit, nibble checksum |
 | `Sub_Ghz/protocols/m1_nord_ice_decode.c` | `lib/subghz/protocols/nord_ice.c` (Momentum) | **Independent port** — 33-bit PWM, 433 MHz gate/garage remote |
 | `Sub_Ghz/protocols/m1_allstar_firefly_decode.c` | `lib/subghz/protocols/allstar_firefly.c` (Momentum) | **Independent port** — 18-bit PWM, 318 MHz gate remote |
+| `Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c` | ProtoPirate / Flipper-ARF `scher_khan.c` | **Independent port** — 35–82-bit Magic Code and PRO1/PRO2 |
 
-**Subtotal:** 1 directly-copied file; 108 independent Flipper-spec ports + 23
+**Subtotal:** 1 directly-copied file; 109 independent Flipper-spec ports + 23
 ProtoPirate-derived ports (see above) (+ 1 bin_raw utility file)
 
 ---
@@ -422,10 +432,10 @@ documentation and `.sub`/`.rfid`/`.nfc`/`.ir` file samples.
 | Category | Files | Directly copied | Independent ports/writes |
 |----------|-------|-----------------|--------------------------|
 | LF-RFID protocols | 57 | 57 | 0 |
-| Sub-GHz decoders | 133 | 1 | 131 (+ 1 bin_raw) |
+| Sub-GHz decoders | 134 | 1 | 132 (+ 1 bin_raw) |
 | Furi HAL reference (docs) | 45 | 45 | — |
 | Flipper file parsers | 10 | 0 | 10 |
-| **Total** | **245** | **58 compiled + 45 docs** | **141** |
+| **Total** | **246** | **58 compiled + 45 docs** | **142** |
 
 The **directly-copied compiled files** total ~58, comfortably below the 80-file submodule
 threshold.  Continue monitoring this count as new LF-RFID protocols are ported.

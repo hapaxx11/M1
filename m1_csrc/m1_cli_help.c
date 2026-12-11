@@ -293,6 +293,10 @@ void cmd_m1_mtest_help_subghz(void)
 	M1_LOG_N(M1_LOGDB_TAG, "Syntax: mtest 64 network(0:315, 1:433, 2:915, 3:None)\r\n");
 	vTaskDelay(1); // Give the log task some time to do its job
 
+	M1_LOG_N(M1_LOGDB_TAG, "\r\n- cmd_type 65: FLEX4 digital encode/decode loopback (no RF)\r\n");
+	M1_LOG_N(M1_LOGDB_TAG, "Syntax: mtest 65 baud(3200 or 6400)\r\n");
+	vTaskDelay(1); // Give the log task some time to do its job
+
 	M1_LOG_N(M1_LOGDB_TAG, "\r\n- cmd_type 68: Sub-GHz - get RSSI\r\n");
 	M1_LOG_N(M1_LOGDB_TAG, "Syntax: mtest 68 ref(0-255)\r\n");
 	vTaskDelay(1); // Give the log task some time to do its job

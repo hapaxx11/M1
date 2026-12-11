@@ -109,6 +109,13 @@ uint32_t subghz_freq_preset_band_center(uint32_t flag)
  * Frequency preset table
  * ───────────────────────────────────────────────────────────────────────────── */
 
+uint8_t subghz_freq_preset_migrate_index(uint8_t index, bool current_format)
+{
+	if (!current_format && index >= 44U && index <= 63U)
+		return (uint8_t)(index + 1U);
+	return index;
+}
+
 const SubGhzFreqPreset subghz_freq_presets[SUBGHZ_FREQ_PRESET_COUNT] = {
 	/* 300 – 350 MHz */
 	{ 300000000, "300.00"  },
@@ -156,6 +163,7 @@ const SubGhzFreqPreset subghz_freq_presets[SUBGHZ_FREQ_PRESET_COUNT] = {
 	{ 434075000, "434.07"  },
 	{ 434176948, "434.17"  },
 	{ 434190000, "434.19"  },
+	{ 434250000, "434.25"  },   /* Ford V2/V3 and VW Amarok EU remotes */
 	{ 434390000, "434.39"  },
 	{ 434420000, "434.42"  },
 	{ 434620000, "434.62"  },

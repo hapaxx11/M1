@@ -36,9 +36,9 @@ void test_full_registry_includes_am_and_fm_modulations(void)
 void test_full_registry_am_frequency_mask_includes_300_315_433_868(void)
 {
     /* Use AM650 (index 1) for the frequency mask check. */
-    uint64_t mask = subghz_protocol_freq_mask_for_registry(
+    SubGhzFreqMask mask = subghz_protocol_freq_mask_for_registry(
         subghz_protocol_registry, subghz_protocol_registry_count, 1);
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << SUBGHZ_FREQ_DEFAULT_IDX)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, SUBGHZ_FREQ_DEFAULT_IDX),
         "Full-registry AM mask must include 433.92 MHz");
 
     int16_t idx_300 = subghz_freq_preset_find_hz(300000000UL);
@@ -48,45 +48,45 @@ void test_full_registry_am_frequency_mask_includes_300_315_433_868(void)
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx_315, "315 MHz preset missing");
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx_868, "868.35 MHz preset missing");
 
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << (uint8_t)idx_300)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, (uint8_t)idx_300),
         "Full-registry AM mask must include 300 MHz");
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << (uint8_t)idx_315)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, (uint8_t)idx_315),
         "Full-registry AM mask must include 315 MHz in the 300 MHz preset section");
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << (uint8_t)idx_868)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, (uint8_t)idx_868),
         "Full-registry AM mask must include 868.35 MHz");
 
     /* Custom is always allowed when modulation is supported. */
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << SUBGHZ_FREQ_PRESET_CUSTOM)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, SUBGHZ_FREQ_PRESET_CUSTOM),
         "Frequency mask must include Custom");
 }
 
 void test_full_registry_fm_frequency_mask_includes_315_and_433(void)
 {
     /* Kia V6 supports FM at 315/433 MHz; other FM protocols include 433 MHz. */
-    uint64_t mask = subghz_protocol_freq_mask_for_registry(
+    SubGhzFreqMask mask = subghz_protocol_freq_mask_for_registry(
         subghz_protocol_registry, subghz_protocol_registry_count, 2);
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << SUBGHZ_FREQ_DEFAULT_IDX)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, SUBGHZ_FREQ_DEFAULT_IDX),
         "Full-registry FM mask must include 433.92 MHz");
 
     int16_t idx_315 = subghz_freq_preset_find_hz(315000000UL);
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx_315, "315 MHz preset missing");
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << (uint8_t)idx_315)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, (uint8_t)idx_315),
         "Full-registry FM mask must include Kia V6's 315 MHz band");
 }
 
 void test_frequency_mask_changes_with_modulation(void)
 {
-    uint64_t am_mask = subghz_protocol_freq_mask_for_registry(
+    SubGhzFreqMask am_mask = subghz_protocol_freq_mask_for_registry(
         subghz_protocol_registry, subghz_protocol_registry_count, 0);
-    uint64_t fm_mask = subghz_protocol_freq_mask_for_registry(
+    SubGhzFreqMask fm_mask = subghz_protocol_freq_mask_for_registry(
         subghz_protocol_registry, subghz_protocol_registry_count, 3);
 
     int16_t idx_315 = subghz_freq_preset_find_hz(315000000UL);
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx_315, "315 MHz preset missing");
 
-    TEST_ASSERT_TRUE_MESSAGE((am_mask & (UINT64_C(1) << (uint8_t)idx_315)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(am_mask, (uint8_t)idx_315),
         "AM mask must include 315 MHz");
-    TEST_ASSERT_TRUE_MESSAGE((fm_mask & (UINT64_C(1) << (uint8_t)idx_315)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(fm_mask, (uint8_t)idx_315),
         "FM mask must include Kia V6's 315 MHz band");
 }
 
@@ -96,7 +96,7 @@ void test_full_registry_am_mask_preserves_all_presets_in_active_bands(void)
      * selectable, not just the one nearest the nominal centre frequency.
      * Magellan (319.5 MHz, 300-350 MHz section) and Somfy Telis
      * (433.42 MHz, 387-468 MHz section) must both stay reachable. */
-    uint64_t mask = subghz_protocol_freq_mask_for_registry(
+    SubGhzFreqMask mask = subghz_protocol_freq_mask_for_registry(
         subghz_protocol_registry, subghz_protocol_registry_count, 1);
 
     int16_t idx_magellan = subghz_freq_preset_find_hz(319500000UL);
@@ -104,9 +104,9 @@ void test_full_registry_am_mask_preserves_all_presets_in_active_bands(void)
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx_magellan, "319.5 MHz preset missing");
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx_somfy, "433.42 MHz preset missing");
 
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << (uint8_t)idx_magellan)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, (uint8_t)idx_magellan),
         "Full-registry AM mask must include Magellan's 319.5 MHz preset");
-    TEST_ASSERT_TRUE_MESSAGE((mask & (UINT64_C(1) << (uint8_t)idx_somfy)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(mask, (uint8_t)idx_somfy),
         "Full-registry AM mask must include Somfy Telis' 433.42 MHz preset");
 }
 
@@ -117,15 +117,15 @@ void test_proto_pirate_masks_follow_protocol_capabilities(void)
     TEST_ASSERT_BITS_HIGH((1u << 2) | (1u << 3) | (1u << 4) |
                           (1u << 5) | (1u << 6), mod_mask);
 
-    uint64_t am_mask = subghz_protocol_proto_pirate_freq_mask(1);
-    uint64_t fm_mask = subghz_protocol_proto_pirate_freq_mask(2);
+    SubGhzFreqMask am_mask = subghz_protocol_proto_pirate_freq_mask(1);
+    SubGhzFreqMask fm_mask = subghz_protocol_proto_pirate_freq_mask(2);
     int16_t idx_315 = subghz_freq_preset_find_hz(315000000UL);
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx_315, "315 MHz preset missing");
-    TEST_ASSERT_TRUE_MESSAGE((am_mask & (UINT64_C(1) << (uint8_t)idx_315)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(am_mask, (uint8_t)idx_315),
         "ProtoPirate AM mask must include Fiat V2's 315 MHz band");
-    TEST_ASSERT_TRUE_MESSAGE((fm_mask & (UINT64_C(1) << (uint8_t)idx_315)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(fm_mask, (uint8_t)idx_315),
         "ProtoPirate FM mask must include Kia V6's 315 MHz band");
-    TEST_ASSERT_TRUE_MESSAGE((fm_mask & (UINT64_C(1) << SUBGHZ_FREQ_DEFAULT_IDX)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(fm_mask, SUBGHZ_FREQ_DEFAULT_IDX),
         "ProtoPirate FM mask must include Renault V1's 433 MHz band");
 }
 
@@ -142,10 +142,10 @@ void test_fiat_v2_supports_315_mhz_am_without_replay(void)
     TEST_ASSERT_BITS_LOW(SubGhzProtocolFlag_Send | SubGhzProtocolFlag_PwmKeyReplay,
                          proto->flags);
 
-    uint64_t am_mask = subghz_protocol_freq_mask_for_registry(proto, 1, 1);
+    SubGhzFreqMask am_mask = subghz_protocol_freq_mask_for_registry(proto, 1, 1);
     int16_t idx_315 = subghz_freq_preset_find_hz(315000000UL);
     TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(0, idx_315, "315 MHz preset missing");
-    TEST_ASSERT_TRUE_MESSAGE((am_mask & (UINT64_C(1) << (uint8_t)idx_315)) != 0,
+    TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(am_mask, (uint8_t)idx_315),
         "Fiat V2 AM frequency mask must include 315 MHz");
 }
 
@@ -171,13 +171,13 @@ void test_renault_v1_supports_am_and_fm(void)
     };
     const uint8_t modulation_indices[] = {1u, 2u};
     for (uint8_t mod = 0; mod < sizeof(modulation_indices) / sizeof(modulation_indices[0]); mod++) {
-        uint64_t mask = subghz_protocol_freq_mask_for_registry(
+        SubGhzFreqMask mask = subghz_protocol_freq_mask_for_registry(
             proto, 1, modulation_indices[mod]);
         for (uint8_t band = 0; band < sizeof(band_indices) / sizeof(band_indices[0]); band++) {
             TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(
                 0, band_indices[band], "Renault V1 frequency preset missing");
             TEST_ASSERT_TRUE_MESSAGE(
-                (mask & (UINT64_C(1) << (uint8_t)band_indices[band])) != 0,
+                subghz_freq_mask_test(mask, (uint8_t)band_indices[band]),
                 "Renault V1 AM/FM masks must include its supported 315/433/868 MHz bands");
         }
     }
@@ -190,14 +190,15 @@ void test_renault_v1_supports_am_and_fm(void)
 void test_empty_registry_returns_zero_masks(void)
 {
     TEST_ASSERT_EQUAL_UINT32(0, subghz_protocol_mod_mask_for_registry(NULL, 0));
-    TEST_ASSERT_EQUAL_UINT64(0, subghz_protocol_freq_mask_for_registry(NULL, 0, 0));
+    TEST_ASSERT_TRUE(subghz_freq_mask_is_zero(
+        subghz_protocol_freq_mask_for_registry(NULL, 0, 0)));
 }
 
 void test_invalid_modulation_index_returns_zero_freq_mask(void)
 {
-    uint64_t mask = subghz_protocol_freq_mask_for_registry(
+    SubGhzFreqMask mask = subghz_protocol_freq_mask_for_registry(
         subghz_protocol_registry, subghz_protocol_registry_count, 255);
-    TEST_ASSERT_EQUAL_UINT64(0, mask);
+    TEST_ASSERT_TRUE(subghz_freq_mask_is_zero(mask));
 }
 
 /* ================================================================

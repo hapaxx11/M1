@@ -1010,6 +1010,7 @@ add_executable(test_subghz_config_cycle
 )
 target_include_directories(test_subghz_config_cycle PRIVATE
     ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
 )
 target_link_libraries(test_subghz_config_cycle PRIVATE unity)
 if(TARGET sanitizers)
@@ -1071,6 +1072,15 @@ add_executable(test_subghz_key_encoder
     test_subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
+    ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
+    ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
     ${M1_ROOT}/Sub_Ghz/subghz_kia_v6_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_vag_encoder.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_aut64.c
@@ -1084,6 +1094,8 @@ add_executable(test_subghz_key_encoder
     ${STUBS_DIR}/subghz_decode_stubs.c
     ${STUBS_DIR}/protopirate_keys_test_data.c
 )
+target_compile_definitions(test_subghz_key_encoder PRIVATE
+    M1_TEST_REAL_FIAT_V1_DECODE M1_TEST_REAL_FIAT_V2_DECODE)
 target_include_directories(test_subghz_key_encoder PRIVATE
     ${STUBS_DIR}            # HAL stubs
     ${M1_ROOT}/m1_csrc
@@ -1334,6 +1346,7 @@ add_test(NAME fiat_decode COMMAND test_fiat_decode)
 add_executable(test_renault_v0_decode
     test_renault_v0_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_renault_v0_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_renault_v1_decode.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${STUBS_DIR}/subghz_decode_impl.c
 )
@@ -1496,6 +1509,7 @@ add_executable(test_subghz_renault_v1_encoder
     test_subghz_renault_v1_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
     ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
 )
 target_include_directories(test_subghz_renault_v1_encoder PRIVATE
@@ -1579,8 +1593,8 @@ add_test(NAME psa_decode COMMAND test_psa_decode)
 
 # ------------------------------------------------------------------
 # Module under test: m1_ford_v3_decode (ProtoPirate Ford V3, US/EU variants)
-# Verifies the pure frame parser (0xFF marker, serial sanity, US/EU field
-# layouts) and full Manchester pulse-array decode.
+# Verifies independent US/EU gates, real Escape/LDV variants, complete-frame
+# persistence, and full Manchester pulse-array decode with false-positive guards.
 # ------------------------------------------------------------------
 add_executable(test_ford_v3_decode
     test_ford_v3_decode.c
@@ -1598,6 +1612,44 @@ if(TARGET sanitizers)
     target_link_libraries(test_ford_v3_decode PRIVATE sanitizers)
 endif()
 add_test(NAME ford_v3_decode COMMAND test_ford_v3_decode)
+
+add_executable(test_scher_khan
+    test_scher_khan.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+    ${STUBS_DIR}/subghz_key_encoder_stub.c
+)
+target_include_directories(test_scher_khan PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_scher_khan PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_scher_khan PRIVATE sanitizers)
+endif()
+add_test(NAME scher_khan COMMAND test_scher_khan)
+
+add_executable(test_fiat_v2_encode
+    test_fiat_v2_encode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_fiat_v2_encode PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_fiat_v2_encode PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_fiat_v2_encode PRIVATE sanitizers)
+endif()
+add_test(NAME fiat_v2_encode COMMAND test_fiat_v2_encode)
 
 # ------------------------------------------------------------------
 # Module under test: m1_vag_decode (ProtoPirate VAG, T12 decoder)
@@ -4232,12 +4284,23 @@ add_test(NAME proto_pirate_timing COMMAND test_proto_pirate_timing)
 # ---------- subghz_proto_pirate (Proto Pirate automotive encoder dispatcher) ----------
 add_executable(test_subghz_proto_pirate
     test_subghz_proto_pirate.c
+    ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
+    ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
+    ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
     ${M1_ROOT}/Sub_Ghz/subghz_kia_v6_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_vag_encoder.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_aut64.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_kia_v5_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_renault_v0_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_renault_v1_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_chrysler_v0_decode.c
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
     ${M1_ROOT}/NFC/amiibo/tiny_aes.c
@@ -4249,7 +4312,10 @@ add_executable(test_subghz_proto_pirate
     ${STUBS_DIR}/subghz_decode_stubs.c
     ${STUBS_DIR}/protopirate_keys_test_data.c
 )
-target_compile_definitions(test_subghz_proto_pirate PRIVATE M1_TEST_REAL_KIA_V5_DECODE M1_TEST_REAL_RENAULT_V0_DECODE M1_TEST_REAL_CHRYSLER_V0_DECODE)
+target_compile_definitions(test_subghz_proto_pirate PRIVATE
+    M1_TEST_REAL_KIA_V5_DECODE M1_TEST_REAL_RENAULT_V0_DECODE
+    M1_TEST_REAL_CHRYSLER_V0_DECODE M1_TEST_REAL_FIAT_V1_DECODE
+    M1_TEST_REAL_FIAT_V2_DECODE M1_TEST_REAL_RENAULT_V1_DECODE)
 target_include_directories(test_subghz_proto_pirate PRIVATE
     ${STUBS_DIR}
     ${M1_ROOT}/m1_csrc
@@ -4703,6 +4769,82 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME pocsag_receiver COMMAND test_pocsag_receiver)
 
+add_executable(test_pocsag_tx_encoder
+    test_pocsag_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/pager_transmitter.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/flex_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_receiver.c
+)
+target_include_directories(test_pocsag_tx_encoder PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_pocsag_tx_encoder PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pocsag_tx_encoder PRIVATE sanitizers)
+endif()
+add_test(NAME pocsag_tx_encoder COMMAND test_pocsag_tx_encoder)
+
+add_executable(test_pager_tx_waveform
+    test_pager_tx_waveform.c
+    ${M1_ROOT}/Sub_Ghz/pager_tx_waveform.c
+    ${M1_ROOT}/Sub_Ghz/pager_transmitter.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/flex_tx_encoder.c
+)
+target_include_directories(test_pager_tx_waveform PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_pager_tx_waveform PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pager_tx_waveform PRIVATE sanitizers)
+endif()
+add_test(NAME pager_tx_waveform COMMAND test_pager_tx_waveform)
+
+add_executable(test_pager_filter
+    test_pager_filter.c
+    ${M1_ROOT}/Sub_Ghz/pager_filter.c
+)
+target_include_directories(test_pager_filter PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_pager_filter PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pager_filter PRIVATE sanitizers)
+endif()
+add_test(NAME pager_filter COMMAND test_pager_filter)
+
+add_executable(test_pager_history
+    test_pager_history.c
+    ${M1_ROOT}/Sub_Ghz/pager_history_format.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_receiver.c
+    ${M1_ROOT}/m1_csrc/pager_history_storage.c
+)
+target_compile_definitions(test_pager_history PRIVATE
+    PAGER_HISTORY_PATH="/tmp/m1_pager_history_test.dat"
+    PAGER_HISTORY_TEMP_PATH="/tmp/m1_pager_history_test.tmp"
+    PAGER_HISTORY_BACKUP_PATH="/tmp/m1_pager_history_test.bak"
+)
+target_include_directories(test_pager_history PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_pager_history PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pager_history PRIVATE sanitizers)
+endif()
+add_test(NAME pager_history COMMAND test_pager_history)
+
+add_executable(test_pager_time_sync
+    test_pager_time_sync.c
+    ${M1_ROOT}/m1_csrc/pager_time_sync.c
+    ${M1_ROOT}/m1_csrc/m1_clock_util.c
+)
+target_include_directories(test_pager_time_sync PRIVATE
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_pager_time_sync PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_pager_time_sync PRIVATE sanitizers)
+endif()
+add_test(NAME pager_time_sync COMMAND test_pager_time_sync)
+
 # ------------------------------------------------------------------
 # Module under test: FLEX receiver framing and page decoding
 # ------------------------------------------------------------------
@@ -4718,6 +4860,21 @@ if(TARGET sanitizers)
     target_link_libraries(test_flex_receiver PRIVATE sanitizers)
 endif()
 add_test(NAME flex_receiver COMMAND test_flex_receiver)
+
+add_executable(test_flex_tx_encoder
+    test_flex_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/pager_transmitter.c
+    ${M1_ROOT}/Sub_Ghz/pocsag_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/flex_tx_encoder.c
+    ${M1_ROOT}/Sub_Ghz/flex_receiver.c
+    ${M1_ROOT}/Sub_Ghz/pager_flex4_selftest.c
+)
+target_include_directories(test_flex_tx_encoder PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_flex_tx_encoder PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_flex_tx_encoder PRIVATE sanitizers)
+endif()
+add_test(NAME flex_tx_encoder COMMAND test_flex_tx_encoder)
 
 # ------------------------------------------------------------------
 # Module under test: restaurant pager field decoding and editing
@@ -5066,6 +5223,29 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME subghz_modem_profile COMMAND test_subghz_modem_profile)
 
+add_executable(test_subghz_pager_modem_profile
+    test_subghz_pager_modem_profile.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pager_modem_profile.c
+)
+target_include_directories(test_subghz_pager_modem_profile PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_subghz_pager_modem_profile PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_pager_modem_profile PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_pager_modem_profile COMMAND test_subghz_pager_modem_profile)
+
+add_executable(test_subghz_flex_sample_buffer
+    test_subghz_flex_sample_buffer.c
+    ${M1_ROOT}/Sub_Ghz/subghz_flex_sample_buffer.c
+)
+find_package(Threads REQUIRED)
+target_include_directories(test_subghz_flex_sample_buffer PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_subghz_flex_sample_buffer PRIVATE unity Threads::Threads)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_flex_sample_buffer PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_flex_sample_buffer COMMAND test_subghz_flex_sample_buffer)
+
 add_executable(test_ring_buffer
     test_ring_buffer.c
     ${M1_ROOT}/m1_csrc/m1_ring_buffer.c
@@ -5098,3 +5278,46 @@ if(TARGET sanitizers)
     target_link_libraries(test_text_scroll PRIVATE sanitizers)
 endif()
 add_test(NAME text_scroll COMMAND test_text_scroll)
+
+# ---------- subghz_hitag2_hell (streaming Hitag2 Hell recovery) ----------
+add_executable(test_hitag2_hell
+    test_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+)
+target_include_directories(test_hitag2_hell PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_hitag2_hell PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_hitag2_hell PRIVATE sanitizers)
+endif()
+add_test(NAME hitag2_hell COMMAND test_hitag2_hell)
+
+# ---------- subghz_hitag2_keys (UID key database parsing/verification) ----------
+add_executable(test_hitag2_keys
+    test_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+)
+target_include_directories(test_hitag2_keys PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_hitag2_keys PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_hitag2_keys PRIVATE sanitizers)
+endif()
+add_test(NAME hitag2_keys COMMAND test_hitag2_keys)
+
+# ---------- subghz_hitag2_key_store (FatFs replacement error handling) ----------
+add_executable(test_hitag2_key_store
+    test_hitag2_key_store.c
+    ${M1_ROOT}/m1_csrc/subghz_hitag2_key_store.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+)
+target_include_directories(test_hitag2_key_store PRIVATE
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_hitag2_key_store PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_hitag2_key_store PRIVATE sanitizers)
+endif()
+add_test(NAME hitag2_key_store COMMAND test_hitag2_key_store)

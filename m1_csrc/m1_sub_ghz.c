@@ -30,6 +30,7 @@
 #include "subghz_weather_history.h"
 #include "subghz_key_encoder.h"
 #include "subghz_proto_pirate.h"
+#include "subghz_hitag2_key_store.h"
 #include "subghz_vag_encoder.h"   /* subghz_vag_parse_key2() */
 #include "subghz_raw_pairs_writer.h"
 #include "subghz_raw_line_parser.h"
@@ -403,6 +404,12 @@ typedef enum {
 
 TIM_HandleTypeDef   timerhdl_subghz_tx;
 TIM_HandleTypeDef   timerhdl_subghz_rx;
+static SubGhzFlexSampleBuffer *s_flex_samples;
+static const uint8_t *s_flex4_tx_bytes;
+static volatile size_t s_flex4_tx_bit_index;
+static volatile size_t s_flex4_tx_bit_count;
+static volatile bool s_flex4_tx_active;
+static bool s_flex4_tx_resources;
 EXTI_HandleTypeDef 	si4463_exti_hdl;
 DMA_HandleTypeDef hdma_subghz_tx;
 
@@ -437,6 +444,7 @@ static S_M1_file_info *f_info = NULL;
 static S_M1_SDM_DatFileInfo_t datfile_info;
 S_M1_Q_Union_t *subghz_rx_q = NULL;
 const SubGhzModemProfile *subghz_active_modem_profile = NULL;
+static const SubGhzModemProfile *s_replay_profile_once;
 S_M1_SubGHz_Scan_Config subghz_scan_config =
 {
 	.band = SUB_GHZ_BAND_300,
@@ -716,9 +724,13 @@ static void sub_ghz_set_opmode(uint8_t opmode, uint8_t band, uint8_t channel, ui
 
 	radio_init_rx_tx(init_freq, mod_type, SI446x_Get_Reset_Stat());
 
-	const SubGhzModemProfile *profile = subghz_modem_profile_get(
-		subghz_modem_profile_resolve(subghz_scan_config.modulation,
-		                             subghz_scan_config.profile_idx));
+	const SubGhzModemProfile *profile = s_replay_profile_once;
+	if (opmode == SUB_GHZ_OPMODE_TX)
+		s_replay_profile_once = NULL;
+	if (profile == NULL)
+		profile = subghz_modem_profile_get(
+			subghz_modem_profile_resolve(subghz_scan_config.modulation,
+			                             subghz_scan_config.profile_idx));
 	if (profile != NULL)
 	{
 		subghz_active_modem_profile = profile;
@@ -2092,6 +2104,11 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint64_t key2_wide = 0;
 	uint32_t key3_crc = 0;
 	uint64_t tail_raw = 0;
+	uint8_t raw_frame[14] = {0};
+	uint8_t raw_frame_len = 0;
+	uint8_t hitag2_file_key[6] = {0};
+	uint32_t hitag2_file_epoch = 0;
+	bool hitag2_file_key_present = false;
 	/* Optional `CounterMode:` field on KeeLoq-family
 	 * .sub files.  Defaults to INCREMENT for files that omit the
 	 * field (matches the parse behaviour in flipper_subghz_load). */
@@ -2385,6 +2402,25 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 					tail_raw = (tail_raw << 8) | tail_bytes[i];
 			}
 		}
+		else if (strncmp(line_buf, "Raw:", 4) == 0)
+		{
+			raw_frame_len = ff_parse_hex_bytes(line_buf + 4, raw_frame,
+			                                   sizeof(raw_frame));
+			key2_wide = 0;
+			for (uint8_t i = 8u; i < raw_frame_len; i++)
+				key2_wide = (key2_wide << 8) | raw_frame[i];
+		}
+		else if (strncmp(line_buf, "Hitag2 Key:", 11) == 0)
+		{
+			hitag2_file_key_present =
+			    ff_parse_hex_bytes(line_buf + 11, hitag2_file_key,
+			                       sizeof(hitag2_file_key)) == sizeof(hitag2_file_key);
+		}
+		else if (strncmp(line_buf, "Hitag2 Epoch:", 13) == 0)
+		{
+			hitag2_file_epoch = (uint32_t)strtoul(line_buf + 13, NULL, 0) &
+			                    HITAG2_KEY_EPOCH_MASK;
+		}
 		else if (strncmp(line_buf, "RAW_Data:", 9) == 0)
 		{
 			/* Parse signed values, write absolute values as Data: lines.
@@ -2476,9 +2512,47 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.extra[13] = (uint8_t)(key_keyidx & 0xFFu);
 		key_params.extra[14] = (uint8_t)(key2_tail >> 8);
 		key_params.extra[15] = (uint8_t)(key2_tail & 0xFFu);
+		if (subghz_ascii_strcasecmp(key_protocol, "Scher-Khan") == 0)
+			key_params.extra[15] = (uint8_t)key_type;
+		if (raw_frame_len == sizeof(raw_frame))
+			memcpy(key_params.extra, raw_frame, sizeof(raw_frame));
 
 		const SubGhzProtoPirateId pirate_id =
 		    subghz_proto_pirate_find_by_name(key_params.protocol);
+		if (pirate_id == SubGhzProtoPirate_FiatV1 ||
+		    pirate_id == SubGhzProtoPirate_FiatV2 ||
+		    pirate_id == SubGhzProtoPirate_RenaultV1)
+		{
+			const SubGhzHitag2KeyOrder order =
+			    subghz_hitag2_key_protocol_order(key_protocol);
+			const uint32_t uid = key_serial_present
+			                         ? key_serial : (uint32_t)(key_value >> 32);
+			const uint32_t hop = (uint32_t)key_value;
+			const uint16_t counter = key_cnt_present
+			                             ? (uint16_t)key_cnt
+			                             : (uint16_t)((key_value >> 16) & 0x03FFu);
+			const uint8_t button = key_btn ? (uint8_t)key_btn
+			                               : (uint8_t)((key_value >> 60) & 0x0Fu);
+			if (hitag2_file_key_present)
+			{
+				SubGhzHitag2KeyRecord record = {
+				    .has_key = true, .epoch = hitag2_file_epoch};
+				if (order == HITAG2_KEY_ORDER_FIAT_BCM)
+					subghz_hitag2_key_rotate(hitag2_file_key, record.key);
+				else
+					memcpy(record.key, hitag2_file_key, 6);
+				key_params.hitag2_key_present = subghz_hitag2_key_verify(
+				    &record, order, uid, counter, button, hop,
+				    order == HITAG2_KEY_ORDER_STANDARD ? 8u : 1u,
+				    key_params.hitag2_key, &key_params.hitag2_epoch);
+			}
+			else
+			{
+				key_params.hitag2_key_present = subghz_hitag2_key_store_lookup(
+				    key_protocol, uid, counter, button, hop,
+				    key_params.hitag2_key, &key_params.hitag2_epoch);
+			}
+		}
 		if (pirate_id == SubGhzProtoPirate_FordV1)
 		{
 			/* Natural upstream layout: Key = raw[0..6], Key_2 = raw[7..14],
@@ -2513,6 +2587,12 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			key_params.extra[1] = (uint8_t)(key2_wide >> 8);
 			key_params.extra[2] = (uint8_t)key2_wide;
 		}
+		else if (pirate_id == SubGhzProtoPirate_RenaultV1)
+		{
+			key_params.extra[0] = (uint8_t)(key2_wide >> 16);
+			key_params.extra[1] = (uint8_t)(key2_wide >> 8);
+			key_params.extra[2] = (uint8_t)key2_wide;
+		}
 		else if (pirate_id == SubGhzProtoPirate_FiatV1)
 		{
 			/* Packed Key_2 (m1_fiat_v1_pack_key2): 6-byte matched Hitag2
@@ -2534,7 +2614,10 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		if (pirate_id == SubGhzProtoPirate_KiaV6 ||
 		    pirate_id == SubGhzProtoPirate_VAG ||
 		    pirate_id == SubGhzProtoPirate_KiaV3 ||
-		    pirate_id == SubGhzProtoPirate_KiaV4)
+		    pirate_id == SubGhzProtoPirate_KiaV4 ||
+		    pirate_id == SubGhzProtoPirate_ScherKhan ||
+		    pirate_id == SubGhzProtoPirate_FiatV2 ||
+		    pirate_id == SubGhzProtoPirate_RenaultV1)
 		{
 			uint32_t initial_counter = key_cnt;
 			if (pirate_id == SubGhzProtoPirate_KiaV6 &&
@@ -2562,7 +2645,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		uint32_t pairs_per_rep;
 
 		/* Protocol-specific encoders for non-standard waveforms (e.g. Magellan) */
-		if (subghz_key_has_custom_encoder(key_params.protocol))
+		if (subghz_key_use_custom_encoder(&key_params))
 		{
 			uint32_t max_pairs = subghz_key_custom_required_pairs(&key_params, 3);
 			if (max_pairs == 0)
@@ -7199,6 +7282,178 @@ void subghz_apply_custom_config_ext(uint32_t freq_hz, uint8_t mod_idx)
 	subghz_scan_config.band = subghz_freq_hz_to_band(freq_hz);
 	subghz_scan_config.modulation = subghz_mod_presets[mod_idx].mod;
 	subghz_scan_config.profile_idx = mod_idx;
+}
+
+void sub_ghz_replay_set_modem_profile_once_ext(const SubGhzModemProfile *profile)
+{
+	s_replay_profile_once = profile;
+}
+
+void subghz_pager_rx_configure_ext(const SubGhzModemProfile *profile, uint32_t frequency_hz)
+{
+	if (profile == NULL)
+		return;
+
+	subghz_apply_custom_config_ext(frequency_hz, 2U);
+	sub_ghz_set_opmode(SUB_GHZ_OPMODE_RX, subghz_scan_config.band, 0, 0);
+	SI446x_Set_Modem_Profile(profile);
+	SI446x_Set_Frequency(frequency_hz);
+	SI446x_GPIO_Config(0x14, profile->si446x_mod_type == 4U ? 0x11 : 0x00,
+	                   0x13, 0x00, 0x00, 0x00, 0x00);
+	SI446x_Change_State(SI446X_CMD_CHANGE_STATE_ARG_NEXT_STATE1_NEW_STATE_ENUM_READY);
+	SI446x_Start_Rx(0);
+}
+
+uint8_t subghz_flex4_tx_start_ext(const SubGhzModemProfile *profile,
+                                  uint32_t frequency_hz,
+                                  const uint8_t *bytes, size_t byte_count)
+{
+	GPIO_InitTypeDef gpio_init = {0};
+	if (profile == NULL || bytes == NULL || byte_count == 0U ||
+	    (profile->si446x_mod_type != 2U && profile->si446x_mod_type != 4U))
+		return 2;
+	if (s_flex4_tx_resources)
+		subghz_flex4_tx_abort_ext();
+
+	subghz_apply_custom_config_ext(frequency_hz, 2U);
+	if (sub_ghz_fcc_ism_band_check(subghz_scan_config.band, 0))
+	{
+		m1_buzzer_notification();
+		m1_message_box(&m1_u8g2, "TX Blocked:", "Region restricts",
+		               "this frequency.", "Set Region to Off");
+		return 1;
+	}
+
+	menu_sub_ghz_init();
+	sub_ghz_set_opmode(SUB_GHZ_OPMODE_TX, subghz_scan_config.band, 0,
+	                   tx_power_values[subghz_tx_power_idx]);
+	SI446x_Set_Modem_Profile(profile);
+	SI446x_Set_Frequency(frequency_hz);
+	SI446x_Change_ModType((uint8_t)(0x48U | profile->si446x_mod_type));
+	SI446x_GPIO_Config(0x00, 0x10, 0x04, 0x00, 0x00, 0x00, 0x00);
+	SI446x_Change_State(SI446X_CMD_CHANGE_STATE_ARG_NEXT_STATE1_NEW_STATE_ENUM_READY);
+
+	subghz_flex_sampler_stop_ext();
+	HAL_NVIC_DisableIRQ(EXTI8_IRQn);
+	gpio_init.Pin = SI4463_GPIO2_Pin;
+	gpio_init.Mode = GPIO_MODE_OUTPUT_PP;
+	gpio_init.Pull = GPIO_NOPULL;
+	gpio_init.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+	HAL_GPIO_Init(SI4463_GPIO2_GPIO_Port, &gpio_init);
+	gpio_init.Pin = SI4463_GPIO1_Pin;
+	gpio_init.Mode = GPIO_MODE_IT_FALLING;
+	HAL_GPIO_Init(SI4463_GPIO1_GPIO_Port, &gpio_init);
+	__HAL_GPIO_EXTI_CLEAR_FLAG(SI4463_GPIO1_Pin);
+
+	s_flex4_tx_bytes = bytes;
+	s_flex4_tx_bit_count = byte_count * 8U;
+	s_flex4_tx_bit_index = 1U;
+	s_flex4_tx_active = true;
+	s_flex4_tx_resources = true;
+	HAL_GPIO_WritePin(SI4463_GPIO2_GPIO_Port, SI4463_GPIO2_Pin,
+	                  (bytes[0] & 0x80U) != 0U ? GPIO_PIN_SET : GPIO_PIN_RESET);
+	HAL_NVIC_SetPriority(EXTI8_IRQn, configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY, 0);
+	HAL_NVIC_EnableIRQ(EXTI8_IRQn);
+	Radio_Start_Tx(0, START_TX_COMPLETE_STATE_NOCHANGE, 0);
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M,
+	                  LED_FASTBLINK_ONTIME_M);
+	return 0;
+}
+
+void subghz_flex4_tx_abort_ext(void)
+{
+	GPIO_InitTypeDef gpio_init = {0};
+	s_flex4_tx_active = false;
+	s_flex4_tx_bytes = NULL;
+	s_flex4_tx_bit_count = 0U;
+	s_flex4_tx_bit_index = 0U;
+	if (!s_flex4_tx_resources)
+		return;
+	s_flex4_tx_resources = false;
+
+	sub_ghz_set_opmode(SUB_GHZ_OPMODE_ISOLATED, SUB_GHZ_BAND_EOL, 0, 0);
+	subghz_flex_sampler_stop_ext();
+	gpio_init.Pin = SI4463_GPIO2_Pin;
+	gpio_init.Mode = GPIO_MODE_ANALOG;
+	gpio_init.Pull = GPIO_PULLUP;
+	gpio_init.Speed = GPIO_SPEED_FREQ_LOW;
+	HAL_GPIO_Init(SI4463_GPIO2_GPIO_Port, &gpio_init);
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF,
+	                  LED_FASTBLINK_ONTIME_OFF);
+	menu_sub_ghz_exit();
+}
+
+void subghz_flex4_tx_clock_isr(void)
+{
+	if (!s_flex4_tx_active)
+		return;
+	if (s_flex4_tx_bit_index < s_flex4_tx_bit_count)
+	{
+		const size_t index = s_flex4_tx_bit_index++;
+		const bool bit = ((s_flex4_tx_bytes[index / 8U] >>
+		                   (7U - index % 8U)) & 1U) != 0U;
+		HAL_GPIO_WritePin(SI4463_GPIO2_GPIO_Port, SI4463_GPIO2_Pin,
+		                  bit ? GPIO_PIN_SET : GPIO_PIN_RESET);
+		return;
+	}
+
+	s_flex4_tx_active = false;
+	HAL_GPIO_WritePin(SI4463_GPIO2_GPIO_Port, SI4463_GPIO2_Pin, GPIO_PIN_RESET);
+	S_M1_Main_Q_t q_item = {.q_evt_type = Q_EVENT_SUBGHZ_TX};
+	portBASE_TYPE higher_priority_woken = pdFALSE;
+	xQueueSendFromISR(main_q_hdl, &q_item, &higher_priority_woken);
+	portYIELD_FROM_ISR(higher_priority_woken);
+}
+
+void subghz_flex_sampler_start_ext(SubGhzFlexSampleBuffer *buffer)
+{
+	GPIO_InitTypeDef gpio_init = {0};
+	if (buffer == NULL)
+		return;
+
+	subghz_flex_sampler_stop_ext();
+	subghz_flex_sample_buffer_reset(buffer);
+	HAL_NVIC_DisableIRQ(EXTI8_IRQn);
+	gpio_init.Pin = SI4463_GPIO0_Pin;
+	gpio_init.Mode = GPIO_MODE_INPUT;
+	gpio_init.Pull = GPIO_NOPULL;
+	gpio_init.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+	HAL_GPIO_Init(SI4463_GPIO0_GPIO_Port, &gpio_init);
+	gpio_init.Pin = SI4463_GPIO1_Pin;
+	gpio_init.Mode = GPIO_MODE_IT_RISING;
+	gpio_init.Pull = GPIO_NOPULL;
+	gpio_init.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+	HAL_GPIO_Init(SI4463_GPIO1_GPIO_Port, &gpio_init);
+	__HAL_GPIO_EXTI_CLEAR_FLAG(SI4463_GPIO1_Pin);
+	s_flex_samples = buffer;
+	HAL_NVIC_SetPriority(EXTI8_IRQn, configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY, 0);
+	HAL_NVIC_EnableIRQ(EXTI8_IRQn);
+}
+
+void subghz_flex_sampler_stop_ext(void)
+{
+	GPIO_InitTypeDef gpio_init = {0};
+	HAL_NVIC_DisableIRQ(EXTI8_IRQn);
+	s_flex_samples = NULL;
+	gpio_init.Pin = SI4463_GPIO1_Pin;
+	gpio_init.Mode = GPIO_MODE_INPUT;
+	gpio_init.Pull = GPIO_NOPULL;
+	HAL_GPIO_Init(SI4463_GPIO1_GPIO_Port, &gpio_init);
+	__HAL_GPIO_EXTI_CLEAR_FLAG(SI4463_GPIO1_Pin);
+	gpio_init.Pin = I2C_INT_Pin;
+	gpio_init.Mode = GPIO_MODE_IT_FALLING;
+	gpio_init.Pull = GPIO_PULLUP;
+	HAL_GPIO_Init(I2C_INT_GPIO_Port, &gpio_init);
+	__HAL_GPIO_EXTI_CLEAR_FLAG(I2C_INT_Pin);
+	HAL_NVIC_EnableIRQ(EXTI8_IRQn);
+}
+
+void subghz_flex_sampler_clock_isr(void)
+{
+	SubGhzFlexSampleBuffer *buffer = s_flex_samples;
+	if (buffer != NULL)
+		subghz_flex_sample_buffer_push_bit(buffer,
+			(SUBGHZ_RX_GPIO_PORT->IDR & SUBGHZ_RX_GPIO_PIN) != 0U);
 }
 
 /* Protocol static check */

@@ -1,31 +1,13 @@
 /* See COPYING.txt for license details. */
 
 /*
- * m1_fiat_v2_decode.c
+ * M1 Sub-GHz decoder for the ProtoPirate "Fiat V2" automotive keyfob protocol.
  *
- * M1 Sub-GHz decoder for the ProtoPirate "Fiat V2" automotive keyfob
- * protocol (FCA / Fiat-Chrysler-Automobiles rolling-code remotes — Fiat,
- * Jeep, Dodge, RAM, Alfa Romeo).
- *
- * Reference implementation: RocketGod-git/ProtoPirate protocols/fiat_v2.c
- * (te_short=210µs, te_long=420µs, te_delta=100µs, 112 wire bits = 14 bytes,
- * Manchester/biphase AM).  Only the *decode* path is ported here — the frame
- * is read and its fields are extracted; no rolling-code cipher is required to
- * identify a captured signal (the cipher is only needed to brute-force keys).
- *
- * Unlike the other ProtoPirate automotive entries in this directory (which are
- * name-only placeholders that never decode), this decoder actually parses the
- * on-air waveform so M1 can identify Fiat V2 keyfobs from a capture.
- *
- * Wire format (MSB-first, 14 bytes):
- *   raw[0]      = 0x00  (marker 0)
- *   raw[1]      = 0x01  (marker 1)
- *   raw[2..5]   = UID (serial, big-endian)
- *   raw[6]      = type nibble (0xDn => FCA layout)
- *   raw[7]      = button (sel = raw[7] >> 6: 1=Trunk, 2=Lock, 3=Unlock)
- *   raw[8..]    = counter / hop (layout depends on FCA vs non-FCA)
- *
- * The frame-parsing logic (m1_fiat_v2_parse_frame) is pure and host-testable.
+ * Reference implementations: RocketGod-git/ProtoPirate protocols/fiat_v2.c and
+ * KaraZajac/KAT docs/fiat_v2.md. Besides the reference FCA/non-FCA layouts,
+ * this handles real FCA button flags and the Maserati HiTag2-frame variant.
+ * Complete 14-byte frames are retained in key/key2 and accepted only at a
+ * burst boundary so Ford V3 or LDV prefixes cannot steal the frame.
  *
  * M1 Project -- Hapax fork
  */
@@ -34,18 +16,16 @@
 #include <stdbool.h>
 #include <string.h>
 #include "m1_sub_ghz_decenc.h"
+#include "subghz_fiat_v2.h"
 
-/* Timing (µs) — matches ProtoPirate reference. */
 #define FIAT_V2_TE_SHORT   210u
 #define FIAT_V2_TE_LONG    420u
 #define FIAT_V2_TE_DELTA   100u
-
-/* Frame geometry. */
 #define FIAT_V2_WIRE_BITS  112u
 #define FIAT_V2_WIRE_BYTES 14u
-#define FIAT_V2_WIRE_CELLS (FIAT_V2_WIRE_BITS * 2u)   /* 224 Manchester cells */
+#define FIAT_V2_WIRE_CELLS (FIAT_V2_WIRE_BITS * 2u)
+#define FIAT_V2_BOUNDARY_MIN_US 900u
 
-/* Field constants (ProtoPirate fiat_v2.c). */
 #define FIAT_V2_MARKER0       0x00u
 #define FIAT_V2_MARKER1       0x01u
 #define FIAT_V2_BTN_SHIFT     6u
@@ -54,10 +34,6 @@
 #define FIAT_V2_BUTTON_UNLOCK 0x3u
 #define FIAT_V2_FCA_TYPE_NIB  0xD0u
 
-/*============================================================================*/
-/* Pure frame parsing (host-testable)                                          */
-/*============================================================================*/
-
 static bool fiat_v2_button_valid(uint8_t button)
 {
     const uint8_t sel = (uint8_t)(button >> FIAT_V2_BTN_SHIFT);
@@ -65,30 +41,94 @@ static bool fiat_v2_button_valid(uint8_t button)
            sel == FIAT_V2_BUTTON_TRUNK;
 }
 
-static uint32_t fiat_v2_uid(const uint8_t raw[FIAT_V2_WIRE_BYTES])
+static uint8_t fiat_v2_bit(const uint8_t *raw, uint8_t index)
+{
+    return (raw[index >> 3] >> (7u - (index & 7u))) & 1u;
+}
+
+static uint8_t fiat_v2_fca_button(const uint8_t *raw)
+{
+    static const struct { uint8_t bit, code; } map[] = {
+        { 5u, 1u }, { 6u, 2u }, { 7u, 3u }, { 8u, 4u },
+        { 9u, 5u }, { 10u, 6u }, { 11u, 7u },
+    };
+    uint8_t found = 0, code = 0;
+    for (uint8_t i = 0; i < sizeof(map) / sizeof(map[0]); i++)
+    {
+        const uint32_t flags = ((uint32_t)(uint8_t)~raw[6] << 8) |
+                               (uint8_t)~raw[7];
+        if ((flags & 0x1Fu) != 0x04u)
+            return 0;
+        if (((flags >> map[i].bit) & 1u) != 0)
+        {
+            found++;
+            code = map[i].code;
+        }
+    }
+    return found == 1u ? code : 0;
+}
+
+static bool fiat_v2_is_fca(const uint8_t *raw)
+{
+    return (raw[6] & 0xF0u) == FIAT_V2_FCA_TYPE_NIB || fiat_v2_fca_button(raw) != 0u;
+}
+
+static uint8_t fiat_v2_maserati_button(const uint8_t *raw)
+{
+    static const struct { uint8_t bit, code; } map[] = {
+        { 5u, 1u }, { 6u, 2u }, { 7u, 3u }, { 8u, 4u },
+        { 9u, 5u }, { 10u, 6u }, { 11u, 7u },
+    };
+    uint8_t found = 0, code = 0;
+    for (uint8_t i = 0; i < sizeof(map) / sizeof(map[0]); i++)
+        if (fiat_v2_bit(raw, (uint8_t)(48u + map[i].bit - 5u)) != 0)
+        {
+            found++;
+            code = map[i].code;
+        }
+    return found == 1u ? code : 0;
+}
+
+static bool fiat_v2_is_maserati(const uint8_t *raw)
+{
+    if (fiat_v2_bit(raw, 69) != 1u || fiat_v2_bit(raw, 101) != 1u ||
+        fiat_v2_bit(raw, 110) != 1u || fiat_v2_bit(raw, 111) != 0u ||
+        fiat_v2_maserati_button(raw) == 0u)
+        return false;
+
+    uint8_t check = 0;
+    for (uint8_t i = 2; i < 12; i++)
+        check ^= raw[i];
+    check ^= raw[12] & 0xFCu;
+    return check == ((raw[12] & 0xC0u) | (raw[13] & 0x3Fu));
+}
+
+static uint32_t fiat_v2_uid(const uint8_t *raw)
 {
     return ((uint32_t)raw[2] << 24) | ((uint32_t)raw[3] << 16) |
            ((uint32_t)raw[4] << 8) | raw[5];
 }
 
-static bool fiat_v2_is_fca(const uint8_t raw[FIAT_V2_WIRE_BYTES])
+static uint32_t fiat_v2_hop(const uint8_t *raw)
 {
-    return (raw[6] & 0xF0u) == FIAT_V2_FCA_TYPE_NIB;
-}
-
-static uint32_t fiat_v2_hop(const uint8_t raw[FIAT_V2_WIRE_BYTES])
-{
+    if (fiat_v2_is_maserati(raw))
+        return 0;
     if (fiat_v2_is_fca(raw))
-    {
         return ((uint32_t)raw[10] << 24) | ((uint32_t)raw[11] << 16) |
                ((uint32_t)raw[12] << 8) | raw[13];
-    }
     return ((uint32_t)raw[9] << 24) | ((uint32_t)raw[10] << 16) |
            ((uint32_t)raw[11] << 8) | raw[12];
 }
 
-static uint32_t fiat_v2_counter(const uint8_t raw[FIAT_V2_WIRE_BYTES])
+static uint32_t fiat_v2_counter(const uint8_t *raw)
 {
+    if (fiat_v2_is_maserati(raw))
+    {
+        uint32_t counter = 0;
+        for (uint8_t bit = 59; bit <= 68; bit++)
+            counter = (counter << 1) | fiat_v2_bit(raw, bit);
+        return counter;
+    }
     if (fiat_v2_is_fca(raw))
     {
         const uint32_t raw_cnt = ((uint32_t)raw[8] << 6) | (uint32_t)(raw[9] >> 2);
@@ -99,40 +139,32 @@ static uint32_t fiat_v2_counter(const uint8_t raw[FIAT_V2_WIRE_BYTES])
     return (~raw_cnt) & 0x7FFu;
 }
 
-/**
- * Validate and parse a 14-byte Fiat V2 frame.
- *
- * Returns true if @p raw is a structurally-valid Fiat V2 frame, filling any
- * non-NULL output pointers with the extracted fields.
- *
- * Pure function — no global side effects; unit-tested on the host.
- */
+static uint8_t fiat_v2_button(const uint8_t *raw)
+{
+    if (fiat_v2_is_maserati(raw))
+        return fiat_v2_maserati_button(raw);
+    if (fiat_v2_fca_button(raw) != 0u)
+        return fiat_v2_fca_button(raw);
+    return raw[7];
+}
+
 bool m1_fiat_v2_parse_frame(const uint8_t raw[FIAT_V2_WIRE_BYTES],
                             uint32_t *uid, uint8_t *button,
                             uint32_t *hop, uint32_t *counter)
 {
-    if (raw == NULL)
+    if (raw == NULL || raw[0] != FIAT_V2_MARKER0 || raw[1] != FIAT_V2_MARKER1 ||
+        !fiat_v2_button_valid(raw[7]))
         return false;
-
-    if (raw[0] != FIAT_V2_MARKER0 || raw[1] != FIAT_V2_MARKER1)
-        return false;
-    if (!fiat_v2_button_valid(raw[7]))
-        return false;
-
     const uint32_t id = fiat_v2_uid(raw);
     if (id == 0u || id == UINT32_MAX)
         return false;
 
     if (uid)     *uid     = id;
-    if (button)  *button  = raw[7];
+    if (button)  *button  = fiat_v2_button(raw);
     if (hop)     *hop     = fiat_v2_hop(raw);
     if (counter) *counter = fiat_v2_counter(raw);
     return true;
 }
-
-/*============================================================================*/
-/* Manchester cell helpers                                                     */
-/*============================================================================*/
 
 static inline bool fiat_v2_is_short(uint16_t d)
 {
@@ -144,28 +176,21 @@ static inline bool fiat_v2_is_long(uint16_t d)
     return get_diff(d, FIAT_V2_TE_LONG) < FIAT_V2_TE_DELTA;
 }
 
-/*
- * Attempt to decode the trailing FIAT_V2_WIRE_CELLS window of @p cells into a
- * valid frame, trying both Manchester polarities.  Returns true and stores the
- * result in subghz_decenc_ctl on success.
- */
 static bool fiat_v2_try_window(const uint8_t *cells, uint16_t cell_count,
                                uint16_t protocol_index, bool invert)
 {
     if (cell_count < FIAT_V2_WIRE_CELLS)
         return false;
-
     const uint8_t *w = &cells[cell_count - FIAT_V2_WIRE_CELLS];
-
     uint8_t raw[FIAT_V2_WIRE_BYTES] = {0};
+
     for (uint8_t b = 0; b < FIAT_V2_WIRE_BITS; b++)
     {
-        const uint8_t first  = w[b * 2u];
+        const uint8_t first = w[b * 2u];
         const uint8_t second = w[b * 2u + 1u];
         if (first == second)
-            return false; /* not a valid Manchester cell pair */
-
-        bool bit = (first != 0u);
+            return false;
+        bool bit = first != 0u;
         if (invert)
             bit = !bit;
         if (bit)
@@ -173,42 +198,43 @@ static bool fiat_v2_try_window(const uint8_t *cells, uint16_t cell_count,
     }
 
     uint32_t uid = 0, hop = 0, counter = 0;
-    uint8_t  button = 0;
+    uint8_t button = 0;
     if (!m1_fiat_v2_parse_frame(raw, &uid, &button, &hop, &counter))
         return false;
 
-    subghz_decenc_ctl.n64_decodedvalue  = ((uint64_t)uid << 32) | hop;
-    subghz_decenc_ctl.n32_serialnumber  = uid;
-    subghz_decenc_ctl.n32_rollingcode   = counter;
-    subghz_decenc_ctl.n8_buttonid       = button;
-    subghz_decenc_ctl.ndecodedbitlength = (uint16_t)FIAT_V2_WIRE_BITS;
-    subghz_decenc_ctl.ndecodeddelay     = 0;
-    subghz_decenc_ctl.ndecodedprotocol  = protocol_index;
+    uint64_t key = 0, key2 = 0;
+    for (uint8_t i = 0; i < 8u; i++)
+        key = (key << 8) | raw[i];
+    for (uint8_t i = 8u; i < FIAT_V2_WIRE_BYTES; i++)
+        key2 = (key2 << 8) | raw[i];
+
+    subghz_decenc_ctl.n64_decodedvalue = key;
+    subghz_decenc_ctl.n32_key2 = key2;
+    subghz_decenc_ctl.n32_serialnumber = uid;
+    subghz_decenc_ctl.n32_rollingcode = counter;
+    subghz_decenc_ctl.n8_buttonid = button;
+    subghz_decenc_ctl.ndecodedbitlength = FIAT_V2_WIRE_BITS;
+    subghz_decenc_ctl.ndecodeddelay = 0;
+    subghz_decenc_ctl.ndecodedprotocol = protocol_index;
     return true;
 }
 
-/*============================================================================*/
-/* M1 registry decode entry                                                     */
-/*============================================================================*/
+static bool fiat_v2_try_decode(const uint8_t *cells, uint16_t cell_count,
+                               uint16_t protocol_index)
+{
+    return fiat_v2_try_window(cells, cell_count, protocol_index, false) ||
+           fiat_v2_try_window(cells, cell_count, protocol_index, true);
+}
 
 uint8_t subghz_decode_fiat_v2(uint16_t p, uint16_t pulsecount)
 {
-    /*
-     * Reconstruct the Manchester cell stream from the captured pulse array.
-     * subghz_decenc_ctl.pulse_times[] alternates HIGH (even index) / LOW (odd
-     * index) durations.  Each short pulse contributes one cell of that pulse's
-     * level; each long pulse contributes two.  A sliding window of the most
-     * recent 224 cells is tried after every push, in both polarities, so the
-     * decoder self-aligns regardless of the leading signal phase.
-     */
-    uint8_t  cells[FIAT_V2_WIRE_CELLS];
+    uint8_t cells[FIAT_V2_WIRE_CELLS + 1u];
     uint16_t cell_count = 0;
 
     for (uint16_t i = 0; i < pulsecount; i++)
     {
         const uint16_t d = subghz_decenc_ctl.pulse_times[i];
-        const uint8_t  level = (uint8_t)((i & 1u) == 0u); /* even=HIGH, odd=LOW */
-
+        const uint8_t level = (uint8_t)((i & 1u) == 0u);
         uint8_t push = 0;
         if (fiat_v2_is_short(d))
             push = 1;
@@ -216,32 +242,30 @@ uint8_t subghz_decode_fiat_v2(uint16_t p, uint16_t pulsecount)
             push = 2;
         else
         {
-            cell_count = 0; /* out-of-range pulse: resync */
+            if (!level && d >= FIAT_V2_BOUNDARY_MIN_US &&
+                cell_count < FIAT_V2_WIRE_CELLS + 1u)
+                cells[cell_count++] = 0;
+            if (fiat_v2_try_decode(cells, cell_count, p) ||
+                (cell_count > FIAT_V2_WIRE_CELLS &&
+                 fiat_v2_try_decode(cells, FIAT_V2_WIRE_CELLS, p)))
+                return 0;
+            cell_count = 0;
             continue;
         }
 
         for (uint8_t c = 0; c < push; c++)
         {
-            if (cell_count < FIAT_V2_WIRE_CELLS)
-            {
+            if (cell_count < FIAT_V2_WIRE_CELLS + 1u)
                 cells[cell_count++] = level;
-            }
             else
             {
-                memmove(cells, &cells[1], FIAT_V2_WIRE_CELLS - 1u);
-                cells[FIAT_V2_WIRE_CELLS - 1u] = level;
-            }
-
-            if (cell_count == FIAT_V2_WIRE_CELLS)
-            {
-                if (fiat_v2_try_window(cells, cell_count, p, false) ||
-                    fiat_v2_try_window(cells, cell_count, p, true))
-                {
-                    return 0; /* success */
-                }
+                memmove(cells, &cells[1], FIAT_V2_WIRE_CELLS);
+                cells[FIAT_V2_WIRE_CELLS] = level;
             }
         }
     }
 
-    return 1; /* no valid Fiat V2 frame found */
+    return (fiat_v2_try_decode(cells, cell_count, p) ||
+            (cell_count > FIAT_V2_WIRE_CELLS &&
+             fiat_v2_try_decode(cells, FIAT_V2_WIRE_CELLS, p))) ? 0 : 1;
 }

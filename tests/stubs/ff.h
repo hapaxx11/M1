@@ -9,6 +9,7 @@
 #define FF_H_STUB
 
 #include <stdint.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -120,7 +121,7 @@ static inline FRESULT f_open(FIL *fp, const char *path, unsigned char mode)
 	const char *m = (mode & FA_OPEN_APPEND) ? "ab" :
 	                (((mode & FA_WRITE) || (mode & FA_CREATE_ALWAYS)) ? "wb" : "rb");
 	fp->f = fopen(path, m);
-	return fp->f ? FR_OK : FR_DISK_ERR;
+	return fp->f ? FR_OK : (errno == ENOENT ? FR_NO_FILE : FR_DISK_ERR);
 }
 
 FRESULT ff_stub_close_result __attribute__((weak)) = FR_OK;
@@ -135,6 +136,11 @@ static inline FRESULT f_close(FIL *fp)
 			return FR_DISK_ERR;
 	}
 	return ff_stub_close_result;
+}
+
+static inline FRESULT f_sync(FIL *fp)
+{
+	return (fp && fp->f && fflush(fp->f) == 0) ? FR_OK : FR_DISK_ERR;
 }
 
 static inline FRESULT f_read(FIL *fp, void *buf, UINT btr, UINT *br)
@@ -161,6 +167,15 @@ static inline char *f_gets(char *buf, int len, FIL *fp)
 {
 	if (!fp || !fp->f) return NULL;
 	return fgets(buf, len, fp->f);
+}
+
+int ff_stub_error_result __attribute__((weak)) = 0;
+
+static inline int f_error(FIL *fp)
+{
+	if (ff_stub_error_result != 0)
+		return ff_stub_error_result;
+	return (fp && fp->f) ? ferror(fp->f) : 1;
 }
 
 static inline int f_puts(const char *str, FIL *fp)
@@ -200,9 +215,12 @@ static inline FRESULT f_getfree(const char *path, DWORD *nclust, FATFS **fatfs)
 	return FR_DISK_ERR;  /* no filesystem in test mode */
 }
 
+FRESULT ff_stub_rename_result __attribute__((weak)) = FR_OK;
+
 static inline FRESULT f_rename(const char *old_name, const char *new_name)
 {
 	if (!old_name || !new_name) return FR_DISK_ERR;
+	if (ff_stub_rename_result != FR_OK) return ff_stub_rename_result;
 	return (rename(old_name, new_name) == 0) ? FR_OK : FR_DISK_ERR;
 }
 

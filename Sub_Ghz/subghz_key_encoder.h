@@ -37,6 +37,9 @@ typedef struct {
     uint32_t cnt;             /**< Rolling counter / tail / epoch */
     bool     cnt_present;     /**< Distinguishes an explicit counter from packed Key */
     uint8_t  extra[16];       /**< Opaque protocol payload bytes (raw packet, key, etc.) */
+    uint8_t  hitag2_key[6];   /**< Verified per-UID key in the protocol's cipher order */
+    uint32_t hitag2_epoch;    /**< Counter epoch verified against the captured hop */
+    bool     hitag2_key_present;
 } SubGhzKeyParams;
 
 /** Timing parameters resolved from the registry + fallbacks */
@@ -120,6 +123,9 @@ uint32_t subghz_key_encode(const SubGhzKeyParams *params,
  * @return true if a protocol-specific encoder exists
  */
 bool subghz_key_has_custom_encoder(const char *protocol);
+
+/** Select the custom path with frame metadata, not just the protocol name. */
+bool subghz_key_use_custom_encoder(const SubGhzKeyParams *params);
 
 /**
  * Encode a key value using a protocol-specific encoder.

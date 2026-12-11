@@ -135,6 +135,7 @@ extern uint8_t subghz_decode_marantec24(uint16_t, uint16_t);
 extern uint8_t subghz_decode_nero_sketch(uint16_t, uint16_t);
 extern uint8_t subghz_decode_phoenix_v2(uint16_t, uint16_t);
 extern uint8_t subghz_decode_allstar_firefly(uint16_t, uint16_t);
+extern uint8_t subghz_decode_scher_khan_magic_code(uint16_t, uint16_t);
 extern uint8_t subghz_decode_revers_rb2(uint16_t, uint16_t);
 extern uint8_t subghz_decode_roger(uint16_t, uint16_t);
 extern uint8_t subghz_decode_somfy_keytis(uint16_t, uint16_t);
@@ -1222,8 +1223,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Mazda V0",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
-                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=250, .te_long=500, .te_delta=100,
                     .min_count_bit_for_found=64 },
@@ -1265,9 +1266,10 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [KIA_V2] = {
         .name   = "Kia V2",
         .type   = SubGhzProtocolTypeDynamic,
+        /* AM is the upstream registry route; real captures also use FM476. */
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
-                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1000, .te_delta=150,
                     .min_count_bit_for_found=53 },
@@ -1447,7 +1449,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [PSA] = {
         .name   = "PSA",
         .type   = SubGhzProtocolTypeDynamic,
-        .flags  = SubGhzProtocolFlag_433 |
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
                   SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
         .filter = SubGhzProtocolFilter_Auto,
@@ -1458,7 +1460,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [FORD_V3] = {
         .name   = "Ford V3",
         .type   = SubGhzProtocolTypeDynamic,
-        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM |
                   SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
                   SubGhzProtocolFlag_Save,
         .filter = SubGhzProtocolFilter_Auto,
@@ -1498,6 +1501,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=18 },
         .decode = subghz_decode_allstar_firefly,
     },
+    [SCHER_KHAN_MAGIC_CODE] = {
+        .name   = "Scher-Khan",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=750, .te_long=1100, .te_delta=160,
+                    .min_count_bit_for_found=35 },
+        .decode = subghz_decode_scher_khan_magic_code,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -1505,13 +1519,13 @@ const uint16_t subghz_protocol_registry_count =
 
 /*
  * Build-time check: ensure registry does not exceed legacy array capacity.
- * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 131.
+ * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 132.
  * If the registry grows beyond this, increase LEGACY_PROTOCOL_MAX or remove
  * legacy array support.
  */
 _Static_assert(
-    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 131,
-    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (130) — increase the limit");
+    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 132,
+    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (132) — increase the limit");
 
 /*============================================================================*/
 /* Registry Lookup Implementations                                             */
@@ -1597,8 +1611,8 @@ bool subghz_protocol_is_tpms(uint16_t index)
 /* Registry capability filtering                                               */
 /*============================================================================*/
 
-/* M1 modulation presets (indices 0..6).  Kept in sync with m1_sub_ghz.c:
- *   0 = AM270, 1 = AM650 → OOK; 2–6 = FSK/GFSK/MSK */
+/* M1 modulation presets (indices 0..7).  Kept in sync with m1_sub_ghz.c:
+ *   0 = AM270, 1 = AM650 → OOK; 2–7 = FSK/GFSK/MSK */
 #include "subghz_modem_profile.h"
 
 /* Map a modulation preset index to the registry modulation flag. */
@@ -1659,11 +1673,11 @@ uint32_t subghz_protocol_mod_mask_for_registry(const SubGhzProtocolDef *registry
     return mask;
 }
 
-uint64_t subghz_protocol_freq_mask_for_registry(const SubGhzProtocolDef *registry,
-                                                 uint16_t count,
-                                                 uint8_t mod_idx)
+SubGhzFreqMask subghz_protocol_freq_mask_for_registry(const SubGhzProtocolDef *registry,
+                                                       uint16_t count,
+                                                       uint8_t mod_idx)
 {
-    uint64_t mask = 0;
+    SubGhzFreqMask mask = {0};
     if (!registry || count == 0 || mod_idx >= SUBGHZ_MOD_PRESET_COUNT)
         return mask;
 
@@ -1705,15 +1719,15 @@ uint64_t subghz_protocol_freq_mask_for_registry(const SubGhzProtocolDef *registr
         {
             uint32_t f = subghz_freq_presets[p].freq_hz;
             if (f >= lo_hz && f <= hi_hz)
-                mask |= (UINT64_C(1) << p);
+                subghz_freq_mask_set(&mask, (uint8_t)p);
         }
     }
 
     /* Always allow the Custom entry so the user can still tune manually.
      * If the modulation itself is unsupported by the registry the mask
      * remains zero, which callers treat as "no frequencies allowed". */
-    if (mask != 0)
-        mask |= (UINT64_C(1) << (uint8_t)SUBGHZ_FREQ_PRESET_CUSTOM);
+    if (!subghz_freq_mask_is_zero(mask))
+        subghz_freq_mask_set(&mask, (uint8_t)SUBGHZ_FREQ_PRESET_CUSTOM);
 
     return mask;
 }
@@ -1724,7 +1738,7 @@ uint32_t subghz_protocol_proto_pirate_mod_mask(void)
         &subghz_protocol_registry[FORD_V0], KIA_V6 - FORD_V0 + 1);
 }
 
-uint64_t subghz_protocol_proto_pirate_freq_mask(uint8_t mod_idx)
+SubGhzFreqMask subghz_protocol_proto_pirate_freq_mask(uint8_t mod_idx)
 {
     return subghz_protocol_freq_mask_for_registry(
         &subghz_protocol_registry[FORD_V0], KIA_V6 - FORD_V0 + 1, mod_idx);

@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""Exercise Sub-GHz menus without RF transmissions or destructive edits."""
+"""Exercise Sub-GHz menus without RF transmissions or destructive edits.
+
+The default Add Manually coverage uses static and rolling-code representatives.
+Set M1_SUBGHZ_FULL_ADD_MANUALLY=1 only for an explicitly requested full matrix.
+"""
 
 from __future__ import annotations
+
+import os
 
 import m1_ux_audit
 from m1_hil import M1Hil
@@ -68,7 +74,18 @@ ADD_MANUALLY_TARGETS = tuple(
     ))
 )
 
+REPRESENTATIVE_ADD_MANUALLY_TARGETS = (
+    ADD_MANUALLY_TARGETS[0],
+    ADD_MANUALLY_TARGETS[17],
+)
 KEELOQ_EDITOR_CHAIN = ("Set Button", "Set Counter", "Manufacturer Key")
+
+
+def add_manually_targets() -> tuple[tuple[str, int], ...]:
+    if os.environ.get("M1_SUBGHZ_FULL_ADD_MANUALLY") == "1":
+        return ADD_MANUALLY_TARGETS
+    return REPRESENTATIVE_ADD_MANUALLY_TARGETS
+
 
 SKIPPED_RF = (
     "Playlist transmission",
@@ -190,8 +207,46 @@ def _audit_protocol_filter(client: M1Hil) -> M1Hil:
     return client
 
 
+def _audit_pager_config(client: M1Hil) -> M1Hil:
+    client = _reboot_menu(client, 0)
+    _click(client, "down", 5)
+    _click(client, "ok")
+    _click(client, "ok")
+    m1_ux_audit.observe(_frame(client))
+    _click(client, "back")
+    _click(client, "down", 2)
+    _click(client, "ok")
+    m1_ux_audit.observe(_frame(client))
+    _click(client, "down")
+    _click(client, "right")
+    _click(client, "down", 2)
+    _click(client, "right", 2)
+    _click(client, "down")
+    _click(client, "right", 3)
+    _click(client, "back")
+    _frame(client)
+    _click(client, "back")
+    return client
+
+
+def _audit_pager_tx_review(client: M1Hil) -> M1Hil:
+    client = _reboot_menu(client, 0)
+    _click(client, "down", 5)
+    _click(client, "ok")
+    _click(client, "down")
+    _click(client, "ok")
+    m1_ux_audit.observe(_frame(client))
+    _click(client, "down", 6)
+    _click(client, "ok")
+    m1_ux_audit.observe(_frame(client))
+    _click(client, "left")
+    _click(client, "back")
+    return client
+
+
 def run(client: M1Hil) -> str:
     skipped = list(SKIPPED_RF) + ["SignalSettings (requires compatible saved file)"]
+    manual_targets = add_manually_targets()
     try:
         for label, path, config in resume_targets(TOP_LEVEL_TARGETS):
             print(f"RUN  {label}", flush=True)
@@ -209,7 +264,17 @@ def run(client: M1Hil) -> str:
             client = _audit_protocol_filter(client)
             log_pass("Read/Config/Protocol Filter")
 
-        for label, selection in resume_targets(ADD_MANUALLY_TARGETS):
+        if should_run("POCSAG/FLEX Config"):
+            print("RUN  POCSAG/FLEX Config", flush=True)
+            client = _audit_pager_config(client)
+            log_pass("POCSAG/FLEX Config")
+
+        if should_run("POCSAG/FLEX TX review (cancel)"):
+            print("RUN  POCSAG/FLEX TX review (cancel)", flush=True)
+            client = _audit_pager_tx_review(client)
+            log_pass("POCSAG/FLEX TX review (cancel)")
+
+        for label, selection in resume_targets(manual_targets):
             print(f"RUN  {label}", flush=True)
             client = _reboot_menu(client, 0)
             _audit_path(client, (10, selection), False, 8.0)
@@ -222,7 +287,7 @@ def run(client: M1Hil) -> str:
     finally:
         client.close()
 
-    completed = (len(TOP_LEVEL_TARGETS) + 1 + len(ADD_MANUALLY_TARGETS) +
+    completed = (len(TOP_LEVEL_TARGETS) + 3 + len(manual_targets) +
                  len(KEELOQ_EDITOR_CHAIN))
     if not any(item.startswith("Saved actions") for item in skipped):
         completed += len(SAVED_ACTIONS)

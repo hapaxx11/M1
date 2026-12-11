@@ -20,8 +20,8 @@
  *   5. Remote Analyzer — Async two-stage frequency/RSSI/modulation sweep;
  *                    pushes SubGhzSceneProtoPirateAnalyzer.
  *   6. Emulate     — Pick a ProtoPirate protocol and transmit a hex key.
- *   7. Brute Force — PSA TEA key recovery from a saved capture; pushes
- *                    SubGhzSceneProtoPirateBruteForce.
+ *   7. Brute Force — PSA/Renault recovery and two-capture Fiat HiTag2 key
+ *                    recovery; pushes SubGhzSceneProtoPirateBruteForce.
  *
  * All scene transitions are non-blocking; the scene itself only handles
  * navigation events (UP / DOWN / OK / BACK).
