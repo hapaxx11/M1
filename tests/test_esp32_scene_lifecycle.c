@@ -327,10 +327,15 @@ static void test_native_wifi_join_sets_connected_state_before_time_sync(void)
     const char *rpc = connect ? strstr(connect, "/* ---- brain CD3 M1_RPC path ---- */") : NULL;
     const char *rpc_end = rpc ? strstr(rpc, "/* ---- AT firmware path") : NULL;
     const char *wait = rpc ? strstr(rpc, "if (!wifi_wait_rpc_connected(") : NULL;
-    const char *connected = rpc ? strstr(rpc, "wifi_set_connected_state(cred->ssid);") : NULL;
+    const char *helper = strstr(wifi, "static bool wifi_wait_rpc_connected(");
+    const char *helper_end = helper ? strstr(helper, "\n}") : NULL;
+    const char *connected = helper ? strstr(helper, "wifi_set_connected_state(ssid);") : NULL;
+    const char *confirmed = connected ? strstr(connected, "return true;") : NULL;
     const char *sync = rpc ? strstr(rpc, "wifi_sync_rtc();") : NULL;
-    bool valid = connect && rpc && rpc_end && wait && connected && sync &&
-                 rpc < wait && wait < connected && connected < sync &&
+    bool valid = connect && rpc && rpc_end && wait && helper && helper_end &&
+                 connected && confirmed && sync &&
+                 helper < connected && connected < confirmed &&
+                 confirmed < helper_end && rpc < wait && wait < sync &&
                  sync < rpc_end;
     free(wifi);
     TEST_ASSERT_TRUE_MESSAGE(valid,
