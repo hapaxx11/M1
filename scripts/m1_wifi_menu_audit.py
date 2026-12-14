@@ -152,7 +152,11 @@ def _reboot_wifi(client: M1Hil) -> M1Hil:
         pass
     client.close()
     fresh = connect(port, baud, timeout=20)
-    _open_wifi(fresh)
+    try:
+        _open_wifi(fresh)
+    except Exception:
+        fresh.close()
+        raise
     return fresh
 
 
@@ -205,14 +209,14 @@ def _audit_toggle_row(client: M1Hil, path: tuple[int, ...]) -> None:
     _wait_title(client, parent_title, 5.0)
 
 
-def _select_boot_wifi_row(client: M1Hil) -> tuple[int, bytes]:
-    wifi_title = _open_wifi(client)
+def _select_boot_wifi_row(client: M1Hil, wifi_selection: int = 0,
+                          general_selection: int = 0) -> tuple[int, bytes]:
     parent = _frame(client)
-    _click(client, "down", 6)
+    wifi_title = _title_crc(parent)
+    _click(client, "down", (6 - wifi_selection) % 7)
     _click(client, "ok")
     general = _wait_change(client, parent, 8.0)
-    general_title = _title_crc(general)
-    _click(client, "down", 13)
+    _click(client, "down", (13 - general_selection) % 14)
     selected = _wait_change(client, general, 5.0)
     if selected == general:
         raise AssertionError("Boot WiFi toggle row did not become selectable")
@@ -250,34 +254,63 @@ def _check_saved_network_hint(client: M1Hil) -> None:
     _wait_title(client, general_title, 5.0)
     _click(client, "back")
     _wait_title(client, wifi_title, 5.0)
-    _click(client, "back")
-    _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
+
+
+def _restore_boot_wifi(port: str, baud: int, original: bytes,
+                       changed: bytes | None) -> None:
+    last_error = None
+    for _attempt in range(2):
+        client = None
+        try:
+            client = connect(port, baud, timeout=20)
+            client = _reboot_wifi(client)
+            _wifi_title, current = _select_boot_wifi_row(client)
+            if current == original:
+                return
+            if _title_crc(current) != _title_crc(original) or (
+                    changed is not None and current != changed):
+                raise AssertionError("Boot WiFi state is unrecognized during restoration")
+            _click(client, "ok")
+            if _wait_change(client, current, 5.0) != original:
+                raise AssertionError("Boot WiFi toggle did not restore its original state")
+            return
+        except (AssertionError, OSError, RuntimeError, TimeoutError, ValueError) as error:
+            last_error = error
+        finally:
+            if client is not None:
+                client.close()
+    raise AssertionError("could not restore the original Boot WiFi setting") from last_error
 
 
 def run_boot_autoconnect_toggle(client: M1Hil) -> str:
     _check_saved_network_hint(client)
-    wifi_title, original = _select_boot_wifi_row(client)
+    wifi_title, original = _select_boot_wifi_row(client, 6, 10)
     general_title = _title_crc(original)
-    _click(client, "ok")
-    changed = _wait_change(client, original, 5.0)
-
-    if _title_crc(changed) != general_title:
-        try:
-            _wait_title(client, general_title, 2.5)
-        except AssertionError:
-            _click(client, "back")
-            _wait_title(client, general_title, 5.0)
-        _click(client, "back")
-        _wait_title(client, wifi_title, 5.0)
-        _click(client, "back")
-        _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
-        raise HILSkip("no primary saved network; select one in Saved Networks first")
-
-    if changed == original:
-        raise AssertionError("Boot WiFi toggle did not change its visible state")
-
-    client = _reboot_wifi(client)
+    port, baud = client.port.port, client.port.baudrate
+    changed = None
+    restore_needed = True
     try:
+        _click(client, "ok")
+        changed = _wait_change(client, original, 5.0)
+
+        if _title_crc(changed) != general_title:
+            changed = None
+            try:
+                _wait_title(client, general_title, 2.5)
+            except AssertionError:
+                _click(client, "back")
+                _wait_title(client, general_title, 5.0)
+            _click(client, "back")
+            _wait_title(client, wifi_title, 5.0)
+            _click(client, "back")
+            _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
+            raise HILSkip("no primary saved network; select one in Saved Networks first")
+
+        if changed == original:
+            changed = None
+            raise AssertionError("Boot WiFi toggle did not change its visible state")
+
+        client = _reboot_wifi(client)
         _wifi_title, persisted = _select_boot_wifi_row(client)
         if persisted != changed:
             raise AssertionError("Boot WiFi toggle state did not persist across reboot")
@@ -285,12 +318,17 @@ def run_boot_autoconnect_toggle(client: M1Hil) -> str:
         restored = _wait_change(client, persisted, 5.0)
         if restored != original:
             raise AssertionError("Boot WiFi toggle did not restore its original state")
+        restore_needed = False
         _click(client, "back")
         _wait_title(client, wifi_title, 5.0)
         _click(client, "back")
         _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
     finally:
-        client.close()
+        try:
+            client.close()
+        finally:
+            if restore_needed:
+                _restore_boot_wifi(port, baud, original, changed)
     return "toggle changed, persisted across reboot, and original state restored"
 
 

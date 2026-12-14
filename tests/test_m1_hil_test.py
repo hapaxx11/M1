@@ -93,7 +93,7 @@ class TestRegistry(unittest.TestCase):
         with (
             mock.patch.object(wifi_audit, "_check_saved_network_hint"),
             mock.patch.object(wifi_audit, "_select_boot_wifi_row",
-                              side_effect=((7, original), (7, changed))),
+                              side_effect=((7, original), (7, changed))) as select,
             mock.patch.object(wifi_audit, "_wait_change",
                               side_effect=(changed, original)),
             mock.patch.object(wifi_audit, "_title_crc", return_value=123),
@@ -104,10 +104,155 @@ class TestRegistry(unittest.TestCase):
             result = wifi_audit.run_boot_autoconnect_toggle(client)
 
         self.assertIn("persisted across reboot", result)
+        self.assertEqual([mock.call(client, 6, 10), mock.call(rebooted)],
+                         select.call_args_list)
         self.assertEqual(1, click.call_args_list.count(mock.call(client, "ok")))
         self.assertEqual(1, click.call_args_list.count(mock.call(rebooted, "ok")))
         self.assertEqual(2, wait_title.call_count)
         rebooted.close.assert_called_once_with()
+
+    def test_wifi_hint_check_leaves_wifi_menu_with_remembered_selections(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(wifi_audit, "_open_wifi", return_value=7),
+            mock.patch.object(wifi_audit, "_frame", return_value=b"wifi"),
+            mock.patch.object(wifi_audit, "_wait_change",
+                              side_effect=(b"general", b"selected", b"saved")),
+            mock.patch.object(wifi_audit, "_title_crc", return_value=8),
+            mock.patch.object(wifi_audit, "_header_hint_visible", return_value=True),
+            mock.patch.object(wifi_audit, "_wait_title"),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            wifi_audit._check_saved_network_hint(client)
+        self.assertEqual([
+            mock.call(client, "down", 6), mock.call(client, "ok"),
+            mock.call(client, "down", 10), mock.call(client, "ok"),
+            mock.call(client, "back"), mock.call(client, "back"),
+        ], click.call_args_list)
+
+    def test_wifi_boot_selector_handles_remembered_and_rebooted_selections(self):
+        for wifi_selection, general_selection in ((6, 10), (0, 0)):
+            with self.subTest(wifi=wifi_selection, general=general_selection):
+                state = {"scene": "wifi", "wifi": wifi_selection,
+                         "general": general_selection}
+                client = mock.MagicMock()
+
+                def frame(_client):
+                    return (state["scene"], state[state["scene"]])
+
+                def click(_client, button, count=1):
+                    if button == "down":
+                        scene = state["scene"]
+                        state[scene] = (state[scene] + count) % (
+                            7 if scene == "wifi" else 14)
+                    elif button == "ok":
+                        self.assertEqual(("wifi", 6), frame(client))
+                        state["scene"] = "general"
+
+                with (
+                    mock.patch.object(wifi_audit, "_frame", side_effect=frame),
+                    mock.patch.object(wifi_audit, "_click", side_effect=click),
+                    mock.patch.object(wifi_audit, "_wait_change",
+                                      side_effect=lambda client, *_args: frame(client)),
+                    mock.patch.object(wifi_audit, "_title_crc", return_value=7),
+                    mock.patch.object(wifi_audit, "_open_wifi") as open_wifi,
+                ):
+                    _title, selected = wifi_audit._select_boot_wifi_row(
+                        client, wifi_selection, general_selection)
+                self.assertEqual(("general", 13), selected)
+                open_wifi.assert_not_called()
+
+    def test_wifi_boot_toggle_recovers_after_reboot_failure(self):
+        original, changed = b"original", b"changed"
+        client = mock.MagicMock()
+        reconnected = mock.MagicMock()
+        recovered = mock.MagicMock()
+        with (
+            mock.patch.object(wifi_audit, "_check_saved_network_hint"),
+            mock.patch.object(wifi_audit, "_select_boot_wifi_row",
+                              side_effect=((7, original), (7, changed))),
+            mock.patch.object(wifi_audit, "_wait_change",
+                              side_effect=(changed, original)),
+            mock.patch.object(wifi_audit, "_title_crc", return_value=123),
+            mock.patch.object(wifi_audit, "_reboot_wifi",
+                              side_effect=(TimeoutError("reboot failed"), recovered)),
+            mock.patch.object(wifi_audit, "connect", return_value=reconnected),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            with self.assertRaisesRegex(TimeoutError, "reboot failed"):
+                wifi_audit.run_boot_autoconnect_toggle(client)
+
+        self.assertIn(mock.call(recovered, "ok"), click.call_args_list)
+        recovered.close.assert_called_once_with()
+
+    def test_wifi_boot_toggle_restores_after_interrupted_toggle_or_selection(self):
+        original, changed = b"original", b"changed"
+        for failure in ("toggle", "selection", "persistence"):
+            with self.subTest(failure=failure):
+                client = mock.MagicMock()
+                rebooted = mock.MagicMock()
+                recovery = mock.MagicMock()
+                selections = [(7, original)]
+                waits = []
+                if failure == "toggle":
+                    waits.append(TimeoutError("toggle interrupted"))
+                else:
+                    waits.append(changed)
+                    selections.append(
+                        AssertionError("selection failed") if failure == "selection"
+                        else (7, original)
+                    )
+                selections.append((7, changed if failure != "persistence" else original))
+                if failure != "persistence":
+                    waits.append(original)
+                with (
+                    mock.patch.object(wifi_audit, "_check_saved_network_hint"),
+                    mock.patch.object(wifi_audit, "_select_boot_wifi_row",
+                                      side_effect=selections),
+                    mock.patch.object(wifi_audit, "_wait_change", side_effect=waits),
+                    mock.patch.object(wifi_audit, "_title_crc", return_value=123),
+                    mock.patch.object(wifi_audit, "_reboot_wifi",
+                                      side_effect=([recovery] if failure == "toggle"
+                                                   else [rebooted, recovery])),
+                    mock.patch.object(wifi_audit, "connect", return_value=mock.MagicMock()),
+                    mock.patch.object(wifi_audit, "_click") as click,
+                ):
+                    with self.assertRaises((TimeoutError, AssertionError)):
+                        wifi_audit.run_boot_autoconnect_toggle(client)
+                self.assertEqual(
+                    failure != "persistence",
+                    mock.call(recovery, "ok") in click.call_args_list,
+                )
+                recovery.close.assert_called_once_with()
+
+    def test_wifi_boot_cleanup_retries_after_reconnect_failure(self):
+        original, changed = b"original", b"changed"
+        recovered = mock.MagicMock()
+        with (
+            mock.patch.object(wifi_audit, "connect",
+                              side_effect=(TimeoutError("offline"), mock.MagicMock())),
+            mock.patch.object(wifi_audit, "_reboot_wifi", return_value=recovered),
+            mock.patch.object(wifi_audit, "_select_boot_wifi_row",
+                              return_value=(7, changed)),
+            mock.patch.object(wifi_audit, "_title_crc", return_value=123),
+            mock.patch.object(wifi_audit, "_wait_change", return_value=original),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            wifi_audit._restore_boot_wifi("synthetic", 115200, original, changed)
+        click.assert_called_once_with(recovered, "ok")
+        recovered.close.assert_called_once_with()
+
+    def test_wifi_boot_cleanup_does_not_toggle_unrecognized_state(self):
+        with (
+            mock.patch.object(wifi_audit, "connect", side_effect=lambda *_a, **_kw: mock.MagicMock()),
+            mock.patch.object(wifi_audit, "_reboot_wifi", side_effect=lambda client: client),
+            mock.patch.object(wifi_audit, "_select_boot_wifi_row", return_value=(7, b"unexpected")),
+            mock.patch.object(wifi_audit, "_title_crc", return_value=123),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            with self.assertRaisesRegex(AssertionError, "could not restore"):
+                wifi_audit._restore_boot_wifi("synthetic", 115200, b"original", b"changed")
+        click.assert_not_called()
 
     def test_wifi_header_hint_detection_checks_right_header_region(self):
         framebuffer = bytearray(1024)
@@ -120,11 +265,12 @@ class TestRegistry(unittest.TestCase):
         picker = b"saved-networks-row"
         client = mock.MagicMock()
         title_crc = {general: 123, picker: 456}
+        recovered = mock.MagicMock()
 
         with (
             mock.patch.object(wifi_audit, "_check_saved_network_hint"),
             mock.patch.object(wifi_audit, "_select_boot_wifi_row",
-                              return_value=(7, general)),
+                              side_effect=((7, general), (7, general))),
             mock.patch.object(wifi_audit, "_wait_change", return_value=picker),
             mock.patch.object(wifi_audit, "_title_crc",
                               side_effect=lambda frame: title_crc[frame]),
@@ -132,13 +278,15 @@ class TestRegistry(unittest.TestCase):
                               side_effect=(AssertionError("picker remains open"),
                                            b"general", b"wifi", b"main")),
             mock.patch.object(wifi_audit, "_click") as click,
-            mock.patch.object(wifi_audit, "_reboot_wifi") as reboot,
+            mock.patch.object(wifi_audit, "_reboot_wifi", return_value=recovered) as reboot,
+            mock.patch.object(wifi_audit, "connect", return_value=mock.MagicMock()),
         ):
             with self.assertRaisesRegex(driver.HILSkip, "no primary saved network"):
                 wifi_audit.run_boot_autoconnect_toggle(client)
 
         self.assertEqual(3, click.call_args_list.count(mock.call(client, "back")))
-        reboot.assert_not_called()
+        reboot.assert_called_once()
+        self.assertNotIn(mock.call(recovered, "ok"), click.call_args_list)
 
     def test_explicit_hil_skip_does_not_trigger_recovery(self):
         case = hil.HilCase(
