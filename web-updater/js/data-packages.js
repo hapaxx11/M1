@@ -26,6 +26,20 @@ const MAX_UNCOMPRESSED_SIZE = 128 * 1024 * 1024;
 const MAX_FILE_LIST_ENTRY_SIZE = 265;
 const FILE_WRITE_CHUNK_SIZE = RPC_MAX_PAYLOAD - 4;
 const FILE_WRITE_TIMEOUT_MS = 15000;
+const CP437_HIGH = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒ' +
+    'áíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐' +
+    '└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀' +
+    'αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
+
+function decodeCp437(bytes) {
+    return Array.from(bytes, byte =>
+        byte < 0x80 ? String.fromCharCode(byte) : CP437_HIGH[byte - 0x80]
+    ).join('');
+}
+
+function sdPathKey(path) {
+    return decodeCp437(new TextEncoder().encode(path)).toUpperCase();
+}
 
 function validateDestination(path, expectedRoot = null) {
     if (typeof path !== 'string' || path.length === 0 || path.includes('\\') || path.includes('\0')) {
@@ -272,8 +286,7 @@ function parseDirectoryListing(payload, expectedDirectory) {
         if (nameEnd < 0) {
             throw new Error(`Invalid SD-card directory entry name: ${expectedDirectory}`);
         }
-        const name = new TextDecoder('utf-8', { fatal: true })
-            .decode(payload.subarray(nameStart, nameEnd));
+        const name = decodeCp437(payload.subarray(nameStart, nameEnd));
         if (name.length === 0 || name === '.' || name === '..' ||
             name.includes('/') || name.includes('\\') || name.includes(':') ||
             names.has(name)) {
@@ -330,14 +343,14 @@ export async function installDataFiles(
             RPC_CMD_FILE_LIST_RESP
         );
         for (const name of parseDirectoryListing(response.payload, directory)) {
-            existingPaths.add(`${directory}/${name}`.toLowerCase());
+            existingPaths.add(`${sdPathKey(directory)}/${name.toUpperCase()}`);
         }
     }
-    const existingFiles = validatedFiles.filter(file => existingPaths.has(file.path.toLowerCase()));
+    const existingFiles = validatedFiles.filter(file => existingPaths.has(sdPathKey(file.path)));
     const overwriteExisting = existingFiles.length > 0 &&
         await confirmOverwrite(existingFiles.length) === true;
     const pendingFiles = validatedFiles.filter(file =>
-        overwriteExisting || !existingPaths.has(file.path.toLowerCase())
+        overwriteExisting || !existingPaths.has(sdPathKey(file.path))
     );
     const overwrittenFiles = overwriteExisting ? existingFiles.length : 0;
     const skippedFiles = existingFiles.length - overwrittenFiles;

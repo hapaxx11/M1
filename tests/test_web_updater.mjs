@@ -117,13 +117,14 @@ function makeDirectoryListing(directory, entries = []) {
     const encoder = new TextEncoder();
     const parts = [encoder.encode(`0:/${directory}\0`)];
     for (const { name, directory: isDirectory = false } of entries) {
-        const entry = new Uint8Array(10 + encoder.encode(name).length);
+        const nameBytes = name instanceof Uint8Array ? name : encoder.encode(name);
+        const entry = new Uint8Array(10 + nameBytes.length);
         const view = new DataView(entry.buffer);
         entry[0] = isDirectory ? 1 : 0;
         view.setUint32(1, 0, true);
         view.setUint16(5, 0, true);
         view.setUint16(7, 0, true);
-        entry.set(encoder.encode(name), 9);
+        entry.set(nameBytes, 9);
         parts.push(entry);
     }
     return concatenate(parts);
@@ -337,6 +338,27 @@ test('asset installation skips existing SD-card paths without writing over them'
     assert.deepEqual(result, { installedFiles: 1, overwrittenFiles: 0, skippedFiles: 1 });
     assert.ok(commands.includes(RPC_CMD_FILE_LIST));
     assert.ok(!commands.includes(RPC_CMD_FILE_DELETE));
+});
+
+test('asset installation handles CP437 listings and preserves matching UTF-8 path bytes', async () => {
+    const writes = [];
+    const result = await installDataFiles([
+        { path: 'IR/café.ir', data: new Uint8Array([1]) },
+        { path: 'IR/new.ir', data: new Uint8Array([2]) },
+    ], async (cmd, payload) => {
+        if (cmd === RPC_CMD_FILE_LIST) {
+            return { payload: makeDirectoryListing('IR', [
+                { name: new Uint8Array([0x82, 0x2e, 0x69, 0x72]) },
+                { name: new TextEncoder().encode('café.ir') },
+            ]) };
+        }
+        if (cmd === RPC_CMD_FILE_WRITE_START) {
+            writes.push(new TextDecoder().decode(payload.subarray(4)));
+        }
+    });
+
+    assert.deepEqual(writes, ['IR/new.ir']);
+    assert.deepEqual(result, { installedFiles: 1, overwrittenFiles: 0, skippedFiles: 1 });
 });
 
 test('asset installation offers one all-or-none overwrite decision', async () => {
