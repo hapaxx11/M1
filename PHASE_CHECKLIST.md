@@ -18,5 +18,5 @@
 
 ### Phase 3 — Documentation and verification
 - **Description**: Document package contents and overwrite behavior, add a changelog fragment, run focused publisher and Web Updater tests, and update the draft PR.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Document Web Updater content install options`
