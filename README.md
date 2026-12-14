@@ -42,9 +42,9 @@ project discussion, and related project resources:
   advisories, and discussions live on GitHub.  Nothing is hidden behind
   invite-only servers or private channels.
 
-> **🔧 [Flash your M1 — open the Web Updater](https://hapaxx11.github.io/M1/)** *(work in progress)*
+> **🔧 [Flash your M1 — open the Web Updater](https://hapaxx11.github.io/M1/)**
 >
-> Browser-based flashing if Hapax is already installed. Plug in via USB-C, open
+> Working browser-based flashing if Hapax is already installed. Plug in via USB-C, open
 > Chrome/Edge, pick a release, and flash. For a first install from stock firmware,
 > use the DFU method below.
 
@@ -178,6 +178,13 @@ project discussion, and related project resources:
 
 **General:**
 - Networks (scan & connect), Status, Saved Networks (AES-256 encrypted on SD card)
+- **Connect on boot:** First connect to the desired network from **WiFi → General → Join WiFi**;
+  a successful connection saves its credentials. Then open **WiFi → General → Saved Networks**,
+  highlight that network, and press **RIGHT** to make it the primary network and enable
+  boot-time auto-connect. A **P** marks the primary network. Press **RIGHT** again on that
+  network to turn auto-connect off, or press it on a different network to choose a new primary.
+  At boot, the M1 makes one connection attempt to the primary network; it does not try other
+  saved networks as a fallback.
 - Firmware Download — browse Hapax releases and download STM32 or ESP32 images.
   Both download flows offer **Update** on completion to validate the image and
   enter the matching update flow. To update an ESP32 image later, select it under
@@ -345,11 +352,7 @@ You never need to compile firmware yourself — just pick a method below.
 
 ### Via Web Updater (recommended for updates)
 
-> 🚧 **Work in progress** — same-origin firmware downloads and the direct USB RPC
-> update path are implemented. Full browser-to-device update validation on desktop
-> and Android is still in progress.
-
-The Web Updater, its release catalog, and CRC-enabled firmware images are hosted
+The working Web Updater, its release catalog, and CRC-enabled firmware images are hosted
 together on GitHub Pages. Downloads are same-origin and require no third-party CORS
 proxy. Each release image is SHA-256 verified before flashing. Requires Hapax firmware
 already running on the M1 (connects over USB Serial via the Hapax RPC interface). For
@@ -456,11 +459,11 @@ If you need to flash the firmware directly via USB using STM32CubeProgrammer (wi
 │   └── pager_history.dat  Last ten unique POCSAG/FLEX pages (auto-generated)
 ├── System/          System configuration files
 │   ├── fw_sources.txt  Firmware download sources (auto-generated, user-editable)
+│   ├── settings.cfg  M1 settings, including WiFi boot auto-connect (auto-generated)
+│   ├── wifi_creds.bin  Saved WiFi credentials (AES-256 encrypted, auto-generated)
 │   └── restaurant_pager.cfg  Restaurant pager max ID and TX repeat settings
 ├── apps/            External .m1app applications
 ├── apps_data/       External app settings (including Meshtastic)
-├── settings.ini     M1 settings (auto-generated)
-└── wifi_cred.ini    Saved WiFi credentials (AES-256 encrypted, auto-generated)
 ```
 
 ## Upgrading & Compatibility
