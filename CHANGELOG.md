@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8.4] - 2026-12-14
+
+### Added
+
+- **Web Updater: SD-card asset bundle** — Releases include the latest IR and
+  Sub-GHz databases, playlists, external apps, and bundled upstream source and
+  license notices. The updater copies installable assets in one action and asks
+  once before replacing existing matching files; declining preserves existing
+  files while still copying missing ones.
+
+### Fixed
+
+- **Web Updater: Preserve hidden and system files** — Require firmware support for
+  complete directory listings before installing assets, preventing silent
+  replacement of existing hidden or system files.
+
 ## [0.9.8.3] - 2026-12-14
 
 ### Fixed
