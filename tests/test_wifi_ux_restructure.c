@@ -869,6 +869,7 @@ int main(void)
     RUN_TEST(test_status_references_scan_connect);
     RUN_TEST(test_connect_delegates_navigate_to_connected_menu);
     RUN_TEST(test_general_menu_no_connected_item);
+    RUN_TEST(test_boot_wifi_toggle_is_visible_and_persisted);
     RUN_TEST(test_deauth_uses_deauth_label);
     RUN_TEST(test_message_box_choice_uses_rounded_corners);
     RUN_TEST(test_deauth_has_at_fallback);
