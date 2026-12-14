@@ -55,7 +55,7 @@ in `tests/test_m1_hil_test.py` at the same time.
 | RFID, all manual protocols, utilities, and saved actions | `rfid-menu-audit` | `rfid-read-stability` |
 | NFC, Extra, NDEF, manual card types, saved and card actions | `nfc-menu-audit` | — |
 | Infrared, GPIO/CAN, Games, BadUSB, and Apps | `misc-menu-audit` | — |
-| WiFi, Target, Net Scan, General, 802.15.4, and Peer Link | `wifi-menu-audit` | `wifi-airtime`, `wifi-peer-link` |
+| WiFi, Target, Net Scan, General, 802.15.4, and Peer Link | `wifi-menu-audit` | `wifi-airtime`, `wifi-peer-link`, `wifi-boot-autoconnect` |
 | Bluetooth, sniffers, spam, detectors, GATT, Bad-BT, and saved devices | `bluetooth-menu-audit` | `ble-signal-finder`, `ble-gatt-discovery`, `ble-airtag-monitor`, `ble-spam` |
 | Settings, LCD, Storage, Power, STM32/ESP32 update screens, Bluetooth Direct | `settings-menu-audit` | `settings-show-keys`, `settings-text-scroll` |
 | Authorized transmit-only scenes across WiFi, Bluetooth, NFC, Infrared, and Sub-GHz | `tx-menu-audit` | — |

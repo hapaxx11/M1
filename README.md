@@ -179,12 +179,11 @@ project discussion, and related project resources:
 **General:**
 - Networks (scan & connect), Status, Saved Networks (AES-256 encrypted on SD card)
 - **Connect on boot:** First connect to the desired network from **WiFi → General → Join WiFi**;
-  a successful connection saves its credentials. Then open **WiFi → General → Saved Networks**,
-  highlight that network, and press **RIGHT** to make it the primary network and enable
-  boot-time auto-connect. A **P** marks the primary network. Press **RIGHT** again on that
-  network to turn auto-connect off, or press it on a different network to choose a new primary.
-  At boot, the M1 makes one connection attempt to the primary network; it does not try other
-  saved networks as a fallback.
+  a successful connection saves its credentials. In **WiFi → General → Saved Networks**,
+  highlight the network and press **RIGHT** (shown as **RIGHT=BOOT** on screen) to make it the
+  primary network. Use **WiFi → General → Boot WiFi [x]** to toggle boot-time auto-connect;
+  the `[x]` marker shows when it is on. At boot, the M1 makes one connection attempt to the
+  primary network; it does not try other saved networks as a fallback.
 - Firmware Download — browse Hapax releases and download STM32 or ESP32 images.
   Both download flows offer **Update** on completion to validate the image and
   enter the matching update flow. To update an ESP32 image later, select it under

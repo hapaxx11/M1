@@ -6665,8 +6665,21 @@ void wifi_saved_networks(void)
 
 			m1_u8g2_firstpage();
 			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-			u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-			m1_draw_text(&m1_u8g2, 2, 9, 120, "Saved Networks", TEXT_ALIGN_CENTER);
+			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+			const char *header_title = "Saved Networks";
+			const char *header_hint = "RIGHT=BOOT";
+			uint16_t title_width = u8g2_GetStrWidth(&m1_u8g2, header_title);
+			uint16_t hint_width = u8g2_GetStrWidth(&m1_u8g2, header_hint);
+			if (title_width + hint_width + 6u > M1_LCD_DISPLAY_WIDTH)
+			{
+				header_title = "Saved";
+				header_hint = "R=BOOT";
+				hint_width = u8g2_GetStrWidth(&m1_u8g2, header_hint);
+			}
+			u8g2_DrawStr(&m1_u8g2, 2, 9, header_title);
+			u8g2_DrawStr(&m1_u8g2,
+			             (uint8_t)(M1_LCD_DISPLAY_WIDTH - hint_width - 2u),
+			             9, header_hint);
 			u8g2_DrawHLine(&m1_u8g2, 0, 10, M1_LCD_DISPLAY_WIDTH);
 
 			u8g2_SetFont(&m1_u8g2, m1_menu_font());

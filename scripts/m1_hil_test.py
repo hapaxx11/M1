@@ -19,7 +19,7 @@ import zlib
 
 import m1_resume
 import m1_ux_audit
-from m1_hil import BUTTONS, M1Hil, connect, write_png
+from m1_hil import BUTTONS, HILSkip, M1Hil, connect, write_png
 from m1_bt_menu_audit import run as run_bt_menu_tree
 from m1_bt_menu_audit import _audit_path, _reboot_menu
 from m1_misc_menu_audit import run as run_misc_menu_tree
@@ -34,6 +34,7 @@ from m1_text_scroll_audit import run as run_text_scroll_audit
 from m1_tx_menu_audit import run as run_tx_menu_tree
 from m1_wifi_menu_audit import run as run_wifi_menu_tree
 from m1_wifi_menu_audit import _open_main_menu
+from m1_wifi_menu_audit import run_boot_autoconnect_toggle
 
 RESULT_START = "<!-- M1_HIL_RESULTS:START -->"
 RESULT_END = "<!-- M1_HIL_RESULTS:END -->"
@@ -310,6 +311,10 @@ def run_ble_spam(client: M1Hil, artifacts: Path) -> str:
 
 def run_wifi_menu_audit(client: M1Hil, artifacts: Path) -> str:
     return run_wifi_menu_tree(client)
+
+
+def run_wifi_boot_autoconnect(client: M1Hil, artifacts: Path) -> str:
+    return run_boot_autoconnect_toggle(client)
 
 
 def run_bt_menu_audit(client: M1Hil, artifacts: Path) -> str:
@@ -681,6 +686,7 @@ CASES = (
     HilCase("subghz-proto-pirate-recovery", "Sub-GHz Proto Pirate recovery entry lifecycle", run_subghz_proto_pirate_recovery),
     HilCase("wifi-airtime", "WiFi Channel Airtime lifecycle", run_wifi_airtime),
     HilCase("wifi-peer-link", "WiFi Peer Link lifecycle", run_wifi_peer_link),
+    HilCase("wifi-boot-autoconnect", "WiFi boot auto-connect toggle and persistence", run_wifi_boot_autoconnect),
     HilCase("wifi-menu-audit", "Recursive WiFi menu responsiveness", run_wifi_menu_audit),
     HilCase("bluetooth-menu-audit", "Recursive Bluetooth menu responsiveness", run_bt_menu_audit),
     HilCase("rfid-menu-audit", "Recursive RFID menu responsiveness", run_rfid_menu_audit),
@@ -821,6 +827,7 @@ def execute_case(case: HilCase, port: str, baud: int, output_dir: Path,
     stage = "connect"
     status = "SKIP"
     detail = "not run"
+    skip_recovery = False
     artifacts = output_dir / case.test_id
     artifacts.mkdir(parents=True, exist_ok=True)
     m1_resume.start(case.test_id, output_dir, fresh=fresh)
@@ -839,6 +846,9 @@ def execute_case(case: HilCase, port: str, baud: int, output_dir: Path,
             _open_main_menu(client)
             detail = case.run(client, artifacts)
         status = "PASS"
+    except HILSkip as error:
+        status, detail = "SKIP", str(error)
+        skip_recovery = True
     except AssertionError as error:
         status, detail = "FAIL", str(error)
     except (OSError, RuntimeError, TimeoutError, ValueError) as error:
@@ -851,7 +861,7 @@ def execute_case(case: HilCase, port: str, baud: int, output_dir: Path,
             try:
                 m1_ux_audit.finish()
             finally:
-                if status != "PASS":
+                if status != "PASS" and not skip_recovery:
                     try:
                         recover_device(port, baud)
                         detail += "; recovery reboot issued"

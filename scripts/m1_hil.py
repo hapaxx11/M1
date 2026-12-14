@@ -30,6 +30,10 @@ class RpcNackError(RuntimeError):
         self.response = response
 
 
+class HILSkip(RuntimeError):
+    """A safe on-device test prerequisite is not present."""
+
+
 def crc16(data: bytes) -> int:
     crc = 0xFFFF
     for byte in data:

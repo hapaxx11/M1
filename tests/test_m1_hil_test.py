@@ -74,13 +74,100 @@ class TestRegistry(unittest.TestCase):
             self.assertIn(menu, guide)
 
     def test_wifi_audit_covers_the_static_scene_tree(self):
-        self.assertEqual(48, len(wifi_audit.TOP_LEVEL_TARGETS))
+        self.assertEqual(49, len(wifi_audit.TOP_LEVEL_TARGETS))
         self.assertEqual(2, len(wifi_audit.TARGET_ACTIONS))
         self.assertEqual(5, len(wifi_audit.NETSCAN_ACTIONS))
         labels = [label for label, _path in wifi_audit.TOP_LEVEL_TARGETS]
         self.assertEqual(len(labels), len(set(labels)))
         for _label, path in wifi_audit.TOP_LEVEL_TARGETS:
             self.assertIn(path[0], range(7))
+        self.assertIn(("General/Boot WiFi", (6, 13)), wifi_audit.TOP_LEVEL_TARGETS)
+        self.assertIn("wifi-boot-autoconnect", {case.test_id for case in hil.CASES})
+
+    def test_wifi_boot_toggle_case_restores_persisted_state(self):
+        original = b"original-row"
+        changed = b"changed-row"
+        client = mock.MagicMock()
+        rebooted = mock.MagicMock()
+
+        with (
+            mock.patch.object(wifi_audit, "_check_saved_network_hint"),
+            mock.patch.object(wifi_audit, "_select_boot_wifi_row",
+                              side_effect=((7, original), (7, changed))),
+            mock.patch.object(wifi_audit, "_wait_change",
+                              side_effect=(changed, original)),
+            mock.patch.object(wifi_audit, "_title_crc", return_value=123),
+            mock.patch.object(wifi_audit, "_reboot_wifi", return_value=rebooted),
+            mock.patch.object(wifi_audit, "_wait_title") as wait_title,
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            result = wifi_audit.run_boot_autoconnect_toggle(client)
+
+        self.assertIn("persisted across reboot", result)
+        self.assertEqual(1, click.call_args_list.count(mock.call(client, "ok")))
+        self.assertEqual(1, click.call_args_list.count(mock.call(rebooted, "ok")))
+        self.assertEqual(2, wait_title.call_count)
+        rebooted.close.assert_called_once_with()
+
+    def test_wifi_header_hint_detection_checks_right_header_region(self):
+        framebuffer = bytearray(1024)
+        self.assertFalse(wifi_audit._header_hint_visible(framebuffer))
+        framebuffer[100 + (5 // 8) * 128] |= 1 << (5 % 8)
+        self.assertTrue(wifi_audit._header_hint_visible(framebuffer))
+
+    def test_wifi_boot_toggle_case_skips_cleanly_without_primary(self):
+        general = b"general-row"
+        picker = b"saved-networks-row"
+        client = mock.MagicMock()
+        title_crc = {general: 123, picker: 456}
+
+        with (
+            mock.patch.object(wifi_audit, "_check_saved_network_hint"),
+            mock.patch.object(wifi_audit, "_select_boot_wifi_row",
+                              return_value=(7, general)),
+            mock.patch.object(wifi_audit, "_wait_change", return_value=picker),
+            mock.patch.object(wifi_audit, "_title_crc",
+                              side_effect=lambda frame: title_crc[frame]),
+            mock.patch.object(wifi_audit, "_wait_title",
+                              side_effect=(AssertionError("picker remains open"),
+                                           b"general", b"wifi", b"main")),
+            mock.patch.object(wifi_audit, "_click") as click,
+            mock.patch.object(wifi_audit, "_reboot_wifi") as reboot,
+        ):
+            with self.assertRaisesRegex(driver.HILSkip, "no primary saved network"):
+                wifi_audit.run_boot_autoconnect_toggle(client)
+
+        self.assertEqual(3, click.call_args_list.count(mock.call(client, "back")))
+        reboot.assert_not_called()
+
+    def test_explicit_hil_skip_does_not_trigger_recovery(self):
+        case = hil.HilCase(
+            "unit-skip",
+            "Unit skip",
+            lambda _client, _artifacts: (_ for _ in ()).throw(
+                driver.HILSkip("safe prerequisite absent")
+            ),
+        )
+        client = mock.MagicMock()
+        connection = mock.MagicMock()
+        connection.__enter__.return_value = client
+        connection.__exit__.return_value = False
+
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                mock.patch.object(hil, "connect", return_value=connection),
+                mock.patch.object(hil, "_open_main_menu"),
+                mock.patch.object(hil.m1_resume, "start"),
+                mock.patch.object(hil.m1_resume, "finish"),
+                mock.patch.object(hil.m1_ux_audit, "start"),
+                mock.patch.object(hil.m1_ux_audit, "finish"),
+                mock.patch.object(hil, "recover_device") as recover,
+            ):
+                result = hil.execute_case(case, "unused", 115200, pathlib.Path(directory))
+
+        self.assertEqual("SKIP", result["status"])
+        self.assertEqual("safe prerequisite absent", result["detail"])
+        recover.assert_not_called()
 
     def test_bluetooth_audit_covers_the_static_scene_tree(self):
         self.assertEqual(22, len(bt_audit.TOP_LEVEL_TARGETS))

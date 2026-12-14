@@ -231,6 +231,27 @@ void test_general_menu_no_connected_item(void)
     free(c);
 }
 
+void test_boot_wifi_toggle_is_visible_and_persisted(void)
+{
+    char *c = read_file("m1_csrc/m1_wifi_scene_general.c");
+    TEST_ASSERT_NOT_NULL(c);
+
+    TEST_ASSERT_NOT_NULL(strstr(c, "\"Boot WiFi [x]\""));
+    TEST_ASSERT_NOT_NULL(strstr(c, "\"Boot WiFi [ ]\""));
+    TEST_ASSERT_NOT_NULL(strstr(c, "wifi_boot_config_toggle(&config, saved_count)"));
+    TEST_ASSERT_NOT_NULL(strstr(c, "m1_scene_push(app, WifiSceneSaved)"));
+    TEST_ASSERT_NOT_NULL(strstr(c, "settings_save_to_sd();"));
+    free(c);
+
+    c = read_file("m1_csrc/m1_wifi.c");
+    TEST_ASSERT_NOT_NULL(c);
+    TEST_ASSERT_NOT_NULL(strstr(c, "\"RIGHT=BOOT\""));
+    TEST_ASSERT_NOT_NULL(strstr(c, "title_width + hint_width + 6u > M1_LCD_DISPLAY_WIDTH"));
+    TEST_ASSERT_NOT_NULL(strstr(c, "header_title = \"Saved\""));
+    TEST_ASSERT_NOT_NULL(strstr(c, "header_hint = \"R=BOOT\""));
+    free(c);
+}
+
 /*--------------------------------------------------------------------------*/
 /* 10. Deauth target selection uses "Deauth" label, not "Connect" (#626-6)  */
 /*--------------------------------------------------------------------------*/
