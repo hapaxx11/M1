@@ -11,10 +11,10 @@ import {
     RPC_CMD_FILE_WRITE_START,
     RPC_CMD_FILE_WRITE_DATA,
     RPC_CMD_FILE_WRITE_FINISH,
-    RPC_CMD_FILE_LIST,
-    RPC_CMD_FILE_LIST_RESP,
+    RPC_CMD_FILE_LIST_ALL,
+    RPC_CMD_FILE_LIST_ALL_RESP,
     buildFileDeletePayload,
-    buildFileListPayload,
+    buildFileListAllPayload,
     buildFileMkdirPayload,
     buildFileWriteStartPayload,
     buildFileWriteDataPayload,
@@ -338,10 +338,17 @@ export async function installDataFiles(
     const existingPaths = new Set();
     for (const directory of orderedDirectories) {
         const response = await sendCommand(
-            RPC_CMD_FILE_LIST,
-            buildFileListPayload(directory),
-            RPC_CMD_FILE_LIST_RESP
-        );
+            RPC_CMD_FILE_LIST_ALL,
+            buildFileListAllPayload(directory),
+            RPC_CMD_FILE_LIST_ALL_RESP
+        ).catch(error => {
+            if (/NACK: Unknown command/i.test(error?.message ?? '')) {
+                throw new Error(
+                    'Update the M1 firmware before installing assets; safe hidden/system-file checks are unsupported.'
+                );
+            }
+            throw error;
+        });
         for (const name of parseDirectoryListing(response.payload, directory)) {
             existingPaths.add(`${sdPathKey(directory)}/${name.toUpperCase()}`);
         }

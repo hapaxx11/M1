@@ -13,10 +13,10 @@
 
 ### Phase 2 — Updater integration
 - **Description**: Use the new RPC, fail safely with an update-first message on older firmware, and test preservation and compatibility handling.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Require safe file listings for asset installs`
 
 ### Phase 3 — Final validation
 - **Description**: Run relevant tests, add the changelog fragment, and remove this temporary checklist.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: _(pending)_

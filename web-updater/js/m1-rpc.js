@@ -38,6 +38,8 @@ export const RPC_CMD_FILE_WRITE_DATA   = 0x35;
 export const RPC_CMD_FILE_WRITE_FINISH = 0x36;
 export const RPC_CMD_FILE_DELETE       = 0x37;
 export const RPC_CMD_FILE_MKDIR        = 0x38;
+export const RPC_CMD_FILE_LIST_ALL     = 0x39;
+export const RPC_CMD_FILE_LIST_ALL_RESP = 0x3A;
 export const RPC_CMD_SD_UNMOUNT        = 0x3B;
 export const RPC_CMD_SD_MOUNT          = 0x3C;
 
@@ -377,6 +379,21 @@ export function buildFileDeletePayload(path) {
  * @returns {Uint8Array}
  */
 export function buildFileListPayload(path = '') {
+    return new TextEncoder().encode(path);
+}
+
+/**
+ * Build FILE_LIST_ALL payload.
+ * Payload: [path string (UTF-8, no null terminator)]
+ *
+ * The firmware responds with FILE_LIST_ALL_RESP using the FILE_LIST_RESP
+ * payload format, including hidden and system entries. This operation is
+ * required to safely detect existing asset files.
+ *
+ * @param {string} [path] - Directory path on SD card, or empty for root
+ * @returns {Uint8Array}
+ */
+export function buildFileListAllPayload(path = '') {
     return new TextEncoder().encode(path);
 }
 

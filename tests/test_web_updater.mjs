@@ -18,7 +18,8 @@ import {
     buildFwUpdateStartPayload,
     RPC_CMD_FILE_DELETE,
     RPC_CMD_FILE_LIST,
-    RPC_CMD_FILE_LIST_RESP,
+    RPC_CMD_FILE_LIST_ALL,
+    RPC_CMD_FILE_LIST_ALL_RESP,
     RPC_CMD_FILE_MKDIR,
     RPC_CMD_FILE_WRITE_DATA,
     RPC_CMD_FILE_WRITE_FINISH,
@@ -278,7 +279,7 @@ test('data installation creates parent directories before writing files', async 
         { path: 'apps/m1-meshtastic.m1app', data: new Uint8Array([4, 5]) },
     ], async (cmd, payload) => {
         commands.push({ cmd, payload });
-        if (cmd === RPC_CMD_FILE_LIST) {
+        if (cmd === RPC_CMD_FILE_LIST_ALL) {
             const directory = new TextDecoder().decode(payload);
             return { payload: makeDirectoryListing(directory) };
         }
@@ -301,7 +302,7 @@ test('large data files are split into bounded RPC chunks with sequential offsets
     await installDataFiles([
         { path: 'IR/large.ir', data: new Uint8Array(9000) },
     ], async (cmd, payload) => {
-        if (cmd === RPC_CMD_FILE_LIST) {
+        if (cmd === RPC_CMD_FILE_LIST_ALL) {
             const directory = new TextDecoder().decode(payload);
             return { payload: makeDirectoryListing(directory) };
         }
@@ -314,18 +315,20 @@ test('large data files are split into bounded RPC chunks with sequential offsets
     assert.ok(dataPayloads.every(payload => payload.length <= 8192));
 });
 
-test('asset installation skips existing SD-card paths without writing over them', async () => {
+test('asset installation preserves existing hidden and system paths', async () => {
     const writes = [];
     const commands = [];
     const result = await installDataFiles([
-        { path: 'IR/TV/installed.ir', data: new Uint8Array([1]) },
+        { path: 'IR/TV/hidden.sys', data: new Uint8Array([1]) },
+        { path: 'IR/TV/system.sys', data: new Uint8Array([2]) },
         { path: 'IR/TV/new.ir', data: new Uint8Array([2]) },
-    ], async (cmd, payload) => {
+    ], async (cmd, payload, expectedResponse) => {
         commands.push(cmd);
-        if (cmd === RPC_CMD_FILE_LIST) {
+        if (cmd === RPC_CMD_FILE_LIST_ALL) {
+            assert.equal(expectedResponse, RPC_CMD_FILE_LIST_ALL_RESP);
             const directory = new TextDecoder().decode(payload);
             const entries = directory === 'IR/TV'
-                ? [{ name: 'INSTALLED.IR' }]
+                ? [{ name: 'HIDDEN.SYS' }, { name: 'SYSTEM.SYS' }]
                 : [{ name: 'TV', directory: true }];
             return { payload: makeDirectoryListing(directory, entries) };
         }
@@ -335,9 +338,23 @@ test('asset installation skips existing SD-card paths without writing over them'
     });
 
     assert.deepEqual(writes, ['IR/TV/new.ir']);
-    assert.deepEqual(result, { installedFiles: 1, overwrittenFiles: 0, skippedFiles: 1 });
-    assert.ok(commands.includes(RPC_CMD_FILE_LIST));
+    assert.deepEqual(result, { installedFiles: 1, overwrittenFiles: 0, skippedFiles: 2 });
+    assert.ok(commands.includes(RPC_CMD_FILE_LIST_ALL));
+    assert.ok(!commands.includes(RPC_CMD_FILE_LIST));
     assert.ok(!commands.includes(RPC_CMD_FILE_DELETE));
+});
+
+test('asset installation requires firmware with hidden/system listing support', async () => {
+    const writes = [];
+    await assert.rejects(installDataFiles([
+        { path: 'IR/new.ir', data: new Uint8Array([1]) },
+    ], async cmd => {
+        if (cmd === RPC_CMD_FILE_LIST_ALL) {
+            throw new Error('NACK: Unknown command');
+        }
+        if (cmd === RPC_CMD_FILE_WRITE_START) writes.push(cmd);
+    }), /update the M1 firmware before installing assets/i);
+    assert.deepEqual(writes, []);
 });
 
 test('asset installation handles CP437 listings and preserves matching UTF-8 path bytes', async () => {
@@ -346,7 +363,7 @@ test('asset installation handles CP437 listings and preserves matching UTF-8 pat
         { path: 'IR/café.ir', data: new Uint8Array([1]) },
         { path: 'IR/new.ir', data: new Uint8Array([2]) },
     ], async (cmd, payload) => {
-        if (cmd === RPC_CMD_FILE_LIST) {
+        if (cmd === RPC_CMD_FILE_LIST_ALL) {
             return { payload: makeDirectoryListing('IR', [
                 { name: new Uint8Array([0x82, 0x2e, 0x69, 0x72]) },
                 { name: new TextEncoder().encode('café.ir') },
@@ -368,7 +385,7 @@ test('asset installation offers one all-or-none overwrite decision', async () =>
         { path: 'IR/TV/one.ir', data: new Uint8Array([1]) },
         { path: 'IR/TV/two.ir', data: new Uint8Array([2]) },
     ], async (cmd, payload) => {
-        if (cmd === RPC_CMD_FILE_LIST) {
+        if (cmd === RPC_CMD_FILE_LIST_ALL) {
             const directory = new TextDecoder().decode(payload);
             return { payload: makeDirectoryListing(directory,
                 directory === 'IR/TV' ? [
@@ -394,7 +411,7 @@ test('asset installation refuses to write when a directory listing may be trunca
     await assert.rejects(installDataFiles([
         { path: 'IR/TV/new.ir', data: new Uint8Array([1]) },
     ], async (cmd, payload) => {
-        if (cmd === RPC_CMD_FILE_LIST) {
+        if (cmd === RPC_CMD_FILE_LIST_ALL) {
             const listing = new Uint8Array(8192);
             listing.set(makeDirectoryListing(new TextDecoder().decode(payload)));
             return { payload: listing };
@@ -411,7 +428,7 @@ test('failed file writes attempt to close and remove the incomplete file', async
         { path: 'IR/TV/sample.ir', data: new Uint8Array([1, 2, 3]) },
     ], async (cmd, payload) => {
         commands.push(cmd);
-        if (cmd === RPC_CMD_FILE_LIST) {
+        if (cmd === RPC_CMD_FILE_LIST_ALL) {
             const directory = new TextDecoder().decode(payload);
             return { payload: makeDirectoryListing(directory) };
         }
