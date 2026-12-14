@@ -648,6 +648,18 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME rpc_stream_state COMMAND test_rpc_stream_state)
 
+add_executable(test_rpc_file_list
+    test_rpc_file_list.c
+)
+target_include_directories(test_rpc_file_list PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_rpc_file_list PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_rpc_file_list PRIVATE sanitizers)
+endif()
+add_test(NAME rpc_file_list COMMAND test_rpc_file_list)
+
 add_executable(test_sys_init_stack
     test_sys_init_stack.c
 )
