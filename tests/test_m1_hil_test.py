@@ -130,6 +130,24 @@ class TestRegistry(unittest.TestCase):
             mock.call(client, "back"), mock.call(client, "back"),
         ], click.call_args_list)
 
+    def test_subghz_receiver_config_reverses_cycle_on_failure(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(subghz_audit, "_reboot_menu", return_value=client),
+            mock.patch.object(subghz_audit, "_frame", return_value=b"menu"),
+            mock.patch.object(subghz_audit, "_title_crc", side_effect=lambda f: f),
+            mock.patch.object(subghz_audit, "_wait_change",
+                              side_effect=(b"read", b"config", b"receiver",
+                                           b"selected", b"selected")),
+            mock.patch.object(subghz_audit, "_wait_title", return_value=b"config"),
+            mock.patch.object(subghz_audit, "_click") as click,
+            mock.patch.object(subghz_audit.m1_ux_audit, "observe"),
+        ):
+            with self.assertRaisesRegex(AssertionError, "did not cycle"):
+                subghz_audit._audit_receiver_config(client, 6)
+        self.assertEqual([mock.call(client, "right"), mock.call(client, "left")],
+                         click.call_args_list[-2:])
+
     def test_wifi_boot_selector_handles_remembered_and_rebooted_selections(self):
         for wifi_selection, general_selection in ((6, 10), (0, 0)):
             with self.subTest(wifi=wifi_selection, general=general_selection):
@@ -384,6 +402,61 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual(3, len(subghz_audit.MORE_RAW_ACTIONS))
         for _label, path, _config in subghz_audit.TOP_LEVEL_TARGETS:
             self.assertIn(path[0], range(13))
+        self.assertEqual((
+            ("Restaurant Pager/Config", 6),
+            ("TPMS/Config", 7),
+            ("Weather Station/Config", 8),
+        ), subghz_audit.RECEIVER_CONFIG_TARGETS)
+
+    def test_subghz_receiver_configs_are_run_and_checkpointed(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(subghz_audit, "TOP_LEVEL_TARGETS", ()),
+            mock.patch.object(subghz_audit, "add_manually_targets", return_value=()),
+            mock.patch.object(subghz_audit, "KEELOQ_EDITOR_CHAIN", ()),
+            mock.patch.object(subghz_audit, "resume_targets", side_effect=lambda targets: targets),
+            mock.patch.object(subghz_audit, "should_run", return_value=False),
+            mock.patch.object(subghz_audit, "_audit_receiver_config",
+                              return_value=client) as audit,
+            mock.patch.object(subghz_audit, "_run_keeloq_editor_chain", return_value=client),
+            mock.patch.object(subghz_audit, "_run_saved_actions",
+                              return_value=(client, ["Saved actions", "MoreRAW actions"])),
+            mock.patch.object(subghz_audit, "log_pass") as log_pass,
+        ):
+            subghz_audit.run(client)
+        self.assertEqual([mock.call(client, index) for index in (6, 7, 8)],
+                         audit.call_args_list)
+        self.assertEqual([mock.call(label) for label, _ in
+                          subghz_audit.RECEIVER_CONFIG_TARGETS], log_pass.call_args_list)
+
+    def test_subghz_receiver_config_cycles_and_reenters(self):
+        client = mock.MagicMock()
+        for selection in (6, 7, 8):
+            with self.subTest(selection=selection):
+                frames = iter((b"read", b"config", b"receiver", b"selected",
+                               b"changed", b"selected", b"receiver",
+                               b"receiver", b"receiver"))
+                with (
+                    mock.patch.object(subghz_audit, "_reboot_menu", return_value=client),
+                    mock.patch.object(subghz_audit, "_frame", return_value=b"menu"),
+                    mock.patch.object(subghz_audit, "_title_crc", side_effect=lambda f: f),
+                    mock.patch.object(subghz_audit, "_wait_change",
+                                      side_effect=lambda *_args: next(frames)),
+                    mock.patch.object(subghz_audit, "_wait_title",
+                                      side_effect=lambda _c, title, _t: title),
+                    mock.patch.object(subghz_audit, "_click") as click,
+                    mock.patch.object(subghz_audit.m1_ux_audit, "observe"),
+                ):
+                    self.assertIs(client, subghz_audit._audit_receiver_config(client, selection))
+                self.assertEqual([
+                    mock.call(client, "ok"), mock.call(client, "left"),
+                    mock.call(client, "down", selection), mock.call(client, "ok"),
+                    mock.call(client, "left"), mock.call(client, "up", 10),
+                    mock.call(client, "right"), mock.call(client, "left"),
+                    mock.call(client, "back"), mock.call(client, "back"),
+                    mock.call(client, "ok"), mock.call(client, "left"),
+                    mock.call(client, "back"), mock.call(client, "back"),
+                ], click.call_args_list)
 
     def test_misc_audit_never_selects_badusb_scripts_or_external_apps(self):
         client = mock.MagicMock()

@@ -241,18 +241,38 @@ bool subghz_protocol_is_tpms(uint16_t index);
  * @param registry  Array of protocol descriptors to scan.
  * @param count     Number of entries in @p registry.
  * @return Bitmask where bit i is set iff modulation preset index i is used
- *         by at least one protocol in the subset.  The four M1 modulation
- *         presets are AM270 (OOK), AM650 (OOK), FM238 (FSK), FM476 (FSK),
- *         so bits 0..1 map to OOK and bits 2..3 map to FSK.
+ *         by at least one protocol in the subset. Bits 0..1 map to OOK;
+ *         bits 2..8 map to FSK/GFSK/MSK profiles.
  */
 uint32_t subghz_protocol_mod_mask_for_registry(const SubGhzProtocolDef *registry,
                                                 uint16_t count);
 
 /**
+ * @brief Compute the modulation preset mask for an app-specific protocol scope.
+ *
+ * Weather and TPMS scopes match their protocol types; the Industrial scope
+ * matches the registry's industrial/paging filter. Generic app scopes expose
+ * the standard presets only (AM270/AM650 and FSK-family indices 2..6), not
+ * the Ford/Honda-specific profiles. Weather also includes FM476 because its
+ * receiver automatically alternates between OOK and 2FSK even though the
+ * registry's shared weather flags are OOK-only.
+ */
+uint32_t subghz_protocol_mod_mask_for_app_filter(
+    const SubGhzProtocolDef *registry,
+    uint16_t count,
+    SubGhzProtocolFilter app_filter);
+
+/** Compute the standard modulation preset mask for Restaurant Pager's
+ * Princeton and SMC5326 receivers. */
+uint32_t subghz_protocol_restaurant_pager_mod_mask(
+    const SubGhzProtocolDef *registry, uint16_t count);
+
+/**
  * @brief Compute the bitmask of frequency preset indices supported by a
  *        registry subset and a selected modulation preset index.
  *
- * The modulation preset index selects OOK (AM270/AM650) or FSK (FM238/FM476).
+ * The modulation preset index selects OOK (indices 0..1) or an FSK-family
+ * profile (indices 2..8).
  * Frequencies are matched when at least one protocol in the registry has the
  * corresponding band flag (300/315/433/868) and modulation flag (AM/FM).
  *

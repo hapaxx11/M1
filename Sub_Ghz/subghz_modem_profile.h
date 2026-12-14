@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 
+#define SUBGHZ_MOD_PRESET_FM476      3U
 #define SUBGHZ_MOD_PRESET_FORD_FM24K 7U
 #define SUBGHZ_MOD_PRESET_HONDA_FM 8U
 #define SUBGHZ_MOD_PRESET_COUNT  9U

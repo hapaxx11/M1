@@ -464,7 +464,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [SCHRADER_TPMS] = {
         .name   = "Schrader TPMS",
         .type   = SubGhzProtocolTypeTPMS,
-        .flags  = F_WEATHER,
+        /* m1_schrader_decode.c supports both OOK and FSK demodulation. */
+        .flags  = F_WEATHER | SubGhzProtocolFlag_FM,
         .filter = SubGhzProtocolFilter_TPMS,
         .timing = { .te_short=120, .te_long=240, .te_tolerance_pct=25, .preamble_bits=8, .min_count_bit_for_found=64 },
         .decode = subghz_decode_schrader,
@@ -1611,8 +1612,8 @@ bool subghz_protocol_is_tpms(uint16_t index)
 /* Registry capability filtering                                               */
 /*============================================================================*/
 
-/* M1 modulation presets (indices 0..7).  Kept in sync with m1_sub_ghz.c:
- *   0 = AM270, 1 = AM650 → OOK; 2–7 = FSK/GFSK/MSK */
+/* M1 modulation presets (indices 0..8). Kept in sync with m1_sub_ghz.c:
+ *   0 = AM270, 1 = AM650 → OOK; 2–8 = FSK/GFSK/MSK */
 #include "subghz_modem_profile.h"
 
 /* Map a modulation preset index to the registry modulation flag. */
@@ -1671,6 +1672,72 @@ uint32_t subghz_protocol_mod_mask_for_registry(const SubGhzProtocolDef *registry
         }
     }
     return mask;
+}
+
+uint32_t subghz_protocol_mod_mask_for_app_filter(
+    const SubGhzProtocolDef *registry,
+    uint16_t count,
+    SubGhzProtocolFilter app_filter)
+{
+    uint32_t mask = 0;
+    if (!registry || count == 0)
+        return mask;
+
+    for (uint16_t i = 0; i < count; i++)
+    {
+        bool matches = false;
+        switch (app_filter)
+        {
+            case SubGhzProtocolFilter_Weather:
+                matches = registry[i].type == SubGhzProtocolTypeWeather;
+                break;
+            case SubGhzProtocolFilter_TPMS:
+                matches = registry[i].type == SubGhzProtocolTypeTPMS;
+                break;
+            case SubGhzProtocolFilter_Industrial:
+                matches = registry[i].filter == SubGhzProtocolFilter_Industrial;
+                break;
+            default:
+                break;
+        }
+        if (!matches)
+            continue;
+
+        if (registry[i].flags & SubGhzProtocolFlag_AM)
+            mask |= (1u << 0) | (1u << 1);
+        if (registry[i].flags & SubGhzProtocolFlag_FM)
+        {
+            for (uint8_t mod_idx = 2;
+                 mod_idx < SUBGHZ_MOD_PRESET_FORD_FM24K;
+                 mod_idx++)
+                mask |= 1u << mod_idx;
+        }
+    }
+
+    /* The Weather Station's receive loop explicitly alternates OOK/2FSK.
+     * The generic weather registry flags do not encode that FSK dwell. */
+    if (app_filter == SubGhzProtocolFilter_Weather)
+        mask |= 1u << SUBGHZ_MOD_PRESET_FM476;
+
+    return mask;
+}
+
+uint32_t subghz_protocol_restaurant_pager_mod_mask(
+    const SubGhzProtocolDef *registry, uint16_t count)
+{
+    uint32_t mask = 0;
+    if (!registry)
+        return mask;
+
+    /* m1_subghz_scene_restaurant_pager.c accepts these two protocols. */
+    for (uint16_t i = 0; i < count; i++)
+    {
+        const char *name = registry[i].name;
+        if (name && (strcmp(name, "Princeton") == 0 ||
+                     strcmp(name, "SMC5326") == 0))
+            mask |= subghz_protocol_mod_mask_for_registry(&registry[i], 1);
+    }
+    return mask & ((1u << SUBGHZ_MOD_PRESET_FORD_FM24K) - 1u);
 }
 
 SubGhzFreqMask subghz_protocol_freq_mask_for_registry(const SubGhzProtocolDef *registry,

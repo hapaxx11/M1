@@ -47,7 +47,10 @@
 typedef enum {
     SubGhzConfigFilterNone = 0,       /**< No filtering (Read Raw, generic use) */
     SubGhzConfigFilterProtoPirate,    /**< Limit to Proto Pirate capabilities */
-    SubGhzConfigFilterFullRegistry,   /**< Limit to full Sub-GHz registry */
+    SubGhzConfigFilterFullRegistry,   /**< Limit to full registry (Read) */
+    SubGhzConfigFilterWeather,        /**< Weather Station protocol modulation */
+    SubGhzConfigFilterTPMS,           /**< TPMS protocol modulation */
+    SubGhzConfigFilterPager,          /**< Industrial/pager protocol modulation */
 } SubGhzConfigFilterMode;
 
 /*============================================================================*/

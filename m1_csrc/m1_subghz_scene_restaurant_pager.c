@@ -591,7 +591,7 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             else
             {
                 app->resume_from_child = true;
-                app->config_filter_mode = SubGhzConfigFilterFullRegistry;
+                app->config_filter_mode = SubGhzConfigFilterPager;
                 stop_rx(state);
                 subghz_scene_push(app, SubGhzSceneConfig);
             }
