@@ -14,7 +14,7 @@ from m1_hil import M1Hil
 from m1_resume import log_pass, resume_targets, should_run
 from m1_bt_menu_audit import _audit_path, _click, _frame, _reboot_menu, _title_crc
 from m1_saved_item_audit import select_first_file
-from m1_wifi_menu_audit import _wait_change
+from m1_wifi_menu_audit import _wait_change, _wait_title
 
 
 TOP_LEVEL_TARGETS = (
@@ -47,6 +47,12 @@ TOP_LEVEL_TARGETS = (
     ("Bind/DITEC GOL4", (12, 3), False),
     ("Bind/KingGates Stylo4k", (12, 4), False),
     ("Read/Config", (0,), True),
+)
+
+RECEIVER_CONFIG_TARGETS = (
+    ("Restaurant Pager/Config", 6),
+    ("TPMS/Config", 7),
+    ("Weather Station/Config", 8),
 )
 
 SAVED_ACTIONS = (
@@ -207,6 +213,61 @@ def _audit_protocol_filter(client: M1Hil) -> M1Hil:
     return client
 
 
+def _audit_receiver_config(client: M1Hil, selection: int) -> M1Hil:
+    client = _reboot_menu(client, 0)
+    menu = _frame(client)
+    _click(client, "ok")
+    read = _wait_change(client, menu, 8.0)
+    _click(client, "left")
+    config = _wait_change(client, read, 8.0)
+    config_title = _title_crc(config)
+    if config_title in (_title_crc(menu), _title_crc(read)):
+        raise AssertionError("Read Config did not open")
+
+    client = _reboot_menu(client, 0)
+    menu_title = _title_crc(_frame(client))
+    _click(client, "down", selection)
+    menu = _frame(client)
+    _click(client, "ok")
+    receiver = _wait_change(client, menu, 8.0)
+    if _title_crc(receiver) in (menu_title, config_title):
+        raise AssertionError("receiver did not open")
+
+    for visit in range(2):
+        _click(client, "left")
+        config = _wait_title(client, config_title, 8.0)
+        m1_ux_audit.observe(config)
+        if visit == 0:
+            # Ten UPs reaches Modulation with or without the two hopper rows.
+            _click(client, "up", 10)
+            original = _wait_change(client, config, 8.0)
+            if original == config:
+                raise AssertionError("Config modulation row did not open")
+            try:
+                _click(client, "right")
+                changed = _wait_change(client, original, 8.0)
+                if changed == original:
+                    raise AssertionError("Config modulation did not cycle")
+            finally:
+                _click(client, "left")
+            if _wait_change(client, changed, 8.0) != original:
+                raise AssertionError("Config modulation was not restored")
+            config = original
+
+        _click(client, "back")
+        receiver = _wait_change(client, config, 8.0)
+        if _title_crc(receiver) in (menu_title, config_title):
+            raise AssertionError("BACK did not return to receiver")
+        _click(client, "back")
+        menu = _wait_title(client, menu_title, 8.0)
+        if visit == 0:
+            _click(client, "ok")
+            receiver = _wait_change(client, menu, 8.0)
+            if _title_crc(receiver) in (menu_title, config_title):
+                raise AssertionError("receiver re-entry failed")
+    return client
+
+
 def _audit_pager_config(client: M1Hil) -> M1Hil:
     client = _reboot_menu(client, 0)
     _click(client, "down", 5)
@@ -264,6 +325,11 @@ def run(client: M1Hil) -> str:
             client = _audit_protocol_filter(client)
             log_pass("Read/Config/Protocol Filter")
 
+        for label, selection in resume_targets(RECEIVER_CONFIG_TARGETS):
+            print(f"RUN  {label}", flush=True)
+            client = _audit_receiver_config(client, selection)
+            log_pass(label)
+
         if should_run("POCSAG/FLEX Config"):
             print("RUN  POCSAG/FLEX Config", flush=True)
             client = _audit_pager_config(client)
@@ -287,7 +353,8 @@ def run(client: M1Hil) -> str:
     finally:
         client.close()
 
-    completed = (len(TOP_LEVEL_TARGETS) + 3 + len(manual_targets) +
+    completed = (len(TOP_LEVEL_TARGETS) + len(RECEIVER_CONFIG_TARGETS) +
+                 3 + len(manual_targets) +
                  len(KEELOQ_EDITOR_CHAIN))
     if not any(item.startswith("Saved actions") for item in skipped):
         completed += len(SAVED_ACTIONS)

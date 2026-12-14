@@ -415,9 +415,22 @@ void test_weather_hopping_preserves_custom_frequency_modulation_and_events(void)
     free(radio);
 }
 
+void test_restaurant_config_uses_restaurant_protocol_mask(void)
+{
+    char *content = read_file("m1_csrc/m1_subghz_scene_config.c");
+    char *pager = slice_between(content, "case SubGhzConfigFilterPager:",
+                                "default:");
+    TEST_ASSERT_NOT_NULL(strstr(pager,
+        "subghz_protocol_restaurant_pager_mod_mask("));
+    TEST_ASSERT_NULL(strstr(pager, "SubGhzProtocolFilter_Industrial"));
+    free(pager);
+    free(content);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_restaurant_config_uses_restaurant_protocol_mask);
     RUN_TEST(test_weather_hopping_preserves_custom_frequency_modulation_and_events);
     RUN_TEST(test_tpms_hopping_retunes_computed_frequency_without_queue_reset);
     RUN_TEST(test_modulation_custom_path_decision_covers_all_profiles);

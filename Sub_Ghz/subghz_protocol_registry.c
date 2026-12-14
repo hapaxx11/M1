@@ -464,7 +464,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [SCHRADER_TPMS] = {
         .name   = "Schrader TPMS",
         .type   = SubGhzProtocolTypeTPMS,
-        .flags  = F_WEATHER,
+        /* m1_schrader_decode.c supports both OOK and FSK demodulation. */
+        .flags  = F_WEATHER | SubGhzProtocolFlag_FM,
         .filter = SubGhzProtocolFilter_TPMS,
         .timing = { .te_short=120, .te_long=240, .te_tolerance_pct=25, .preamble_bits=8, .min_count_bit_for_found=64 },
         .decode = subghz_decode_schrader,
@@ -1719,6 +1720,24 @@ uint32_t subghz_protocol_mod_mask_for_app_filter(
         mask |= 1u << SUBGHZ_MOD_PRESET_FM476;
 
     return mask;
+}
+
+uint32_t subghz_protocol_restaurant_pager_mod_mask(
+    const SubGhzProtocolDef *registry, uint16_t count)
+{
+    uint32_t mask = 0;
+    if (!registry)
+        return mask;
+
+    /* m1_subghz_scene_restaurant_pager.c accepts these two protocols. */
+    for (uint16_t i = 0; i < count; i++)
+    {
+        const char *name = registry[i].name;
+        if (name && (strcmp(name, "Princeton") == 0 ||
+                     strcmp(name, "SMC5326") == 0))
+            mask |= subghz_protocol_mod_mask_for_registry(&registry[i], 1);
+    }
+    return mask & ((1u << SUBGHZ_MOD_PRESET_FORD_FM24K) - 1u);
 }
 
 SubGhzFreqMask subghz_protocol_freq_mask_for_registry(const SubGhzProtocolDef *registry,

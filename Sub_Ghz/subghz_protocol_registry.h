@@ -262,6 +262,11 @@ uint32_t subghz_protocol_mod_mask_for_app_filter(
     uint16_t count,
     SubGhzProtocolFilter app_filter);
 
+/** Compute the standard modulation preset mask for Restaurant Pager's
+ * Princeton and SMC5326 receivers. */
+uint32_t subghz_protocol_restaurant_pager_mod_mask(
+    const SubGhzProtocolDef *registry, uint16_t count);
+
 /**
  * @brief Compute the bitmask of frequency preset indices supported by a
  *        registry subset and a selected modulation preset index.

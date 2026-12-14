@@ -406,9 +406,8 @@ static void scene_on_enter(SubGhzApp *app)
                 app->mod_idx);
             break;
         case SubGhzConfigFilterPager:
-            cfg_allowed_mod_mask = subghz_protocol_mod_mask_for_app_filter(
-                subghz_protocol_registry, subghz_protocol_registry_count,
-                SubGhzProtocolFilter_Industrial);
+            cfg_allowed_mod_mask = subghz_protocol_restaurant_pager_mod_mask(
+                subghz_protocol_registry, subghz_protocol_registry_count);
             cfg_allowed_freq_mask = subghz_protocol_freq_mask_for_registry(
                 subghz_protocol_registry, subghz_protocol_registry_count,
                 app->mod_idx);
