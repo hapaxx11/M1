@@ -179,8 +179,9 @@ project discussion, and related project resources:
 **General:**
 - Networks (scan & connect), Status, Saved Networks (AES-256 encrypted on SD card)
 - Firmware Download — browse Hapax releases and download STM32 or ESP32 images.
-  STM32 downloads can be validated and sent directly to the update flow; select
-  downloaded ESP32 images under **Settings → ESP32 update → Image File**.
+  Both download flows offer **Update** on completion to validate the image and
+  enter the matching update flow. To update an ESP32 image later, select it under
+  **Settings → ESP32 update → Image File**.
 - Set SSID/MAC/channel, Evil Portal HTML config, save/load/clear AP lists
 
 ### NFC/RFID Field Detector
