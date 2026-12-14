@@ -13,10 +13,10 @@
 
 ### Phase 2 — Web Updater install flow
 - **Description**: Add optional data checkboxes, safe bundle validation, progress reporting, and RPC file writes that run before any firmware reboot.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Add Web Updater data install flow`
 
 ### Phase 3 — Documentation and verification
 - **Description**: Document package contents and overwrite behavior, add a changelog fragment, run focused publisher and Web Updater tests, and update the draft PR.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: _(pending)_

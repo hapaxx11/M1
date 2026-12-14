@@ -4,12 +4,25 @@ import test from 'node:test';
 import {
     downloadFirmware,
     fetchReleases,
+    verifyAsset,
     verifyFirmware,
 } from '../web-updater/js/github-releases.js';
+import {
+    DATA_PACKAGE_ROOTS,
+    downloadDataPackage,
+    installDataFiles,
+    parseDataBundle,
+    validateDataPackageManifest,
+} from '../web-updater/js/data-packages.js';
 import {
     buildFrame,
     buildFwUpdateDataPayload,
     buildFwUpdateStartPayload,
+    RPC_CMD_FILE_DELETE,
+    RPC_CMD_FILE_MKDIR,
+    RPC_CMD_FILE_WRITE_DATA,
+    RPC_CMD_FILE_WRITE_FINISH,
+    RPC_CMD_FILE_WRITE_START,
 } from '../web-updater/js/m1-rpc.js';
 
 function manifest() {
@@ -28,6 +41,32 @@ function manifest() {
             },
         }],
     };
+}
+
+function makeDataBundle(packageId, pathsAndData) {
+    let offset = 0;
+    const files = pathsAndData.map(([path, bytes]) => {
+        const entry = { path, offset, size: bytes.length };
+        offset += bytes.length;
+        return entry;
+    });
+    const manifestBytes = new TextEncoder().encode(JSON.stringify({
+        format: 1,
+        files,
+    }));
+    const payload = new Uint8Array(offset);
+    let payloadOffset = 0;
+    for (const [, bytes] of pathsAndData) {
+        payload.set(bytes, payloadOffset);
+        payloadOffset += bytes.length;
+    }
+
+    const bundle = new Uint8Array(9 + manifestBytes.length + payload.length);
+    bundle.set([0x4D, 0x31, 0x50, 0x4B, 1], 0);
+    new DataView(bundle.buffer).setUint32(5, manifestBytes.length, true);
+    bundle.set(manifestBytes, 9);
+    bundle.set(payload, 9 + manifestBytes.length);
+    return { packageId, bundle };
 }
 
 test('application entry module parses without executing DOM initialization', async () => {
@@ -70,8 +109,9 @@ test('invalid release manifests are rejected', async () => {
 
 test('firmware download combines streamed chunks and reports progress', async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (url) => {
+    globalThis.fetch = async (url, options) => {
         assert.equal(url, 'firmware/test_wCRC.bin');
+        assert.equal(options.cache, 'no-cache');
         return new Response(new ReadableStream({
             start(controller) {
                 controller.enqueue(new Uint8Array([1, 2]));
@@ -105,6 +145,156 @@ test('release firmware size and SHA-256 are verified before flashing', async () 
         sha256: expected,
     });
     assert.equal(digest, expected);
+});
+
+test('release-matched Meshtastic app metadata is validated and verified', async () => {
+    const expected = '88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589';
+    const asset = {
+        name: 'm1-meshtastic.m1app',
+        size: 4,
+        downloadUrl: 'firmware/1/m1-meshtastic.m1app',
+        sha256: expected,
+    };
+    const valid = manifest();
+    valid.releases[0].meshtasticAsset = asset;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify(valid), { status: 200 });
+    try {
+        assert.equal((await fetchReleases())[0].meshtasticAsset.name, asset.name);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+    assert.equal(await verifyAsset(new Uint8Array([0x61, 0x62, 0x63, 0x64]), asset, 'Meshtastic app'), expected);
+
+    valid.releases[0].meshtasticAsset = { ...asset, name: '../unsafe.m1app' };
+    globalThis.fetch = async () => new Response(JSON.stringify(valid), { status: 200 });
+    try {
+        await assert.rejects(fetchReleases(), /unexpected Meshtastic app name/i);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('data package manifest rejects unsafe download paths and validates published assets', () => {
+    const packages = {
+        ir: {
+            name: 'ir-database.m1pack',
+            fileCount: 1,
+            size: 100,
+            sha256: 'a'.repeat(64),
+            downloadUrl: 'data/ir-database.m1pack',
+        },
+        subghz: {
+            name: 'subghz-data.m1pack',
+            fileCount: 2,
+            size: 200,
+            sha256: 'b'.repeat(64),
+            downloadUrl: 'data/subghz-data.m1pack',
+        },
+    };
+    assert.deepEqual(validateDataPackageManifest({ version: 1, packages }), packages);
+    assert.deepEqual(DATA_PACKAGE_ROOTS, { ir: 'IR', subghz: 'SubGHz' });
+    assert.throws(() => validateDataPackageManifest({
+        version: 1,
+        packages: {
+            ...packages,
+            ir: { ...packages.ir, downloadUrl: 'data/../firmware/unsafe.m1pack' },
+        },
+    }), /incomplete ir package/i);
+});
+
+test('data package download verifies size and SHA-256 without using a stale cache', async () => {
+    const originalFetch = globalThis.fetch;
+    const expected = '88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589';
+    globalThis.fetch = async (url, options) => {
+        assert.equal(url, 'data/ir-database.m1pack');
+        assert.equal(options.cache, 'no-cache');
+        return new Response(new Uint8Array([0x61, 0x62, 0x63, 0x64]), { status: 200 });
+    };
+    try {
+        const data = await downloadDataPackage({
+            name: 'ir-database.m1pack',
+            downloadUrl: 'data/ir-database.m1pack',
+            size: 4,
+            sha256: expected,
+        });
+        assert.deepEqual([...data], [0x61, 0x62, 0x63, 0x64]);
+        await assert.rejects(downloadDataPackage({
+            name: 'ir-database.m1pack',
+            downloadUrl: 'data/ir-database.m1pack',
+            size: 4,
+            sha256: '0'.repeat(64),
+        }), /SHA-256 mismatch/i);
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('data bundles validate SD paths, byte ranges, and package root', () => {
+    const { bundle } = makeDataBundle('ir', [
+        ['IR/TV/sample.ir', new Uint8Array([1, 2, 3])],
+    ]);
+    const files = parseDataBundle(bundle, 'ir');
+    assert.equal(files[0].path, 'IR/TV/sample.ir');
+    assert.deepEqual([...files[0].data], [1, 2, 3]);
+
+    const unsafe = makeDataBundle('ir', [
+        ['IR/../settings.cfg', new Uint8Array([1])],
+    ]).bundle;
+    assert.throws(() => parseDataBundle(unsafe, 'ir'), /Unsafe SD-card destination/i);
+    assert.throws(() => parseDataBundle(bundle, 'subghz'), /Unsafe SD-card destination/i);
+    assert.throws(() => parseDataBundle(bundle.slice(0, -1), 'ir'), /file entry|payload length/i);
+});
+
+test('data installation creates parent directories before writing files', async () => {
+    const commands = [];
+    const progress = [];
+    await installDataFiles([
+        { path: 'IR/TV/sample.ir', data: new Uint8Array([1, 2, 3]) },
+        { path: 'apps/m1-meshtastic.m1app', data: new Uint8Array([4, 5]) },
+    ], async (cmd, payload) => {
+        commands.push({ cmd, payload });
+    }, event => progress.push(event));
+
+    const directories = commands
+        .filter(command => command.cmd === RPC_CMD_FILE_MKDIR)
+        .map(command => new TextDecoder().decode(command.payload));
+    assert.deepEqual(directories, ['IR', 'apps', 'IR/TV']);
+    assert.equal(commands.filter(command => command.cmd === RPC_CMD_FILE_WRITE_START).length, 2);
+    assert.equal(commands.filter(command => command.cmd === RPC_CMD_FILE_WRITE_DATA).length, 2);
+    assert.equal(commands.filter(command => command.cmd === RPC_CMD_FILE_WRITE_FINISH).length, 2);
+    assert.equal(progress.at(-1).completedBytes, 5);
+    assert.equal(progress.at(-1).totalBytes, 5);
+});
+
+test('large data files are split into bounded RPC chunks with sequential offsets', async () => {
+    const dataPayloads = [];
+    await installDataFiles([
+        { path: 'IR/large.ir', data: new Uint8Array(9000) },
+    ], async (cmd, payload) => {
+        if (cmd === RPC_CMD_FILE_WRITE_DATA) dataPayloads.push(payload);
+    });
+    const offsets = dataPayloads.map(payload =>
+        new DataView(payload.buffer, payload.byteOffset, payload.byteLength).getUint32(0, true)
+    );
+    assert.deepEqual(offsets, [0, 8188]);
+    assert.ok(dataPayloads.every(payload => payload.length <= 8192));
+});
+
+test('failed file writes attempt to close and remove the incomplete file', async () => {
+    const commands = [];
+    let failed = false;
+    await assert.rejects(installDataFiles([
+        { path: 'IR/TV/sample.ir', data: new Uint8Array([1, 2, 3]) },
+    ], async cmd => {
+        commands.push(cmd);
+        if (cmd === RPC_CMD_FILE_WRITE_DATA && !failed) {
+            failed = true;
+            throw new Error('simulated write failure');
+        }
+    }), /simulated write failure/);
+    assert.ok(commands.includes(RPC_CMD_FILE_WRITE_FINISH));
+    assert.ok(commands.includes(RPC_CMD_FILE_DELETE));
 });
 
 test('USB firmware RPC payloads match the HIL transport format', () => {

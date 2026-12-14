@@ -354,6 +354,17 @@ export function buildFileMkdirPayload(path) {
 }
 
 /**
+ * Build FILE_DELETE payload.
+ * Payload: [path string (UTF-8, no null terminator)]
+ *
+ * @param {string} path - File path on SD card
+ * @returns {Uint8Array}
+ */
+export function buildFileDeletePayload(path) {
+    return new TextEncoder().encode(path);
+}
+
+/**
  * Build FILE_LIST payload.
  * Payload: [path string (UTF-8, no null terminator)], or empty for the root.
  *
