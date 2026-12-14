@@ -4,6 +4,7 @@
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 # Make scripts/ importable without installing.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -46,6 +47,26 @@ class TestParseTag(unittest.TestCase):
         for bad in ("1.2.3.4", "v1.2.3", "vX.Y.Z.W", "latest", "", "v0.9.0"):
             with self.subTest(tag=bad):
                 self.assertIsNone(rr.parse_tag(bad))
+
+
+# ---------------------------------------------------------------------------
+# delete_release
+# ---------------------------------------------------------------------------
+
+class TestDeleteRelease(unittest.TestCase):
+
+    @patch.object(rr.subprocess, "run")
+    def test_deletes_release_without_deleting_tag(self, run):
+        rr.delete_release("owner/repo", "v0.9.6.1", dry_run=False)
+
+        run.assert_called_once_with(
+            [
+                "gh", "release", "delete", "v0.9.6.1",
+                "--repo", "owner/repo",
+                "--yes",
+            ],
+            check=True,
+        )
 
 
 # ---------------------------------------------------------------------------

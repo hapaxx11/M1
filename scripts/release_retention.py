@@ -123,7 +123,7 @@ def fetch_all_releases(repo: str) -> list[Release]:
 
 
 def delete_release(repo: str, tag: str, dry_run: bool) -> None:
-    """Delete a GitHub release and its associated tag."""
+    """Delete a GitHub release while preserving its tag."""
     if dry_run:
         print(f"  [dry-run] DELETE {tag}")
         return
@@ -133,7 +133,6 @@ def delete_release(repo: str, tag: str, dry_run: bool) -> None:
             "gh", "release", "delete", tag,
             "--repo", repo,
             "--yes",
-            "--cleanup-tag",
         ],
         check=True,
     )
