@@ -2,7 +2,7 @@
 
 ## PR Metadata
 - **PR Title**: Bundle SD-card assets for the web updater
-- **PR Description**: Publish a single release ZIP containing the latest SD-card databases, apps, and source notices, and replace the web updater's individual asset options with one verified install action.
+- **PR Description**: Publish a compressed release ZIP with current SD-card databases, external apps, and upstream notices; add one verified Web Updater copy option with explicit all-or-none overwrite confirmation.
 
 ## Phases
 
@@ -18,5 +18,5 @@
 
 ### Phase 3 — Documentation and final verification
 - **Description**: Update relevant docs and changelog, validate tests/build, and prepare the draft PR.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Document web updater asset bundle`

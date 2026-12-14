@@ -42,7 +42,8 @@ The M1 firmware is organized into the following main components:
 ## Build System
 
 - **CMake + Ninja** (primary): Uses `CMakeLists.txt` and `CMakePresets.json`;
-  also builds `apps/meshtastic/m1-meshtastic.m1app` as a relocatable external app
+  builds external `.m1app` files, then packages them with SD-card databases and
+  source/license notices in `m1-assets.zip` for GitHub Releases
 - **STM32CubeIDE:** Uses `.project` and `.cproject`
 - **Make:** Uses `Makefile` (Linux)
 
@@ -53,14 +54,14 @@ documentation workflows are automated through GitHub services:
 
 | Service | Purpose | Configuration |
 |---------|---------|---------------|
-| **GitHub Actions** — `ci.yml` | Build check on matching firmware-input pull requests to `main` | `.github/workflows/ci.yml` |
-| **GitHub Actions** — `build-release.yml` | Auto-create GitHub Release when firmware-input changes reach `main`, then invoke Pages deployment after retention | `.github/workflows/build-release.yml` |
+| **GitHub Actions** — `ci.yml` | Build check on matching firmware or bundled-asset pull requests to `main` | `.github/workflows/ci.yml` |
+| **GitHub Actions** — `build-release.yml` | Auto-create GitHub Release when firmware or bundled-asset changes reach `main`, then invoke Pages deployment after retention | `.github/workflows/build-release.yml` |
 | **GitHub Actions** — `tests.yml` | C host tests (Unity + ASan/UBSan), Python script tests, and Web Updater JavaScript tests on matching paths | `.github/workflows/tests.yml` |
 | **GitHub Actions** — `static-analysis.yml` | Cppcheck + MISRA analysis (on-demand) | `.github/workflows/static-analysis.yml` |
-| **GitHub Actions** — `docs.yml` | Auto-deploy Doxygen docs, the Web Updater, and same-origin release images to GitHub Pages | `.github/workflows/docs.yml`, `scripts/publish_web_firmware.py` |
-| **GitHub Pages** — Web Updater | Web Serial firmware flashing with same-origin release metadata and SHA-256-verified images at [`hapaxx11.github.io/M1`](https://hapaxx11.github.io/M1/) | `web-updater/` |
+| **GitHub Actions** — `docs.yml` | Auto-deploy Doxygen docs, the Web Updater, and same-origin release assets to GitHub Pages | `.github/workflows/docs.yml`, `scripts/publish_web_firmware.py` |
+| **GitHub Pages** — Web Updater | Web Serial firmware flashing and one-option SD-card asset copying with same-origin SHA-256-verified downloads at [`hapaxx11.github.io/M1`](https://hapaxx11.github.io/M1/) | `web-updater/` |
 | **GitHub Pages** — API Docs | Doxygen-generated documentation | Auto-deployed by `docs.yml` |
-| **GitHub Releases** | Versioned firmware downloads (`.bin`, `_wCRC.bin`) | Created by `build-release.yml` |
+| **GitHub Releases** | Versioned firmware downloads plus `m1-assets.zip` | Created by `build-release.yml` |
 | **GitHub Security Advisories** | Vulnerability reporting | `.github/SECURITY.md` |
 
 The table above highlights this repository's documented delivery and maintenance
