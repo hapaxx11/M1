@@ -21,9 +21,9 @@ project discussion, and related project resources:
 
 - **Automated CI/CD** — pushes/merges to `main` trigger a GitHub Actions
   build and publish a versioned GitHub Release with firmware artifacts,
-  except for changes excluded by the workflow's `paths-ignore` rules (for
-  example, docs/database/IDE/workflow-only updates). No manual compilation,
-  no "here's a .bin I built on my laptop."
+  limited to firmware-input changes by the workflows' `paths` filters (docs,
+  database, IDE, and workflow-only updates do not trigger releases). No manual
+  compilation, no "here's a .bin I built on my laptop."
 - **[Web Updater](https://hapaxx11.github.io/M1/)** — a GitHub Pages-hosted
   browser-based flashing tool. Plug in via USB, pick a release, and flash with
   Web Serial — no desktop software required. Release metadata and CRC-enabled
@@ -56,7 +56,7 @@ project discussion, and related project resources:
 | LF-RFID protocols | ~10 | **26** |
 | Flipper `.sub`/`.rfid`/`.nfc`/`.ir` import | ✗ | ✓ |
 | Scene-based UI architecture | ✗ | ✓ (all modules) |
-| Sub-GHz tools (spectrum, RSSI, scanner, signal ID, Proto Pirate, POCSAG/FLEX and restaurant pagers, weather, TPMS, fixed-code brute force, playlist) | ✗ | ✓ |
+| Sub-GHz tools (spectrum, RSSI, scanner, signal ID, Proto Pirate, POCSAG/FLEX and restaurant pagers, weather, TPMS, fixed-code brute force, playlist, multi-button remotes, bind wizard) | ✗ | ✓ |
 | CAN bus support | ✗ | ✓ (FDCAN1) |
 | OTA firmware download (device WiFi → GitHub Releases) | ✗ | ✓ |
 | PicoPass / iCLASS NFC | ✗ | ✓ |
@@ -98,6 +98,8 @@ project discussion, and related project resources:
 - **Smart ID (signal identifier)** — passive signal identification: fingerprints captured signals by physical characteristics (band, modulation, timing, repetition) and scores against a protocol database with security metadata — including per-protocol signatures for the ProtoPirate automotive keyfob families; works on both sub-GHz and 2.4 GHz domains (BLE/WiFi/802.15.4 via ESP32-C6). Select a sub-GHz hit with OK to open Read at its exact frequency/modulation, or enable **Smart Scan** in Read Config to guide hopping with the identified channels. Evolved from the RF Rosetta project (github.com/joelewis012/RF_Rosetta)
 - **Fixed-Code Brute Force** — sequentially transmit candidate codes for fixed-code protocols (Princeton, CAME, Nice FLO, Linear, Holtek, Security+ 1.0 counter)
 - **Playlist Player** — load `.txt` playlist files from `SubGHz/playlist/` and transmit each `.sub` file sequentially; supports repeat count, progress display, and Flipper path remapping
+- **Multi-button Remote** — operate saved `.rem` files from the Sub-GHz menu
+- **Bind New Remote** — guided binding and replay for CAME Atomo, Nice FloR-S, Alutech AT-4N, DITEC GOL4, and KingGates Stylo4k
 - **Proto Pirate** — rolling-code analysis toolkit: live capture using registry decoders across Ford, Mazda, Honda, Kia, Renault, Chrysler, Fiat, Subaru, Star Line, VAG, and Scher-Khan families; offline `.sub` decode, timing analysis, saved-capture match/update, receiver-preset models database, a Remote Analyzer frequency finder, protocol-specific key recovery from saved captures (PSA TEA / Renault V1 seed / two-capture Fiat HiTag2), Flipper-compatible `hitag2_keys.txt` import, and exact-replay or verified-key forward transmission for Fiat V1, Fiat V2, and Renault V1. Its 25 catalog protocols are included in the 132-entry Sub-GHz registry; the toolkit is separate from fixed-code code-space transmission.
 - **Add Manually** — select a protocol, enter a hex key, and transmit a single-burst RF signal
 - **Create from Scratch** — protocol picker with per-field editors for KeeLoq/Star Line/Jarolift (serial, button, counter, manufacturer key)
@@ -176,7 +178,10 @@ project discussion, and related project resources:
 
 **General:**
 - Networks (scan & connect), Status, Saved Networks (AES-256 encrypted on SD card)
-- Firmware Download — browse Hapax releases and download STM32 or ESP32 images; validate and enter the matching update flow directly from the completion screen
+- Firmware Download — browse Hapax releases and download STM32 or ESP32 images.
+  Both download flows offer **Update** on completion to validate the image and
+  enter the matching update flow. To update an ESP32 image later, select it under
+  **Settings → ESP32 update → Image File**.
 - Set SSID/MAC/channel, Evil Portal HTML config, save/load/clear AP lists
 
 ### NFC/RFID Field Detector
@@ -267,8 +272,8 @@ Flipper/doctor-firmware HiTag2 UID keys can be copied to `SubGHz/assets/hitag2_k
 ## Hardware
 
 - **MCU:** STM32H573VIT6 (Cortex-M33, 250 MHz, 2 MB dual-bank flash, 640 KB RAM)
-- **Display:** 128×64 monochrome (ST7586s)
-- **WiFi/BT:** ESP32-C6 coprocessor (binary SPI protocol — see ESP32 firmware note below)
+- **Display:** 128×64 monochrome (ST7567)
+- **WiFi/BT:** ESP32-C6 coprocessor (transport depends on firmware — see note below)
 - **RF:** Si4463 sub-GHz transceiver (300–932 MHz)
 - **NFC:** ST25R3916 (13.56 MHz)
 - **RFID:** 125 kHz ASK/PSK reader with T5577 write support
@@ -279,8 +284,9 @@ Flipper/doctor-firmware HiTag2 UID keys can be copied to `SubGHz/assets/hitag2_k
 - **Hardware revision:** 2.x
 
 > **ESP32 firmware required:** Hapax supports multiple ESP32-C6 coprocessor
-> firmware variants. The native **CD3 brain** firmware is the recommended
-> default for its broad feature set; availability varies by firmware. See
+> firmware variants. The native **CD3 brain** firmware is recommended for its
+> broad feature set and uses native M1_RPC; compatible binary-SPI and AT-over-SPI
+> variants are also supported. Feature availability varies by firmware. See
 > [`documentation/esp32_firmware.md`](documentation/esp32_firmware.md) for the
 > compatibility matrix and flashing guidance. The stock Espressif UART-based AT
 > firmware is not compatible.
@@ -328,7 +334,7 @@ Hapax runs automated quality checks through GitHub Actions:
 |------|-------------|-------|------|
 | **cppcheck** | `static-analysis.yml` | `m1_csrc/`, `Sub_Ghz/protocols/` | On-demand (`workflow_dispatch`) |
 | **cppcheck MISRA-C** | `static-analysis.yml` | `m1_csrc/` | On-demand (`workflow_dispatch`) |
-| **Unity + ASan/UBSan** | `tests.yml` | 244 C test files, 3,600+ test functions (Sub-GHz, WiFi, NFC, RFID, IR, BLE, crypto, and more) | Enforced (blocks PR) |
+| **Unity + ASan/UBSan** | `tests.yml` | 279 C test files, 4,500+ registered test cases (Sub-GHz, WiFi, NFC, RFID, IR, BLE, crypto, and more) | Enforced (blocks PR) |
 | **Doxygen** | `docs.yml` | Application source | Auto-deploy to Pages |
 
 ## Flashing
@@ -362,10 +368,11 @@ install)** section below instead.
 
 ### Via WiFi (OTA)
 
-> 🚧 **Work in progress** — OTA download is functional but still being stabilised.
-> Requires compatible ESP32 firmware with WiFi-joining support; see the [ESP32 firmware compatibility guide](documentation/esp32_firmware.md).
+Requires compatible ESP32 firmware with WiFi-joining support. This update flow is
+confirmed working with Hapax ESP32 firmware; see the
+[ESP32 firmware compatibility guide](documentation/esp32_firmware.md).
 
-The M1 can download firmware updates over WiFi directly from GitHub Releases:
+The M1 can download STM32 firmware updates over WiFi directly from GitHub Releases:
 
 1. Connect to WiFi (WiFi → Networks → join a network)
 2. Go to **Settings → FW Update → Download**
@@ -375,6 +382,11 @@ The firmware image is saved to the SD card (`Firmware/` directory). Choose **Upd
 on the download-complete screen to validate the image and continue directly to the
 update flow; no SD-card browsing is needed. Choose BACK instead to keep the downloaded
 file and return without flashing.
+
+ESP32 coprocessor images have a separate download and update flow under
+**Settings → ESP32 update**. Native dual-slot ESP32 self-update is supported by
+brain firmware v1.6.0+ after a one-time full factory-image migration; see the
+[ESP32 firmware guide](documentation/esp32_firmware.md) for details.
 
 ### Via DFU Mode (recovery / first install)
 Enter DFU mode using the hardware strap below. In STM32CubeProgrammer, select **USB**,
