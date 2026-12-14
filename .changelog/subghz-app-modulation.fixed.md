@@ -1,0 +1,1 @@
+**Sub-GHz: Context-aware modulation choices** — Weather Station, TPMS, and pager configuration now show modulation profiles relevant to their protocol scope, while Read and Read Raw retain their broader choices.

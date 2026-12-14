@@ -181,6 +181,14 @@ static uint8_t cfg_next_allowed_freq(uint8_t idx, int8_t dir)
                                                cfg_allowed_freq_mask);
 }
 
+static bool cfg_uses_registry_freq_mask(void)
+{
+    return cfg_filter_mode == SubGhzConfigFilterFullRegistry ||
+           cfg_filter_mode == SubGhzConfigFilterWeather ||
+           cfg_filter_mode == SubGhzConfigFilterTPMS ||
+           cfg_filter_mode == SubGhzConfigFilterPager;
+}
+
 /** True if the current filter excludes at least one hopper frequency. */
 static bool cfg_hopper_restricted(void)
 {
@@ -277,7 +285,7 @@ static void change_value(SubGhzApp *app, uint8_t item, int8_t dir)
             app->mod_idx = cfg_next_allowed_mod(app->mod_idx, dir);
             if (app->mod_idx != prev_mod &&
                 (cfg_filter_mode == SubGhzConfigFilterProtoPirate ||
-                 cfg_filter_mode == SubGhzConfigFilterFullRegistry))
+                 cfg_uses_registry_freq_mask()))
             {
                 cfg_allowed_freq_mask =
                     cfg_filter_mode == SubGhzConfigFilterProtoPirate
@@ -381,6 +389,30 @@ static void scene_on_enter(SubGhzApp *app)
                 subghz_protocol_registry, subghz_protocol_registry_count,
                 app->mod_idx);
             break;
+        case SubGhzConfigFilterWeather:
+            cfg_allowed_mod_mask = subghz_protocol_mod_mask_for_app_filter(
+                subghz_protocol_registry, subghz_protocol_registry_count,
+                SubGhzProtocolFilter_Weather);
+            cfg_allowed_freq_mask = subghz_protocol_freq_mask_for_registry(
+                subghz_protocol_registry, subghz_protocol_registry_count,
+                app->mod_idx);
+            break;
+        case SubGhzConfigFilterTPMS:
+            cfg_allowed_mod_mask = subghz_protocol_mod_mask_for_app_filter(
+                subghz_protocol_registry, subghz_protocol_registry_count,
+                SubGhzProtocolFilter_TPMS);
+            cfg_allowed_freq_mask = subghz_protocol_freq_mask_for_registry(
+                subghz_protocol_registry, subghz_protocol_registry_count,
+                app->mod_idx);
+            break;
+        case SubGhzConfigFilterPager:
+            cfg_allowed_mod_mask = subghz_protocol_mod_mask_for_app_filter(
+                subghz_protocol_registry, subghz_protocol_registry_count,
+                SubGhzProtocolFilter_Industrial);
+            cfg_allowed_freq_mask = subghz_protocol_freq_mask_for_registry(
+                subghz_protocol_registry, subghz_protocol_registry_count,
+                app->mod_idx);
+            break;
         default:
             cfg_allowed_mod_mask = 0xFFFFFFFFu;
             cfg_allowed_freq_mask = subghz_freq_mask_all();
@@ -393,7 +425,7 @@ static void scene_on_enter(SubGhzApp *app)
         app->mod_idx = cfg_next_allowed_mod((uint8_t)(CFG_MOD_COUNT - 1), +1);
         /* Recompute frequency mask for the newly-selected modulation. */
         if (cfg_filter_mode == SubGhzConfigFilterProtoPirate ||
-            cfg_filter_mode == SubGhzConfigFilterFullRegistry)
+            cfg_uses_registry_freq_mask())
         {
             cfg_allowed_freq_mask =
                 cfg_filter_mode == SubGhzConfigFilterProtoPirate

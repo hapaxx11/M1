@@ -14,6 +14,7 @@
 #include "unity.h"
 #include "subghz_protocol_registry.h"
 #include "subghz_freq_presets.h"
+#include "subghz_modem_profile.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -31,6 +32,8 @@ void test_full_registry_includes_am_and_fm_modulations(void)
     TEST_ASSERT_BITS_HIGH_MESSAGE((1u << 2) | (1u << 3) | (1u << 4) |
                                   (1u << 5) | (1u << 6), mask,
         "Full registry must include every FSK/GFSK/MSK profile");
+    TEST_ASSERT_BITS_HIGH((1u << SUBGHZ_MOD_PRESET_FORD_FM24K) |
+                          (1u << SUBGHZ_MOD_PRESET_HONDA_FM), mask);
 }
 
 void test_full_registry_am_frequency_mask_includes_300_315_433_868(void)
@@ -116,6 +119,8 @@ void test_proto_pirate_masks_follow_protocol_capabilities(void)
     TEST_ASSERT_BITS_HIGH((1u << 0) | (1u << 1), mod_mask);
     TEST_ASSERT_BITS_HIGH((1u << 2) | (1u << 3) | (1u << 4) |
                           (1u << 5) | (1u << 6), mod_mask);
+    TEST_ASSERT_BITS_HIGH((1u << SUBGHZ_MOD_PRESET_FORD_FM24K) |
+                          (1u << SUBGHZ_MOD_PRESET_HONDA_FM), mod_mask);
 
     SubGhzFreqMask am_mask = subghz_protocol_proto_pirate_freq_mask(1);
     SubGhzFreqMask fm_mask = subghz_protocol_proto_pirate_freq_mask(2);
@@ -127,6 +132,40 @@ void test_proto_pirate_masks_follow_protocol_capabilities(void)
         "ProtoPirate FM mask must include Kia V6's 315 MHz band");
     TEST_ASSERT_TRUE_MESSAGE(subghz_freq_mask_test(fm_mask, SUBGHZ_FREQ_DEFAULT_IDX),
         "ProtoPirate FM mask must include Renault V1's 433 MHz band");
+}
+
+void test_weather_app_mask_keeps_weather_am_and_fsk_but_excludes_vehicle_profiles(void)
+{
+    uint32_t mask = subghz_protocol_mod_mask_for_app_filter(
+        subghz_protocol_registry, subghz_protocol_registry_count,
+        SubGhzProtocolFilter_Weather);
+
+    TEST_ASSERT_EQUAL_UINT32((1u << 0) | (1u << 1) |
+                             (1u << SUBGHZ_MOD_PRESET_FM476), mask);
+    TEST_ASSERT_BITS_LOW((1u << SUBGHZ_MOD_PRESET_FORD_FM24K) |
+                         (1u << SUBGHZ_MOD_PRESET_HONDA_FM), mask);
+}
+
+void test_tpms_app_mask_uses_only_tpms_protocol_modulations(void)
+{
+    uint32_t mask = subghz_protocol_mod_mask_for_app_filter(
+        subghz_protocol_registry, subghz_protocol_registry_count,
+        SubGhzProtocolFilter_TPMS);
+
+    TEST_ASSERT_EQUAL_UINT32((1u << 0) | (1u << 1), mask);
+}
+
+void test_pager_app_mask_excludes_vehicle_specific_fsk_profiles(void)
+{
+    uint32_t mask = subghz_protocol_mod_mask_for_app_filter(
+        subghz_protocol_registry, subghz_protocol_registry_count,
+        SubGhzProtocolFilter_Industrial);
+    const uint32_t generic_fsk = (1u << 2) | (1u << 3) | (1u << 4) |
+                                 (1u << 5) | (1u << 6);
+
+    TEST_ASSERT_EQUAL_UINT32(generic_fsk, mask);
+    TEST_ASSERT_BITS_LOW((1u << SUBGHZ_MOD_PRESET_FORD_FM24K) |
+                         (1u << SUBGHZ_MOD_PRESET_HONDA_FM), mask);
 }
 
 void test_fiat_v2_supports_315_mhz_am_without_replay(void)
@@ -214,6 +253,9 @@ int main(void)
     RUN_TEST(test_frequency_mask_changes_with_modulation);
     RUN_TEST(test_full_registry_am_mask_preserves_all_presets_in_active_bands);
     RUN_TEST(test_proto_pirate_masks_follow_protocol_capabilities);
+    RUN_TEST(test_weather_app_mask_keeps_weather_am_and_fsk_but_excludes_vehicle_profiles);
+    RUN_TEST(test_tpms_app_mask_uses_only_tpms_protocol_modulations);
+    RUN_TEST(test_pager_app_mask_excludes_vehicle_specific_fsk_profiles);
     RUN_TEST(test_fiat_v2_supports_315_mhz_am_without_replay);
     RUN_TEST(test_renault_v1_supports_am_and_fm);
     RUN_TEST(test_empty_registry_returns_zero_masks);

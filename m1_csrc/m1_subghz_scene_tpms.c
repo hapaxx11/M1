@@ -182,7 +182,7 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             stop_rx(app);
             subghz_decenc_set_tpms_only(false);
             app->resume_from_child = true;
-            app->config_filter_mode = SubGhzConfigFilterFullRegistry;
+            app->config_filter_mode = SubGhzConfigFilterTPMS;
             subghz_scene_push(app, SubGhzSceneConfig);
             return true;
 
