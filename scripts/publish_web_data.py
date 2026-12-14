@@ -106,16 +106,16 @@ def publish_data_packages(repository_root, output_dir):
     packages = {}
 
     specs = (
-        ("ir", "ir-database.m1pack", "Infrared remote database"),
-        ("subghz", "subghz-data.m1pack", "Sub-GHz signals, playlists, and Proto Pirate Models DB"),
+        ("ir", "ir-database.m1pack"),
+        ("subghz", "subghz-data.m1pack"),
     )
-    for package_id, filename, name in specs:
+    for package_id, filename in specs:
         bundle, file_count = build_bundle(
             package_id, _package_files(repository_root, package_id)
         )
         (output_dir / filename).write_bytes(bundle)
         packages[package_id] = {
-            "name": name,
+            "name": filename,
             "fileCount": file_count,
             "size": len(bundle),
             "sha256": hashlib.sha256(bundle).hexdigest(),

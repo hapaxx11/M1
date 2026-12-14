@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
@@ -201,6 +206,22 @@ test('data package manifest rejects unsafe download paths and validates publishe
             ir: { ...packages.ir, downloadUrl: 'data/../firmware/unsafe.m1pack' },
         },
     }), /incomplete ir package/i);
+});
+
+test('published data manifest is accepted by the client', () => {
+    const output = mkdtempSync(join(tmpdir(), 'm1-packages-'));
+    const root = fileURLToPath(new URL('../', import.meta.url));
+    try {
+        execFileSync('python3', [
+            join(root, 'scripts/publish_web_data.py'),
+            '--repository-root', root,
+            '--output', output,
+        ]);
+        const published = JSON.parse(readFileSync(join(output, 'packages.json'), 'utf8'));
+        assert.deepEqual(validateDataPackageManifest(published), published.packages);
+    } finally {
+        rmSync(output, { recursive: true, force: true });
+    }
 });
 
 test('data package download verifies size and SHA-256 without using a stale cache', async () => {
