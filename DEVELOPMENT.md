@@ -51,7 +51,7 @@ See [`documentation/mbt.md`](documentation/mbt.md) for STM32CubeIDE and SRecord 
 | `M1_Hapax_v{ver}.bin` | Raw binary |
 | `M1_Hapax_v{ver}.hex` | Intel HEX |
 | `M1_Hapax_v{ver}_wCRC.bin` | Binary with CRC + Hapax metadata (for SD card / OTA) |
-| `apps/meshtastic/m1-meshtastic.m1app` | Meshtastic external app (under `build/`) |
+| `m1-assets.zip` | SD-card databases, playlists, external apps, source notices, and licenses |
 
 ## Coding Standards
 
@@ -399,24 +399,27 @@ Hapax uses GitHub Actions as its authoritative CI/CD system:
 - Pull requests targeting `main` run the **firmware build check** (`ci.yml`)
   when firmware-input path filters match. The **unit test run** (`tests.yml`)
   has its own source/test path filters.
-- Firmware-input changes pushed or merged to `main` trigger a **release build**
-  and GitHub Release with firmware artifacts (`build-release.yml`); docs-only
-  and other excluded changes do not.
+- Firmware or bundled-asset changes pushed or merged to `main` trigger a
+  **release build** and GitHub Release with firmware artifacts and
+  `m1-assets.zip` (`build-release.yml`); docs-only and other excluded changes
+  do not.
 - **Doxygen API documentation** is auto-deployed to GitHub Pages (`docs.yml`)
   when its workflow runs for matching changes.
 - **Static analysis** (cppcheck, MISRA-C) is available on-demand via
   `static-analysis.yml`.
 - The **[Web Updater](https://hapaxx11.github.io/M1/)** is hosted on GitHub Pages.
-  `scripts/publish_web_firmware.py` copies CRC-enabled GitHub Release images and a
-  SHA-256 manifest into the Pages artifact, so browser downloads stay same-origin
-  without CORS proxies. The release workflow invokes the Pages workflow after
-  retention; users flash directly over Web Serial with zero software installation.
+  `scripts/publish_web_firmware.py` copies CRC-enabled GitHub Release images,
+  `m1-assets.zip`, and a SHA-256 manifest into the Pages artifact, so browser
+  downloads stay same-origin without CORS proxies. The ZIP is built by
+  `scripts/build_web_assets.py` from the current databases, external apps, and
+  source/license notices. The release workflow invokes the Pages workflow after
+  retention; users flash or copy assets directly over Web Serial.
 - The M1 device itself can **download firmware over WiFi** directly from GitHub
   Releases (Settings → FW Update → Download).
-- Only changes to firmware inputs (`.c`/`.h`/`.inc`/`.s`/`.ld`, CMake files,
-  build-time generator scripts — see the `paths` allow-list shared by
-  `build-release.yml`, `ci.yml` and `prepare-changelog.yml`) trigger a build,
-  release, version bump or changelog stamp; everything else is skipped.
+- Firmware inputs plus external-app and SD-card asset sources (see the `paths`
+  allow-list shared by `build-release.yml`, `ci.yml` and
+  `prepare-changelog.yml`) trigger the build/release pipeline. Tests and
+  `documentation/` are excluded.
 
 ## Testing
 

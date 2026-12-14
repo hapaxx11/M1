@@ -21,14 +21,14 @@ project discussion, and related project resources:
 
 - **Automated CI/CD** — pushes/merges to `main` trigger a GitHub Actions
   build and publish a versioned GitHub Release with firmware artifacts,
-  limited to firmware-input changes by the workflows' `paths` filters (docs,
-  database, IDE, and workflow-only updates do not trigger releases). No manual
-  compilation, no "here's a .bin I built on my laptop."
+  when firmware or bundled-asset inputs change (pure docs, IDE, and
+  workflow-only updates do not trigger releases). No manual compilation, no
+  "here's a .bin I built on my laptop."
 - **[Web Updater](https://hapaxx11.github.io/M1/)** — a GitHub Pages-hosted
   browser-based flashing tool. Plug in via USB, pick a release, and flash with
-  Web Serial — no desktop software required. Release metadata and CRC-enabled
-  images are served from the same site, with no third-party CORS proxy, and each
-  downloaded image is SHA-256 verified before flashing.
+  Web Serial — no desktop software required. Release metadata, CRC-enabled
+  images, and the SD-card asset ZIP are served from the same site, with no
+  third-party CORS proxy; downloads are SHA-256 verified before use.
 - **[API Documentation](https://hapaxx11.github.io/M1/docs/)** — Doxygen-generated
   source documentation, auto-deployed on every push to `main` that touches firmware
   source files.
@@ -271,12 +271,14 @@ Imported from [UberGuidoZ/Flipper](https://github.com/UberGuidoZ/Flipper) (GPLv3
 
 ### Getting the databases onto your SD card
 
-The Web Updater can copy these files for you: connect to the M1, select a release,
-and check **Install IR database** and/or **Install Sub-GHz data**. The Sub-GHz
-package includes the signal database, playlists, and Proto Pirate Models DB.
-Uncheck **Install firmware** for a data-only copy. Selected files replace files
-at the same SD-card paths; unrelated files are left untouched. Data is copied
-before any selected firmware update reboots the M1.
+The release asset ZIP contains the latest IR remotes, Sub-GHz signals,
+playlists, Proto Pirate Models DB, external apps, and upstream source/license
+notices. The Web Updater's **Copy SD-card assets** option copies the installable
+files; uncheck **Install firmware** for an assets-only copy. If target files
+already exist, the updater offers one all-or-none choice to replace every
+matching file. Choosing Cancel preserves all existing files while still
+copying missing ones. Unrelated files are left untouched, and assets are
+copied before any selected firmware update reboots the M1.
 
 You can also copy the directories manually: `ir_database/` contents → `IR/`,
 `subghz_database/` contents → `SubGHz/`, and `subghz_playlist/` contents →
@@ -373,13 +375,14 @@ a first install from stock firmware, use **Via DFU Mode** below.
 4. Click **Connect** and select the M1 serial device
 5. Pick a firmware release. Keep **Install firmware** checked to update firmware,
    or uncheck it to install selected data only
-6. Optionally select **Install IR database**, **Install Sub-GHz data**, and/or
-   **Install Meshtastic app** (available only for releases that include it)
-7. Click **Install**. Selected data is copied to the SD card before firmware
-   flashing; only matching file paths are replaced
+6. Optionally select **Copy SD-card assets** to install the databases, playlists,
+   and external apps from the selected release
+7. Click **Install**. If asset paths already exist, confirm once to replace all
+   matching files; cancel to keep all existing files and copy only missing ones.
+   Assets are copied before firmware flashing.
 
-Desktop requires Chrome 89+ or Edge 89+. Android requires Chrome 148+ and a USB OTG
-adapter/cable. iOS does not support Web Serial.
+Desktop requires a recent Chrome or Edge version. Android requires Chrome 148+
+and a USB OTG adapter/cable. iOS does not support Web Serial.
 Do **not** use DFU mode for the Web Updater. If the screen stays dark, the device is in DFU
 mode and will usually not appear as a serial port; use the **Via DFU Mode (recovery / first
 install)** section below instead.

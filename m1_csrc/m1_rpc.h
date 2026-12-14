@@ -65,6 +65,8 @@
 #define RPC_CMD_FILE_WRITE_FINISH 0x36
 #define RPC_CMD_FILE_DELETE     0x37
 #define RPC_CMD_FILE_MKDIR      0x38
+#define RPC_CMD_FILE_LIST_ALL      0x39
+#define RPC_CMD_FILE_LIST_ALL_RESP 0x3A
 #define RPC_CMD_SD_UNMOUNT      0x3B
 #define RPC_CMD_SD_MOUNT        0x3C
 

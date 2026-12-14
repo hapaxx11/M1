@@ -36,14 +36,14 @@ def firmware_asset(release):
     )
 
 
-def meshtastic_asset(release):
+def assets_bundle(release):
     if release.get("draft"):
         return None
     return next(
         (
             asset
             for asset in release.get("assets", [])
-            if asset.get("name") == "m1-meshtastic.m1app"
+            if asset.get("name") == "m1-assets.zip"
         ),
         None,
     )
@@ -53,6 +53,13 @@ def checked_asset_name(asset):
     name = asset.get("name", "")
     if not name.endswith("_wCRC.bin") or name in {".", ".."} or "/" in name or "\\" in name:
         raise ValueError(f"unsafe asset name: {name!r}")
+    return name
+
+
+def checked_bundle_name(asset):
+    name = asset.get("name", "")
+    if name != "m1-assets.zip":
+        raise ValueError(f"unsafe asset bundle name: {name!r}")
     return name
 
 
@@ -91,21 +98,21 @@ def publish_firmware(repository, output_dir, token=None, limit=20, reader=read_u
             },
         }
 
-        app_asset = meshtastic_asset(release)
-        if app_asset is not None:
-            app_name = app_asset["name"]
-            app_data = reader(app_asset["url"], BINARY_ACCEPT, token)
-            if len(app_data) != app_asset.get("size"):
+        bundle_asset = assets_bundle(release)
+        if bundle_asset is not None:
+            bundle_name = checked_bundle_name(bundle_asset)
+            bundle_data = reader(bundle_asset["url"], BINARY_ACCEPT, token)
+            if len(bundle_data) != bundle_asset.get("size"):
                 raise ValueError(
-                    f"Meshtastic app size mismatch for release {release_id}: "
-                    f"expected {app_asset.get('size')}, received {len(app_data)}"
+                    f"asset bundle size mismatch for release {release_id}: "
+                    f"expected {bundle_asset.get('size')}, received {len(bundle_data)}"
                 )
-            (release_dir / app_name).write_bytes(app_data)
-            entry["meshtasticAsset"] = {
-                "name": app_name,
-                "size": len(app_data),
-                "downloadUrl": f"firmware/{release_id}/{quote(app_name)}",
-                "sha256": hashlib.sha256(app_data).hexdigest(),
+            (release_dir / bundle_name).write_bytes(bundle_data)
+            entry["assetsBundle"] = {
+                "name": bundle_name,
+                "size": len(bundle_data),
+                "downloadUrl": f"firmware/{release_id}/{quote(bundle_name)}",
+                "sha256": hashlib.sha256(bundle_data).hexdigest(),
             }
         manifest.append(entry)
 

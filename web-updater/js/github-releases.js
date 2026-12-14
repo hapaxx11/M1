@@ -38,11 +38,14 @@ function validateManifest(payload) {
             throw new Error('Invalid firmware manifest: incomplete release or asset');
         }
         validateAsset(asset, pageUrl, 'firmware');
-        if (release.meshtasticAsset !== undefined) {
-            if (release.meshtasticAsset.name !== 'm1-meshtastic.m1app') {
-                throw new Error('Invalid firmware manifest: unexpected Meshtastic app name');
+        if (release.assetsBundle !== undefined) {
+            if (release.assetsBundle.name !== 'm1-assets.zip') {
+                throw new Error('Invalid firmware manifest: unexpected asset bundle name');
             }
-            validateAsset(release.meshtasticAsset, pageUrl, 'Meshtastic app');
+            if (release.assetsBundle.size > 64 * 1024 * 1024) {
+                throw new Error('Invalid firmware manifest: asset bundle exceeds size limit');
+            }
+            validateAsset(release.assetsBundle, pageUrl, 'SD-card asset bundle');
         }
         return release;
     });

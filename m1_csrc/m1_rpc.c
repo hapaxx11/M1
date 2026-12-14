@@ -28,6 +28,7 @@
 #ifdef M1_APP_RPC_ENABLE
 
 #include "m1_rpc.h"
+#include "m1_rpc_file_list.h"
 #include "m1_usb_cdc_msc.h"
 #include "m1_log_debug.h"
 #include "m1_system.h"
@@ -254,7 +255,7 @@ static void rpc_handle_screen_capture(const S_RPC_Frame *f);
 static void rpc_handle_button_press(const S_RPC_Frame *f);
 static void rpc_handle_button_release(const S_RPC_Frame *f);
 static void rpc_handle_button_click(const S_RPC_Frame *f);
-static void rpc_handle_file_list(const S_RPC_Frame *f);
+static void rpc_handle_file_list(const S_RPC_Frame *f, bool include_hidden_system);
 static void rpc_handle_file_read(const S_RPC_Frame *f);
 static void rpc_handle_file_write_start(const S_RPC_Frame *f);
 static void rpc_handle_file_write_data(const S_RPC_Frame *f);
@@ -808,7 +809,12 @@ static void rpc_dispatch_frame(const S_RPC_Frame *frame)
     case RPC_CMD_BUTTON_CLICK:    rpc_handle_button_click(frame);    break;
 
     /* File — read-only operations stay inline */
-    case RPC_CMD_FILE_LIST:        rpc_handle_file_list(frame);        break;
+    case RPC_CMD_FILE_LIST:
+        rpc_handle_file_list(frame, false);
+        break;
+    case RPC_CMD_FILE_LIST_ALL:
+        rpc_handle_file_list(frame, true);
+        break;
     case RPC_CMD_FILE_READ:        rpc_handle_file_read(frame);        break;
 
     /* File — write operations deferred to rpc_task.
@@ -1335,7 +1341,7 @@ static void rpc_build_sd_path(char *out, size_t out_size,
  *   type: 0=file, 1=directory
  *   Terminated by type=0xFF
  */
-static void rpc_handle_file_list(const S_RPC_Frame *f)
+static void rpc_handle_file_list(const S_RPC_Frame *f, bool include_hidden_system)
 {
     /* Large buffers are static to avoid stack overflow — the USB CDC
      * task that calls this has only 2 KB of stack.  RPC dispatch is
@@ -1404,8 +1410,9 @@ static void rpc_handle_file_list(const S_RPC_Frame *f)
             break;  /* End of directory or error */
         }
 
-        /* Skip hidden/system files */
-        if (fno.fattrib & (AM_HID | AM_SYS))
+        if (m1_rpc_file_list_should_skip_hidden_system(
+                include_hidden_system,
+                (fno.fattrib & (AM_HID | AM_SYS)) != 0))
             continue;
 
         uint16_t name_len = (uint16_t)strlen(fno.fname);
@@ -1455,7 +1462,9 @@ static void rpc_handle_file_list(const S_RPC_Frame *f)
     M1_LOG_I(M1_LOGDB_TAG, "FILE_LIST: sending %u entries, %u bytes\r\n",
              entry_count, resp_len);
 
-    m1_rpc_send_frame(RPC_CMD_FILE_LIST_RESP, f->seq, resp, resp_len);
+    m1_rpc_send_frame(include_hidden_system ? RPC_CMD_FILE_LIST_ALL_RESP :
+                                              RPC_CMD_FILE_LIST_RESP,
+                      f->seq, resp, resp_len);
 }
 
 

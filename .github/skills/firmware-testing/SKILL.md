@@ -179,6 +179,22 @@ Manchester decoder, and the OTA asset filter.
    ```
    Compare output against the `paths:` list; add any new directory before committing.
 
+### Web Updater SD-card asset archive
+
+The release asset `m1-assets.zip` is built by `scripts/build_web_assets.py`.
+It contains installable files under `IR/`, `SubGHz/`, and `apps/`, plus
+upstream provenance, notices, and licenses under `SOURCES/`. ZIP entries use
+deflate compression. The Web Updater verifies the release SHA-256 and each
+entry's path and CRC before installation; `SOURCES/` is retained in the archive
+but never copied to the SD card.
+
+Before writing, query the SD-card directories and detect matching paths.
+Existing files must never be silently overwritten: offer one all-or-none
+confirmation to replace all matching files. If declined, preserve every
+existing file and copy only missing files. If a directory listing might be
+truncated or invalid, stop before writing. Cover archive validation and both
+overwrite choices in `tests/test_web_updater.mjs`.
+
 #### Single-device HIL tests
 
 For every new or changed hardware behavior, a self-contained single-M1 HIL test
