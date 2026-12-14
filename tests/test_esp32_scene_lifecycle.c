@@ -320,6 +320,63 @@ static void test_wifi_attack_paths_use_negotiated_transport(void)
         "WiFi must route by negotiated transport and restore AT only for AT firmware");
 }
 
+static void test_native_wifi_join_sets_connected_state_before_time_sync(void)
+{
+    char *wifi = read_file("m1_csrc/m1_wifi.c");
+    const char *connect = strstr(wifi, "static bool wifi_connect_from_saved(");
+    const char *rpc = connect ? strstr(connect, "/* ---- brain CD3 M1_RPC path ---- */") : NULL;
+    const char *rpc_end = rpc ? strstr(rpc, "/* ---- AT firmware path") : NULL;
+    const char *wait = rpc ? strstr(rpc, "if (!wifi_wait_rpc_connected(") : NULL;
+    const char *helper = strstr(wifi, "static bool wifi_wait_rpc_connected(");
+    const char *helper_end = helper ? strstr(helper, "\n}") : NULL;
+    const char *connected = helper ? strstr(helper, "wifi_set_connected_state(ssid);") : NULL;
+    const char *confirmed = connected ? strstr(connected, "return true;") : NULL;
+    const char *sync = rpc ? strstr(rpc, "wifi_sync_rtc();") : NULL;
+    bool valid = connect && rpc && rpc_end && wait && helper && helper_end &&
+                 connected && confirmed && sync &&
+                 helper < connected && connected < confirmed &&
+                 confirmed < helper_end && rpc < wait && wait < sync &&
+                 sync < rpc_end;
+    free(wifi);
+    TEST_ASSERT_TRUE_MESSAGE(valid,
+        "successful native RPC WiFi joins must set connected state before RTC sync");
+}
+
+static void test_wifi_boot_autoconnect_uses_primary_and_foreground_lease(void)
+{
+    char *wifi = read_file("m1_csrc/m1_wifi.c");
+    const char *start = strstr(wifi, "void wifi_auto_connect_primary(void)");
+    const char *target = start ? strstr(start,
+        "wifi_boot_config_target(&config, count, &index)") : NULL;
+    const char *acquire = start ? strstr(start,
+        "m1_esp32_rpc_foreground_acquire();") : NULL;
+    const char *connect = start ? strstr(start,
+        "wifi_connect_from_saved(&creds[index], false, true);") : NULL;
+    const char *deinit = start ? strstr(start, "m1_esp32_deinit();") : NULL;
+    const char *release = start ? strstr(start,
+        "m1_esp32_rpc_foreground_release();") : NULL;
+    bool valid = start && target && acquire && connect && deinit && release &&
+                 target < acquire && acquire < connect && connect < deinit &&
+                 deinit < release;
+    free(wifi);
+    TEST_ASSERT_TRUE_MESSAGE(valid,
+        "boot reconnect must use the selected primary, sync time, and release its ESP32 lease");
+}
+
+static void test_wifi_boot_autoconnect_runs_after_settings_load(void)
+{
+    char *menu = read_file("m1_csrc/m1_menu.c");
+    const char *handler = strstr(menu, "void menu_main_handler_task(");
+    const char *settings = handler ? strstr(handler, "settings_load_from_sd();") : NULL;
+    const char *connect = handler ? strstr(handler, "wifi_auto_connect_primary();") : NULL;
+    const char *loop = handler ? strstr(handler, "while(1)") : NULL;
+    bool valid = handler && settings && connect && loop &&
+                 settings < connect && connect < loop;
+    free(menu);
+    TEST_ASSERT_TRUE_MESSAGE(valid,
+        "startup reconnect must load the saved primary before entering the menu loop");
+}
+
 static void test_badbt_starts_legacy_task_only_for_at(void)
 {
     char *badbt = read_file("m1_csrc/m1_badbt.c");
@@ -350,6 +407,9 @@ int main(void)
     RUN_TEST(test_ble_spam_at_command_restores_legacy_task);
     RUN_TEST(test_ble_spam_unified_rpc_mode_map);
     RUN_TEST(test_wifi_attack_paths_use_negotiated_transport);
+    RUN_TEST(test_native_wifi_join_sets_connected_state_before_time_sync);
+    RUN_TEST(test_wifi_boot_autoconnect_uses_primary_and_foreground_lease);
+    RUN_TEST(test_wifi_boot_autoconnect_runs_after_settings_load);
     RUN_TEST(test_badbt_starts_legacy_task_only_for_at);
     return UNITY_END();
 }

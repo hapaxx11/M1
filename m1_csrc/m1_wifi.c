@@ -89,7 +89,7 @@ static wifi_ap_t *ap_list = NULL;
 static uint16_t ap_count = 0;
 static uint16_t ap_view_idx = 0;
 
-/* Connected-state tracking (stub; populated on successful CMD_WIFI_JOIN) */
+/* Persistent station state shared by connection reporting and RTC sync. */
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
 static bool s_wifi_stub_connected = false;
 static char s_wifi_stub_ssid[33] = {0};
@@ -6305,9 +6305,7 @@ void wifi_attack_rickroll(void)
 }
 
 /*==========================================================================*/
-/* Legacy AT-layer stubs — remain compilable for callers in m1_menu.c,     */
-/* m1_system.c, m1_http_client.c, m1_app_api.c while AT firmware is not    */
-/* used. These will be removed once binary SPI NTP/connect support lands.  */
+/* WiFi clock sync and connection-state compatibility API.                 */
 /*==========================================================================*/
 
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
@@ -6493,6 +6491,7 @@ static bool wifi_connect_from_saved(const wifi_credential_t *cred,
 				wifi_show_message("Connect", "Connect failed", "Association timeout");
 			return false;
 		}
+		wifi_set_connected_state(cred->ssid);
 		if (show_status)
 			wifi_show_message("Connect", "Connected!", cred->ssid);
 		if (sync_clock)
@@ -6620,8 +6619,10 @@ void wifi_auto_connect_primary(void)
 	count = wifi_cred_load_all(creds, WIFI_CRED_MAX_STORED);
 	if (wifi_boot_config_target(&config, count, &index))
 	{
-		(void)wifi_connect_from_saved(&creds[index], false, false);
+		m1_esp32_rpc_foreground_acquire();
+		(void)wifi_connect_from_saved(&creds[index], false, true);
 		m1_esp32_deinit();
+		m1_esp32_rpc_foreground_release();
 	}
 	memset(creds, 0, sizeof(creds));
 }
