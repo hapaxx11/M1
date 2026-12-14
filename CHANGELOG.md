@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8.3] - 2026-12-14
+
+### Fixed
+
+- **Sub-GHz: Context-aware modulation choices** — Weather Station, TPMS, and pager configuration now show modulation profiles relevant to their protocol scope, while Read and Read Raw retain their broader choices.
+
 ## [0.9.8.2] - 2026-12-14
 
 ### Added
