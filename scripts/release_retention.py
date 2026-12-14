@@ -2,14 +2,15 @@
 """
 Release retention policy for M1 Hapax firmware.
 
-Rules are applied hierarchically — the first matching rule wins:
+Retention scopes are applied from narrow to broad:
 
   Rule 1 — same major.minor.build:
       Keep the 10 most recent releases that share major, minor, and build.
-      All other releases (different major, minor, or build) are untouched.
 
-  Rule 2 — same major.minor, different build (Rule 1 did not apply):
-      Keep the 5 most recent releases that share major and minor.
+  Rule 2 — same major.minor:
+      Keep the 5 most recent build series. Within each, keep the 10 most
+      recent releases. This runs alongside Rule 1 so busy builds do not
+      crowd older build series out of retention.
       All other releases (different major or minor) are untouched.
 
   Rule 3 — same major, different minor (Rules 1–2 did not apply):
@@ -149,28 +150,39 @@ def compute_deletions(new_tag: str, all_releases: list[Release]) -> list[str]:
     Given the newly published *new_tag* and the full *all_releases* list
     (sorted most-recent first, as returned by ``fetch_all_releases``),
     returns the list of tag strings that should be deleted according to the
-    four-tier retention policy.  No I/O or subprocess calls are made.
+    retention policy. No I/O or subprocess calls are made.
     """
     parsed = parse_tag(new_tag)
     if parsed is None:
         return []
-    new_major, new_minor, new_build, _ = parsed
+    new_major, new_minor, _, _ = parsed
 
-    # Rule 1 — same major.minor.build: keep newest 10
-    same_mmb = [
-        r for r in all_releases
-        if r.major == new_major and r.minor == new_minor and r.build == new_build
-    ]
-    if len(same_mmb) > 1:
-        return [r.tag for r in same_mmb[10:]]
-
-    # Rule 2 — same major.minor, different build: keep newest 5
+    # Rules 1 and 2 — keep up to 10 releases from each of the 5 newest builds
     same_mm = [
         r for r in all_releases
         if r.major == new_major and r.minor == new_minor
     ]
     if len(same_mm) > 1:
-        return [r.tag for r in same_mm[5:]]
+        build_order: list[int] = []
+        seen_builds: set[int] = set()
+        for r in same_mm:
+            if r.build not in seen_builds:
+                seen_builds.add(r.build)
+                build_order.append(r.build)
+
+        retained_builds = set(build_order[:5])
+        retained_per_build: dict[int, int] = {}
+        deletions: list[str] = []
+        for r in same_mm:
+            if r.build not in retained_builds:
+                deletions.append(r.tag)
+                continue
+            retained_count = retained_per_build.get(r.build, 0)
+            if retained_count >= 10:
+                deletions.append(r.tag)
+            else:
+                retained_per_build[r.build] = retained_count + 1
+        return deletions
 
     # Rule 3 — same major, different minor: keep newest 3
     same_m = [r for r in all_releases if r.major == new_major]
@@ -208,94 +220,15 @@ def apply_retention(repo: str, new_tag: str, dry_run: bool = False) -> None:
         )
         return
 
-    new_major, new_minor, new_build, _new_rc = parsed
     all_releases = fetch_all_releases(repo)
     print(f"Versioned releases found: {len(all_releases)}")
-
-    # -----------------------------------------------------------------------
-    # Rule 1 — same major.minor.build
-    # -----------------------------------------------------------------------
-    same_mmb = [
-        r for r in all_releases
-        if r.major == new_major and r.minor == new_minor and r.build == new_build
-    ]
-    # > 1 because the new release itself is already in the list.
-    if len(same_mmb) > 1:
-        print(
-            f"Rule 1: same major.minor.build ({new_major}.{new_minor}.{new_build}) — "
-            f"{len(same_mmb)} releases found, keeping 10."
-        )
-        for r in same_mmb[:10]:
-            print(f"  keep  {r.tag}")
-        for r in same_mmb[10:]:
-            delete_release(repo, r.tag, dry_run)
-        return
-
-    # -----------------------------------------------------------------------
-    # Rule 2 — same major.minor, different build
-    # -----------------------------------------------------------------------
-    same_mm = [
-        r for r in all_releases
-        if r.major == new_major and r.minor == new_minor
-    ]
-    # same_mmb has exactly 1 entry (the new release) if we reach here, so
-    # same_mm > 1 means there are older releases with the same major.minor
-    # but a different build number.
-    if len(same_mm) > 1:
-        print(
-            f"Rule 2: same major.minor ({new_major}.{new_minor}), different build — "
-            f"{len(same_mm)} releases found, keeping 5."
-        )
-        for r in same_mm[:5]:
-            print(f"  keep  {r.tag}")
-        for r in same_mm[5:]:
-            delete_release(repo, r.tag, dry_run)
-        return
-
-    # -----------------------------------------------------------------------
-    # Rule 3 — same major, different minor
-    # -----------------------------------------------------------------------
-    same_m = [r for r in all_releases if r.major == new_major]
-    # same_mm has exactly 1 entry (the new release) if we reach here.
-    if len(same_m) > 1:
-        print(
-            f"Rule 3: same major ({new_major}), different minor — "
-            f"{len(same_m)} releases found, keeping 3."
-        )
-        for r in same_m[:3]:
-            print(f"  keep  {r.tag}")
-        for r in same_m[3:]:
-            delete_release(repo, r.tag, dry_run)
-        return
-
-    # -----------------------------------------------------------------------
-    # Rule 4 — new major: prune previous major to one release per minor.build
-    # -----------------------------------------------------------------------
-    prev_major = new_major - 1
-    if prev_major < 0:
-        print("No previous major to prune (new_major is 0).")
-        return
-
-    prev_releases = [r for r in all_releases if r.major == prev_major]
-    if not prev_releases:
-        print(
-            f"Rule 4: new major {new_major}, but no releases found for "
-            f"major {prev_major} — nothing to prune."
-        )
-        return
-
+    deletions = compute_deletions(new_tag, all_releases)
     print(
-        f"Rule 4: new major {new_major} — pruning major {prev_major} to "
-        f"most-recent release per minor.build ({len(prev_releases)} releases found)."
+        f"Retention plan: keeping {len(all_releases) - len(deletions)}, "
+        f"deleting {len(deletions)}."
     )
-    seen_minor_builds: set[tuple[int, int]] = set()
-    for r in prev_releases:  # already sorted most-recent first
-        key = (r.minor, r.build)
-        if key not in seen_minor_builds:
-            seen_minor_builds.add(key)
-            print(f"  keep  {r.tag}  (most recent for minor.build {r.minor}.{r.build})")
-        else:
-            delete_release(repo, r.tag, dry_run)
+    for tag in deletions:
+        delete_release(repo, tag, dry_run)
 
 
 # ---------------------------------------------------------------------------
