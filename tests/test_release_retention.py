@@ -4,6 +4,7 @@
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 # Make scripts/ importable without installing.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -49,6 +50,26 @@ class TestParseTag(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# delete_release
+# ---------------------------------------------------------------------------
+
+class TestDeleteRelease(unittest.TestCase):
+
+    @patch.object(rr.subprocess, "run")
+    def test_deletes_release_without_deleting_tag(self, run):
+        rr.delete_release("owner/repo", "v0.9.6.1", dry_run=False)
+
+        run.assert_called_once_with(
+            [
+                "gh", "release", "delete", "v0.9.6.1",
+                "--repo", "owner/repo",
+                "--yes",
+            ],
+            check=True,
+        )
+
+
+# ---------------------------------------------------------------------------
 # compute_deletions — Rule 1 (same major.minor.build, keep 10)
 # ---------------------------------------------------------------------------
 
@@ -75,8 +96,8 @@ class TestRule1(unittest.TestCase):
         self.assertNotIn("v0.9.0.12", deletions)
         self.assertNotIn("v0.9.0.3", deletions)
 
-    def test_rule1_wins_over_rule2_territory(self):
-        """Rule 1 fires even when older same-minor releases exist (different build)."""
+    def test_active_build_limit_preserves_other_build_series(self):
+        """The active-build limit does not crowd another build out of retention."""
         specs = [
             (f"v0.9.0.{i}", f"2026-01-{i:02d}T00:00:00Z") for i in range(1, 12)
         ] + [("v0.9.1.1", "2025-12-01T00:00:00Z")]
@@ -90,7 +111,7 @@ class TestRule1(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# compute_deletions — Rule 2 (same major.minor, different build, keep 5)
+# compute_deletions — Rule 2 (same major.minor, keep 5 build series)
 # ---------------------------------------------------------------------------
 
 class TestRule2(unittest.TestCase):
@@ -101,18 +122,18 @@ class TestRule2(unittest.TestCase):
 
     def test_different_builds_triggers_rule2(self):
         specs = [
-            ("v0.9.1.1", "2026-01-06T00:00:00Z"),
-            ("v0.9.0.5", "2026-01-05T00:00:00Z"),
-            ("v0.9.0.4", "2026-01-04T00:00:00Z"),
-            ("v0.9.0.3", "2026-01-03T00:00:00Z"),
-            ("v0.9.0.2", "2026-01-02T00:00:00Z"),
-            ("v0.9.0.1", "2026-01-01T00:00:00Z"),
+            ("v0.9.5.1", "2026-01-06T00:00:00Z"),
+            ("v0.9.4.1", "2026-01-05T00:00:00Z"),
+            ("v0.9.3.1", "2026-01-04T00:00:00Z"),
+            ("v0.9.2.1", "2026-01-03T00:00:00Z"),
+            ("v0.9.1.1", "2026-01-02T00:00:00Z"),
+            ("v0.9.0.5", "2026-01-01T00:00:00Z"),
+            ("v0.9.0.4", "2025-12-30T00:00:00Z"),
         ]
         rels = _releases(*specs)
-        deletions = rr.compute_deletions("v0.9.1.1", rels)
-        self.assertEqual(len(deletions), 1)
-        self.assertIn("v0.9.0.1", deletions)
-        self.assertNotIn("v0.9.1.1", deletions)
+        deletions = rr.compute_deletions("v0.9.5.1", rels)
+        self.assertEqual(set(deletions), {"v0.9.0.4", "v0.9.0.5"})
+        self.assertNotIn("v0.9.5.1", deletions)
 
     def test_exactly_at_limit_no_deletions(self):
         specs = [
@@ -124,6 +145,33 @@ class TestRule2(unittest.TestCase):
         ]
         rels = _releases(*specs)
         self.assertEqual(rr.compute_deletions("v0.9.4.1", rels), [])
+
+    def test_retains_five_builds_even_with_many_releases_in_newest_build(self):
+        specs = []
+        for build, month in ((8, 6), (7, 5), (6, 4)):
+            specs.extend(
+                (f"v0.9.{build}.{rc}", f"2026-{month:02d}-{rc:02d}T00:00:00Z")
+                for rc in range(1, 13)
+            )
+        specs.extend([
+            ("v0.9.5.1", "2026-03-01T00:00:00Z"),
+            ("v0.9.4.1", "2026-02-01T00:00:00Z"),
+            ("v0.9.3.1", "2026-01-01T00:00:00Z"),
+        ])
+        rels = _releases(*specs)
+
+        deletions = rr.compute_deletions("v0.9.8.12", rels)
+
+        self.assertEqual(
+            set(deletions),
+            {
+                "v0.9.8.1", "v0.9.8.2",
+                "v0.9.7.1", "v0.9.7.2",
+                "v0.9.6.1", "v0.9.6.2",
+                "v0.9.3.1",
+            },
+        )
+        self.assertNotIn("v0.9.6.12", deletions)
 
 
 # ---------------------------------------------------------------------------
@@ -262,13 +310,13 @@ class TestEdgeCases(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# compute_deletions — rule hierarchy (first matching rule wins)
+# compute_deletions — overlapping retention scopes
 # ---------------------------------------------------------------------------
 
 class TestRuleHierarchy(unittest.TestCase):
 
-    def test_rule1_beats_rule2(self):
-        """11 releases in same mmb → Rule 1 fires; Rule 2 not evaluated."""
+    def test_active_build_and_minor_limits_apply_together(self):
+        """The active build is capped while another build series is retained."""
         specs = [(f"v0.9.0.{i}", f"2026-01-{i:02d}T00:00:00Z") for i in range(1, 12)]
         rels = _releases(*specs)
         deletions = rr.compute_deletions("v0.9.0.11", rels)
@@ -277,21 +325,21 @@ class TestRuleHierarchy(unittest.TestCase):
         self.assertIn("v0.9.0.1", deletions)
 
     def test_rule2_beats_rule3(self):
-        """Different builds in same minor → Rule 2 fires; Rule 3 not evaluated."""
+        """Rule 2 prunes old builds without applying Rule 3 to other minors."""
         specs = [
-            ("v0.9.2.1", "2026-01-06T00:00:00Z"),
-            ("v0.9.1.1", "2026-01-05T00:00:00Z"),
-            ("v0.9.0.4", "2026-01-04T00:00:00Z"),
-            ("v0.9.0.3", "2026-01-03T00:00:00Z"),
-            ("v0.9.0.2", "2026-01-02T00:00:00Z"),
-            ("v0.9.0.1", "2026-01-01T00:00:00Z"),
+            ("v0.9.8.1", "2026-01-07T00:00:00Z"),
+            ("v0.9.7.1", "2026-01-06T00:00:00Z"),
+            ("v0.9.6.1", "2026-01-05T00:00:00Z"),
+            ("v0.9.5.1", "2026-01-04T00:00:00Z"),
+            ("v0.9.4.1", "2026-01-03T00:00:00Z"),
+            ("v0.9.3.1", "2026-01-02T00:00:00Z"),
+            ("v0.8.0.1", "2026-01-01T00:00:00Z"),
         ]
         rels = _releases(*specs)
-        # same_mmb=[v0.9.2.1] (1) → Rule 1 skip
-        # same_mm=all 6 (minor=9) → Rule 2 fires, keep 5, delete 1
-        deletions = rr.compute_deletions("v0.9.2.1", rels)
+        deletions = rr.compute_deletions("v0.9.8.1", rels)
         self.assertEqual(len(deletions), 1)
-        self.assertIn("v0.9.0.1", deletions)
+        self.assertIn("v0.9.3.1", deletions)
+        self.assertNotIn("v0.8.0.1", deletions)
 
     def test_rule3_beats_rule4(self):
         """New minor within same major → Rule 3 fires; Rule 4 not evaluated."""
