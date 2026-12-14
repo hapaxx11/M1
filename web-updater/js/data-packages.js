@@ -313,6 +313,23 @@ function validateInstallFiles(files) {
     });
 }
 
+async function listDirectoryIncludingHidden(sendCommand, directory) {
+    try {
+        return await sendCommand(
+            RPC_CMD_FILE_LIST_ALL,
+            buildFileListAllPayload(directory),
+            RPC_CMD_FILE_LIST_ALL_RESP
+        );
+    } catch (error) {
+        if (/NACK: Unknown command/i.test(error?.message ?? '')) {
+            throw new Error(
+                'Update the M1 firmware before installing assets; safe hidden/system-file checks are unsupported.'
+            );
+        }
+        throw error;
+    }
+}
+
 export async function installDataFiles(
     files,
     sendCommand,
@@ -331,24 +348,14 @@ export async function installDataFiles(
         const depth = a.split('/').length - b.split('/').length;
         return depth || (a < b ? -1 : a > b ? 1 : 0);
     });
+    await listDirectoryIncludingHidden(sendCommand, '');
     for (const directory of orderedDirectories) {
         await sendCommand(RPC_CMD_FILE_MKDIR, buildFileMkdirPayload(directory));
     }
 
     const existingPaths = new Set();
     for (const directory of orderedDirectories) {
-        const response = await sendCommand(
-            RPC_CMD_FILE_LIST_ALL,
-            buildFileListAllPayload(directory),
-            RPC_CMD_FILE_LIST_ALL_RESP
-        ).catch(error => {
-            if (/NACK: Unknown command/i.test(error?.message ?? '')) {
-                throw new Error(
-                    'Update the M1 firmware before installing assets; safe hidden/system-file checks are unsupported.'
-                );
-            }
-            throw error;
-        });
+        const response = await listDirectoryIncludingHidden(sendCommand, directory);
         for (const name of parseDirectoryListing(response.payload, directory)) {
             existingPaths.add(`${sdPathKey(directory)}/${name.toUpperCase()}`);
         }

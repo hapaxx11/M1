@@ -16,7 +16,12 @@
 - **Status**: ✅ Complete
 - **Commit**: `Require safe file listings for asset installs`
 
-### Phase 3 — Final validation
-- **Description**: Run relevant tests, add the changelog fragment, and remove this temporary checklist.
-- **Status**: 🔄 In progress
+### Phase 3 — Compatibility preflight
+- **Description**: Check firmware support before creating asset directories or issuing file writes.
+- **Status**: ✅ Complete
+- **Commit**: `Preflight safe listing support before installation`
+
+### Phase 4 — Final validation
+- **Description**: Run relevant tests, verify the changelog fragment, and remove this temporary checklist.
+- **Status**: 🔲 Not started
 - **Commit**: _(pending)_

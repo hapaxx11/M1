@@ -345,15 +345,18 @@ test('asset installation preserves existing hidden and system paths', async () =
 });
 
 test('asset installation requires firmware with hidden/system listing support', async () => {
+    const commands = [];
     const writes = [];
     await assert.rejects(installDataFiles([
         { path: 'IR/new.ir', data: new Uint8Array([1]) },
     ], async cmd => {
+        commands.push(cmd);
         if (cmd === RPC_CMD_FILE_LIST_ALL) {
             throw new Error('NACK: Unknown command');
         }
         if (cmd === RPC_CMD_FILE_WRITE_START) writes.push(cmd);
     }), /update the M1 firmware before installing assets/i);
+    assert.ok(!commands.includes(RPC_CMD_FILE_MKDIR));
     assert.deepEqual(writes, []);
 });
 
