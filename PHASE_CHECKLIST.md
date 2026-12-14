@@ -13,10 +13,10 @@
 
 ### Phase 2 — Unified web-updater installation
 - **Description**: Replace individual database/app checkboxes with one option that installs all package contents safely.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Add unified SD-card asset copying`
 
 ### Phase 3 — Documentation and final verification
 - **Description**: Update relevant docs and changelog, validate tests/build, and prepare the draft PR.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: _(pending)_

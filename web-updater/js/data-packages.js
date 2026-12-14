@@ -1,13 +1,9 @@
 /**
- * Validates published SD-card bundles and installs files over the M1 RPC API.
+ * Parses the release SD-card asset archive and installs files over the M1 RPC API.
  *
  * @license See COPYING.txt for license details.
  */
 
-import {
-    computeSHA256,
-    downloadAsset,
-} from './github-releases.js';
 import {
     RPC_MAX_PAYLOAD,
     RPC_CMD_FILE_DELETE,
@@ -15,84 +11,21 @@ import {
     RPC_CMD_FILE_WRITE_START,
     RPC_CMD_FILE_WRITE_DATA,
     RPC_CMD_FILE_WRITE_FINISH,
+    RPC_CMD_FILE_LIST,
+    RPC_CMD_FILE_LIST_RESP,
     buildFileDeletePayload,
+    buildFileListPayload,
     buildFileMkdirPayload,
     buildFileWriteStartPayload,
     buildFileWriteDataPayload,
 } from './m1-rpc.js';
 
-export const DATA_BUNDLE_VERSION = 1;
-export const DATA_BUNDLE_MAX_SIZE = 32 * 1024 * 1024;
-export const DATA_PACKAGE_ROOTS = Object.freeze({
-    ir: 'IR',
-    subghz: 'SubGHz',
-});
-
-const DATA_MANIFEST_URL = 'data/packages.json';
-const DATA_BUNDLE_MAGIC = [0x4D, 0x31, 0x50, 0x4B];
-const DATA_BUNDLE_HEADER_SIZE = 9;
-const MAX_MANIFEST_SIZE = 2 * 1024 * 1024;
-const MAX_PACKAGE_FILES = 20000;
+export const ASSET_ARCHIVE_MAX_SIZE = 64 * 1024 * 1024;
+const MAX_ARCHIVE_FILES = 20000;
+const MAX_UNCOMPRESSED_SIZE = 128 * 1024 * 1024;
+const MAX_FILE_LIST_ENTRY_SIZE = 265;
 const FILE_WRITE_CHUNK_SIZE = RPC_MAX_PAYLOAD - 4;
 const FILE_WRITE_TIMEOUT_MS = 15000;
-
-function validateAsset(asset, pageUrl, packageId) {
-    const expectedNames = {
-        ir: 'ir-database.m1pack',
-        subghz: 'subghz-data.m1pack',
-    };
-    if (!asset ||
-        asset.name !== expectedNames[packageId] ||
-        typeof asset.downloadUrl !== 'string' ||
-        !asset.downloadUrl.startsWith('data/') ||
-        asset.downloadUrl.includes('\\') ||
-        asset.downloadUrl.split('/').some(part => part === '.' || part === '..') ||
-        !Number.isSafeInteger(asset.fileCount) || asset.fileCount <= 0 ||
-        !Number.isSafeInteger(asset.size) || asset.size <= 0 ||
-        asset.size > DATA_BUNDLE_MAX_SIZE ||
-        typeof asset.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(asset.sha256)) {
-        throw new Error(`Invalid data package manifest: incomplete ${packageId} package`);
-    }
-
-    const downloadUrl = new URL(asset.downloadUrl, pageUrl);
-    if (downloadUrl.origin !== pageUrl.origin) {
-        throw new Error('Invalid data package manifest: downloads must be same-origin');
-    }
-}
-
-export function validateDataPackageManifest(payload) {
-    if (!payload || payload.version !== DATA_BUNDLE_VERSION || !payload.packages) {
-        throw new Error('Invalid data package manifest: unsupported format');
-    }
-    const pageUrl = new URL(globalThis.location?.href || 'https://pages.invalid/');
-    for (const packageId of Object.keys(DATA_PACKAGE_ROOTS)) {
-        validateAsset(payload.packages[packageId], pageUrl, packageId);
-    }
-    return payload.packages;
-}
-
-export async function fetchDataPackages(manifestUrl = DATA_MANIFEST_URL) {
-    const response = await fetch(manifestUrl, { cache: 'no-cache' });
-    if (!response.ok) {
-        throw new Error(`Data package manifest error: ${response.status} ${response.statusText}`);
-    }
-    return validateDataPackageManifest(await response.json());
-}
-
-export async function downloadDataPackage(asset, onProgress = null) {
-    const data = await downloadAsset(asset.downloadUrl, onProgress, asset.name);
-    if (data.length !== asset.size) {
-        throw new Error(`Data package size mismatch: expected ${asset.size}, received ${data.length}`);
-    }
-    const digest = await computeSHA256(data);
-    if (!digest) {
-        throw new Error('SHA-256 verification is unavailable in this browser');
-    }
-    if (digest !== asset.sha256) {
-        throw new Error('Data package SHA-256 mismatch; the package will not be installed');
-    }
-    return data;
-}
 
 function validateDestination(path, expectedRoot = null) {
     if (typeof path !== 'string' || path.length === 0 || path.includes('\\') || path.includes('\0')) {
@@ -102,7 +35,7 @@ function validateDestination(path, expectedRoot = null) {
     const root = parts[0];
     if (parts.length < 2 ||
         (expectedRoot && root !== expectedRoot) ||
-        (!expectedRoot && ![...Object.values(DATA_PACKAGE_ROOTS), 'apps'].includes(root)) ||
+        (!expectedRoot && !['IR', 'SubGHz', 'apps'].includes(root)) ||
         parts.some(part => part.length === 0 || part === '.' || part === '..' || part.includes(':')) ||
         new TextEncoder().encode(path).length > 250) {
         throw new Error(`Unsafe SD-card destination: ${path}`);
@@ -110,63 +43,246 @@ function validateDestination(path, expectedRoot = null) {
     return path;
 }
 
-export function parseDataBundle(data, packageId) {
-    const root = DATA_PACKAGE_ROOTS[packageId];
-    if (!root || !(data instanceof Uint8Array) ||
-        data.length < DATA_BUNDLE_HEADER_SIZE || data.length > DATA_BUNDLE_MAX_SIZE) {
-        throw new Error('Invalid data package bundle');
+const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
+    let crc = value;
+    for (let bit = 0; bit < 8; bit += 1) {
+        crc = (crc & 1) ? (crc >>> 1) ^ 0xEDB88320 : crc >>> 1;
     }
-    if (!DATA_BUNDLE_MAGIC.every((byte, index) => data[index] === byte)) {
-        throw new Error('Invalid data package bundle signature');
-    }
+    return crc >>> 0;
+});
 
-    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    const version = view.getUint8(4);
-    const manifestSize = view.getUint32(5, true);
-    if (version !== DATA_BUNDLE_VERSION || manifestSize === 0 ||
-        manifestSize > MAX_MANIFEST_SIZE ||
-        DATA_BUNDLE_HEADER_SIZE + manifestSize > data.length) {
-        throw new Error('Invalid data package bundle header');
+function crc32(data) {
+    let crc = 0xFFFFFFFF;
+    for (const byte of data) {
+        crc = CRC32_TABLE[(crc ^ byte) & 0xFF] ^ (crc >>> 8);
     }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+}
 
-    let manifest;
+function validateArchivePath(path) {
+    if (typeof path !== 'string' || path.length === 0 ||
+        path.includes('\\') || path.includes('\0') || path.startsWith('/')) {
+        throw new Error('Invalid asset archive path');
+    }
+    const directory = path.endsWith('/');
+    const normalized = directory ? path.slice(0, -1) : path;
+    const parts = normalized.split('/');
+    if (parts.length < (directory ? 1 : 2) ||
+        parts.some(part => part.length === 0 || part === '.' || part === '..' || part.includes(':')) ||
+        !['IR', 'SubGHz', 'apps', 'SOURCES'].includes(parts[0])) {
+        throw new Error(`Unsafe asset archive path: ${path}`);
+    }
+    if (!directory && parts[0] !== 'SOURCES') {
+        validateDestination(normalized);
+    }
+    return { path: normalized, directory, root: parts[0] };
+}
+
+async function inflateRaw(data, expectedSize, path) {
+    let stream;
     try {
-        const text = new TextDecoder('utf-8', { fatal: true }).decode(
-            data.subarray(DATA_BUNDLE_HEADER_SIZE, DATA_BUNDLE_HEADER_SIZE + manifestSize)
-        );
-        manifest = JSON.parse(text);
+        stream = new Blob([data]).stream()
+            .pipeThrough(new DecompressionStream('deflate-raw'));
     } catch (error) {
-        throw new Error(`Invalid data package manifest: ${error.message}`);
+        throw new Error(`ZIP deflate decompression is unavailable: ${error.message}`);
     }
-    if (manifest?.format !== DATA_BUNDLE_VERSION ||
-        !Array.isArray(manifest.files) ||
-        manifest.files.length === 0 ||
-        manifest.files.length > MAX_PACKAGE_FILES) {
-        throw new Error('Invalid data package manifest contents');
-    }
-
-    const payloadStart = DATA_BUNDLE_HEADER_SIZE + manifestSize;
-    const payload = data.subarray(payloadStart);
-    const seenPaths = new Set();
-    let expectedOffset = 0;
-    const files = manifest.files.map(entry => {
-        const path = validateDestination(entry?.path, root);
-        if (seenPaths.has(path) ||
-            !Number.isSafeInteger(entry.offset) || entry.offset !== expectedOffset ||
-            !Number.isSafeInteger(entry.size) || entry.size < 0 ||
-            entry.size > payload.length - expectedOffset) {
-            throw new Error(`Invalid data package file entry: ${path}`);
+    const reader = stream.getReader();
+    const chunks = [];
+    let size = 0;
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > expectedSize) {
+            await reader.cancel();
+            throw new Error(`ZIP entry exceeds declared size: ${path}`);
         }
-        seenPaths.add(path);
-        const fileData = payload.subarray(expectedOffset, expectedOffset + entry.size);
-        expectedOffset += entry.size;
-        return { path, data: fileData };
-    });
+        chunks.push(value);
+    }
+    const result = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+        result.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return result;
+}
 
-    if (expectedOffset !== payload.length) {
-        throw new Error('Invalid data package payload length');
+async function extractEntry(data, view, centralOffset, entry) {
+    if (entry.localOffset + 30 > centralOffset ||
+        view.getUint32(entry.localOffset, true) !== 0x04034B50) {
+        throw new Error(`Invalid ZIP local header: ${entry.path}`);
+    }
+    const flags = view.getUint16(entry.localOffset + 6, true);
+    const method = view.getUint16(entry.localOffset + 8, true);
+    const nameLength = view.getUint16(entry.localOffset + 26, true);
+    const extraLength = view.getUint16(entry.localOffset + 28, true);
+    if (flags !== entry.flags || method !== entry.method ||
+        nameLength !== entry.nameBytes.length ||
+        entry.localOffset + 30 + nameLength + extraLength > centralOffset) {
+        throw new Error(`Invalid ZIP local metadata: ${entry.path}`);
+    }
+    const localName = data.subarray(
+        entry.localOffset + 30,
+        entry.localOffset + 30 + nameLength
+    );
+    if (!localName.every((byte, index) => byte === entry.nameBytes[index])) {
+        throw new Error(`ZIP filename mismatch: ${entry.path}`);
+    }
+    const start = entry.localOffset + 30 + nameLength + extraLength;
+    const end = start + entry.compressedSize;
+    if (end > centralOffset) {
+        throw new Error(`ZIP entry exceeds archive data: ${entry.path}`);
+    }
+    const compressed = data.subarray(start, end);
+    let result;
+    if (entry.method === 0) {
+        result = compressed;
+    } else if (entry.method === 8) {
+        result = await inflateRaw(compressed, entry.uncompressedSize, entry.path);
+    } else {
+        throw new Error(`Unsupported ZIP compression method: ${entry.method}`);
+    }
+    if (result.length !== entry.uncompressedSize || crc32(result) !== entry.crc) {
+        throw new Error(`ZIP size or CRC mismatch: ${entry.path}`);
+    }
+    return result;
+}
+
+export async function parseAssetArchive(data) {
+    if (!(data instanceof Uint8Array) || data.length < 22 ||
+        data.length > ASSET_ARCHIVE_MAX_SIZE) {
+        throw new Error('Invalid SD-card asset archive');
+    }
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const minEndOffset = Math.max(0, data.length - 22 - 0xFFFF);
+    let endOffset = -1;
+    for (let offset = data.length - 22; offset >= minEndOffset; offset -= 1) {
+        if (view.getUint32(offset, true) === 0x06054B50 &&
+            offset + 22 + view.getUint16(offset + 20, true) === data.length) {
+            endOffset = offset;
+            break;
+        }
+    }
+    if (endOffset < 0) throw new Error('Invalid ZIP end-of-central-directory record');
+
+    const disk = view.getUint16(endOffset + 4, true);
+    const centralDisk = view.getUint16(endOffset + 6, true);
+    const diskEntries = view.getUint16(endOffset + 8, true);
+    const entryCount = view.getUint16(endOffset + 10, true);
+    const centralSize = view.getUint32(endOffset + 12, true);
+    const centralOffset = view.getUint32(endOffset + 16, true);
+    if (disk !== 0 || centralDisk !== 0 || diskEntries !== entryCount ||
+        entryCount === 0 || entryCount > MAX_ARCHIVE_FILES ||
+        centralOffset + centralSize !== endOffset) {
+        throw new Error('Unsupported or invalid ZIP directory');
+    }
+
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const seenPaths = new Set();
+    const files = [];
+    let totalSize = 0;
+    let offset = centralOffset;
+    for (let index = 0; index < entryCount; index += 1) {
+        if (offset + 46 > endOffset || view.getUint32(offset, true) !== 0x02014B50) {
+            throw new Error('Invalid ZIP central directory entry');
+        }
+        const flags = view.getUint16(offset + 8, true);
+        const method = view.getUint16(offset + 10, true);
+        const crc = view.getUint32(offset + 16, true);
+        const compressedSize = view.getUint32(offset + 20, true);
+        const uncompressedSize = view.getUint32(offset + 24, true);
+        const nameLength = view.getUint16(offset + 28, true);
+        const extraLength = view.getUint16(offset + 30, true);
+        const commentLength = view.getUint16(offset + 32, true);
+        const startDisk = view.getUint16(offset + 34, true);
+        const localOffset = view.getUint32(offset + 42, true);
+        const recordEnd = offset + 46 + nameLength + extraLength + commentLength;
+        if (recordEnd > endOffset || startDisk !== 0 ||
+            [compressedSize, uncompressedSize, localOffset].includes(0xFFFFFFFF) ||
+            (flags & 1) !== 0 || ![0, 8].includes(method)) {
+            throw new Error('Unsupported or invalid ZIP entry');
+        }
+        const nameBytes = data.subarray(offset + 46, offset + 46 + nameLength);
+        const name = decoder.decode(nameBytes);
+        const normalized = validateArchivePath(name);
+        const pathKey = normalized.path.toLowerCase();
+        if (seenPaths.has(pathKey)) {
+            throw new Error(`Duplicate ZIP path: ${normalized.path}`);
+        }
+        seenPaths.add(pathKey);
+        totalSize += uncompressedSize;
+        if (totalSize > MAX_UNCOMPRESSED_SIZE) {
+            throw new Error('Asset archive expands beyond the supported size limit');
+        }
+        const entry = {
+            path: normalized.path,
+            root: normalized.root,
+            directory: normalized.directory,
+            flags,
+            method,
+            crc,
+            compressedSize,
+            uncompressedSize,
+            localOffset,
+            nameBytes,
+        };
+        const fileData = await extractEntry(data, view, centralOffset, entry);
+        if (!normalized.directory && normalized.root !== 'SOURCES') {
+            files.push({ path: normalized.path, data: fileData });
+        }
+        offset = recordEnd;
+    }
+    if (offset !== endOffset || files.length === 0) {
+        throw new Error('Invalid or empty asset archive');
     }
     return files;
+}
+
+function parseDirectoryListing(payload, expectedDirectory) {
+    if (!(payload instanceof Uint8Array)) {
+        throw new Error('Invalid SD-card directory listing');
+    }
+    const pathEnd = payload.indexOf(0);
+    if (pathEnd < 0) throw new Error('Invalid SD-card directory listing path');
+    const responsePath = new TextDecoder('utf-8', { fatal: true })
+        .decode(payload.subarray(0, pathEnd))
+        .replaceAll('\\', '/')
+        .toLowerCase();
+    const expectedPath = `0:/${expectedDirectory}`.toLowerCase();
+    if (responsePath !== expectedPath) {
+        throw new Error(`Unexpected SD-card directory listing: ${responsePath}`);
+    }
+    if (payload.length >= RPC_MAX_PAYLOAD - MAX_FILE_LIST_ENTRY_SIZE) {
+        throw new Error(`SD-card directory listing may be truncated: ${expectedDirectory}`);
+    }
+
+    const names = new Set();
+    let offset = pathEnd + 1;
+    while (offset < payload.length) {
+        if (offset + 10 > payload.length) {
+            throw new Error(`Invalid SD-card directory listing entry: ${expectedDirectory}`);
+        }
+        const type = payload[offset];
+        if (type !== 0 && type !== 1) {
+            throw new Error(`Invalid SD-card directory entry type: ${expectedDirectory}`);
+        }
+        const nameStart = offset + 9;
+        const nameEnd = payload.indexOf(0, nameStart);
+        if (nameEnd < 0) {
+            throw new Error(`Invalid SD-card directory entry name: ${expectedDirectory}`);
+        }
+        const name = new TextDecoder('utf-8', { fatal: true })
+            .decode(payload.subarray(nameStart, nameEnd));
+        if (name.length === 0 || name === '.' || name === '..' ||
+            name.includes('/') || name.includes('\\') || name.includes(':') ||
+            names.has(name)) {
+            throw new Error(`Invalid SD-card directory entry: ${expectedDirectory}`);
+        }
+        names.add(name);
+        offset = nameEnd + 1;
+    }
+    return names;
 }
 
 function validateInstallFiles(files) {
@@ -184,9 +300,13 @@ function validateInstallFiles(files) {
     });
 }
 
-export async function installDataFiles(files, sendCommand, onProgress = () => {}) {
+export async function installDataFiles(
+    files,
+    sendCommand,
+    onProgress = () => {},
+    confirmOverwrite = async () => false
+) {
     const validatedFiles = validateInstallFiles(files);
-    const totalBytes = validatedFiles.reduce((sum, file) => sum + file.data.length, 0);
     const directories = new Set();
     for (const { path } of validatedFiles) {
         const parts = path.split('/');
@@ -202,8 +322,29 @@ export async function installDataFiles(files, sendCommand, onProgress = () => {}
         await sendCommand(RPC_CMD_FILE_MKDIR, buildFileMkdirPayload(directory));
     }
 
+    const existingPaths = new Set();
+    for (const directory of orderedDirectories) {
+        const response = await sendCommand(
+            RPC_CMD_FILE_LIST,
+            buildFileListPayload(directory),
+            RPC_CMD_FILE_LIST_RESP
+        );
+        for (const name of parseDirectoryListing(response.payload, directory)) {
+            existingPaths.add(`${directory}/${name}`.toLowerCase());
+        }
+    }
+    const existingFiles = validatedFiles.filter(file => existingPaths.has(file.path.toLowerCase()));
+    const overwriteExisting = existingFiles.length > 0 &&
+        await confirmOverwrite(existingFiles.length) === true;
+    const pendingFiles = validatedFiles.filter(file =>
+        overwriteExisting || !existingPaths.has(file.path.toLowerCase())
+    );
+    const overwrittenFiles = overwriteExisting ? existingFiles.length : 0;
+    const skippedFiles = existingFiles.length - overwrittenFiles;
+    const pendingBytes = pendingFiles.reduce((sum, file) => sum + file.data.length, 0);
+
     let completedBytes = 0;
-    for (const file of validatedFiles) {
+    for (const file of pendingFiles) {
         let writeStarted = false;
         try {
             await sendCommand(
@@ -225,8 +366,9 @@ export async function installDataFiles(files, sendCommand, onProgress = () => {}
                 completedBytes += chunk.length;
                 onProgress({
                     completedBytes,
-                    totalBytes,
+                    totalBytes: pendingBytes,
                     path: file.path,
+                    skippedFiles,
                 });
             }
             await sendCommand(
@@ -264,5 +406,16 @@ export async function installDataFiles(files, sendCommand, onProgress = () => {}
             throw error;
         }
     }
-    onProgress({ completedBytes: totalBytes, totalBytes, path: null });
+    onProgress({
+        completedBytes: pendingBytes,
+        totalBytes: pendingBytes,
+        path: null,
+        skippedFiles,
+        overwrittenFiles,
+    });
+    return {
+        installedFiles: pendingFiles.length - overwrittenFiles,
+        overwrittenFiles,
+        skippedFiles,
+    };
 }

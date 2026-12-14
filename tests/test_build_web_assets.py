@@ -57,6 +57,9 @@ class TestBuildWebAssets(unittest.TestCase):
             self.assertEqual(first["fileCount"], 6)
             with zipfile.ZipFile(output) as archive:
                 names = set(archive.namelist())
+                self.assertTrue(
+                    all(info.compress_type == zipfile.ZIP_DEFLATED for info in archive.infolist())
+                )
                 self.assertEqual(
                     names,
                     {

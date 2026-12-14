@@ -90,9 +90,7 @@ def build_web_assets(repository_root, apps_dir, output):
     names = set()
     install_count = 0
 
-    with zipfile.ZipFile(
-        output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
-    ) as archive:
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for source, archive_name in sorted(files, key=lambda item: item[1]):
             if archive_name in names:
                 raise ValueError(f"duplicate archive path: {archive_name}")
@@ -102,12 +100,7 @@ def build_web_assets(repository_root, apps_dir, output):
             info = zipfile.ZipInfo(archive_name, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
-            archive.writestr(
-                info,
-                Path(source).read_bytes(),
-                compress_type=zipfile.ZIP_DEFLATED,
-                compresslevel=9,
-            )
+            archive.writestr(info, Path(source).read_bytes())
 
     data = output.read_bytes()
     result = {

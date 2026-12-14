@@ -38,10 +38,8 @@ import {
     verifyFirmware,
 } from './github-releases.js';
 import {
-    downloadDataPackage,
-    fetchDataPackages,
     installDataFiles,
-    parseDataBundle,
+    parseAssetArchive,
 } from './data-packages.js';
 
 /* ── Configuration ── */
@@ -65,7 +63,6 @@ let pendingSeq = null;
 let deviceInfo = null;
 let fwInfo = null;
 let releases = [];
-let dataPackages = {};
 let selectedFirmware = null;  // { data: Uint8Array, name: string }
 let isFlashing = false;
 
@@ -94,8 +91,7 @@ function cacheElements() {
         'local-file-input', 'local-file-name',
         'btn-flash', 'flash-section',
         'chk-install-firmware',
-        'chk-install-ir', 'chk-install-subghz', 'chk-install-meshtastic',
-        'ir-package-note', 'subghz-package-note', 'meshtastic-package-note',
+        'chk-install-assets', 'asset-package-note',
         'progress-section', 'progress-bar', 'progress-text', 'progress-detail',
         'log-output',
         'browser-warning',
@@ -286,22 +282,14 @@ function updateProgress(percent, text, detail = '') {
 
 function updateFlashButton() {
     elements['chk-install-firmware'].disabled = isFlashing;
-    for (const [packageId, checkboxId] of [
-        ['ir', 'chk-install-ir'],
-        ['subghz', 'chk-install-subghz'],
-    ]) {
-        elements[checkboxId].disabled = !dataPackages[packageId] || isFlashing;
-    }
-    updateMeshtasticOption();
+    updateAssetsOption();
 
     const hasRelease = document.querySelector('input[name="release"]:checked') !== null;
     const hasLocalFile = selectedFirmware !== null;
     const installFw = elements['chk-install-firmware']?.checked ?? true;
     const selectedRelease = getSelectedRelease();
-    const hasSelectedData =
-        (elements['chk-install-ir']?.checked && dataPackages.ir) ||
-        (elements['chk-install-subghz']?.checked && dataPackages.subghz) ||
-        (elements['chk-install-meshtastic']?.checked && selectedRelease?.meshtasticAsset);
+    const hasSelectedData = elements['chk-install-assets']?.checked &&
+        selectedRelease?.assetsBundle;
     const canFw = installFw && (hasRelease || hasLocalFile);
     const canDataOnly = !installFw && hasSelectedData;
     elements['btn-flash'].disabled =
@@ -315,36 +303,14 @@ function getSelectedRelease() {
     return radio ? releases[parseInt(radio.value, 10)] : null;
 }
 
-function updateMeshtasticOption() {
-    const asset = getSelectedRelease()?.meshtasticAsset;
-    const checkbox = elements['chk-install-meshtastic'];
+function updateAssetsOption() {
+    const asset = getSelectedRelease()?.assetsBundle;
+    const checkbox = elements['chk-install-assets'];
     checkbox.disabled = !asset || isFlashing;
     if (!asset) checkbox.checked = false;
-    elements['meshtastic-package-note'].textContent = asset
-        ? `${formatSize(asset.size)} · copies to apps/ on the SD card`
-        : 'Select a release that includes the Meshtastic app.';
-}
-
-async function loadDataPackages() {
-    try {
-        dataPackages = await fetchDataPackages();
-        for (const [packageId, noteId] of [
-            ['ir', 'ir-package-note'],
-            ['subghz', 'subghz-package-note'],
-        ]) {
-            const checkbox = elements[`chk-install-${packageId}`];
-            const asset = dataPackages[packageId];
-            checkbox.disabled = false;
-            elements[noteId].textContent =
-                `${asset.fileCount.toLocaleString()} files · ${formatSize(asset.size)} · same-path files are replaced`;
-        }
-        log('Loaded optional IR and Sub-GHz data packages');
-        updateFlashButton();
-    } catch (err) {
-        log(`Failed to load data package information: ${err.message}`, 'error');
-        elements['ir-package-note'].textContent = 'Package information unavailable.';
-        elements['subghz-package-note'].textContent = 'Package information unavailable.';
-    }
+    elements['asset-package-note'].textContent = asset
+        ? `${formatSize(asset.size)} · databases, playlists, apps and source notices`
+        : 'Select a release with an asset bundle.';
 }
 
 async function loadReleases() {
@@ -360,7 +326,7 @@ async function loadReleases() {
         releases = [];
         elements['release-list'].innerHTML =
             '<div class="error">Failed to load releases. Check your internet connection.</div>';
-        updateMeshtasticOption();
+        updateAssetsOption();
         updateFlashButton();
     }
 }
@@ -391,12 +357,12 @@ function renderReleases() {
         radio.addEventListener('change', () => {
             selectedFirmware = null;  // Clear local file selection
             elements['local-file-name'].textContent = '';
-            updateMeshtasticOption();
+            updateAssetsOption();
             updateFlashButton();
         });
     }
 
-    updateMeshtasticOption();
+    updateAssetsOption();
     updateFlashButton();
 }
 
@@ -497,7 +463,7 @@ function handleLocalFile(event) {
         for (const radio of document.querySelectorAll('input[name="release"]')) {
             radio.checked = false;
         }
-        updateMeshtasticOption();
+        updateAssetsOption();
         updateFlashButton();
     };
     reader.readAsArrayBuffer(file);
@@ -514,17 +480,14 @@ async function handleFlash() {
 
     const installFw = elements['chk-install-firmware'].checked;
     const release = getSelectedRelease();
-    const selectedPackages = [];
-    if (elements['chk-install-ir'].checked) selectedPackages.push('ir');
-    if (elements['chk-install-subghz'].checked) selectedPackages.push('subghz');
-    if (elements['chk-install-meshtastic'].checked) selectedPackages.push('meshtastic');
+    const installAssets = elements['chk-install-assets'].checked;
 
     if (installFw && !selectedFirmware && !release) {
         log('No firmware selected', 'error');
         return;
     }
-    if (!installFw && selectedPackages.length === 0) {
-        log('Select firmware or at least one data package to install', 'warn');
+    if (!installFw && !installAssets) {
+        log('Select firmware or SD-card assets to install', 'warn');
         return;
     }
 
@@ -548,47 +511,47 @@ async function handleFlash() {
             log(`SHA-256 verified: ${hash}`, 'success');
         }
 
-        const files = [];
-        for (const packageId of selectedPackages) {
-            if (packageId === 'meshtastic') {
-                const asset = release?.meshtasticAsset;
-                if (!asset) {
-                    throw new Error('The selected release does not provide the Meshtastic app');
-                }
-                const appData = await downloadAsset(asset.downloadUrl, null, 'Meshtastic app');
-                await verifyAsset(appData, asset, 'Meshtastic app');
-                files.push({ path: `apps/${asset.name}`, data: appData });
-                log(`Downloaded and verified ${asset.name}`);
-                continue;
+        let files = [];
+        if (installAssets) {
+            const asset = release?.assetsBundle;
+            if (!asset) {
+                throw new Error('The selected release does not provide the SD-card asset bundle');
             }
-
-            const asset = dataPackages[packageId];
-            if (!asset) throw new Error(`The ${packageId} data package is unavailable`);
             log(`Downloading ${asset.name}...`);
-            const data = await downloadDataPackage(asset, (loaded, total) => {
+            const data = await downloadAsset(asset.downloadUrl, (loaded, total) => {
                 const pct = total > 0 ? (loaded / total) * 100 : 0;
-                updateProgress(pct, `Downloading ${asset.name}...`,
+                updateProgress(pct, 'Downloading SD-card assets...',
                     `${formatSize(loaded)} / ${formatSize(total)}`);
-            });
-            const packageFiles = parseDataBundle(data, packageId);
-            if (packageFiles.length !== asset.fileCount) {
-                throw new Error(`${asset.name} file count mismatch`);
-            }
-            files.push(...packageFiles);
-            log(`Downloaded and verified ${asset.name} (${asset.fileCount} files)`);
+            }, 'SD-card asset bundle');
+            const hash = await verifyAsset(data, asset, 'SD-card asset bundle');
+            log(`SHA-256 verified: ${hash}`);
+            files = await parseAssetArchive(data);
+            log(`Extracted ${files.length} SD-card file(s)`);
         }
 
         if (files.length > 0) {
             if (deviceInfo?.sdCardPresent === false) {
                 throw new Error('The M1 does not report an available SD card');
             }
-            log(`Copying ${files.length} selected file(s) to the M1 SD card...`);
-            await installDataFiles(files, sendCommand, ({ completedBytes, totalBytes, path }) => {
-                const percent = totalBytes > 0 ? (completedBytes / totalBytes) * 100 : 100;
-                updateProgress(percent, 'Copying data to SD card...',
-                    path ? `${formatSize(completedBytes)} / ${formatSize(totalBytes)} · ${path}` : '');
-            });
-            log(`Copied ${files.length} file(s) to the M1 SD card`, 'success');
+            log(`Copying ${files.length} asset file(s); existing files will be kept...`);
+            const result = await installDataFiles(
+                files,
+                sendCommand,
+                ({ completedBytes, totalBytes, path }) => {
+                    const percent = totalBytes > 0 ? (completedBytes / totalBytes) * 100 : 100;
+                    updateProgress(percent, 'Copying data to SD card...',
+                        path ? `${formatSize(completedBytes)} / ${formatSize(totalBytes)} · ${path}` : '');
+                },
+                existingCount => window.confirm(
+                    `The SD card already has ${existingCount} file(s) at asset paths. ` +
+                    'Replace all of them? Choose Cancel to keep existing files and copy only missing ones.'
+                )
+            );
+            log(
+                `Copied ${result.installedFiles} new file(s), updated ${result.overwrittenFiles}, ` +
+                `and kept ${result.skippedFiles} existing file(s)`,
+                'success'
+            );
         }
 
         if (installFw && firmware) {
@@ -602,7 +565,7 @@ async function handleFlash() {
         updateProgress(0, 'Install failed', err.message);
     } finally {
         isFlashing = false;
-        updateMeshtasticOption();
+        updateAssetsOption();
         updateFlashButton();
     }
 }
@@ -765,9 +728,7 @@ function init() {
 
     // Flash option checkboxes
     elements['chk-install-firmware'].addEventListener('change', updateFlashButton);
-    for (const id of ['chk-install-ir', 'chk-install-subghz', 'chk-install-meshtastic']) {
-        elements[id].addEventListener('change', updateFlashButton);
-    }
+    elements['chk-install-assets'].addEventListener('change', updateFlashButton);
 
     // Android: show troubleshooting tips and USB permission button
     if (isAndroid) {
@@ -810,8 +771,6 @@ function init() {
 
     // Load releases
     loadReleases();
-    loadDataPackages();
-
     log('M1 Web Updater ready');
 }
 
