@@ -114,7 +114,37 @@
                         <span>Install firmware</span>
                     </label>
                 </div>
-
+                <div class="flash-option">
+                    <label>
+                        <input type="checkbox" id="chk-install-ir" disabled>
+                        <span class="flash-option-copy">
+                            <strong>Install IR database</strong>
+                            <small class="flash-option-note" id="ir-package-note">Loading package info...</small>
+                        </span>
+                    </label>
+                </div>
+                <div class="flash-option">
+                    <label>
+                        <input type="checkbox" id="chk-install-subghz" disabled>
+                        <span class="flash-option-copy">
+                            <strong>Install Sub-GHz data</strong>
+                            <small class="flash-option-note" id="subghz-package-note">Loading package info...</small>
+                        </span>
+                    </label>
+                </div>
+                <div class="flash-option">
+                    <label>
+                        <input type="checkbox" id="chk-install-meshtastic" disabled>
+                        <span class="flash-option-copy">
+                            <strong>Install Meshtastic app</strong>
+                            <small class="flash-option-note" id="meshtastic-package-note">Available with supported releases.</small>
+                        </span>
+                    </label>
+                </div>
+                <p class="flash-option-note">
+                    Data-only installs are supported. Selected files replace files at the same SD-card paths;
+                    unrelated files are left untouched.
+                </p>
             </div>
             <div class="flash-actions">
                 <button id="btn-flash" class="btn-success" disabled>

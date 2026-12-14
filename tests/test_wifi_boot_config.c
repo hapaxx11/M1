@@ -74,6 +74,24 @@ void test_disabling_auto_connect_preserves_primary_selection(void)
     TEST_ASSERT_EQUAL_UINT8(0, index);
 }
 
+void test_auto_connect_toggle_requires_primary_and_preserves_selection(void)
+{
+    wifi_boot_config_t config;
+
+    wifi_boot_config_reset(&config);
+    TEST_ASSERT_FALSE(wifi_boot_config_toggle(&config, 1));
+    TEST_ASSERT_FALSE(config.auto_connect);
+
+    TEST_ASSERT_TRUE(wifi_boot_config_set_primary(&config, 0, 1));
+    TEST_ASSERT_TRUE(config.auto_connect);
+    TEST_ASSERT_TRUE(wifi_boot_config_toggle(&config, 1));
+    TEST_ASSERT_FALSE(config.auto_connect);
+    TEST_ASSERT_EQUAL_UINT8(0, config.primary_index);
+
+    TEST_ASSERT_TRUE(wifi_boot_config_toggle(&config, 1));
+    TEST_ASSERT_TRUE(config.auto_connect);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -82,5 +100,6 @@ int main(void)
     RUN_TEST(test_invalid_or_deleted_primary_never_falls_back);
     RUN_TEST(test_delete_before_primary_shifts_saved_index);
     RUN_TEST(test_disabling_auto_connect_preserves_primary_selection);
+    RUN_TEST(test_auto_connect_toggle_requires_primary_and_preserves_selection);
     return UNITY_END();
 }

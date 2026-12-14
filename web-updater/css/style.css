@@ -359,6 +359,16 @@ button:disabled {
     user-select: none;
 }
 
+.flash-option-copy {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.35;
+}
+
+.flash-option-copy strong {
+    font-weight: 500;
+}
+
 .flash-option input[type="checkbox"] {
     accent-color: var(--accent);
     width: 14px;

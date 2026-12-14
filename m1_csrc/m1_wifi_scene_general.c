@@ -34,12 +34,15 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 #include "stm32h5xx_hal.h"
 #include "main.h"
 #include "m1_wifi_scene.h"
 #include "m1_scene.h"
 #include "m1_submenu.h"
 #include "m1_wifi.h"
+#include "m1_wifi_cred.h"
+#include "m1_settings.h"
 #include "m1_esp32_hal.h"
 #include "m1_esp32_rpc.h"
 #include "m1_lib.h"
@@ -133,7 +136,8 @@ const M1SceneHandlers wifi_scene_gen_hotspot_handlers     = { .on_enter = gen_ho
 /*==========================================================================*/
 
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-#define GENERAL_ITEM_COUNT  13
+#define GENERAL_ITEM_COUNT  14
+#define GENERAL_BOOT_WIFI_INDEX 13
 #else
 #define GENERAL_ITEM_COUNT  10
 #endif
@@ -143,7 +147,7 @@ static const char *const general_labels[GENERAL_ITEM_COUNT] = {
     "Join WiFi", "Set MACs", "Set Channel",
     "Shutdown WiFi", "Set EP SSID", "Select EP HTML", "WiFi Hotspot",
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-    "Saved Networks", "Status", "Disconnect",
+    "Saved Networks", "Status", "Disconnect", "Boot WiFi [ ]",
 #endif
 };
 
@@ -153,7 +157,7 @@ static const uint8_t general_targets[GENERAL_ITEM_COUNT] = {
     WifiSceneGeneralShutdown, WifiSceneGeneralSetEpSsid, WifiSceneGeneralSelectEpHtml,
     WifiSceneGeneralHotspot,
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-    WifiSceneSaved, WifiSceneStatus, WifiSceneDisconnect,
+    WifiSceneSaved, WifiSceneStatus, WifiSceneDisconnect, WifiSceneSaved,
 #endif
 };
 
@@ -170,13 +174,46 @@ static void general_menu_enter(M1SceneApp *app)
 
 static bool general_menu_event(M1SceneApp *app, M1SceneEvent ev)
 {
+#ifdef M1_APP_WIFI_CONNECT_ENABLE
+    if (ev == M1SceneEventOk &&
+        s_general_model.selected == GENERAL_BOOT_WIFI_INDEX)
+    {
+        wifi_boot_config_t config = wifi_boot_config_get();
+        wifi_credential_t creds[WIFI_CRED_MAX_STORED];
+        uint8_t saved_count = wifi_cred_load_all(creds, WIFI_CRED_MAX_STORED);
+        memset(creds, 0, sizeof(creds));
+
+        if (!wifi_boot_config_toggle(&config, saved_count))
+        {
+            m1_scene_push(app, WifiSceneSaved);
+            return true;
+        }
+
+        wifi_boot_config_set(config);
+        settings_save_to_sd();
+        app->need_redraw = true;
+        return true;
+    }
+#endif
     return m1_submenu_event(app, ev, &s_general_model, general_targets);
 }
 
 static void general_menu_draw(M1SceneApp *app)
 {
     (void)app;
+#ifdef M1_APP_WIFI_CONNECT_ENABLE
+    const char *labels[GENERAL_ITEM_COUNT];
+    for (uint8_t i = 0; i < GENERAL_ITEM_COUNT; i++)
+        labels[i] = general_labels[i];
+
+    wifi_boot_config_t config = wifi_boot_config_get();
+    labels[GENERAL_BOOT_WIFI_INDEX] = config.auto_connect
+        ? "Boot WiFi [x]"
+        : "Boot WiFi [ ]";
+    m1_submenu_draw(&s_general_model, "General", labels);
+#else
     m1_submenu_draw(&s_general_model, "General", general_labels);
+#endif
 }
 
 const M1SceneHandlers wifi_scene_general_menu_handlers = {

@@ -138,6 +138,62 @@ class TestPublishWebFirmware(unittest.TestCase):
                 publisher.publish_firmware("example/project", Path(temp_dir), reader=reader)
             self.assertFalse((Path(temp_dir) / "releases.json").exists())
 
+    def test_publishes_release_matched_meshtastic_app(self):
+        app_data = b"synthetic-meshtastic-app"
+        release = dict(self.release)
+        release["assets"] = self.release["assets"] + [{
+            "id": 22,
+            "name": "m1-meshtastic.m1app",
+            "size": len(app_data),
+            "url": "https://api.github.test/assets/meshtastic",
+        }]
+
+        def reader(url, accept, token=None):
+            if accept == "application/vnd.github+json":
+                return json.dumps([release]).encode()
+            if url.endswith("/meshtastic"):
+                return app_data
+            return self.image
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir)
+            releases = publisher.publish_firmware(
+                "example/project", output, reader=reader
+            )
+
+            app_asset = releases[0]["meshtasticAsset"]
+            self.assertEqual(
+                (output / "10" / "m1-meshtastic.m1app").read_bytes(),
+                app_data,
+            )
+            self.assertEqual(
+                app_asset["downloadUrl"],
+                "firmware/10/m1-meshtastic.m1app",
+            )
+            self.assertEqual(app_asset["sha256"], hashlib.sha256(app_data).hexdigest())
+
+    def test_rejects_meshtastic_app_size_mismatch(self):
+        release = dict(self.release)
+        release["assets"] = self.release["assets"] + [{
+            "id": 22,
+            "name": "m1-meshtastic.m1app",
+            "size": 20,
+            "url": "https://api.github.test/assets/meshtastic",
+        }]
+
+        def reader(url, accept, token=None):
+            if accept == "application/vnd.github+json":
+                return json.dumps([release]).encode()
+            if url.endswith("/meshtastic"):
+                return b"truncated"
+            return self.image
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with self.assertRaisesRegex(ValueError, "Meshtastic app size mismatch"):
+                publisher.publish_firmware(
+                    "example/project", Path(temp_dir), reader=reader
+                )
+
     def test_rejects_unsafe_asset_name(self):
         release = dict(self.release)
         release["assets"] = [dict(self.release["assets"][1], name="../unsafe_wCRC.bin")]

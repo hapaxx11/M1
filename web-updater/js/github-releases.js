@@ -9,6 +9,21 @@
 
 const DEFAULT_MANIFEST_URL = 'firmware/releases.json';
 
+function validateAsset(asset, pageUrl, label) {
+    if (!asset ||
+        typeof asset.name !== 'string' ||
+        typeof asset.downloadUrl !== 'string' ||
+        !Number.isSafeInteger(asset.size) || asset.size <= 0 ||
+        typeof asset.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(asset.sha256)) {
+        throw new Error(`Invalid firmware manifest: incomplete ${label} asset`);
+    }
+
+    const downloadUrl = new URL(asset.downloadUrl, pageUrl);
+    if (downloadUrl.origin !== pageUrl.origin) {
+        throw new Error(`Invalid firmware manifest: ${label} download must be same-origin`);
+    }
+}
+
 function validateManifest(payload) {
     if (!payload || !Array.isArray(payload.releases)) {
         throw new Error('Invalid firmware manifest: releases is not an array');
@@ -19,17 +34,15 @@ function validateManifest(payload) {
         const asset = release?.fwAsset;
         if (!release || !asset ||
             typeof release.name !== 'string' ||
-            typeof release.publishedAt !== 'string' ||
-            typeof asset.name !== 'string' ||
-            typeof asset.downloadUrl !== 'string' ||
-            !Number.isSafeInteger(asset.size) || asset.size <= 0 ||
-            typeof asset.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(asset.sha256)) {
+            typeof release.publishedAt !== 'string') {
             throw new Error('Invalid firmware manifest: incomplete release or asset');
         }
-
-        const downloadUrl = new URL(asset.downloadUrl, pageUrl);
-        if (downloadUrl.origin !== pageUrl.origin) {
-            throw new Error('Invalid firmware manifest: download must be same-origin');
+        validateAsset(asset, pageUrl, 'firmware');
+        if (release.meshtasticAsset !== undefined) {
+            if (release.meshtasticAsset.name !== 'm1-meshtastic.m1app') {
+                throw new Error('Invalid firmware manifest: unexpected Meshtastic app name');
+            }
+            validateAsset(release.meshtasticAsset, pageUrl, 'Meshtastic app');
         }
         return release;
     });
@@ -56,10 +69,10 @@ export async function fetchReleases(manifestUrl = DEFAULT_MANIFEST_URL) {
  * @param {function} [onProgress] - Callback(loaded, total)
  * @returns {Promise<Uint8Array>}
  */
-export async function downloadFirmware(url, onProgress = null) {
-    const resp = await fetch(url);
+export async function downloadAsset(url, onProgress = null, label = 'Asset') {
+    const resp = await fetch(url, { cache: 'no-cache' });
     if (!resp.ok) {
-        throw new Error(`Download failed: ${resp.status} ${resp.statusText}`);
+        throw new Error(`${label} download failed: ${resp.status} ${resp.statusText}`);
     }
 
     const contentLength = parseInt(resp.headers.get('Content-Length') || '0', 10);
@@ -84,6 +97,10 @@ export async function downloadFirmware(url, onProgress = null) {
     return result;
 }
 
+export async function downloadFirmware(url, onProgress = null) {
+    return downloadAsset(url, onProgress, 'Firmware');
+}
+
 /**
  * Compute a lowercase SHA-256 digest, or return null if Web Crypto is unavailable.
  *
@@ -105,16 +122,20 @@ export async function computeSHA256(data) {
  * @param {object} asset
  * @returns {Promise<string|null>} Verified SHA-256 digest
  */
-export async function verifyFirmware(data, asset) {
+export async function verifyAsset(data, asset, label = 'Asset') {
     if (data.length !== asset.size) {
-        throw new Error(`Firmware size mismatch: expected ${asset.size}, received ${data.length}`);
+        throw new Error(`${label} size mismatch: expected ${asset.size}, received ${data.length}`);
     }
     const digest = await computeSHA256(data);
     if (asset.sha256 && !digest) {
         throw new Error('SHA-256 verification is unavailable in this browser');
     }
     if (asset.sha256 && digest !== asset.sha256) {
-        throw new Error('Firmware SHA-256 mismatch; the image will not be flashed');
+        throw new Error(`${label} SHA-256 mismatch; the asset will not be installed`);
     }
     return digest;
+}
+
+export async function verifyFirmware(data, asset) {
+    return verifyAsset(data, asset, 'Firmware');
 }

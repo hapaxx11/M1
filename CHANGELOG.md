@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8.2] - 2026-12-14
+
+### Added
+
+- **Web Updater: optional SD-card content installs** — copy the IR database,
+  Sub-GHz signals, playlists and Proto Pirate Models DB, or the release-matched
+  Meshtastic app. Data-only installs are supported; selected same-path files
+  are replaced without disturbing unrelated SD-card files.
+
+### Changed
+
+- Documentation: Clarify how to select a saved WiFi network for boot-time auto-connect, describe the Web Updater as working, and correct the documented SD card settings and credential paths.
+- **WiFi: Boot auto-connect control** — Add a visible General-menu toggle for enabling or disabling boot-time WiFi connection, and show the RIGHT-button shortcut in Saved Networks.
+
 ## [0.9.8.1] - 2026-12-14
 
 ### Fixed

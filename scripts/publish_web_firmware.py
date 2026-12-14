@@ -36,6 +36,19 @@ def firmware_asset(release):
     )
 
 
+def meshtastic_asset(release):
+    if release.get("draft"):
+        return None
+    return next(
+        (
+            asset
+            for asset in release.get("assets", [])
+            if asset.get("name") == "m1-meshtastic.m1app"
+        ),
+        None,
+    )
+
+
 def checked_asset_name(asset):
     name = asset.get("name", "")
     if not name.endswith("_wCRC.bin") or name in {".", ".."} or "/" in name or "\\" in name:
@@ -64,7 +77,7 @@ def publish_firmware(repository, output_dir, token=None, limit=20, reader=read_u
         release_dir = output_dir / str(release_id)
         release_dir.mkdir(parents=True, exist_ok=True)
         (release_dir / name).write_bytes(data)
-        manifest.append({
+        entry = {
             "id": release_id,
             "tagName": release["tag_name"],
             "name": release.get("name") or release["tag_name"],
@@ -76,7 +89,25 @@ def publish_firmware(repository, output_dir, token=None, limit=20, reader=read_u
                 "downloadUrl": f"firmware/{release_id}/{quote(name)}",
                 "sha256": hashlib.sha256(data).hexdigest(),
             },
-        })
+        }
+
+        app_asset = meshtastic_asset(release)
+        if app_asset is not None:
+            app_name = app_asset["name"]
+            app_data = reader(app_asset["url"], BINARY_ACCEPT, token)
+            if len(app_data) != app_asset.get("size"):
+                raise ValueError(
+                    f"Meshtastic app size mismatch for release {release_id}: "
+                    f"expected {app_asset.get('size')}, received {len(app_data)}"
+                )
+            (release_dir / app_name).write_bytes(app_data)
+            entry["meshtasticAsset"] = {
+                "name": app_name,
+                "size": len(app_data),
+                "downloadUrl": f"firmware/{release_id}/{quote(app_name)}",
+                "sha256": hashlib.sha256(app_data).hexdigest(),
+            }
+        manifest.append(entry)
 
     manifest_path = output_dir / "releases.json"
     manifest_path.write_text(

@@ -42,6 +42,22 @@ static inline void wifi_boot_config_set_enabled(wifi_boot_config_t *config,
                                config->primary_index != WIFI_BOOT_PRIMARY_NONE;
 }
 
+static inline bool wifi_boot_config_toggle(wifi_boot_config_t *config,
+                                           uint8_t saved_count)
+{
+    if (config == NULL)
+        return false;
+    if (config->auto_connect)
+    {
+        config->auto_connect = false;
+        return true;
+    }
+    if (config->primary_index >= saved_count)
+        return false;
+    config->auto_connect = true;
+    return true;
+}
+
 static inline bool wifi_boot_config_target(const wifi_boot_config_t *config,
                                            uint8_t saved_count,
                                            uint8_t *out_index)
