@@ -138,21 +138,21 @@ class TestPublishWebFirmware(unittest.TestCase):
                 publisher.publish_firmware("example/project", Path(temp_dir), reader=reader)
             self.assertFalse((Path(temp_dir) / "releases.json").exists())
 
-    def test_publishes_release_matched_meshtastic_app(self):
-        app_data = b"synthetic-meshtastic-app"
+    def test_publishes_release_matched_asset_bundle(self):
+        bundle_data = b"synthetic-assets-zip"
         release = dict(self.release)
         release["assets"] = self.release["assets"] + [{
             "id": 22,
-            "name": "m1-meshtastic.m1app",
-            "size": len(app_data),
-            "url": "https://api.github.test/assets/meshtastic",
+            "name": "m1-assets.zip",
+            "size": len(bundle_data),
+            "url": "https://api.github.test/assets/bundle",
         }]
 
         def reader(url, accept, token=None):
             if accept == "application/vnd.github+json":
                 return json.dumps([release]).encode()
-            if url.endswith("/meshtastic"):
-                return app_data
+            if url.endswith("/bundle"):
+                return bundle_data
             return self.image
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -161,35 +161,35 @@ class TestPublishWebFirmware(unittest.TestCase):
                 "example/project", output, reader=reader
             )
 
-            app_asset = releases[0]["meshtasticAsset"]
+            bundle_asset = releases[0]["assetsBundle"]
             self.assertEqual(
-                (output / "10" / "m1-meshtastic.m1app").read_bytes(),
-                app_data,
+                (output / "10" / "m1-assets.zip").read_bytes(),
+                bundle_data,
             )
             self.assertEqual(
-                app_asset["downloadUrl"],
-                "firmware/10/m1-meshtastic.m1app",
+                bundle_asset["downloadUrl"],
+                "firmware/10/m1-assets.zip",
             )
-            self.assertEqual(app_asset["sha256"], hashlib.sha256(app_data).hexdigest())
+            self.assertEqual(bundle_asset["sha256"], hashlib.sha256(bundle_data).hexdigest())
 
-    def test_rejects_meshtastic_app_size_mismatch(self):
+    def test_rejects_asset_bundle_size_mismatch(self):
         release = dict(self.release)
         release["assets"] = self.release["assets"] + [{
             "id": 22,
-            "name": "m1-meshtastic.m1app",
+            "name": "m1-assets.zip",
             "size": 20,
-            "url": "https://api.github.test/assets/meshtastic",
+            "url": "https://api.github.test/assets/bundle",
         }]
 
         def reader(url, accept, token=None):
             if accept == "application/vnd.github+json":
                 return json.dumps([release]).encode()
-            if url.endswith("/meshtastic"):
+            if url.endswith("/bundle"):
                 return b"truncated"
             return self.image
 
         with tempfile.TemporaryDirectory() as temp_dir:
-            with self.assertRaisesRegex(ValueError, "Meshtastic app size mismatch"):
+            with self.assertRaisesRegex(ValueError, "asset bundle size mismatch"):
                 publisher.publish_firmware(
                     "example/project", Path(temp_dir), reader=reader
                 )

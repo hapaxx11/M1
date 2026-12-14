@@ -7,8 +7,8 @@ name: CI Build Check
 on:
   pull_request:
     branches: [main]
-    # Firmware inputs only — keep identical in build-release.yml, ci.yml and
-    # prepare-changelog.yml.  Anything else cannot change the release binary.
+    # Firmware and release-asset inputs — keep identical in build-release.yml,
+    # ci.yml and prepare-changelog.yml.
     paths:
       - '**.c'
       - '**.h'
@@ -19,6 +19,11 @@ on:
       - 'cmake/**'
       - 'scripts/gen_*_builtin.py'     # build-time generated key/table sources
       - 'tools/append_crc32.py'        # injects CRC + Hapax metadata into the image
+      - 'scripts/build_web_assets.py'  # release SD-card asset archive
+      - 'apps/**'                      # external app build inputs and notices
+      - 'ir_database/**'               # release SD-card IR assets and provenance
+      - 'subghz_database/**'           # release SD-card Sub-GHz assets and provenance
+      - 'subghz_playlist/**'           # release SD-card playlist assets and provenance
       - '!tests/**'                    # host tests — covered by tests.yml
       - '!documentation/**'            # reference-only sources, not compiled
 
