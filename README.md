@@ -52,11 +52,11 @@ project discussion, and related project resources:
 
 | Feature | Monstatek Stock (v0.8.1.0) | Hapax |
 |---------|---------------------------|-------|
-| Sub-GHz protocols | ~20 | **132** |
+| Sub-GHz protocols | ~20 | **132 registry decoders + 25 Proto Pirate automotive decoders** |
 | LF-RFID protocols | ~10 | **26** |
 | Flipper `.sub`/`.rfid`/`.nfc`/`.ir` import | ✗ | ✓ |
 | Scene-based UI architecture | ✗ | ✓ (all modules) |
-| Sub-GHz tools (spectrum, RSSI, scanner, signal ID, POCSAG/FLEX and restaurant pagers, weather, TPMS, fixed-code brute force, playlist) | ✗ | ✓ |
+| Sub-GHz tools (spectrum, RSSI, scanner, signal ID, Proto Pirate, POCSAG/FLEX and restaurant pagers, weather, TPMS, fixed-code brute force, playlist) | ✗ | ✓ |
 | CAN bus support | ✗ | ✓ (FDCAN1) |
 | OTA firmware download (device WiFi → GitHub Releases) | ✗ | ✓ |
 | PicoPass / iCLASS NFC | ✗ | ✓ |
@@ -83,7 +83,10 @@ project discussion, and related project resources:
 - Furi compatibility layer for near-direct protocol porting from Flipper
 
 ### Sub-GHz Enhancements
-- **132 protocol decoders** — Princeton, CAME, Nice Flo, Keeloq, Security+ 1.0/2.0, Linear, Holtek, Hormann, Marantec, Somfy, Ansonic, BETT, Clemsa, Doitrand, FireFly, Allstar Firefly, CAME Twee/Atomo, Nice Flor S, Alutech AT-4N, Centurion, Kinggates Stylo, Megacode, Mastercode, Chamberlain 7/8/9-bit, Liftmaster 10-bit, Dooya, Honeywell, Intertechno, Elro, Nord ICE, Acurite (incl. 592TXR/986), Bresser, Oregon v1/v2/v3, LaCrosse, Scher-Khan, Toyota, Auriol AHFL, GT-WT-02, Kedsum-TH, ThermoPro TX-4, LaCrosse TX141THBv2, Wendox W6726, DITEC GOL4, Honeywell WDB, X10, FireCracker/CM17A, TX-8300, POCSAG pager decode, and more
+- **132 Sub-GHz registry decoders** — Princeton, CAME, Nice Flo, Keeloq, Security+ 1.0/2.0, Linear, Holtek, Hormann, Marantec, Somfy, Ansonic, BETT, Clemsa, Doitrand, FireFly, Allstar Firefly, CAME Twee/Atomo, Nice Flor S, Alutech AT-4N, Centurion, Kinggates Stylo, Megacode, Mastercode, Chamberlain 7/8/9-bit, Liftmaster 10-bit, Dooya, Honeywell, Intertechno, Elro, Nord ICE, Acurite (incl. 592TXR/986), Bresser, Oregon v1/v2/v3, LaCrosse, Scher-Khan, Toyota, Treadmill37, Ford V3, Phoenix V2, Auriol AHFL, GT-WT-02, Kedsum-TH, ThermoPro TX-4, LaCrosse TX141THBv2, Wendox W6726, DITEC GOL4, Honeywell WDB, X10, FireCracker/CM17A, TX-8300, POCSAG pager decode, and more
+- **Sub-GHz capture and replay reliability** — ring-buffer and edge-filter handling improve continuous capture; raw timings survive buffer boundaries, malformed or oversized hex inputs are rejected, and Endless TX completes its configured tail after OK release
+- **Automotive protocol coverage** — Ford V3 decoding supports US/EU variants across 315/433 MHz and preserves full raw frames with variant metadata in `.sub` and `.sgh` captures; automotive presets include 315 MHz PSA/Ford coverage and 434.25 MHz Ford. Scher-Khan Magic Code/Magicar PRO decodes 35-, 51-, 57-, 63-, and 64-bit AM/FM frames, recovers PRO1/PRO2 fields, and supports 51/57-bit forward transmission with counter advancement
+- **Saved-signal details and editing** — Phoenix V2 button/counter editing and protocol info views for Nice FloR-S, CAME Atomo, Alutech AT-4N, and Phoenix V2; Flipper-compatible protocol-name aliases improve file interoperability
 - **Nine general modulation profiles** — AM270, AM650, FM238, FM476, FM12K, MSK100K, GFSK10K, Ford FM24K, and HondaFM with complete WDS-generated SI4463 modem, BCR/decimation, raw-data, channel-filter, AGC, and synthesizer configurations; HondaFM replaces the Proto Pirate Models DB's approximate FM476 fallback with its exact custom-profile parameters
 - **Restaurant Pager app** — receive Princeton/SMC5326 restaurant pages; edit TD157/TD165/TD174 plus experimental L8R/L8S layouts; replay one pager or explicitly confirmed batches; save named stations by category; and configure pager limits and TX repeats. Uses the onboard SI4463.
 - **POCSAG/FLEX Pager app** — live POCSAG 512/1200/2400 and FLEX 1600/2, 3200/2, 3200/4, or 6400/4 reception with BCH correction, two-error sync tolerance, explicit erasures, short/long capcodes, alphanumeric, numeric, tone and binary pages, fragmented-message joining, duplicate suppression, and scrollable details. Six WDS receive profiles cover FM95, narrow/wide POCSAG, FLEX2, and both FLEX4 rates; FLEX4 pairs synchronous `RX_DATA` bits into dibits with bounded buffering and honors the Pagers exclusion group. The action menu also sends POCSAG 512/1200/2400 and FLEX 1600/2, 3200/4, or 6400/4 short-capcode messages with full-message review, explicit confirmation, automatic modem selection, and regional TX checks. FLEX4 uses a two-phase radio-clock-driven synchronous engine with WDS-generated 1600/3200/6400 TX profiles. Exact-address and message-kind filters control display/history admission; the latest ten pages persist on SD; optional MM:SS or full FLEX clock sync uses valid FIW/BIW timing. The latest received page supplies default protocol, address, frequency, and supported baud/function without copying its text, while manual edits remain preserved.
@@ -95,7 +98,7 @@ project discussion, and related project resources:
 - **Smart ID (signal identifier)** — passive signal identification: fingerprints captured signals by physical characteristics (band, modulation, timing, repetition) and scores against a protocol database with security metadata — including per-protocol signatures for the ProtoPirate automotive keyfob families; works on both sub-GHz and 2.4 GHz domains (BLE/WiFi/802.15.4 via ESP32-C6). Select a sub-GHz hit with OK to open Read at its exact frequency/modulation, or enable **Smart Scan** in Read Config to guide hopping with the identified channels. Evolved from the RF Rosetta project (github.com/joelewis012/RF_Rosetta)
 - **Fixed-Code Brute Force** — sequentially transmit candidate codes for fixed-code protocols (Princeton, CAME, Nice FLO, Linear, Holtek, Security+ 1.0 counter)
 - **Playlist Player** — load `.txt` playlist files from `SubGHz/playlist/` and transmit each `.sub` file sequentially; supports repeat count, progress display, and Flipper path remapping
-- **Proto Pirate** — rolling-code analysis toolkit: live capture with real decoders for all 19 ProtoPirate automotive protocols (Honda, Ford, Kia, Fiat, Renault, Mazda, Subaru, Chrysler families), offline `.sub` decode, timing analysis, saved-capture match/update, receiver-preset models database, a Remote Analyzer frequency finder, protocol-specific key recovery from saved captures (PSA TEA / Renault V1 seed / two-capture Fiat HiTag2), Flipper-compatible `hitag2_keys.txt` import, and exact-replay or verified-key forward transmission for Fiat V1, Fiat V2, and Renault V1; separate from fixed-code code-space transmission above
+- **Proto Pirate** — rolling-code analysis toolkit: live capture with 25 protocol decoders across Ford, Mazda, Honda, Kia, Renault, Chrysler, Fiat, Subaru, Star Line, VAG, and Scher-Khan families; offline `.sub` decode, timing analysis, saved-capture match/update, receiver-preset models database, a Remote Analyzer frequency finder, protocol-specific key recovery from saved captures (PSA TEA / Renault V1 seed / two-capture Fiat HiTag2), Flipper-compatible `hitag2_keys.txt` import, and exact-replay or verified-key forward transmission for Fiat V1, Fiat V2, and Renault V1. These automotive decoders are separate from the 132-entry Sub-GHz registry and fixed-code code-space transmission.
 - **Add Manually** — select a protocol, enter a hex key, and transmit a single-burst RF signal
 - **Create from Scratch** — protocol picker with per-field editors for KeeLoq/Star Line/Jarolift (serial, button, counter, manufacturer key)
 - **Radio Settings** — adjustable TX power, custom frequency entry (300–932 MHz)
@@ -107,11 +110,15 @@ project discussion, and related project resources:
 - **PicoPass/iCLASS** — read, authenticate, and emulate HID iCLASS cards (DES key diversification)
 - **NFC Fuzzer** — protocol testing tool
 - **NDEF Maker** — write URI, text, phone, and Wi-Fi records to Type 2 tags
+- **Expanded card reads and dumps** — FeliCa block reads, NFC-V and ST25TB dumps, and Type 4 NDEF reading; improved dump validity and persistence for NTAG and MIFARE Classic
 - **MIFARE Classic Crypto1** support
 - **On-device MFKey32 key recovery** — after capturing two reader authentication nonces via Detect Reader, recovers the MIFARE Classic sector key entirely on-device using a memory-bounded Crapto-1 solver; saves recovered keys in Proxmark-compatible dictionary format
 
 ### RFID Enhancements
 - **26 protocol decoders** — EM4100 (+ 32/16-bit variants), H10301, HID Generic, HID ExGeneric, Indala26, Indala224, AWID, Pyramid, Paradox, IOProx, FDX-A, FDX-B, Viking, Electra, Gallagher, Jablotron, PAC/Stanley, Securakey, GProx II, Noralsy, Idteck, Keri, Nexwatch, InstaFob
+- **Improved 125 kHz read reliability** — an audit of all 26 decoders improved framing, parity, credential extraction, and long-frame handling; FDX-B CRC and full payloads are preserved through save/load, emulation, and T5577 writing, and EM4100 batch handling is protected
+- **Expanded encoder/T5577 write coverage** — 18 previously missing encoder/T5577-write pairs added across the 26-protocol set
+- **Pet Scanner** — sweeps LF carriers for ISO 11784/11785 FDX-B animal microchips and presents chip ID, country, and animal fields
 - **Clone Card** — write to T5577 tags
 - **Erase Tag** — reset T5577 to factory
 - **T5577 Info** — read tag configuration
@@ -121,7 +128,9 @@ project discussion, and related project resources:
 
 ### Infrared
 - **Universal Remote Database** — pre-built remotes for Samsung, LG, Sony, Vizio, Bose, Denon, and more (see [`ir_database/`](ir_database/))
+- **Category Quick Remotes** — visual button grids for TV, AC, audio, projector, fan, and LED, with last-used device persistence and brute-force power scanning
 - **Learn & Save** — record IR signals and save to SD card
+- **Expanded IR codec support** — receive/transmit compatibility updates for Sony, JVC, Matsushita, Samsung, RCA, and Pioneer formats, including RCA protocol support
 - **Import** Flipper Zero `.ir` files
 - **External transmitter (optional)** — drive an external HX-53 IR LED on the expansion header (PA9, 5 V) for higher output via **Settings → LCD and Notifications → External IR**; receive/learn stays on the onboard sensor
 
@@ -167,7 +176,7 @@ project discussion, and related project resources:
 
 **General:**
 - Networks (scan & connect), Status, Saved Networks (AES-256 encrypted on SD card)
-- Firmware Download — browse and download Hapax releases directly to SD card
+- Firmware Download — browse Hapax releases and download STM32 or ESP32 images; validate and enter the matching update flow directly from the completion screen
 - Set SSID/MAC/channel, Evil Portal HTML config, save/load/clear AP lists
 
 ### NFC/RFID Field Detector
