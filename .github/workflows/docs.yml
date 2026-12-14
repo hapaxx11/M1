@@ -16,7 +16,11 @@ on:
       - 'lib/**'
       - 'Doxyfile'
       - 'web-updater/**'
+      - 'ir_database/**'
+      - 'subghz_database/**'
+      - 'subghz_playlist/**'
       - 'scripts/publish_web_firmware.py'
+      - 'scripts/publish_web_data.py'
       - '.github/workflows/docs.yml'
   release:
     types: [published]
@@ -57,6 +61,8 @@ jobs:
           mkdir -p _site
           # Web updater at site root
           cp -r web-updater/* _site/
+          # Optional SD-card data packages for the Web Updater
+          python3 scripts/publish_web_data.py --output _site/data
           # Doxygen API docs at /docs/
           cp -r docs/html _site/docs
 
