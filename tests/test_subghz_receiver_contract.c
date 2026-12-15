@@ -468,13 +468,15 @@ void test_weather_config_preserves_automatic_ook_fsk_scan(void)
     free(scene);
 }
 
-void test_smart_scan_config_is_limited_to_general_read(void)
+void test_smart_scan_config_supports_both_read_receivers(void)
 {
     char *content = read_file("m1_csrc/m1_subghz_scene_config.c");
     char *visibility = slice_between(content, "static bool cfg_smart_scan_hidden(void)",
                                     "/* Layout constants");
     TEST_ASSERT_NOT_NULL(strstr(visibility,
-        "return cfg_filter_mode != SubGhzConfigFilterFullRegistry || cfg_hide_hopping;"));
+        "cfg_filter_mode != SubGhzConfigFilterFullRegistry"));
+    TEST_ASSERT_NOT_NULL(strstr(visibility,
+        "cfg_filter_mode != SubGhzConfigFilterProtoPirate"));
     TEST_ASSERT_NOT_NULL(strstr(visibility, "cfg_smart_scan_hidden() ? 1U : 0U"));
     TEST_ASSERT_NOT_NULL(strstr(visibility, "real_idx >= CFG_SMART_SCAN"));
     TEST_ASSERT_NOT_NULL(strstr(visibility, "real_idx++"));
@@ -489,6 +491,28 @@ void test_smart_scan_config_is_limited_to_general_read(void)
         "            app->smart_scan = !app->smart_scan;"));
     free(change);
     free(content);
+}
+
+void test_proto_pirate_read_keeps_hopping_available(void)
+{
+    char *config = read_file("m1_csrc/m1_subghz_scene_config.c");
+    char *restriction = slice_between(config, "static bool cfg_hopper_restricted(void)",
+                                      "static const char *get_value_text(");
+    TEST_ASSERT_NOT_NULL(strstr(restriction,
+        "if (cfg_filter_mode == SubGhzConfigFilterNone ||\n"
+        "        cfg_filter_mode == SubGhzConfigFilterProtoPirate)\n"
+        "        return false;"));
+    free(restriction);
+    free(config);
+
+    char *menu = read_file("m1_csrc/m1_subghz_scene_proto_pirate_menu.c");
+    TEST_ASSERT_NOT_NULL(strstr(menu, "app->config_filter_mode = SubGhzConfigFilterProtoPirate;"));
+    TEST_ASSERT_NOT_NULL(strstr(menu, "SubGhzSceneRead,"));
+    free(menu);
+    char *models = read_file("m1_csrc/m1_subghz_scene_proto_pirate_models.c");
+    TEST_ASSERT_NOT_NULL(strstr(models, "app->config_filter_mode = SubGhzConfigFilterProtoPirate;"));
+    TEST_ASSERT_NOT_NULL(strstr(models, "subghz_scene_push(app, SubGhzSceneRead);"));
+    free(models);
 }
 
 void test_restaurant_config_uses_restaurant_protocol_mask(void)
@@ -508,7 +532,8 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_restaurant_config_uses_restaurant_protocol_mask);
     RUN_TEST(test_weather_config_preserves_automatic_ook_fsk_scan);
-    RUN_TEST(test_smart_scan_config_is_limited_to_general_read);
+    RUN_TEST(test_smart_scan_config_supports_both_read_receivers);
+    RUN_TEST(test_proto_pirate_read_keeps_hopping_available);
     RUN_TEST(test_weather_hopping_preserves_custom_frequency_modulation_and_events);
     RUN_TEST(test_tpms_hopping_retunes_computed_frequency_without_queue_reset);
     RUN_TEST(test_modulation_custom_path_decision_covers_all_profiles);

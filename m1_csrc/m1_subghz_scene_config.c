@@ -202,7 +202,10 @@ static bool cfg_uses_registry_freq_mask(void)
 /** True if the current filter excludes at least one hopper frequency. */
 static bool cfg_hopper_restricted(void)
 {
-    if (cfg_filter_mode == SubGhzConfigFilterNone)
+    /* Proto Pirate uses Read's regional or Smart ID-guided hopper, independent
+     * of the narrower frequency picker for its automotive protocols. */
+    if (cfg_filter_mode == SubGhzConfigFilterNone ||
+        cfg_filter_mode == SubGhzConfigFilterProtoPirate)
         return false;
 
     const uint32_t *hopper = subghz_get_hopper_freqs(

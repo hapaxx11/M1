@@ -47,6 +47,7 @@ TOP_LEVEL_TARGETS = (
     ("Bind/DITEC GOL4", (12, 3), False),
     ("Bind/KingGates Stylo4k", (12, 4), False),
     ("Read/Config", (0,), True),
+    ("Analyzer/Proto Pirate Receiver/Config", (4, 5, 0), True),
 )
 
 RECEIVER_CONFIG_TARGETS = (
@@ -316,9 +317,14 @@ def run(client: M1Hil) -> str:
             print(f"RUN  {label}", flush=True)
             client = _reboot_menu(client, 0)
             if config:
-                _click(client, "ok")
+                for selection in path:
+                    if selection:
+                        _click(client, "down", selection)
+                    _click(client, "ok")
                 _click(client, "left")
                 m1_ux_audit.observe(_frame(client))
+                _click(client, "back")
+                _click(client, "back")
             else:
                 _audit_path(client, path, False, 8.0)
             log_pass(label)
