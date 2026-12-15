@@ -156,6 +156,7 @@ extern const uint8_t check_10x10[];
 extern const uint8_t splash_icon_sdcard_10x10[];
 extern const uint8_t splash_icon_bt_10x10[];
 extern const uint8_t splash_icon_wifi_10x10[];
+extern const uint8_t splash_icon_hourglass_10x10[];
 
 extern const S_M1_menu_icon_data menu_fb_icon_prev;
 extern const S_M1_menu_icon_data menu_fb_icon_dir;

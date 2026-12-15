@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8.7] - 2026-12-15
+
+### Changed
+
+- **WiFi: Show boot connection status on the splash/home screen** — mirror the main-menu
+  hourglass, connected WiFi, and cleared failure indicators in the splash/home status bar.
+
 ## [0.9.8.6] - 2026-12-15
 
 ### Changed
