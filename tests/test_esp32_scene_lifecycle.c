@@ -354,12 +354,12 @@ static void test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease(
     const char *worker = strstr(wifi,
         "static void wifi_auto_connect_task(void *param)");
     const char *worker_end = worker ? strstr(worker, "\n}") : NULL;
-    const char *target = start ? strstr(start,
+    const char *target = worker ? strstr(worker,
         "wifi_boot_config_target(&config, count, &index)") : NULL;
     const char *acquire = worker ? strstr(worker,
         "m1_esp32_rpc_boot_acquire();") : NULL;
     const char *connect = worker ? strstr(worker,
-        "wifi_connect_from_saved(cred, false, true);") : NULL;
+        "wifi_connect_from_saved(&creds[index], false, true);") : NULL;
     const char *release = worker ? strstr(worker,
         "m1_esp32_rpc_boot_release(!connected);") : NULL;
     const char *mark_failed = connect ? strstr(connect,
@@ -370,16 +370,14 @@ static void test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease(
         "wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_STARTED);") : NULL;
     const char *direct_connect = end ? strstr(start,
         "wifi_connect_from_saved(") : start;
-    const char *load = start ? strstr(start, "wifi_cred_load_all(") : NULL;
-    const char *snapshot = start ? strstr(start, "*cred = creds[index];") : NULL;
+    const char *load = worker ? strstr(worker, "wifi_cred_load_all(") : NULL;
     const char *quiet_init = strstr(wifi, "ensure_esp32_ready_with_status(show_status);");
-    const char *worker_load = worker ? strstr(worker, "wifi_cred_load_all(") : NULL;
+    const char *start_load = start ? strstr(start, "wifi_cred_load_all(") : NULL;
     bool valid = start && pending && create && end && worker && target &&
                  worker_end && acquire && connect && release && mark_failed &&
-                 notify && started && load && snapshot && quiet_init &&
-                 target > start && target < snapshot &&
-                 load < snapshot && snapshot < create &&
-                 (!worker_load || worker_load > worker_end) &&
+                 notify && started && load && quiet_init &&
+                 worker < load && load < target && target < acquire &&
+                 (!start_load || start_load > end) &&
                  pending < create && create < end &&
                  acquire < connect && connect < mark_failed &&
                  mark_failed < release && release < notify &&
