@@ -27,6 +27,14 @@ static char *read_file(const char *relpath)
     TEST_ASSERT_EQUAL_size_t((size_t)size, fread(buf, 1u, (size_t)size, fp));
     buf[size] = '\0';
     fclose(fp);
+    size_t dst = 0;
+    for (size_t src = 0; src < (size_t)size; src++)
+    {
+        if (buf[src] == '\r' && src + 1u < (size_t)size && buf[src + 1u] == '\n')
+            continue;
+        buf[dst++] = buf[src];
+    }
+    buf[dst] = '\0';
     return buf;
 }
 
