@@ -208,7 +208,6 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                 subghz_receiver_hopper_next(&state->hopper,
                                             SUBGHZ_HOPPER_FREQ_COUNT))
             {
-                state->last_signal_ms = now;
                 start_rx(app);
                 app->need_redraw = true;
             }
