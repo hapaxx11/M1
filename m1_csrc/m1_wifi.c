@@ -57,6 +57,7 @@
 #include "m1_system.h"
 #include "m1_settings.h"
 #include "m1_wdt_hw.h"
+#include "m1_tasks.h"
 #include "wifi_boot_config.h"
 #include "wifi_pmkid_capture.h"
 
@@ -91,7 +92,7 @@ static uint16_t ap_view_idx = 0;
 
 /* Persistent station state shared by connection reporting and RTC sync. */
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-static bool s_wifi_stub_connected = false;
+static volatile uint8_t s_wifi_connection_state = WIFI_BOOT_CONNECT_IDLE;
 static char s_wifi_stub_ssid[33] = {0};
 static wifi_boot_config_t s_wifi_boot_config = {
 	.primary_index = WIFI_BOOT_PRIMARY_NONE,
@@ -100,7 +101,6 @@ static wifi_boot_config_t s_wifi_boot_config = {
 
 static void wifi_set_connected_state(const char *ssid)
 {
-	s_wifi_stub_connected = ssid != NULL;
 	if (ssid != NULL)
 	{
 		strncpy(s_wifi_stub_ssid, ssid, sizeof(s_wifi_stub_ssid) - 1u);
@@ -110,8 +110,13 @@ static void wifi_set_connected_state(const char *ssid)
 	{
 		memset(s_wifi_stub_ssid, 0, sizeof(s_wifi_stub_ssid));
 	}
+	taskENTER_CRITICAL();
+	s_wifi_connection_state = (ssid != NULL)
+		? WIFI_BOOT_CONNECTED
+		: WIFI_BOOT_CONNECT_IDLE;
+	taskEXIT_CRITICAL();
 	m1_esp32_background_owner_set(M1_ESP32_BG_OWNER_WIFI_STA,
-	                              s_wifi_stub_connected);
+	                              ssid != NULL);
 }
 #endif
 
@@ -520,7 +525,7 @@ static void wifi_ap_list_draw(void)
 		m1_button_bar_draw(NULL, NULL, ok_circle_8x8, s_ap_ok_label, NULL, NULL);
 	}
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-	else if (s_wifi_stub_connected &&
+	else if (wifi_is_connected() &&
 	         strncmp(s_wifi_stub_ssid, ap_list[ap_view_idx].ssid, sizeof(s_wifi_stub_ssid)) == 0)
 	{
 		m1_button_bar_draw(NULL, "Scan", ok_circle_8x8, "Discon.", NULL, NULL);
@@ -632,15 +637,31 @@ static void at_escape_str(const char *src, char *dst, size_t dsize)
  * the device sitting on e.g. "Scanning APs..." forever, waiting for a key press
  * the user does not know to give, so the scan/connect never starts.
  */
-static void wifi_draw_message(const char *title, const char *line1, const char *line2)
+static void wifi_draw_status_screen(const char *title, const char *line1,
+                                    const char *line2, bool in_progress)
 {
 	m1_u8g2_firstpage();
 	u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
 	u8g2_DrawStr(&m1_u8g2, 6, 12, title);
 	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-	if (line1) u8g2_DrawStr(&m1_u8g2, 6, 30, line1);
-	if (line2) u8g2_DrawStr(&m1_u8g2, 6, 42, line2);
+	if (in_progress)
+		u8g2_DrawXBMP(&m1_u8g2, 4, 23, 18, 32, hourglass_18x32);
+	u8g2_DrawStr(&m1_u8g2, in_progress ? 28 : 6,
+	             in_progress ? 30 : 30, line1 ? line1 : "");
+	u8g2_DrawStr(&m1_u8g2, in_progress ? 28 : 6,
+	             in_progress ? 43 : 42, line2 ? line2 : "");
 	m1_u8g2_nextpage();
+}
+
+static void wifi_draw_message(const char *title, const char *line1, const char *line2)
+{
+	wifi_draw_status_screen(title, line1, line2, true);
+}
+
+static void wifi_draw_result_message(const char *title, const char *line1,
+                                     const char *line2)
+{
+	wifi_draw_status_screen(title, line1, line2, false);
 }
 
 /**
@@ -650,6 +671,13 @@ static void wifi_draw_message(const char *title, const char *line1, const char *
  * "Connected", errors) — never for an in-progress status before an action.
  */
 static void wifi_show_message(const char *title, const char *line1, const char *line2)
+{
+	wifi_draw_result_message(title, line1, line2);
+	wifi_wait_dismiss();
+}
+
+static void wifi_show_progress_message(const char *title, const char *line1,
+                                      const char *line2)
 {
 	wifi_draw_message(title, line1, line2);
 	wifi_wait_dismiss();
@@ -842,7 +870,7 @@ static void wifi_connect_selected_ap(void)
 	if (resp.status == RESP_BUSY)
 	{
 		memset(password, 0, sizeof(password));
-		wifi_show_message("Connect", "Connecting...", "Check Status later");
+		wifi_show_progress_message("Connect", "Connecting...", "Check status");
 		return;
 	}
 
@@ -895,9 +923,7 @@ void wifi_scan_ap(void)
 	if (!m1_esp32_get_init_status())
 	{
 		m1_esp32_init();
-		m1_u8g2_firstpage();
-		u8g2_DrawStr(&m1_u8g2, 6, 15, "Starting ESP32...");
-		m1_u8g2_nextpage();
+		wifi_draw_message("WiFi", "Starting ESP32...", NULL);
 
 		HAL_GPIO_WritePin(ESP32_EN_GPIO_Port, ESP32_EN_Pin, GPIO_PIN_RESET);
 		vTaskDelay(pdMS_TO_TICKS(200));
@@ -911,11 +937,7 @@ void wifi_scan_ap(void)
 		esp32_main_init();
 
 	/* Show scanning status */
-	m1_u8g2_firstpage();
-	u8g2_DrawStr(&m1_u8g2, 6, 15, "Scanning AP...");
-	u8g2_DrawXBMP(&m1_u8g2, M1_LCD_DISPLAY_WIDTH / 2 - 18 / 2,
-		M1_LCD_DISPLAY_HEIGHT / 2 - 2, 18, 32, hourglass_18x32);
-	m1_u8g2_nextpage();
+	wifi_draw_message("WiFi", "Scanning AP...", NULL);
 
 	/* Perform the scan */
 	list_count = wifi_do_scan();
@@ -974,7 +996,7 @@ void wifi_scan_ap(void)
 				{
 					/* "Scan" button — available only when viewing the connected AP */
 					if (list_count && ap_list && ap_view_idx < ap_count &&
-					    s_wifi_stub_connected &&
+					    wifi_is_connected() &&
 					    strncmp(s_wifi_stub_ssid, ap_list[ap_view_idx].ssid,
 					            sizeof(s_wifi_stub_ssid)) == 0)
 					{
@@ -994,7 +1016,7 @@ void wifi_scan_ap(void)
 					if (list_count && ap_list && ap_view_idx < ap_count)
 					{
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-						if (s_wifi_stub_connected &&
+						if (wifi_is_connected() &&
 						    strncmp(s_wifi_stub_ssid, ap_list[ap_view_idx].ssid,
 						            sizeof(s_wifi_stub_ssid)) == 0)
 						{
@@ -1040,9 +1062,7 @@ static void ensure_esp32_ready(void)
 	if (!m1_esp32_get_init_status())
 	{
 		m1_esp32_init();
-		m1_u8g2_firstpage();
-		u8g2_DrawStr(&m1_u8g2, 6, 15, "Starting ESP32...");
-		m1_u8g2_nextpage();
+		wifi_draw_message("WiFi", "Starting ESP32...", NULL);
 
 		HAL_GPIO_WritePin(ESP32_EN_GPIO_Port, ESP32_EN_Pin, GPIO_PIN_RESET);
 		vTaskDelay(pdMS_TO_TICKS(200));
@@ -1277,14 +1297,7 @@ static void wifi_sniffer_run(uint8_t sniff_type, const char *title)
 
 	ensure_esp32_ready();
 
-	/* Show starting screen */
-	u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-	m1_u8g2_firstpage();
-	u8g2_DrawStr(&m1_u8g2, 6, 15, title);
-	u8g2_DrawStr(&m1_u8g2, 6, 30, "Starting...");
-	u8g2_DrawXBMP(&m1_u8g2, M1_LCD_DISPLAY_WIDTH / 2 - 18 / 2,
-		M1_LCD_DISPLAY_HEIGHT / 2 - 2, 18, 32, hourglass_18x32);
-	m1_u8g2_nextpage();
+	wifi_draw_message(title, "Starting...", NULL);
 
 	if (use_rpc)
 	{
@@ -1979,13 +1992,8 @@ static uint16_t sta_do_scan(void)
 			S_M1_Main_Q_t q_evt;
 			S_M1_Buttons_Status btn_s;
 
-			m1_u8g2_firstpage();
-			u8g2_DrawStr(&m1_u8g2, 6, 15, "Scanning Stations...");
-			u8g2_DrawXBMP(&m1_u8g2, M1_LCD_DISPLAY_WIDTH / 2 - 18 / 2,
-				M1_LCD_DISPLAY_HEIGHT / 2 - 2, 18, 32, hourglass_18x32);
 			sprintf(msg, "%ds remaining", sec);
-			u8g2_DrawStr(&m1_u8g2, 6, 60, msg);
-			m1_u8g2_nextpage();
+			wifi_draw_message("Station Scan", "Scanning...", msg);
 
 			if (xQueueReceive(main_q_hdl, &q_evt, pdMS_TO_TICKS(1000)) == pdTRUE &&
 			    q_evt.q_evt_type == Q_EVENT_KEYPAD)
@@ -2045,13 +2053,8 @@ static uint16_t sta_do_scan(void)
 		S_M1_Main_Q_t q_evt;
 		S_M1_Buttons_Status btn_s;
 
-		m1_u8g2_firstpage();
-		u8g2_DrawStr(&m1_u8g2, 6, 15, "Scanning Stations...");
-		u8g2_DrawXBMP(&m1_u8g2, M1_LCD_DISPLAY_WIDTH / 2 - 18 / 2,
-			M1_LCD_DISPLAY_HEIGHT / 2 - 2, 18, 32, hourglass_18x32);
 		sprintf(msg, "%ds remaining", sec);
-		u8g2_DrawStr(&m1_u8g2, 6, 60, msg);
-		m1_u8g2_nextpage();
+		wifi_draw_message("Station Scan", "Scanning...", msg);
 
 		if (xQueueReceive(main_q_hdl, &q_evt, pdMS_TO_TICKS(1000)) == pdTRUE &&
 		    q_evt.q_evt_type == Q_EVENT_KEYPAD)
@@ -2343,13 +2346,7 @@ void wifi_pmkid_at(void)
 	}
 
 	/* Step 1: Scan APs via AT+CWLAP */
-	m1_u8g2_firstpage();
-	u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-	u8g2_DrawStr(&m1_u8g2, 2, 10, "PMKID Grab");
-	u8g2_DrawHLine(&m1_u8g2, 0, 12, M1_LCD_DISPLAY_WIDTH);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-	u8g2_DrawStr(&m1_u8g2, 6, 35, "Scanning WiFi...");
-	m1_u8g2_nextpage();
+	wifi_draw_message("PMKID Grab", "Scanning WiFi...", NULL);
 
 	/* Ensure Station mode before scanning — same rationale as wifi_do_scan_at(). */
 	(void)esp32_queue_reset_locked();
@@ -2734,13 +2731,7 @@ void wifi_sniff_eapol(void)
 
 	ensure_esp32_ready();
 
-	u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-	m1_u8g2_firstpage();
-	u8g2_DrawStr(&m1_u8g2, 6, 15, "EAPOL Sniffer");
-	u8g2_DrawStr(&m1_u8g2, 6, 30, "Starting...");
-	u8g2_DrawXBMP(&m1_u8g2, M1_LCD_DISPLAY_WIDTH / 2 - 18 / 2,
-		M1_LCD_DISPLAY_HEIGHT / 2 - 2, 18, 32, hourglass_18x32);
-	m1_u8g2_nextpage();
+	wifi_draw_message("EAPOL Sniffer", "Starting...", NULL);
 
 	memset(&cmd, 0, sizeof(cmd));
 	cmd.magic = M1_CMD_MAGIC;
@@ -3134,13 +3125,7 @@ void wifi_attack_deauth(void)
 	/* If no cached AP results, do a fresh scan */
 	if (!ap_list || ap_count == 0)
 	{
-		u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-		m1_u8g2_firstpage();
-		u8g2_DrawStr(&m1_u8g2, 6, 15, "Deauth Attack");
-		u8g2_DrawStr(&m1_u8g2, 6, 30, "Scanning targets...");
-		u8g2_DrawXBMP(&m1_u8g2, M1_LCD_DISPLAY_WIDTH / 2 - 18 / 2,
-			M1_LCD_DISPLAY_HEIGHT / 2 - 2, 18, 32, hourglass_18x32);
-		m1_u8g2_nextpage();
+		wifi_draw_message("Deauth Attack", "Scanning...", NULL);
 
 		list_count = wifi_do_scan();
 	}
@@ -5195,13 +5180,7 @@ void wifi_evil_portal(void)
 
 	ensure_esp32_ready();
 
-	u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-	m1_u8g2_firstpage();
-	u8g2_DrawStr(&m1_u8g2, 6, 15, "Evil Portal");
-	u8g2_DrawStr(&m1_u8g2, 6, 30, "Starting...");
-	u8g2_DrawXBMP(&m1_u8g2, M1_LCD_DISPLAY_WIDTH / 2 - 18 / 2,
-		M1_LCD_DISPLAY_HEIGHT / 2 - 2, 18, 32, hourglass_18x32);
-	m1_u8g2_nextpage();
+	wifi_draw_message("Evil Portal", "Starting...", NULL);
 
 	if (use_at)
 	{
@@ -5818,13 +5797,7 @@ void wifi_attack_ap_clone(void)
 	/* Need cached AP results to clone */
 	if (!ap_list || ap_count == 0)
 	{
-		u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-		m1_u8g2_firstpage();
-		u8g2_DrawStr(&m1_u8g2, 6, 15, "AP Clone");
-		u8g2_DrawStr(&m1_u8g2, 6, 30, "Scanning APs...");
-		u8g2_DrawXBMP(&m1_u8g2, M1_LCD_DISPLAY_WIDTH / 2 - 18 / 2,
-			M1_LCD_DISPLAY_HEIGHT / 2 - 2, 18, 32, hourglass_18x32);
-		m1_u8g2_nextpage();
+		wifi_draw_message("AP Clone", "Scanning APs...", NULL);
 
 		if (wifi_do_scan() == 0)
 		{
@@ -6312,12 +6285,17 @@ void wifi_attack_rickroll(void)
 
 bool wifi_is_connected(void)
 {
-return s_wifi_stub_connected;
+	return s_wifi_connection_state == WIFI_BOOT_CONNECTED;
 }
 
 const char *wifi_get_connected_ssid(void)
 {
-return s_wifi_stub_ssid;
+	return s_wifi_stub_ssid;
+}
+
+wifi_boot_connect_state_t wifi_boot_connect_state_get(void)
+{
+	return (wifi_boot_connect_state_t)s_wifi_connection_state;
 }
 
 uint8_t wifi_sync_rtc(void)
@@ -6328,7 +6306,7 @@ uint8_t wifi_sync_rtc(void)
 	uint32_t start_ms;
 	bool first_poll;
 
-	if (!s_wifi_stub_connected)
+	if (!wifi_is_connected())
 		return 1;
 
 	/* brain CD3 (binary M1_RPC): use SYS_SNTP_SYNC opcode.
@@ -6415,7 +6393,7 @@ void wifi_ntp_background_sync(void)
 	static uint32_t s_last_ntp_tick = 0;
 	uint32_t now = HAL_GetTick();
 
-	if (!s_wifi_stub_connected)
+	if (!wifi_is_connected())
 		return;
 
 	/* 30 min = 1 800 000 ms.  On the very first call s_last_ntp_tick == 0 so
@@ -6568,7 +6546,7 @@ static bool wifi_connect_from_saved(const wifi_credential_t *cred,
 	if (resp.status == RESP_BUSY)
 	{
 		if (show_status)
-			wifi_show_message("Connect", "Connecting...", "Check Status later");
+			wifi_show_progress_message("Connect", "Connecting...", "Check status");
 		return false;
 	}
 
@@ -6598,33 +6576,92 @@ static bool wifi_connect_from_saved(const wifi_credential_t *cred,
 /*============================================================================*/
 wifi_boot_config_t wifi_boot_config_get(void)
 {
-	return s_wifi_boot_config;
+	wifi_boot_config_t config;
+	taskENTER_CRITICAL();
+	config = s_wifi_boot_config;
+	taskEXIT_CRITICAL();
+	return config;
 }
 
 void wifi_boot_config_set(wifi_boot_config_t config)
 {
+	taskENTER_CRITICAL();
 	s_wifi_boot_config = config;
+	taskEXIT_CRITICAL();
+}
+
+static void wifi_auto_connect_notify_menu(S_M1_Q_Event_Type_t event_type)
+{
+	S_M1_Main_Q_t q_item = {0};
+	q_item.q_evt_type = event_type;
+	configASSERT(main_q_hdl != NULL);
+	configASSERT(xQueueSend(main_q_hdl, &q_item, portMAX_DELAY) == pdTRUE);
+}
+
+static void wifi_auto_connect_mark_failed(void)
+{
+	taskENTER_CRITICAL();
+	if (s_wifi_connection_state == WIFI_BOOT_CONNECTING)
+		s_wifi_connection_state = WIFI_BOOT_CONNECT_FAILED;
+	taskEXIT_CRITICAL();
+}
+
+static void wifi_auto_connect_task(void *param)
+{
+	wifi_credential_t creds[WIFI_CRED_MAX_STORED];
+	wifi_boot_config_t config;
+	uint8_t count;
+	uint8_t index;
+
+	(void)param;
+	config = wifi_boot_config_get();
+	count = wifi_cred_load_all(creds, WIFI_CRED_MAX_STORED);
+	if (!wifi_boot_config_target(&config, count, &index))
+	{
+		wifi_auto_connect_mark_failed();
+		memset(creds, 0, sizeof(creds));
+		wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);
+		vTaskDelete(NULL);
+		return;
+	}
+
+	m1_esp32_rpc_foreground_acquire();
+	bool connected = wifi_connect_from_saved(&creds[index], false, false);
+	if (!connected)
+		wifi_auto_connect_mark_failed();
+	memset(creds, 0, sizeof(creds));
+	m1_esp32_rpc_foreground_release();
+
+	if (!connected)
+	{
+		if (wifi_boot_connect_state_get() == WIFI_BOOT_CONNECT_FAILED &&
+		    !m1_esp32_rpc_foreground_active())
+			m1_esp32_deinit();
+	}
+	wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);
+	vTaskDelete(NULL);
 }
 
 void wifi_auto_connect_primary(void)
 {
-	wifi_credential_t creds[WIFI_CRED_MAX_STORED];
 	wifi_boot_config_t config = wifi_boot_config_get();
-	uint8_t count;
-	uint8_t index;
 
 	if (!config.auto_connect)
 		return;
 
-	count = wifi_cred_load_all(creds, WIFI_CRED_MAX_STORED);
-	if (wifi_boot_config_target(&config, count, &index))
+	s_wifi_connection_state = WIFI_BOOT_CONNECTING;
+	if (xTaskCreate(wifi_auto_connect_task,
+	                "wifi_boot_connect",
+	                M1_TASK_STACK_SIZE_1024,
+	                NULL,
+	                TASK_PRIORITY_RUNONCE_TASK_HANDLER,
+	                NULL) != pdPASS)
 	{
-		m1_esp32_rpc_foreground_acquire();
-		(void)wifi_connect_from_saved(&creds[index], false, true);
-		m1_esp32_deinit();
-		m1_esp32_rpc_foreground_release();
+		s_wifi_connection_state = WIFI_BOOT_CONNECT_FAILED;
+		wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);
+		return;
 	}
-	memset(creds, 0, sizeof(creds));
+	wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_STARTED);
 }
 
 void wifi_saved_networks(void)
@@ -6801,7 +6838,7 @@ void wifi_show_status(void)
 	m1_u8g2_firstpage();
 	u8g2_DrawStr(&m1_u8g2, 6, 12, "WiFi Status");
 	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-	if (s_wifi_stub_connected && s_wifi_stub_ssid[0] != '\0')
+	if (wifi_is_connected() && s_wifi_stub_ssid[0] != '\0')
 	{
 		u8g2_DrawStr(&m1_u8g2, 6, 28, "Connected:");
 		u8g2_DrawStr(&m1_u8g2, 6, 40, s_wifi_stub_ssid);

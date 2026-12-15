@@ -15,6 +15,33 @@ typedef struct
     bool auto_connect;
 } wifi_boot_config_t;
 
+typedef enum
+{
+    WIFI_BOOT_CONNECT_IDLE = 0,
+    WIFI_BOOT_CONNECTING,
+    WIFI_BOOT_CONNECTED,
+    WIFI_BOOT_CONNECT_FAILED
+} wifi_boot_connect_state_t;
+
+typedef enum
+{
+    WIFI_BOOT_MENU_ICON_WIFI = 0,
+    WIFI_BOOT_MENU_ICON_HOURGLASS,
+    WIFI_BOOT_MENU_ICON_CLEAR
+} wifi_boot_menu_icon_t;
+
+static inline wifi_boot_menu_icon_t wifi_boot_menu_icon(
+    wifi_boot_connect_state_t state)
+{
+    if (state == WIFI_BOOT_CONNECTING)
+        return WIFI_BOOT_MENU_ICON_HOURGLASS;
+    if (state == WIFI_BOOT_CONNECTED)
+        return WIFI_BOOT_MENU_ICON_WIFI;
+    if (state == WIFI_BOOT_CONNECT_FAILED)
+        return WIFI_BOOT_MENU_ICON_CLEAR;
+    return WIFI_BOOT_MENU_ICON_WIFI;
+}
+
 static inline void wifi_boot_config_reset(wifi_boot_config_t *config)
 {
     if (config == NULL)

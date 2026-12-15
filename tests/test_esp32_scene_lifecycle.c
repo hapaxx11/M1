@@ -342,25 +342,52 @@ static void test_native_wifi_join_sets_connected_state_before_time_sync(void)
         "successful native RPC WiFi joins must set connected state before RTC sync");
 }
 
-static void test_wifi_boot_autoconnect_uses_primary_and_foreground_lease(void)
+static void test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease(void)
 {
     char *wifi = read_file("m1_csrc/m1_wifi.c");
     const char *start = strstr(wifi, "void wifi_auto_connect_primary(void)");
-    const char *target = start ? strstr(start,
+    const char *pending = start ? strstr(start,
+        "s_wifi_connection_state = WIFI_BOOT_CONNECTING;") : NULL;
+    const char *create = start ? strstr(start,
+        "xTaskCreate(wifi_auto_connect_task,") : NULL;
+    const char *end = start ? strstr(start, "\n}") : NULL;
+    const char *worker = strstr(wifi,
+        "static void wifi_auto_connect_task(void *param)");
+    const char *worker_end = worker ? strstr(worker, "\n}") : NULL;
+    const char *target = worker ? strstr(worker,
         "wifi_boot_config_target(&config, count, &index)") : NULL;
-    const char *acquire = start ? strstr(start,
+    const char *acquire = worker ? strstr(worker,
         "m1_esp32_rpc_foreground_acquire();") : NULL;
-    const char *connect = start ? strstr(start,
-        "wifi_connect_from_saved(&creds[index], false, true);") : NULL;
-    const char *deinit = start ? strstr(start, "m1_esp32_deinit();") : NULL;
-    const char *release = start ? strstr(start,
+    const char *connect = worker ? strstr(worker,
+        "wifi_connect_from_saved(&creds[index], false, false);") : NULL;
+    const char *release = worker ? strstr(worker,
         "m1_esp32_rpc_foreground_release();") : NULL;
-    bool valid = start && target && acquire && connect && deinit && release &&
-                 target < acquire && acquire < connect && connect < deinit &&
-                 deinit < release;
+    const char *mark_failed = connect ? strstr(connect,
+        "wifi_auto_connect_mark_failed();") : NULL;
+    const char *foreground_guard = release ? strstr(release,
+        "!m1_esp32_rpc_foreground_active())") : NULL;
+    const char *deinit = foreground_guard ? strstr(foreground_guard,
+        "m1_esp32_deinit();") : NULL;
+    const char *notify = release ? strstr(release,
+        "wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);") : NULL;
+    const char *started = end ? strstr(start,
+        "wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_STARTED);") : NULL;
+    const char *direct_connect = end ? strstr(start,
+        "wifi_connect_from_saved(") : start;
+    bool valid = start && pending && create && end && worker && target &&
+                 worker_end && acquire && connect && release && mark_failed &&
+                 foreground_guard && deinit && notify && started &&
+                 pending < create && create < end && target < acquire &&
+                 acquire < connect && connect < mark_failed &&
+                 mark_failed < release && release < foreground_guard &&
+                 foreground_guard < deinit && deinit < notify &&
+                 (!strstr(worker, "m1_esp32_background_owner_set(") ||
+                  strstr(worker, "m1_esp32_background_owner_set(") > worker_end) &&
+                 started > create && started < end &&
+                 (!direct_connect || direct_connect > end);
     free(wifi);
     TEST_ASSERT_TRUE_MESSAGE(valid,
-        "boot reconnect must use the selected primary, sync time, and release its ESP32 lease");
+        "boot reconnect must run in a worker and report its state transitions");
 }
 
 static void test_wifi_boot_autoconnect_runs_after_settings_load(void)
@@ -408,7 +435,7 @@ int main(void)
     RUN_TEST(test_ble_spam_unified_rpc_mode_map);
     RUN_TEST(test_wifi_attack_paths_use_negotiated_transport);
     RUN_TEST(test_native_wifi_join_sets_connected_state_before_time_sync);
-    RUN_TEST(test_wifi_boot_autoconnect_uses_primary_and_foreground_lease);
+    RUN_TEST(test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease);
     RUN_TEST(test_wifi_boot_autoconnect_runs_after_settings_load);
     RUN_TEST(test_badbt_starts_legacy_task_only_for_at);
     return UNITY_END();

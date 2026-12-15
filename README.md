@@ -183,7 +183,9 @@ project discussion, and related project resources:
   highlight the network and press **RIGHT** (shown as **RIGHT=BOOT** on screen) to make it the
   primary network. Use **WiFi → General → Boot WiFi [x]** to toggle boot-time auto-connect;
   the `[x]` marker shows when it is on. At boot, the M1 makes one connection attempt to the
-  primary network; it does not try other saved networks as a fallback.
+  primary network in the background; the main-menu WiFi icon shows an hourglass while it
+  connects, then shows WiFi on success or clears on failure. It does not try other saved
+  networks as a fallback.
 - Firmware Download — browse Hapax releases and download STM32 or ESP32 images.
   Both download flows offer **Update** on completion to validate the image and
   enter the matching update flow. To update an ESP32 image later, select it under

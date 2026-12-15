@@ -92,6 +92,18 @@ void test_auto_connect_toggle_requires_primary_and_preserves_selection(void)
     TEST_ASSERT_TRUE(config.auto_connect);
 }
 
+void test_menu_icon_tracks_boot_connection_state(void)
+{
+    TEST_ASSERT_EQUAL(WIFI_BOOT_MENU_ICON_WIFI,
+                      wifi_boot_menu_icon(WIFI_BOOT_CONNECT_IDLE));
+    TEST_ASSERT_EQUAL(WIFI_BOOT_MENU_ICON_HOURGLASS,
+                      wifi_boot_menu_icon(WIFI_BOOT_CONNECTING));
+    TEST_ASSERT_EQUAL(WIFI_BOOT_MENU_ICON_WIFI,
+                      wifi_boot_menu_icon(WIFI_BOOT_CONNECTED));
+    TEST_ASSERT_EQUAL(WIFI_BOOT_MENU_ICON_CLEAR,
+                      wifi_boot_menu_icon(WIFI_BOOT_CONNECT_FAILED));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -101,5 +113,6 @@ int main(void)
     RUN_TEST(test_delete_before_primary_shifts_saved_index);
     RUN_TEST(test_disabling_auto_connect_preserves_primary_selection);
     RUN_TEST(test_auto_connect_toggle_requires_primary_and_preserves_selection);
+    RUN_TEST(test_menu_icon_tracks_boot_connection_state);
     return UNITY_END();
 }
