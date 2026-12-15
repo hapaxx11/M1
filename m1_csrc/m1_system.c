@@ -894,7 +894,7 @@ static void startup_bu_registers_init(void)
 
 /*============================================================================*/
 /*
- *   Home-screen status icons: SD Card, Bluetooth, WiFi
+ *   Splash/home status icons: SD Card, Bluetooth, WiFi
  *
  *   Drawn in the top-left corner, Y-aligned with the battery indicator.
  *   Each icon is 10x10 px with 2 px gap between them.
@@ -902,7 +902,7 @@ static void startup_bu_registers_init(void)
  *   Icons are shown only when the corresponding peripheral is active:
  *     - SD card: card is physically detected
  *     - Bluetooth: an active BT connection exists
- *     - WiFi: currently associated to an AP
+ *     - WiFi: connection progress or association state
  */
 /*============================================================================*/
 static void splash_draw_status_icons(void)
@@ -929,11 +929,21 @@ static void splash_draw_status_icons(void)
 	}
 #endif /* M1_APP_BT_MANAGE_ENABLE */
 
-	/* WiFi: show icon only when associated to an access point */
+	/* Match the boot connection state shown by the main-menu WiFi icon. */
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-	if (wifi_is_connected())
+	switch (wifi_boot_splash_icon(wifi_boot_connect_state_get()))
 	{
-		u8g2_DrawXBMP(&m1_u8g2, icon_x, icon_y, icon_w, icon_h, splash_icon_wifi_10x10);
+		case WIFI_BOOT_MENU_ICON_HOURGLASS:
+			u8g2_DrawXBMP(&m1_u8g2, icon_x, icon_y, icon_w, icon_h,
+			              splash_icon_hourglass_10x10);
+			break;
+		case WIFI_BOOT_MENU_ICON_WIFI:
+			u8g2_DrawXBMP(&m1_u8g2, icon_x, icon_y, icon_w, icon_h,
+			              splash_icon_wifi_10x10);
+			break;
+		case WIFI_BOOT_MENU_ICON_CLEAR:
+		default:
+			break;
 	}
 #endif /* M1_APP_WIFI_CONNECT_ENABLE */
 }

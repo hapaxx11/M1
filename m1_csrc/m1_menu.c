@@ -338,6 +338,8 @@ void menu_main_handler_task(void *param)
 					m1_gui_menu_update(pthis_submenu,
 					                   menu_ctl.menu_item_active,
 					                   MENU_UPDATE_REFRESH);
+				else if (m1_device_stat.op_mode == M1_OPERATION_MODE_DISPLAY_ON)
+					startup_home_screen_refresh();
 				continue;
 			}
 #endif
