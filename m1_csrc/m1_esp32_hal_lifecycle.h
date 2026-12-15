@@ -33,6 +33,17 @@ static inline uint8_t m1_esp32_lifecycle_foreground_update(uint8_t users,
     return users > 0u ? (uint8_t)(users - 1u) : 0u;
 }
 
+static inline bool m1_esp32_lifecycle_boot_can_acquire(uint8_t users,
+                                                        bool boot_exclusive)
+{
+    return users == 0u && !boot_exclusive;
+}
+
+static inline bool m1_esp32_lifecycle_foreground_can_acquire(bool boot_exclusive)
+{
+    return !boot_exclusive;
+}
+
 static inline bool m1_esp32_lifecycle_relay_allowed(uint8_t foreground_users,
                                                      bool firmware_update)
 {

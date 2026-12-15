@@ -785,6 +785,8 @@ void m1_esp32_rpc_transaction_unlock(void);
 void m1_esp32_rpc_foreground_acquire(void);
 void m1_esp32_rpc_foreground_release(void);
 bool m1_esp32_rpc_foreground_active(void);
+void m1_esp32_rpc_boot_acquire(void);
+void m1_esp32_rpc_boot_release(bool deinit);
 
 /* =========================================================================
  * Public client API

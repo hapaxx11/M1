@@ -5170,6 +5170,17 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME esp32_scene_lifecycle COMMAND test_esp32_scene_lifecycle)
 
+if(UNIX)
+    find_package(Threads REQUIRED)
+    add_executable(test_wifi_cred_concurrency test_wifi_cred_concurrency.c)
+    target_include_directories(test_wifi_cred_concurrency PRIVATE ${M1_ROOT}/m1_csrc)
+    target_link_libraries(test_wifi_cred_concurrency PRIVATE unity Threads::Threads)
+    if(TARGET sanitizers)
+        target_link_libraries(test_wifi_cred_concurrency PRIVATE sanitizers)
+    endif()
+    add_test(NAME wifi_cred_concurrency COMMAND test_wifi_cred_concurrency)
+endif()
+
 
 # Destructive-choice labels must provide a distinct cancellable button.
 add_executable(test_delete_choice_labels

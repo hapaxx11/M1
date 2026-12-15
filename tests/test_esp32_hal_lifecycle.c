@@ -82,6 +82,16 @@ static void test_relay_requires_no_foreground_owner_or_ota(void)
     TEST_ASSERT_FALSE(m1_esp32_lifecycle_relay_allowed(1u, true));
 }
 
+static void test_boot_and_foreground_are_mutually_exclusive(void)
+{
+    TEST_ASSERT_TRUE(m1_esp32_lifecycle_boot_can_acquire(0u, false));
+    TEST_ASSERT_FALSE(m1_esp32_lifecycle_boot_can_acquire(1u, false));
+    TEST_ASSERT_FALSE(m1_esp32_lifecycle_boot_can_acquire(0u, true));
+    TEST_ASSERT_FALSE(m1_esp32_lifecycle_boot_can_acquire(1u, true));
+    TEST_ASSERT_TRUE(m1_esp32_lifecycle_foreground_can_acquire(false));
+    TEST_ASSERT_FALSE(m1_esp32_lifecycle_foreground_can_acquire(true));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -91,5 +101,6 @@ int main(void)
     RUN_TEST(test_only_at_transport_requires_legacy_task);
     RUN_TEST(test_foreground_ownership_nests_and_saturates);
     RUN_TEST(test_relay_requires_no_foreground_owner_or_ota);
+    RUN_TEST(test_boot_and_foreground_are_mutually_exclusive);
     return UNITY_END();
 }

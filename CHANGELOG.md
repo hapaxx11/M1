@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8.6] - 2026-12-15
+
+### Changed
+
+- **WiFi: Non-blocking boot auto-connect** — connect to the configured primary network in the
+  background, show an hourglass in the main menu while connecting, and restore the WiFi icon
+  only after a successful connection.
+
 ## [0.9.8.5] - 2026-12-15
 
 ### Fixed

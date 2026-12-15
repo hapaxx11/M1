@@ -103,11 +103,12 @@ static void wps_draw_empty(M1SceneApp *app)
     u8g2_DrawStr(&m1_u8g2, 2, 9, "WPS Auditor");
     u8g2_DrawHLine(&m1_u8g2, 0, 11, 128);
     u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-    u8g2_DrawStr(&m1_u8g2, 2, 26, "Scanning WPS-PIN...");
+    u8g2_DrawXBMP(&m1_u8g2, 4, 18, 18, 32, hourglass_18x32);
+    u8g2_DrawStr(&m1_u8g2, 28, 26, "Scanning WPS...");
     char line[24];
     snprintf(line, sizeof(line), "Channel %u", ctx->channel ? ctx->channel : 1);
-    u8g2_DrawStr(&m1_u8g2, 2, 40, line);
-    u8g2_DrawStr(&m1_u8g2, 2, 54, "Candidates, not proof");
+    u8g2_DrawStr(&m1_u8g2, 28, 40, line);
+    u8g2_DrawStr(&m1_u8g2, 2, 60, "Candidates, not proof");
     m1_u8g2_nextpage();
 }
 

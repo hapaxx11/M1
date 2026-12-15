@@ -20,6 +20,9 @@
 #include "m1_wifi_cred.h"
 #include "m1_crypto.h"
 #include "ff.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -62,6 +65,7 @@ static uint8_t s_work_buf[WIFI_CRED_WORK_BUF_SIZE];
 /* In-memory credential cache for save/delete operations */
 static wifi_credential_t s_cred_cache[WIFI_CRED_MAX_STORED];
 static uint8_t s_cred_cache_count;
+static SemaphoreHandle_t s_cred_mutex;
 
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
@@ -73,6 +77,36 @@ static bool read_record(FIL *file, wifi_credential_t *cred);
 static bool write_record(FIL *file, const wifi_credential_t *cred);
 
 /*************** F U N C T I O N   I M P L E M E N T A T I O N ****************/
+
+static bool wifi_cred_lock(void)
+{
+	SemaphoreHandle_t mutex;
+	SemaphoreHandle_t created = NULL;
+
+	taskENTER_CRITICAL();
+	mutex = s_cred_mutex;
+	taskEXIT_CRITICAL();
+	if (mutex == NULL)
+	{
+		created = xSemaphoreCreateMutex();
+		taskENTER_CRITICAL();
+		if (s_cred_mutex == NULL)
+		{
+			s_cred_mutex = created;
+			created = NULL;
+		}
+		mutex = s_cred_mutex;
+		taskEXIT_CRITICAL();
+		if (created != NULL)
+			vSemaphoreDelete(created);
+	}
+	return mutex != NULL && xSemaphoreTake(mutex, portMAX_DELAY) == pdTRUE;
+}
+
+static void wifi_cred_unlock(void)
+{
+	xSemaphoreGive(s_cred_mutex);
+}
 
 
 
@@ -349,7 +383,7 @@ static bool write_all_credentials(void)
  * Returns the number of valid credentials loaded.
  */
 /*============================================================================*/
-uint8_t wifi_cred_load_all(wifi_credential_t *creds, uint8_t max_count)
+static uint8_t wifi_cred_load_all_unlocked(wifi_credential_t *creds, uint8_t max_count)
 {
 	FIL file;
 	FRESULT res;
@@ -407,7 +441,7 @@ uint8_t wifi_cred_load_all(wifi_credential_t *creds, uint8_t max_count)
  * Returns true on success.
  */
 /*============================================================================*/
-bool wifi_cred_save(const char *ssid, const char *password)
+static bool wifi_cred_save_unlocked(const char *ssid, const char *password)
 {
 	uint8_t i;
 	int existing_idx = -1;
@@ -425,7 +459,7 @@ bool wifi_cred_save(const char *ssid, const char *password)
 	/* Load current credentials into cache if not already loaded */
 	if (s_cred_cache_count == 0)
 	{
-		s_cred_cache_count = wifi_cred_load_all(temp_creds, WIFI_CRED_MAX_STORED);
+		s_cred_cache_count = wifi_cred_load_all_unlocked(temp_creds, WIFI_CRED_MAX_STORED);
 		if (s_cred_cache_count > 0)
 			memcpy(s_cred_cache, temp_creds, sizeof(wifi_credential_t) * s_cred_cache_count);
 	}
@@ -473,7 +507,7 @@ bool wifi_cred_save(const char *ssid, const char *password)
  * Returns true if the credential was found and deleted.
  */
 /*============================================================================*/
-bool wifi_cred_delete(const char *ssid)
+static bool wifi_cred_delete_unlocked(const char *ssid)
 {
 	uint8_t i;
 	bool found = false;
@@ -485,7 +519,7 @@ bool wifi_cred_delete(const char *ssid)
 	/* Load current credentials into cache if not already loaded */
 	if (s_cred_cache_count == 0)
 	{
-		s_cred_cache_count = wifi_cred_load_all(temp_creds, WIFI_CRED_MAX_STORED);
+		s_cred_cache_count = wifi_cred_load_all_unlocked(temp_creds, WIFI_CRED_MAX_STORED);
 		if (s_cred_cache_count > 0)
 			memcpy(s_cred_cache, temp_creds, sizeof(wifi_credential_t) * s_cred_cache_count);
 	}
@@ -525,7 +559,7 @@ bool wifi_cred_delete(const char *ssid)
  * Returns true if found, with the credential data in *out.
  */
 /*============================================================================*/
-bool wifi_cred_find(const char *ssid, wifi_credential_t *out)
+static bool wifi_cred_find_unlocked(const char *ssid, wifi_credential_t *out)
 {
 	wifi_credential_t temp_creds[WIFI_CRED_MAX_STORED];
 	uint8_t count;
@@ -550,7 +584,7 @@ bool wifi_cred_find(const char *ssid, wifi_credential_t *out)
 	}
 
 	/* Cache miss or empty - load from file */
-	count = wifi_cred_load_all(temp_creds, WIFI_CRED_MAX_STORED);
+	count = wifi_cred_load_all_unlocked(temp_creds, WIFI_CRED_MAX_STORED);
 
 	for (i = 0; i < count; i++)
 	{
@@ -568,3 +602,43 @@ bool wifi_cred_find(const char *ssid, wifi_credential_t *out)
 	memset(temp_creds, 0, sizeof(temp_creds));
 	return false;
 } // bool wifi_cred_find(...)
+
+uint8_t wifi_cred_load_all(wifi_credential_t *creds, uint8_t max_count)
+{
+	uint8_t result;
+	if (!wifi_cred_lock())
+		return 0;
+	result = wifi_cred_load_all_unlocked(creds, max_count);
+	wifi_cred_unlock();
+	return result;
+}
+
+bool wifi_cred_save(const char *ssid, const char *password)
+{
+	bool result;
+	if (!wifi_cred_lock())
+		return false;
+	result = wifi_cred_save_unlocked(ssid, password);
+	wifi_cred_unlock();
+	return result;
+}
+
+bool wifi_cred_delete(const char *ssid)
+{
+	bool result;
+	if (!wifi_cred_lock())
+		return false;
+	result = wifi_cred_delete_unlocked(ssid);
+	wifi_cred_unlock();
+	return result;
+}
+
+bool wifi_cred_find(const char *ssid, wifi_credential_t *out)
+{
+	bool result;
+	if (!wifi_cred_lock())
+		return false;
+	result = wifi_cred_find_unlocked(ssid, out);
+	wifi_cred_unlock();
+	return result;
+}

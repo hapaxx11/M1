@@ -38,6 +38,7 @@
 #include "esp_app_main.h"
 #include "m1_compile_cfg.h"
 #include "m1_diag.h"
+#include "m1_tasks.h"
 
 #ifdef M1_APP_FILE_IMPORT_ENABLE
 #include "m1_flipper_integration.h"
@@ -192,6 +193,28 @@ static const S_M1_Menu_t 		*pthis_submenu;
 TaskHandle_t					subfunc_handler_task_hdl;
 TaskHandle_t					menu_main_handler_task_hdl;
 
+#ifdef M1_APP_WIFI_CONNECT_ENABLE
+static void menu_wifi_update_icon(void)
+{
+	wifi_boot_menu_icon_t icon_state = wifi_boot_menu_icon(
+		wifi_boot_connect_state_get());
+
+	switch (icon_state)
+	{
+		case WIFI_BOOT_MENU_ICON_HOURGLASS:
+			menu_Wifi.icon_ptr = menu_m1_icon_hourglass;
+			break;
+		case WIFI_BOOT_MENU_ICON_CLEAR:
+			menu_Wifi.icon_ptr = NULL;
+			break;
+		case WIFI_BOOT_MENU_ICON_WIFI:
+		default:
+			menu_Wifi.icon_ptr = menu_m1_icon_wifi;
+			break;
+	}
+}
+#endif
+
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
 static void menu_main_init(void);
@@ -263,6 +286,9 @@ static void menu_main_init(void)
 
     assert(menu_ctl.num_menu_items >= 3);
 
+#ifdef M1_APP_WIFI_CONNECT_ENABLE
+	menu_wifi_update_icon();
+#endif
 	pthis_submenu = menu_ctl.main_menu_ptr[menu_ctl.menu_level];
     menu_ctl.this_func = pthis_submenu->sub_func;
 
@@ -290,8 +316,7 @@ void menu_main_handler_task(void *param)
 
 	vTaskDelay(POWER_UP_SYS_CONFIG_WAIT_TIME); // Give some time to startup_config_handler() during power-up
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-	/* Run the optional primary-network attempt here, before menu operations can
-	 * use the ESP32, so the existing synchronous join path stays serialized. */
+	/* Start the optional primary-network attempt without delaying menu input. */
 	wifi_auto_connect_primary();
 #endif
 	m1_diag_set_boot_stage(M1_DIAG_BOOT_MENU);
@@ -303,6 +328,19 @@ void menu_main_handler_task(void *param)
 			continue;
 		if ( q_item.q_evt_type!=Q_EVENT_KEYPAD )
 		{
+#ifdef M1_APP_WIFI_CONNECT_ENABLE
+			if (q_item.q_evt_type == Q_EVENT_WIFI_BOOT_CONNECT_STARTED ||
+			    q_item.q_evt_type == Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE)
+			{
+				menu_wifi_update_icon();
+				if (m1_device_stat.op_mode == M1_OPERATION_MODE_MENU_ON &&
+				    menu_ctl.menu_level == 0)
+					m1_gui_menu_update(pthis_submenu,
+					                   menu_ctl.menu_item_active,
+					                   MENU_UPDATE_REFRESH);
+				continue;
+			}
+#endif
 			/* Refresh home screen content (battery/clock changed) without
 			 * waking the backlight or resetting the inactivity timer. */
 			if ( q_item.q_evt_type==Q_EVENT_BATTERY_UPDATED &&
@@ -535,7 +573,12 @@ void menu_main_handler_task(void *param)
 	    } // for (key=0; key<NUM_BUTTONS_MAX; key++)
 
 	    if ( menu_update_stat!=MENU_UPDATE_NONE )
+	    {
+#ifdef M1_APP_WIFI_CONNECT_ENABLE
+			menu_wifi_update_icon();
+#endif
 	    	m1_gui_menu_update(pthis_submenu, sel_item, menu_update_stat);
+	    }
 	} // while(1)
 
 } // void menu_main_handler_task(void *param)

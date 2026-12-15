@@ -115,6 +115,7 @@ extern const uint8_t menu_m1_icon_rfid[];
 extern const uint8_t menu_m1_icon_wave[];
 extern const uint8_t menu_m1_icon_setting[];
 extern const uint8_t menu_m1_icon_wifi[];
+extern const uint8_t menu_m1_icon_hourglass[];
 extern const uint8_t menu_m1_icon_badusb[];
 extern const uint8_t menu_m1_icon_games[];
 extern const uint8_t menu_m1_icon_apps[];

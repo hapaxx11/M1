@@ -60,6 +60,11 @@ in `tests/test_m1_hil_test.py` at the same time.
 | Settings, LCD, Storage, Power, STM32/ESP32 update screens, Bluetooth Direct | `settings-menu-audit` | `settings-show-keys`, `settings-text-scroll` |
 | Authorized transmit-only scenes across WiFi, Bluetooth, NFC, Infrared, and Sub-GHz | `tx-menu-audit` | — |
 
+`wifi-boot-autoconnect` verifies the setting's persistence and restoration. The
+connection outcome and its hourglass/WiFi/blank indicator require an enabled
+primary network and a reachable access point, so they are not covered by a
+self-contained HIL case.
+
 Run `python scripts/m1_hil_test.py --list` for the registered case IDs and
 `python scripts/m1_hil_test.py --test <id>` to run one case. Do not invent test
 IDs in a PR or review. The active `ble-spam`, `tx-menu-audit`, and
