@@ -1056,13 +1056,15 @@ void wifi_scan_ap(void)
 #define SF_Y_STEP   9
 
 /* ---- ESP32 init helper ---- */
-static void ensure_esp32_ready(void)
+static void ensure_esp32_ready_with_status(bool show_status)
 {
-	u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
+	if (show_status)
+		u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
 	if (!m1_esp32_get_init_status())
 	{
 		m1_esp32_init();
-		wifi_draw_message("WiFi", "Starting ESP32...", NULL);
+		if (show_status)
+			wifi_draw_message("WiFi", "Starting ESP32...", NULL);
 
 		HAL_GPIO_WritePin(ESP32_EN_GPIO_Port, ESP32_EN_Pin, GPIO_PIN_RESET);
 		vTaskDelay(pdMS_TO_TICKS(200));
@@ -1072,6 +1074,11 @@ static void ensure_esp32_ready(void)
 	if (m1_esp32_lifecycle_at_task_required(m1_esp32_active_transport()) &&
 	    !get_esp32_main_init_status())
 		esp32_main_init();
+}
+
+static void ensure_esp32_ready(void)
+{
+	ensure_esp32_ready_with_status(true);
 }
 
 /* ---- Sniffer packet display ---- */
@@ -6443,7 +6450,7 @@ static bool wifi_connect_from_saved(const wifi_credential_t *cred,
 		return false;
 	}
 
-	ensure_esp32_ready();
+	ensure_esp32_ready_with_status(show_status);
 
 	if (m1_esp32_lifecycle_at_task_required(m1_esp32_active_transport()) &&
 	    !get_esp32_main_init_status())
@@ -6608,36 +6615,15 @@ static void wifi_auto_connect_mark_failed(void)
 
 static void wifi_auto_connect_task(void *param)
 {
-	wifi_credential_t creds[WIFI_CRED_MAX_STORED];
-	wifi_boot_config_t config;
-	uint8_t count;
-	uint8_t index;
+	wifi_credential_t *cred = param;
 
-	(void)param;
-	config = wifi_boot_config_get();
-	count = wifi_cred_load_all(creds, WIFI_CRED_MAX_STORED);
-	if (!wifi_boot_config_target(&config, count, &index))
-	{
-		wifi_auto_connect_mark_failed();
-		memset(creds, 0, sizeof(creds));
-		wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);
-		vTaskDelete(NULL);
-		return;
-	}
-
-	m1_esp32_rpc_foreground_acquire();
-	bool connected = wifi_connect_from_saved(&creds[index], false, false);
+	m1_esp32_rpc_boot_acquire();
+	bool connected = wifi_connect_from_saved(cred, false, true);
 	if (!connected)
 		wifi_auto_connect_mark_failed();
-	memset(creds, 0, sizeof(creds));
-	m1_esp32_rpc_foreground_release();
-
-	if (!connected)
-	{
-		if (wifi_boot_connect_state_get() == WIFI_BOOT_CONNECT_FAILED &&
-		    !m1_esp32_rpc_foreground_active())
-			m1_esp32_deinit();
-	}
+	memset(cred, 0, sizeof(*cred));
+	free(cred);
+	m1_esp32_rpc_boot_release(!connected);
 	wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);
 	vTaskDelete(NULL);
 }
@@ -6645,18 +6631,43 @@ static void wifi_auto_connect_task(void *param)
 void wifi_auto_connect_primary(void)
 {
 	wifi_boot_config_t config = wifi_boot_config_get();
+	wifi_credential_t creds[WIFI_CRED_MAX_STORED];
+	wifi_credential_t *cred;
+	uint8_t count;
+	uint8_t index;
 
 	if (!config.auto_connect)
 		return;
 
 	s_wifi_connection_state = WIFI_BOOT_CONNECTING;
+	count = wifi_cred_load_all(creds, WIFI_CRED_MAX_STORED);
+	if (!wifi_boot_config_target(&config, count, &index))
+	{
+		memset(creds, 0, sizeof(creds));
+		s_wifi_connection_state = WIFI_BOOT_CONNECT_FAILED;
+		wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);
+		return;
+	}
+	/* One owned credential is retained only for the lifetime of the worker. */
+	cred = malloc(sizeof(*cred));
+	if (cred == NULL)
+	{
+		memset(creds, 0, sizeof(creds));
+		s_wifi_connection_state = WIFI_BOOT_CONNECT_FAILED;
+		wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);
+		return;
+	}
+	*cred = creds[index];
+	memset(creds, 0, sizeof(creds));
 	if (xTaskCreate(wifi_auto_connect_task,
 	                "wifi_boot_connect",
 	                M1_TASK_STACK_SIZE_1024,
-	                NULL,
+	                cred,
 	                TASK_PRIORITY_RUNONCE_TASK_HANDLER,
 	                NULL) != pdPASS)
 	{
+		memset(cred, 0, sizeof(*cred));
+		free(cred);
 		s_wifi_connection_state = WIFI_BOOT_CONNECT_FAILED;
 		wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);
 		return;

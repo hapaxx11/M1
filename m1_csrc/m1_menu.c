@@ -332,9 +332,6 @@ void menu_main_handler_task(void *param)
 			if (q_item.q_evt_type == Q_EVENT_WIFI_BOOT_CONNECT_STARTED ||
 			    q_item.q_evt_type == Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE)
 			{
-				if (q_item.q_evt_type == Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE &&
-				    wifi_boot_connect_state_get() == WIFI_BOOT_CONNECT_FAILED)
-					m1_esp32_deinit();
 				menu_wifi_update_icon();
 				if (m1_device_stat.op_mode == M1_OPERATION_MODE_MENU_ON &&
 				    menu_ctl.menu_level == 0)

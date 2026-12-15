@@ -75,13 +75,24 @@ static uint8_t esp32_init_done = FALSE;
 static uint8_t esp32_uart_init_done = FALSE;
 static volatile uint8_t esp32_background_owners;
 static volatile uint8_t esp32_foreground_users;
+static bool esp32_boot_exclusive;
 
 void m1_esp32_rpc_foreground_acquire(void)
 {
-	taskENTER_CRITICAL();
-	esp32_foreground_users =
-		m1_esp32_lifecycle_foreground_update(esp32_foreground_users, true);
-	taskEXIT_CRITICAL();
+	for (;;)
+	{
+		taskENTER_CRITICAL();
+		if (m1_esp32_lifecycle_foreground_can_acquire(esp32_boot_exclusive))
+		{
+			esp32_foreground_users =
+				m1_esp32_lifecycle_foreground_update(esp32_foreground_users, true);
+			taskEXIT_CRITICAL();
+			return;
+		}
+		taskEXIT_CRITICAL();
+		m1_wdt_reset();
+		vTaskDelay(pdMS_TO_TICKS(20));
+	}
 }
 
 void m1_esp32_rpc_foreground_release(void)
@@ -99,6 +110,38 @@ bool m1_esp32_rpc_foreground_active(void)
 	active = esp32_foreground_users != 0u;
 	taskEXIT_CRITICAL();
 	return active;
+}
+
+void m1_esp32_rpc_boot_acquire(void)
+{
+	for (;;)
+	{
+		taskENTER_CRITICAL();
+		if (m1_esp32_lifecycle_boot_can_acquire(
+				esp32_foreground_users, esp32_boot_exclusive))
+		{
+			esp32_boot_exclusive = true;
+			esp32_foreground_users = 1u;
+			esp32_background_owners = m1_esp32_bg_owner_update(
+				esp32_background_owners, M1_ESP32_BG_OWNER_WIFI_BOOT, true);
+			taskEXIT_CRITICAL();
+			return;
+		}
+		taskEXIT_CRITICAL();
+		m1_wdt_reset();
+		vTaskDelay(pdMS_TO_TICKS(20));
+	}
+}
+
+void m1_esp32_rpc_boot_release(bool deinit)
+{
+	m1_esp32_background_owner_set(M1_ESP32_BG_OWNER_WIFI_BOOT, false);
+	if (deinit)
+		m1_esp32_deinit();
+	taskENTER_CRITICAL();
+	esp32_foreground_users = 0u;
+	esp32_boot_exclusive = false;
+	taskEXIT_CRITICAL();
 }
 
 /* Idle auto power-off: cut ESP32-C6 power after it has been powered but unused

@@ -309,7 +309,7 @@ static void test_wifi_attack_paths_use_negotiated_transport(void)
     const char *comparison = helper ? strstr(helper,
         "m1_esp32_active_transport() == ESP32_TRANSPORT_AT") : NULL;
     const char *legacy = strstr(wifi, "m1_esp32_has_cap(M1_ESP32_CAP_WIFI_JOIN)");
-    const char *ready = strstr(wifi, "static void ensure_esp32_ready(void)");
+    const char *ready = strstr(wifi, "static void ensure_esp32_ready_with_status(bool show_status)");
     const char *guard = ready ? strstr(ready,
         "m1_esp32_lifecycle_at_task_required(m1_esp32_active_transport())") : NULL;
     const char *at_init = guard ? strstr(guard, "esp32_main_init();") : NULL;
@@ -354,33 +354,35 @@ static void test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease(
     const char *worker = strstr(wifi,
         "static void wifi_auto_connect_task(void *param)");
     const char *worker_end = worker ? strstr(worker, "\n}") : NULL;
-    const char *target = worker ? strstr(worker,
+    const char *target = start ? strstr(start,
         "wifi_boot_config_target(&config, count, &index)") : NULL;
     const char *acquire = worker ? strstr(worker,
-        "m1_esp32_rpc_foreground_acquire();") : NULL;
+        "m1_esp32_rpc_boot_acquire();") : NULL;
     const char *connect = worker ? strstr(worker,
-        "wifi_connect_from_saved(&creds[index], false, false);") : NULL;
+        "wifi_connect_from_saved(cred, false, true);") : NULL;
     const char *release = worker ? strstr(worker,
-        "m1_esp32_rpc_foreground_release();") : NULL;
+        "m1_esp32_rpc_boot_release(!connected);") : NULL;
     const char *mark_failed = connect ? strstr(connect,
         "wifi_auto_connect_mark_failed();") : NULL;
-    const char *foreground_guard = release ? strstr(release,
-        "!m1_esp32_rpc_foreground_active())") : NULL;
-    const char *deinit = foreground_guard ? strstr(foreground_guard,
-        "m1_esp32_deinit();") : NULL;
     const char *notify = release ? strstr(release,
         "wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE);") : NULL;
     const char *started = end ? strstr(start,
         "wifi_auto_connect_notify_menu(Q_EVENT_WIFI_BOOT_CONNECT_STARTED);") : NULL;
     const char *direct_connect = end ? strstr(start,
         "wifi_connect_from_saved(") : start;
+    const char *load = start ? strstr(start, "wifi_cred_load_all(") : NULL;
+    const char *snapshot = start ? strstr(start, "*cred = creds[index];") : NULL;
+    const char *quiet_init = strstr(wifi, "ensure_esp32_ready_with_status(show_status);");
+    const char *worker_load = worker ? strstr(worker, "wifi_cred_load_all(") : NULL;
     bool valid = start && pending && create && end && worker && target &&
                  worker_end && acquire && connect && release && mark_failed &&
-                 foreground_guard && deinit && notify && started &&
-                 pending < create && create < end && target < acquire &&
+                 notify && started && load && snapshot && quiet_init &&
+                 target > start && target < snapshot &&
+                 load < snapshot && snapshot < create &&
+                 (!worker_load || worker_load > worker_end) &&
+                 pending < create && create < end &&
                  acquire < connect && connect < mark_failed &&
-                 mark_failed < release && release < foreground_guard &&
-                 foreground_guard < deinit && deinit < notify &&
+                 mark_failed < release && release < notify &&
                  (!strstr(worker, "m1_esp32_background_owner_set(") ||
                   strstr(worker, "m1_esp32_background_owner_set(") > worker_end) &&
                  started > create && started < end &&
@@ -402,6 +404,40 @@ static void test_wifi_boot_autoconnect_runs_after_settings_load(void)
     free(menu);
     TEST_ASSERT_TRUE_MESSAGE(valid,
         "startup reconnect must load the saved primary before entering the menu loop");
+}
+
+static void test_boot_ownership_covers_cleanup_and_quiet_initialization(void)
+{
+    char *hal = read_file("m1_csrc/m1_esp32_hal.c");
+    char *wifi = read_file("m1_csrc/m1_wifi.c");
+    char *menu = read_file("m1_csrc/m1_menu.c");
+    const char *acquire = strstr(hal, "void m1_esp32_rpc_boot_acquire(void)");
+    const char *release = strstr(hal, "void m1_esp32_rpc_boot_release(bool deinit)");
+    const char *foreground = strstr(hal, "void m1_esp32_rpc_foreground_acquire(void)");
+    const char *ready = strstr(wifi, "static void ensure_esp32_ready_with_status(bool show_status)");
+    const char *ready_end = ready ? strstr(ready, "\n}") : NULL;
+    const char *handler = strstr(menu, "Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE)");
+    const char *icon = handler ? strstr(handler, "menu_wifi_update_icon();") : NULL;
+    const char *deinit = handler ? strstr(handler, "m1_esp32_deinit();") : NULL;
+
+    TEST_ASSERT_NOT_NULL(acquire);
+    TEST_ASSERT_NOT_NULL(release);
+    TEST_ASSERT_NOT_NULL(foreground);
+    TEST_ASSERT_NOT_NULL(ready_end);
+    TEST_ASSERT_NOT_NULL(icon);
+    assert_sequence(acquire, "taskENTER_CRITICAL();",
+                    "m1_esp32_lifecycle_boot_can_acquire(",
+                    "esp32_boot_exclusive = true;");
+    assert_sequence(release, "M1_ESP32_BG_OWNER_WIFI_BOOT, false);",
+                    "m1_esp32_deinit();", "esp32_boot_exclusive = false;");
+    assert_pair(foreground, "m1_esp32_lifecycle_foreground_can_acquire(",
+                "m1_esp32_lifecycle_foreground_update(");
+    TEST_ASSERT_NOT_NULL(strstr(ready, "if (show_status)\n\t\tu8g2_SetFont("));
+    TEST_ASSERT_NOT_NULL(strstr(ready, "if (show_status)\n\t\t\twifi_draw_message("));
+    TEST_ASSERT_TRUE(!deinit || deinit > icon);
+    free(menu);
+    free(wifi);
+    free(hal);
 }
 
 static void test_badbt_starts_legacy_task_only_for_at(void)
@@ -437,6 +473,7 @@ int main(void)
     RUN_TEST(test_native_wifi_join_sets_connected_state_before_time_sync);
     RUN_TEST(test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease);
     RUN_TEST(test_wifi_boot_autoconnect_runs_after_settings_load);
+    RUN_TEST(test_boot_ownership_covers_cleanup_and_quiet_initialization);
     RUN_TEST(test_badbt_starts_legacy_task_only_for_at);
     return UNITY_END();
 }
