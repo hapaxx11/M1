@@ -109,10 +109,12 @@ static SubGhzConfigFilterMode cfg_filter_mode = SubGhzConfigFilterNone;
 static uint32_t cfg_allowed_mod_mask = 0;   /* bits 0..8 */
 static SubGhzFreqMask cfg_allowed_freq_mask;  /* bits 0..SUBGHZ_FREQ_PRESET_CUSTOM */
 
-/* Smart Scan only applies to the general Read receiver. */
+/* Smart Scan applies to both general Read and Proto Pirate receivers. */
 static bool cfg_smart_scan_hidden(void)
 {
-    return cfg_filter_mode != SubGhzConfigFilterFullRegistry || cfg_hide_hopping;
+    return cfg_hide_hopping ||
+           (cfg_filter_mode != SubGhzConfigFilterFullRegistry &&
+            cfg_filter_mode != SubGhzConfigFilterProtoPirate);
 }
 
 /* Effective item count and display→real item index mapping. */
