@@ -12,6 +12,25 @@ void subghz_receiver_hopper_init(SubGhzReceiverHopper *hopper)
     hopper->enabled = true;
 }
 
+void subghz_receiver_hopper_select_frequency(SubGhzReceiverHopper *hopper,
+                                              const uint32_t *frequencies,
+                                              uint8_t count,
+                                              uint32_t preferred_frequency_hz)
+{
+    if (hopper == NULL || frequencies == NULL || count == 0U)
+        return;
+
+    hopper->index = 0U;
+    for (uint8_t i = 0U; i < count; i++)
+    {
+        if (frequencies[i] == preferred_frequency_hz)
+        {
+            hopper->index = i;
+            return;
+        }
+    }
+}
+
 uint32_t subghz_receiver_hopper_frequency(const SubGhzReceiverHopper *hopper,
                                           const uint32_t *frequencies,
                                           uint8_t count,

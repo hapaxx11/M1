@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8.5] - 2026-12-15
+
+### Fixed
+
+- **Sub-GHz: Weather Station reception** — Keep frequency hopping optional and
+  start at the selected frequency when enabled. Always scan both OOK and 2FSK,
+  show modulation as automatic, and hold channel changes briefly after signal
+  activity. Hide Smart Scan from filtered receiver configs where Smart ID-guided
+  hopping does not apply; keep hopping and Smart Scan available in the Proto
+  Pirate receiver.
+
 ## [0.9.8.4] - 2026-12-14
 
 ### Added

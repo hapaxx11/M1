@@ -46,6 +46,13 @@ bool subghz_weather_scan_tick(SubGhzWeatherScan *s, uint32_t now_ms)
     return true;
 }
 
+bool subghz_weather_hopper_ready(int16_t rssi, uint32_t last_signal_ms,
+                                 uint32_t now_ms)
+{
+    return rssi <= WX_HOPPER_RSSI_THRESHOLD_DBM &&
+           (uint32_t)(now_ms - last_signal_ms) >= WX_HOPPER_RSSI_HOLD_MS;
+}
+
 const char *subghz_weather_scan_label(SubGhzWeatherScanMod m)
 {
     return (m == WX_SCAN_MOD_FSK) ? "FSK" : "AM";

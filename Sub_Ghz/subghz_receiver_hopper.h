@@ -12,6 +12,10 @@ typedef struct {
 } SubGhzReceiverHopper;
 
 void subghz_receiver_hopper_init(SubGhzReceiverHopper *hopper);
+void subghz_receiver_hopper_select_frequency(SubGhzReceiverHopper *hopper,
+                                              const uint32_t *frequencies,
+                                              uint8_t count,
+                                              uint32_t preferred_frequency_hz);
 uint32_t subghz_receiver_hopper_frequency(const SubGhzReceiverHopper *hopper,
                                           const uint32_t *frequencies,
                                           uint8_t count,

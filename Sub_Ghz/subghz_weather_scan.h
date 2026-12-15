@@ -13,16 +13,16 @@
  *   - 2FSK         (Bresser 5-in-1 / 6-in-1 and Fine Offset derivatives)
  *
  * Both are represented in the protocol registry, so neither modulation may be
- * dropped from the rotation.  The switch is fully automatic — the dwell is
- * sized to cover a whole sensor transmit interval (30-60 s) so that each
- * window realistically contains a burst.
+ * dropped from automatic scan mode.  The modulation switch is enabled while
+ * frequency hopping is on; fixed-frequency mode uses the selected modulation.
  *
  * The M1 SI4463 demodulator can only be configured for one modulation at a
  * time, so — exactly like Flipper/Momentum's Weather Station app — we dwell
  * on each modulation for a fixed period and alternate.  This module owns the
  * timing/state decision so it can be unit-tested on the host without any
  * radio hardware; the firmware calls subghz_weather_scan_tick() each main-loop
- * iteration and re-arms the radio whenever it returns true.
+ * iteration and re-arms the radio whenever it returns true.  RSSI activity
+ * also holds both modulation and frequency changes briefly.
  */
 
 #ifndef SUBGHZ_WEATHER_SCAN_H
@@ -53,6 +53,9 @@ typedef struct {
     bool                 dual;            /**< true = alternate OOK/FSK;
                                                false = stay on `mod` forever.  */
 } SubGhzWeatherScan;
+
+#define WX_HOPPER_RSSI_THRESHOLD_DBM (-90)
+#define WX_HOPPER_RSSI_HOLD_MS 1000U
 
 /** Return the opposite modulation. */
 SubGhzWeatherScanMod subghz_weather_scan_other(SubGhzWeatherScanMod m);
@@ -85,6 +88,10 @@ void subghz_weather_scan_init(SubGhzWeatherScan *s, uint32_t dwell_ms,
  * Handles tick wrap-around via unsigned subtraction.
  */
 bool subghz_weather_scan_tick(SubGhzWeatherScan *s, uint32_t now_ms);
+
+/** True when RSSI is below the hold threshold and its hold interval elapsed. */
+bool subghz_weather_hopper_ready(int16_t rssi, uint32_t last_signal_ms,
+                                 uint32_t now_ms);
 
 /** Short human label for the current modulation ("AM" / "FSK"). */
 const char *subghz_weather_scan_label(SubGhzWeatherScanMod m);

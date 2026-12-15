@@ -109,19 +109,29 @@ static SubGhzConfigFilterMode cfg_filter_mode = SubGhzConfigFilterNone;
 static uint32_t cfg_allowed_mod_mask = 0;   /* bits 0..8 */
 static SubGhzFreqMask cfg_allowed_freq_mask;  /* bits 0..SUBGHZ_FREQ_PRESET_CUSTOM */
 
-/* Effective item count and display→real item index mapping.
- * When hopping is hidden (Read Raw context), the Hopping and Smart Scan rows
- * are skipped so display indices above them are shifted down by two. */
+/* Smart Scan applies to both general Read and Proto Pirate receivers. */
+static bool cfg_smart_scan_hidden(void)
+{
+    return cfg_hide_hopping ||
+           (cfg_filter_mode != SubGhzConfigFilterFullRegistry &&
+            cfg_filter_mode != SubGhzConfigFilterProtoPirate);
+}
+
+/* Effective item count and display→real item index mapping. */
 static uint8_t cfg_count(void)
 {
-    return cfg_hide_hopping ? CFG_ITEMS - 2 : CFG_ITEMS;
+    return CFG_ITEMS - (cfg_hide_hopping ? 1U : 0U) -
+           (cfg_smart_scan_hidden() ? 1U : 0U);
 }
 
 static uint8_t cfg_real(uint8_t display_idx)
 {
-    if (!cfg_hide_hopping || display_idx < CFG_HOPPING)
-        return display_idx;
-    return display_idx + 2;  /* skip Hopping and Smart Scan */
+    uint8_t real_idx = display_idx;
+    if (cfg_hide_hopping && real_idx >= CFG_HOPPING)
+        real_idx++;
+    if (cfg_smart_scan_hidden() && real_idx >= CFG_SMART_SCAN)
+        real_idx++;
+    return real_idx;
 }
 
 /* Layout constants — aligned with menu scene (no button bar) */
@@ -192,7 +202,10 @@ static bool cfg_uses_registry_freq_mask(void)
 /** True if the current filter excludes at least one hopper frequency. */
 static bool cfg_hopper_restricted(void)
 {
-    if (cfg_filter_mode == SubGhzConfigFilterNone)
+    /* Proto Pirate uses Read's regional or Smart ID-guided hopper, independent
+     * of the narrower frequency picker for its automotive protocols. */
+    if (cfg_filter_mode == SubGhzConfigFilterNone ||
+        cfg_filter_mode == SubGhzConfigFilterProtoPirate)
         return false;
 
     const uint32_t *hopper = subghz_get_hopper_freqs(
@@ -229,6 +242,8 @@ static const char *get_value_text(SubGhzApp *app, uint8_t item)
         case CFG_SMART_SCAN:
             return app->smart_scan ? "ON" : "OFF";
         case CFG_MODULATION:
+            if (cfg_filter_mode == SubGhzConfigFilterWeather)
+                return "AUTO";
             if (subghz_mod_labels)
                 return subghz_mod_labels[app->mod_idx];
             return "?";
@@ -277,10 +292,14 @@ static void change_value(SubGhzApp *app, uint8_t item, int8_t dir)
             app->hopping = !app->hopping;
             break;
         case CFG_SMART_SCAN:
+            if (cfg_smart_scan_hidden())
+                break;
             app->smart_scan = !app->smart_scan;
             break;
         case CFG_MODULATION:
         {
+            if (cfg_filter_mode == SubGhzConfigFilterWeather)
+                break;
             uint8_t prev_mod = app->mod_idx;
             app->mod_idx = cfg_next_allowed_mod(app->mod_idx, dir);
             if (app->mod_idx != prev_mod &&
@@ -600,6 +619,8 @@ static void draw(SubGhzApp *app)
         uint8_t ri = cfg_real(i);  /* real item index for labels/values */
 
         uint8_t y = CFG_AREA_TOP + v * item_h;
+        bool value_editable = !(ri == CFG_MODULATION &&
+                                cfg_filter_mode == SubGhzConfigFilterWeather);
 
         if (i == cfg_sel)
         {
@@ -613,7 +634,7 @@ static void draw(SubGhzApp *app)
 
         /* Value on right with ◀ ▶ arrows for selected item */
         const char *val = get_value_text(app, ri);
-        if (i == cfg_sel)
+        if (i == cfg_sel && value_editable)
         {
             u8g2_DrawStr(&m1_u8g2, arrow_x, y + text_ofs, "<");
             u8g2_DrawStr(&m1_u8g2, val_x, y + text_ofs, val);

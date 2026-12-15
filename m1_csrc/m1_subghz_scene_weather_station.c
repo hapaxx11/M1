@@ -103,8 +103,8 @@ static void scene_on_enter(SubGhzApp *app)
         state->saved_hopping = app->hopping;
         subghz_set_user_custom_freq_ext(WX_DEFAULT_FREQUENCY_HZ);
         app->freq_idx = SUBGHZ_FREQ_PRESET_CUSTOM;
-        app->hopping = true;
         subghz_receiver_hopper_init(&state->hopper);
+        state->hopper.enabled = app->hopping;
         state->selected_sensor = 0;
         state->first_visible_sensor = 0;
         state->detail_view = false;
@@ -114,13 +114,18 @@ static void scene_on_enter(SubGhzApp *app)
         state->hopper.enabled = app->hopping;
     }
 
+    subghz_receiver_hopper_select_frequency(
+        &state->hopper, subghz_get_hopper_freqs_ext(),
+        SUBGHZ_HOPPER_FREQ_COUNT, subghz_get_freq_hz_ext(app->freq_idx));
+
     app->resume_from_child = false;
     subghz_decenc_init();
     subghz_decenc_set_weather_only(true);
     subghz_decenc_set_tpms_only(false);
-    subghz_weather_scan_init(&state->scan, 60000U, WX_SCAN_MOD_OOK, true,
-                             current_time_ms());
-    state->last_age_tick_ms = current_time_ms();
+    uint32_t now = current_time_ms();
+    subghz_weather_scan_init(&state->scan, 60000U, WX_SCAN_MOD_OOK, true, now);
+    state->last_signal_ms = now;
+    state->last_age_tick_ms = now;
     start_rx(app);
     subghz_scene_set_tick_period(app, 200U);
     app->need_redraw = true;
@@ -190,7 +195,16 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             return true;
 
         case SubGhzEventHopperTick:
+        {
+            uint32_t now = current_time_ms();
+            if (state->radio_active)
+            {
+                app->rssi = subghz_read_rssi_ext();
+                if (app->rssi > WX_HOPPER_RSSI_THRESHOLD_DBM)
+                    state->last_signal_ms = now;
+            }
             if (state->radio_active &&
+                subghz_weather_hopper_ready(app->rssi, state->last_signal_ms, now) &&
                 subghz_receiver_hopper_next(&state->hopper,
                                             SUBGHZ_HOPPER_FREQ_COUNT))
             {
@@ -198,6 +212,7 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                 app->need_redraw = true;
             }
             return true;
+        }
 
         case SubGhzEventRxData:
         {
@@ -205,6 +220,7 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
             if (state->radio_active && subghz_decenc_read(&decoded, false) &&
                 subghz_protocol_is_weather(decoded.protocol))
             {
+                state->last_signal_ms = current_time_ms();
                 SubGhzWeatherFields fields;
                 SubGhzWeatherSensor sensor;
                 bool valid = subghz_weather_parse(decoded.protocol, decoded.key,
@@ -253,9 +269,17 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
         {
             uint32_t now = current_time_ms();
             if (state->radio_active)
+            {
                 app->rssi = subghz_read_rssi_ext();
-            if (subghz_weather_scan_tick(&state->scan, now))
+                if (app->rssi > WX_HOPPER_RSSI_THRESHOLD_DBM)
+                    state->last_signal_ms = now;
+            }
+            if (subghz_weather_hopper_ready(app->rssi, state->last_signal_ms, now) &&
+                subghz_weather_scan_tick(&state->scan, now))
+            {
+                state->last_signal_ms = now;
                 start_rx(app);
+            }
             if ((uint32_t)(now - state->last_age_tick_ms) >= 60000U)
             {
                 state->last_age_tick_ms = now;

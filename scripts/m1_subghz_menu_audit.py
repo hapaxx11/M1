@@ -47,6 +47,7 @@ TOP_LEVEL_TARGETS = (
     ("Bind/DITEC GOL4", (12, 3), False),
     ("Bind/KingGates Stylo4k", (12, 4), False),
     ("Read/Config", (0,), True),
+    ("Analyzer/Proto Pirate Receiver/Config", (4, 5, 0), True),
 )
 
 RECEIVER_CONFIG_TARGETS = (
@@ -238,20 +239,23 @@ def _audit_receiver_config(client: M1Hil, selection: int) -> M1Hil:
         config = _wait_title(client, config_title, 8.0)
         m1_ux_audit.observe(config)
         if visit == 0:
-            # Ten UPs reaches Modulation with or without the two hopper rows.
+            # Ten UPs reaches Modulation with or without hidden config rows.
             _click(client, "up", 10)
             original = _wait_change(client, config, 8.0)
             if original == config:
                 raise AssertionError("Config modulation row did not open")
-            try:
-                _click(client, "right")
-                changed = _wait_change(client, original, 8.0)
-                if changed == original:
-                    raise AssertionError("Config modulation did not cycle")
-            finally:
-                _click(client, "left")
-            if _wait_change(client, changed, 8.0) != original:
-                raise AssertionError("Config modulation was not restored")
+            # Weather Station scans modulation automatically, so its row is
+            # intentionally non-editable; the other receivers retain a picker.
+            if selection != 8:
+                try:
+                    _click(client, "right")
+                    changed = _wait_change(client, original, 8.0)
+                    if changed == original:
+                        raise AssertionError("Config modulation did not cycle")
+                finally:
+                    _click(client, "left")
+                if _wait_change(client, changed, 8.0) != original:
+                    raise AssertionError("Config modulation was not restored")
             config = original
 
         _click(client, "back")
@@ -313,9 +317,14 @@ def run(client: M1Hil) -> str:
             print(f"RUN  {label}", flush=True)
             client = _reboot_menu(client, 0)
             if config:
-                _click(client, "ok")
+                for selection in path:
+                    if selection:
+                        _click(client, "down", selection)
+                    _click(client, "ok")
                 _click(client, "left")
                 m1_ux_audit.observe(_frame(client))
+                _click(client, "back")
+                _click(client, "back")
             else:
                 _audit_path(client, path, False, 8.0)
             log_pass(label)

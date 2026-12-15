@@ -621,6 +621,35 @@ def run_subghz_smart_scan_config(client: M1Hil, artifacts: Path) -> str:
     return "Smart Scan toggled and restored; Read exited cleanly"
 
 
+def run_subghz_proto_pirate_scan_config(client: M1Hil, artifacts: Path) -> str:
+    client = reboot_subghz_menu(client, 0)
+    click(client, "down", 4)
+    click(client, "ok")
+    click(client, "down", 5)
+    click(client, "ok")
+    click(client, "ok")
+    click(client, "left")
+    try:
+        for row in ("hopping", "smart-scan"):
+            click(client, "down")
+            before = capture(client, artifacts, f"proto-pirate-{row}-before")
+            click(client, "right")
+            try:
+                changed = capture(client, artifacts, f"proto-pirate-{row}-changed")
+                if changed == before:
+                    raise AssertionError(f"Proto Pirate {row} did not change")
+            finally:
+                click(client, "right")
+            restored = capture(client, artifacts, f"proto-pirate-{row}-restored")
+            if restored != before:
+                raise AssertionError(f"Proto Pirate {row} did not restore")
+    finally:
+        click(client, "back")
+        click(client, "back")
+    client.info()
+    return "Proto Pirate hopping and Smart Scan toggled and restored"
+
+
 def run_subghz_read_hopper(client: M1Hil, artifacts: Path) -> str:
     open_subghz_read(client)
     first = capture(client, artifacts, "hopper-initial")
@@ -682,6 +711,7 @@ CASES = (
     HilCase("subghz-flex4-tx-rx", "Authorized FLEX4 RF TX and on-target digital decode", run_subghz_flex4_tx_rx),
     HilCase("subghz-pager-profiles", "Sub-GHz pager modem profile lifecycle", run_subghz_pager_profiles),
     HilCase("subghz-smart-scan-config", "Sub-GHz Smart Scan configuration", run_subghz_smart_scan_config),
+    HilCase("subghz-proto-pirate-scan-config", "Proto Pirate scan configuration", run_subghz_proto_pirate_scan_config),
     HilCase("subghz-read-hopper", "Sub-GHz Read hopper lifecycle", run_subghz_read_hopper),
     HilCase("subghz-proto-pirate-recovery", "Sub-GHz Proto Pirate recovery entry lifecycle", run_subghz_proto_pirate_recovery),
     HilCase("wifi-airtime", "WiFi Channel Airtime lifecycle", run_wifi_airtime),

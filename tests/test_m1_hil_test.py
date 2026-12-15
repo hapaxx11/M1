@@ -395,7 +395,9 @@ class TestRegistry(unittest.TestCase):
                 self.assertIn(path[0], range(count))
 
     def test_subghz_audit_covers_safe_destinations(self):
-        self.assertEqual(29, len(subghz_audit.TOP_LEVEL_TARGETS))
+        self.assertEqual(30, len(subghz_audit.TOP_LEVEL_TARGETS))
+        self.assertIn(("Analyzer/Proto Pirate Receiver/Config", (4, 5, 0), True),
+                      subghz_audit.TOP_LEVEL_TARGETS)
         self.assertEqual(20, len(subghz_audit.ADD_MANUALLY_TARGETS))
         self.assertEqual(3, len(subghz_audit.KEELOQ_EDITOR_CHAIN))
         self.assertEqual(4, len(subghz_audit.SAVED_ACTIONS))
@@ -448,15 +450,21 @@ class TestRegistry(unittest.TestCase):
                     mock.patch.object(subghz_audit.m1_ux_audit, "observe"),
                 ):
                     self.assertIs(client, subghz_audit._audit_receiver_config(client, selection))
-                self.assertEqual([
+                expected_clicks = [
                     mock.call(client, "ok"), mock.call(client, "left"),
                     mock.call(client, "down", selection), mock.call(client, "ok"),
                     mock.call(client, "left"), mock.call(client, "up", 10),
-                    mock.call(client, "right"), mock.call(client, "left"),
+                ]
+                if selection != 8:
+                    expected_clicks.extend((
+                        mock.call(client, "right"), mock.call(client, "left"),
+                    ))
+                expected_clicks.extend((
                     mock.call(client, "back"), mock.call(client, "back"),
                     mock.call(client, "ok"), mock.call(client, "left"),
                     mock.call(client, "back"), mock.call(client, "back"),
-                ], click.call_args_list)
+                ))
+                self.assertEqual(expected_clicks, click.call_args_list)
 
     def test_misc_audit_never_selects_badusb_scripts_or_external_apps(self):
         client = mock.MagicMock()
@@ -1053,6 +1061,7 @@ class TestTransmitReview(unittest.TestCase):
     def test_subghz_guided_capture_cases_are_registered(self):
         ids = {case.test_id for case in hil.CASES}
         self.assertIn("subghz-smart-scan-config", ids)
+        self.assertIn("subghz-proto-pirate-scan-config", ids)
         self.assertIn("subghz-read-hopper", ids)
         self.assertIn("subghz-read-raw-start", ids)
         self.assertIn("subghz-fsk-tuner-stability", ids)
@@ -1060,6 +1069,30 @@ class TestTransmitReview(unittest.TestCase):
             self.assertIn(f"subghz-{profile}-rx", ids)
         self.assertIn("subghz-pager-profiles", ids)
         self.assertEqual(hil.SUBGHZ_MOD_PRESET_COUNT, 9)
+
+    def test_proto_pirate_scan_toggles_and_restores_both_rows(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "click") as click,
+            mock.patch.object(hil, "capture",
+                              side_effect=[b"one", b"changed", b"one",
+                                           b"two", b"changed", b"two"]),
+        ):
+            hil.run_subghz_proto_pirate_scan_config(client, pathlib.Path("."))
+        self.assertEqual(4, click.call_args_list.count(mock.call(client, "right")))
+        client.info.assert_called_once_with()
+
+    def test_proto_pirate_scan_restores_after_capture_failure(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "click") as click,
+            mock.patch.object(hil, "capture", side_effect=[b"before", RuntimeError("capture")]),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "capture"):
+                hil.run_subghz_proto_pirate_scan_config(client, pathlib.Path("."))
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "right")))
 
     def test_proto_pirate_recovery_case_is_bounded_and_reentrant(self):
         client = mock.MagicMock()
