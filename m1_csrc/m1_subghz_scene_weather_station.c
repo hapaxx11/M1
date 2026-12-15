@@ -197,6 +197,12 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
         case SubGhzEventHopperTick:
         {
             uint32_t now = current_time_ms();
+            if (state->radio_active)
+            {
+                app->rssi = subghz_read_rssi_ext();
+                if (app->rssi > WX_HOPPER_RSSI_THRESHOLD_DBM)
+                    state->last_signal_ms = now;
+            }
             if (state->radio_active &&
                 subghz_weather_hopper_ready(app->rssi, state->last_signal_ms, now) &&
                 subghz_receiver_hopper_next(&state->hopper,
