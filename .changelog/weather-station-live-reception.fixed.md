@@ -1,0 +1,1 @@
+**Sub-GHz: Weather Station reception** — Restored reliable live decoding across automatic modulation and frequency scans, kept USB controls responsive during reception, and made TPMS honor the saved receiver configuration.

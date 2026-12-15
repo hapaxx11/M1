@@ -33,6 +33,7 @@
 #include "uiView.h"
 
 #define M1_LOGDB_TAG  "SubGhzScene"
+#define SUBGHZ_RX_PULSE_BATCH_LIMIT 64U
 
 /* Shared RX state (defined in m1_sub_ghz.c / m1_sub_ghz_decenc.c) */
 extern SubGHz_DecEnc_t subghz_decenc_ctl;
@@ -501,22 +502,15 @@ void subghz_scene_app_run(void)
                     }
                     else if (subghz_decenc_ctl.subghz_pulse_handler)
                     {
-                        /* Protocol decode mode — batch-drain all pending
-                         * pulse events in a tight loop.  The ISR queues
-                         * every individual edge as a separate event; at
-                         * 433 MHz with AM650 the noise floor alone can
-                         * generate thousands of edges/sec.  Processing
-                         * only one pulse per main-loop iteration cannot
-                         * keep up, the 256-deep queue overflows, and real
-                         * signal pulses are silently dropped — so nothing
-                         * ever decodes.  Draining in batch keeps the queue
-                         * from overflowing and feeds complete packets to
-                         * the protocol decoders. */
-                        for (;;)
+                        /* Batch pulses for decoder throughput without letting
+                         * continuous traffic starve RPC, input, or cleanup. */
+                        for (uint16_t pulse_count = 0;
+                             pulse_count < SUBGHZ_RX_PULSE_BATCH_LIMIT;)
                         {
                             S_M1_Main_Q_t peek;
                             uint16_t dur = q_item.q_data.ir_rx_data.ir_edge_te;
                             uint8_t pdet = subghz_decenc_ctl.subghz_pulse_handler(dur);
+                            ++pulse_count;
 
                             /* Sync ISR state machine with pulse handler
                              * output.  Without this, the ISR stays in
@@ -531,6 +525,12 @@ void subghz_scene_app_run(void)
                                 subghz_decenc_ctl.subghz_data_ready())
                             {
                                 evt = SubGhzEventRxData;
+                                break;
+                            }
+
+                            if (pulse_count >= SUBGHZ_RX_PULSE_BATCH_LIMIT)
+                            {
+                                vTaskDelay(pdMS_TO_TICKS(1U));
                                 break;
                             }
 

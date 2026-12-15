@@ -193,10 +193,11 @@ it is never a CI or merge blocker. An observed test failure returns nonzero so
 the regression is visible, but still does not make HIL a required cloud check.
 
 Every suitable new hardware scenario must add a registered case with a stable
-ID, deterministic setup, bounded waits, assertions, cleanup, and no external
-fixture. Keep reporting logic covered by ordinary `unittest`; do not run HIL in
-cloud CI. Unsuitable scenarios need a documented reason in the PR instead of a
-flaky or manual-only registered test.
+ID, deterministic setup, bounded waits, assertions, and cleanup. Use no external
+fixture unless one is explicitly documented and guaranteed, as for the live
+Weather Station case. Keep reporting logic covered by ordinary `unittest`; do not
+run HIL in cloud CI. Unsuitable scenarios need a documented reason in the PR
+instead of a flaky or manual-only registered test.
 
 Every menu feature must also appear in its module's recursive audit. Whenever a
 change could have altered menu coverage or behavior, inspect and update that
@@ -212,7 +213,7 @@ from that guide, including during review-only work. Select those IDs with
 an unfiltered full run. Add the unchecked IDs to the PR HIL section when
 authorized; otherwise put the suggestion in the review. Never invent IDs, mark
 unrun cases as passed, or edit a remote PR without permission.
-Sub-GHz has fourteen registered receiver cases: `subghz-read-raw-start`
+Sub-GHz has sixteen registered receiver cases: `subghz-read-raw-start`
 (fresh entry/re-entry in Start/REC mode), `subghz-fsk-tuner-stability`
 (FM238 Timing Tuner with the original setting restored), independent clean-boot
 Read checks for every other general modem profile (`subghz-am270-rx`,
@@ -221,9 +222,12 @@ Read checks for every other general modem profile (`subghz-am270-rx`,
 `subghz-hondafm-rx`), `subghz-pager-profiles` (all six pager RX profiles entered in sequence, with
 picker and receiver identity checks plus cleanup; no live RF decode claim), `subghz-smart-scan-config` (toggle/restore
 plus clean Read exit), `subghz-read-hopper` (empty-cache frequency progression,
-exit/re-entry, and original-setting restoration), and
+exit/re-entry, and original-setting restoration),
 `subghz-proto-pirate-recovery` (two bounded entry/file-browser-cancel cycles
-without starting a search). Select the latter for Fiat/HiTag2 recovery scene
+without starting a search), `subghz-weather-station-rx` (live decode, RPC, exit,
+and re-entry with the guaranteed local weather fixture), and
+`subghz-tpms-lifecycle` (receiver configuration, exit, and re-entry; no live RF
+decode claim). Select Proto Pirate recovery for Fiat/HiTag2 recovery scene
 changes; full key searches remain host-tested and are not routine HIL. The
 recursive `subghz-menu-audit` also covers
 Protocol Filter, which is Config row 12 and must be identity-checked before a
@@ -233,7 +237,11 @@ triggers a bounded reboot/reconnect and retries restoration from Main; injected-
 failure `unittest` coverage exercises both cleanup paths. The hopper case compares title-region CRCs so
 RSSI changes cannot count as hops and captures a fresh baseline after enabling
 hopping and again after re-entry. Read Raw uses the action-bar CRC to reject
-Loaded/Send startup regressions.
+Loaded/Send startup regressions. The Weather case assumes one local station is
+available unless explicitly instructed otherwise. It uses framebuffers only in
+memory, never invokes the generic capture/redacted-artifact path, and reports only
+generic receiver/decode/pass/fail outcomes. Never log or persist station protocol,
+ID, channel, measurements, RSSI, frequency, pulse timings, or raw display data.
 Smart ID handoff and live Honda V1/Kia decoding need an external transmitter
 and must use a bounded guided validation, not an automated single-device case.
 

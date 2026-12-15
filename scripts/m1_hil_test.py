@@ -29,6 +29,7 @@ from m1_rfid_menu_audit import run_read_stability
 from m1_settings_menu_audit import run as run_settings_menu_tree
 from m1_settings_menu_audit import _audit_lcd_row, _reboot_settings
 from m1_subghz_menu_audit import run as run_subghz_menu_tree
+from m1_subghz_menu_audit import _audit_receiver_config as audit_subghz_receiver_config
 from m1_bt_menu_audit import _reboot_menu as reboot_subghz_menu
 from m1_text_scroll_audit import run as run_text_scroll_audit
 from m1_tx_menu_audit import run as run_tx_menu_tree
@@ -650,6 +651,119 @@ def run_subghz_proto_pirate_scan_config(client: M1Hil, artifacts: Path) -> str:
     return "Proto Pirate hopping and Smart Scan toggled and restored"
 
 
+WEATHER_DECODE_TIMEOUT_S = 250.0
+
+
+def weather_frequency_crc(framebuffer: bytes) -> int:
+    if len(framebuffer) != 1024:
+        raise ValueError("expected a 1024-byte framebuffer")
+    region = bytes(
+        (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+        for y in range(10)
+        for x in range(56)
+    )
+    return zlib.crc32(region)
+
+
+def weather_content_crc(framebuffer: bytes) -> int:
+    if len(framebuffer) != 1024:
+        raise ValueError("expected a 1024-byte framebuffer")
+    region = bytes(
+        (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+        for y in range(12, 52)
+        for x in range(128)
+    )
+    return zlib.crc32(region)
+
+
+def weather_frame(client: M1Hil) -> bytes:
+    try:
+        framebuffer = client.request(0x13, {0x12}, timeout=8)
+    except TimeoutError:
+        raise AssertionError("weather receive polling: response timed out") from None
+    except (OSError, RuntimeError, ValueError):
+        raise AssertionError("weather receive polling: invalid response or connection error") from None
+    if len(framebuffer) != 1024 or len(set(framebuffer)) < 2:
+        raise AssertionError("Weather Station display is missing or blank")
+    return framebuffer
+
+
+def wait_for_weather_decode(client: M1Hil, initial: bytes,
+                            timeout_s: float = WEATHER_DECODE_TIMEOUT_S) -> None:
+    empty_crc = weather_content_crc(initial)
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if weather_content_crc(weather_frame(client)) != empty_crc:
+            return
+        time.sleep(0.25)
+    raise AssertionError("no weather station decoded within the bounded receive window")
+
+
+def weather_hopper_active(client: M1Hil, initial: bytes,
+                          timeout_s: float = 4.0) -> bool:
+    initial_crc = weather_frequency_crc(initial)
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if weather_frequency_crc(weather_frame(client)) != initial_crc:
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def run_subghz_weather_station(client: M1Hil, artifacts: Path) -> str:
+    client = reboot_subghz_menu(client, 0)
+    click(client, "down", 8)
+    click(client, "ok")
+    initial = weather_frame(client)
+    restore_hopping = not weather_hopper_active(client, initial)
+    location = "receiver"
+    if restore_hopping:
+        click(client, "left")
+        location = "config"
+        click(client, "down")
+        click(client, "right")
+        click(client, "back")
+        location = "receiver"
+    try:
+        try:
+            wait_for_weather_decode(client, initial)
+        finally:
+            try:
+                click(client, "back")
+                location = "menu"
+            except TimeoutError:
+                raise AssertionError("weather station exit: response timed out") from None
+            except (OSError, RuntimeError, ValueError):
+                raise AssertionError("weather station exit: connection or response error") from None
+        try:
+            client.info()
+            click(client, "ok")
+            location = "receiver"
+            weather_frame(client)
+            click(client, "back")
+            location = "menu"
+            client.info()
+        except TimeoutError:
+            raise AssertionError("weather exit/re-entry responsiveness: response timed out") from None
+    finally:
+        if restore_hopping:
+            if location == "receiver":
+                click(client, "back")
+            click(client, "ok")
+            click(client, "left")
+            click(client, "down")
+            click(client, "right")
+            click(client, "back")
+            click(client, "back")
+    return "weather station decoded; station data was not recorded"
+
+
+def run_subghz_tpms_lifecycle(client: M1Hil, artifacts: Path) -> str:
+    client = audit_subghz_receiver_config(client, 7)
+    client.info()
+    return "TPMS receiver configuration, exit, and re-entry passed"
+
+
 def run_subghz_read_hopper(client: M1Hil, artifacts: Path) -> str:
     open_subghz_read(client)
     first = capture(client, artifacts, "hopper-initial")
@@ -712,6 +826,8 @@ CASES = (
     HilCase("subghz-pager-profiles", "Sub-GHz pager modem profile lifecycle", run_subghz_pager_profiles),
     HilCase("subghz-smart-scan-config", "Sub-GHz Smart Scan configuration", run_subghz_smart_scan_config),
     HilCase("subghz-proto-pirate-scan-config", "Proto Pirate scan configuration", run_subghz_proto_pirate_scan_config),
+    HilCase("subghz-weather-station-rx", "Weather Station live sensor reception", run_subghz_weather_station),
+    HilCase("subghz-tpms-lifecycle", "TPMS receiver configuration and lifecycle", run_subghz_tpms_lifecycle),
     HilCase("subghz-read-hopper", "Sub-GHz Read hopper lifecycle", run_subghz_read_hopper),
     HilCase("subghz-proto-pirate-recovery", "Sub-GHz Proto Pirate recovery entry lifecycle", run_subghz_proto_pirate_recovery),
     HilCase("wifi-airtime", "WiFi Channel Airtime lifecycle", run_wifi_airtime),

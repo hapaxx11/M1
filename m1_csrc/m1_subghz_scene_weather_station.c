@@ -274,12 +274,8 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                 if (app->rssi > WX_HOPPER_RSSI_THRESHOLD_DBM)
                     state->last_signal_ms = now;
             }
-            if (subghz_weather_hopper_ready(app->rssi, state->last_signal_ms, now) &&
-                subghz_weather_scan_tick(&state->scan, now))
-            {
-                state->last_signal_ms = now;
+            if (subghz_weather_scan_tick(&state->scan, now))
                 start_rx(app);
-            }
             if ((uint32_t)(now - state->last_age_tick_ms) >= 60000U)
             {
                 state->last_age_tick_ms = now;

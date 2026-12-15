@@ -350,7 +350,7 @@ in this order.  Do not remove items, reorder, or add "Back" entries.
 | 6 | POCSAG/FLEX | SubGhzScenePocsag | Scene-native pager receiver; Pager Config child selects dedicated modem profiles |
 | 7 | Restaurant Pager | SubGhzSceneRestaurantPager | Scene-native restaurant pager receiver/editor |
 | 8 | TPMS | SubGhzSceneTpms | Scene-native TPMS receiver and history |
-| 9 | Weather Station | SubGhzSceneWeatherStation | Blocking delegate → `sub_ghz_weather_station()` |
+| 9 | Weather Station | SubGhzSceneWeatherStation | Scene-native weather receiver and history |
 | 10 | Brute Force | SubGhzSceneBruteForce | Blocking delegate → `sub_ghz_brute_force()` |
 | 11 | Add Manually | SubGhzSceneSetType | Scene-native (protocol picker → SetKey hex editor → Transmitter) |
 | 12 | Remote | SubGhzSceneRemote | Scene-native (multi-button .rem remote control) |
@@ -398,6 +398,12 @@ the scene manager without rewriting each tool.
   frames are not truncated by the old 200 ms dwell. Named presets honor the
   requested modulation: FSK on low bands and OOK on 915 use the custom
   modem-profile-plus-retune path in `sub_ghz_set_opmode()`.
+- Generic protocol decoding drains at most 64 queued pulses before returning to
+  the scene loop. A full batch sleeps for one tick, while a sparse batch reaches
+  the next queue receive without a fixed sleep. Decoded results and non-RX events
+  remain dispatchable. The USB receive/RPC parser uses
+  `TASK_PRIORITY_SYSTEM_TASK_HANDLER`, matching the real-time receiver so radio
+  traffic cannot starve commands, framebuffer responses, or exit.
 - Single-device HIL covers Read Raw Start/REC entry and re-entry
   (`subghz-read-raw-start`), FM238 Timing Tuner stability
   (`subghz-fsk-tuner-stability`), independent clean-boot Read checks for the
@@ -406,7 +412,11 @@ the scene manager without rewriting each tool.
   `subghz-gfsk10k-rx`, Ford's `subghz-fm24k-rx`, and `subghz-hondafm-rx`), all
   six pager profiles (`subghz-pager-profiles`), Config toggle/restore
   (`subghz-smart-scan-config`), and empty-cache hopper progression/re-entry
-  (`subghz-read-hopper`). The recursive `subghz-menu-audit` covers destinations
+  (`subghz-read-hopper`). `subghz-weather-station-rx` proves live Weather decode,
+  RPC responsiveness, exit, and re-entry using the guaranteed local fixture; all
+  frames stay in memory and output contains only generic outcomes.
+  `subghz-tpms-lifecycle` checks TPMS saved configuration, exit, and re-entry
+  without claiming live RF decode. The recursive `subghz-menu-audit` covers destinations
   but defaults to only CAME Atomo and KeeLoq Add Manually representatives; all
   20 editors require the explicit `M1_SUBGHZ_FULL_ADD_MANUALLY=1` opt-in and are
   not appropriate for routine modem, pager, or localized automotive changes.
@@ -574,14 +584,18 @@ Consequences for agents:
   between bursts and hears nothing — `WX_SCAN_DWELL_MS` is 60 s for this
   reason, in `m1_csrc/m1_sub_ghz.c`).
 - Switching modulation is **automatic**; do not add a user-facing AM/FSK
-  selector to the scene.
+  selector to the scene. The modulation dwell runs on every scene tick,
+  independently of RSSI and hopper readiness; continuous activity must not hold
+  the receiver on one modulation. RSSI gates only frequency hopping.
 - Weather Station and TPMS enable the regional six-channel frequency hopper by
-  default. `Sub_Ghz/subghz_receiver_hopper.c/.h` supplies the shared default,
-  wraparound, and fixed-frequency fallback; both scenes advance through the
-  same `SubGhzEventHopperTick` path as Read. Their Config scenes can still
-  disable hopping for fixed-frequency reception. Restaurant and network pager
-  scenes keep their own channel-specific timing/manual tuning behavior and
-  must not inherit this default.
+  default and honor the persisted Config selection. `Sub_Ghz/subghz_receiver_hopper.c/.h`
+  supplies the shared default, wraparound, and fixed-frequency fallback; both
+  scenes advance through the same `SubGhzEventHopperTick` path as Read and select
+  the initial hopper frequency before starting RX. Their Config scenes can disable
+  hopping for fixed-frequency reception. TPMS entry also preserves the saved
+  modulation rather than forcing AM650. Restaurant and network pager scenes keep
+  their own channel-specific timing/manual tuning behavior and must not inherit
+  this default.
 
 ---
 

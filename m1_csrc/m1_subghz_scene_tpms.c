@@ -20,7 +20,6 @@
 #include "tpms_receiver.h"
 
 #define TPMS_DEFAULT_FREQUENCY_HZ 433920000UL
-#define TPMS_MODULATION_AM650 1U
 #define TPMS_VISIBLE_ROWS 2U
 
 extern S_M1_SubGHz_Scan_Config subghz_scan_config;
@@ -124,9 +123,8 @@ static void scene_on_enter(SubGhzApp *app)
         state->saved_hopping = app->hopping;
         subghz_set_user_custom_freq_ext(TPMS_DEFAULT_FREQUENCY_HZ);
         app->freq_idx = SUBGHZ_FREQ_PRESET_CUSTOM;
-        app->mod_idx = TPMS_MODULATION_AM650;
-        app->hopping = true;
         subghz_receiver_hopper_init(&state->hopper);
+        state->hopper.enabled = app->hopping;
         state->selected_sensor = 0;
         state->detail_view = false;
     }
@@ -134,6 +132,10 @@ static void scene_on_enter(SubGhzApp *app)
     {
         state->hopper.enabled = app->hopping;
     }
+
+    subghz_receiver_hopper_select_frequency(
+        &state->hopper, subghz_get_hopper_freqs_ext(),
+        SUBGHZ_HOPPER_FREQ_COUNT, subghz_get_freq_hz_ext(app->freq_idx));
 
     app->resume_from_child = false;
     subghz_decenc_init();
@@ -377,7 +379,7 @@ static void draw(SubGhzApp *app)
                 u8g2_DrawStr(&m1_u8g2, 0, 32, "Listening for sensors");
                 u8g2_DrawStr(&m1_u8g2, 0, 42,
                              state->hopper.enabled ? "Regional hopping: ON" :
-                                                    "Fixed: 433.920 MHz");
+                                                    "Fixed frequency");
             }
             else
             {

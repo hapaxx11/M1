@@ -1062,6 +1062,8 @@ class TestTransmitReview(unittest.TestCase):
         ids = {case.test_id for case in hil.CASES}
         self.assertIn("subghz-smart-scan-config", ids)
         self.assertIn("subghz-proto-pirate-scan-config", ids)
+        self.assertIn("subghz-weather-station-rx", ids)
+        self.assertIn("subghz-tpms-lifecycle", ids)
         self.assertIn("subghz-read-hopper", ids)
         self.assertIn("subghz-read-raw-start", ids)
         self.assertIn("subghz-fsk-tuner-stability", ids)
@@ -1069,6 +1071,103 @@ class TestTransmitReview(unittest.TestCase):
             self.assertIn(f"subghz-{profile}-rx", ids)
         self.assertIn("subghz-pager-profiles", ids)
         self.assertEqual(hil.SUBGHZ_MOD_PRESET_COUNT, 9)
+
+    def test_weather_station_case_detects_without_recording_sensor_data(self):
+        client = mock.MagicMock()
+        initial = bytearray(bytes(range(256)) * 4)
+        detected = initial.copy()
+        detected[256] ^= 1
+        client.request.side_effect = [bytes(initial), bytes(detected), bytes(detected)]
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture") as capture,
+            mock.patch.object(hil, "weather_hopper_active", return_value=True),
+            mock.patch.object(hil, "click") as click,
+        ):
+            result = hil.run_subghz_weather_station(client, pathlib.Path("."))
+        self.assertEqual("weather station decoded; station data was not recorded", result)
+        capture.assert_not_called()
+        click.assert_has_calls([mock.call(client, "down", 8),
+                                mock.call(client, "ok"), mock.call(client, "back"),
+                                mock.call(client, "ok"), mock.call(client, "back")])
+        self.assertEqual(2, client.info.call_count)
+
+    def test_weather_station_enables_and_restores_inactive_hopper(self):
+        client = mock.MagicMock()
+        initial = bytes(range(256)) * 4
+        client.request.return_value = initial
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture") as capture,
+            mock.patch.object(hil, "weather_hopper_active", return_value=False),
+            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "click") as click,
+        ):
+            hil.run_subghz_weather_station(client, pathlib.Path("."))
+        capture.assert_not_called()
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "right")))
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "left")))
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "down")))
+        self.assertEqual(2, client.info.call_count)
+
+    def test_tpms_lifecycle_case_uses_focused_receiver_audit(self):
+        client = mock.MagicMock()
+        with mock.patch.object(hil, "audit_subghz_receiver_config",
+                               return_value=client) as audit:
+            result = hil.run_subghz_tpms_lifecycle(client, pathlib.Path("."))
+        audit.assert_called_once_with(client, 7)
+        client.info.assert_called_once_with()
+        self.assertEqual("TPMS receiver configuration, exit, and re-entry passed", result)
+
+    def test_weather_station_case_cleans_up_when_decode_fails(self):
+        client = mock.MagicMock()
+        initial = bytes(range(256)) * 4
+        client.request.return_value = initial
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture") as capture,
+            mock.patch.object(hil, "weather_hopper_active", return_value=True),
+            mock.patch.object(hil, "wait_for_weather_decode",
+                              side_effect=AssertionError("no weather station decoded")),
+            mock.patch.object(hil, "click") as click,
+        ):
+            with self.assertRaisesRegex(AssertionError, "no weather station decoded"):
+                hil.run_subghz_weather_station(client, pathlib.Path("."))
+        capture.assert_not_called()
+        self.assertEqual(mock.call(client, "back"), click.call_args_list[-1])
+
+    def test_weather_station_polling_timeout_identifies_receive_stage(self):
+        client = mock.MagicMock()
+        initial = bytes(range(256)) * 4
+        client.request.side_effect = TimeoutError("private response bytes")
+        with self.assertRaisesRegex(AssertionError,
+                                    "^weather receive polling: response timed out$"):
+            hil.wait_for_weather_decode(client, initial)
+
+    def test_weather_station_exit_timeout_is_not_reported_as_decode_failure(self):
+        client = mock.MagicMock()
+        initial = bytes(range(256)) * 4
+        client.request.return_value = initial
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture") as capture,
+            mock.patch.object(hil, "weather_hopper_active", return_value=True),
+            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "click",
+                              side_effect=[None, None, TimeoutError("private response bytes")]),
+        ):
+            with self.assertRaisesRegex(AssertionError,
+                                        "^weather station exit: response timed out$"):
+                hil.run_subghz_weather_station(client, pathlib.Path("."))
+        capture.assert_not_called()
+
+    def test_weather_decode_wait_is_bounded(self):
+        client = mock.MagicMock()
+        initial = bytes(range(256)) * 4
+        with mock.patch.object(hil.time, "monotonic", side_effect=[0.0, 2.0]):
+            with self.assertRaisesRegex(AssertionError, "bounded receive window"):
+                hil.wait_for_weather_decode(client, initial, timeout_s=1.0)
+        client.request.assert_not_called()
 
     def test_proto_pirate_scan_toggles_and_restores_both_rows(self):
         client = mock.MagicMock()

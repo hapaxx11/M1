@@ -356,6 +356,65 @@ void test_modulation_custom_path_decision_covers_all_profiles(void)
     TEST_ASSERT_FALSE(subghz_radio_force_custom_config(true, true));
 }
 
+void test_protocol_decode_pulse_batches_leave_task_scheduling_opportunities(void)
+{
+    char *content = read_file("m1_csrc/m1_subghz_scene.c");
+    char *decode = slice_between(content,
+        "else if (subghz_decenc_ctl.subghz_pulse_handler)",
+        "case Q_EVENT_SUBGHZ_TX:");
+
+    TEST_ASSERT_NOT_NULL(strstr(content, "SUBGHZ_RX_PULSE_BATCH_LIMIT 64U"));
+    TEST_ASSERT_NOT_NULL(strstr(decode, "for (uint16_t pulse_count = 0;"));
+    TEST_ASSERT_NOT_NULL(strstr(decode,
+        "pulse_count < SUBGHZ_RX_PULSE_BATCH_LIMIT"));
+    TEST_ASSERT_NOT_NULL(strstr(decode,
+        "if (pulse_count >= SUBGHZ_RX_PULSE_BATCH_LIMIT)"));
+    char *limit = strstr(decode, "if (pulse_count >= SUBGHZ_RX_PULSE_BATCH_LIMIT)");
+    char *delay = strstr(limit, "vTaskDelay(pdMS_TO_TICKS(1U));");
+    char *peek = strstr(limit, "xQueuePeek(main_q_hdl, &peek, 0)");
+    TEST_ASSERT_NOT_NULL(delay);
+    TEST_ASSERT_NOT_NULL(peek);
+    TEST_ASSERT_TRUE_MESSAGE(limit < delay && delay < peek,
+        "sparse pulse batches must reach the next receive without a fixed sleep");
+    TEST_ASSERT_NULL_MESSAGE(strstr(decode, "for (;;)"),
+        "continuous RX traffic must not trap the receiver task in an unbounded drain");
+
+    free(decode);
+    free(content);
+}
+
+void test_usb_rpc_priority_matches_realtime_receiver(void)
+{
+    char *content = read_file("m1_csrc/m1_usb_cdc_msc.c");
+    char *attributes = slice_between(content,
+        "const osThreadAttr_t Usb2SerTask_attributes = {",
+        "const osThreadAttr_t Ser2UsbTask_attributes = {");
+
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(attributes,
+        ".priority = (osPriority_t)TASK_PRIORITY_SYSTEM_TASK_HANDLER,"),
+        "continuous RX must not starve USB RPC parsing and responses");
+
+    free(attributes);
+    free(content);
+}
+
+void test_tpms_entry_honors_saved_receiver_configuration(void)
+{
+    char *content = read_file("m1_csrc/m1_subghz_scene_tpms.c");
+    char *enter = slice_between(content, "static void scene_on_enter(SubGhzApp *app)",
+                                "static bool scene_on_event(SubGhzApp *app");
+
+    TEST_ASSERT_NULL(strstr(enter, "app->mod_idx = TPMS_MODULATION_AM650;"));
+    TEST_ASSERT_NULL(strstr(enter, "app->hopping = true;"));
+    TEST_ASSERT_NOT_NULL(strstr(enter, "state->hopper.enabled = app->hopping;"));
+    TEST_ASSERT_NOT_NULL(strstr(enter, "subghz_receiver_hopper_select_frequency("));
+    TEST_ASSERT_NOT_NULL(strstr(content, "\"Fixed frequency\""));
+    TEST_ASSERT_NULL(strstr(content, "\"Fixed: 433.920 MHz\""));
+
+    free(enter);
+    free(content);
+}
+
 void test_tpms_hopping_retunes_computed_frequency_without_queue_reset(void)
 {
     char *content = read_file("m1_csrc/m1_subghz_scene_tpms.c");
@@ -462,8 +521,9 @@ void test_weather_config_preserves_automatic_ook_fsk_scan(void)
                                "default:");
     TEST_ASSERT_NOT_NULL(strstr(tick,
         "if (app->rssi > WX_HOPPER_RSSI_THRESHOLD_DBM)"));
-    TEST_ASSERT_NOT_NULL(strstr(tick,
-        "subghz_weather_hopper_ready(app->rssi, state->last_signal_ms, now)"));
+    TEST_ASSERT_NOT_NULL(strstr(tick, "subghz_weather_scan_tick(&state->scan, now)"));
+    TEST_ASSERT_NULL_MESSAGE(strstr(tick, "subghz_weather_hopper_ready("),
+        "continuous activity must not prevent the automatic modulation dwell");
     free(tick);
     free(scene);
 }
@@ -536,6 +596,9 @@ int main(void)
     RUN_TEST(test_proto_pirate_read_keeps_hopping_available);
     RUN_TEST(test_weather_hopping_preserves_custom_frequency_modulation_and_events);
     RUN_TEST(test_tpms_hopping_retunes_computed_frequency_without_queue_reset);
+    RUN_TEST(test_tpms_entry_honors_saved_receiver_configuration);
+    RUN_TEST(test_protocol_decode_pulse_batches_leave_task_scheduling_opportunities);
+    RUN_TEST(test_usb_rpc_priority_matches_realtime_receiver);
     RUN_TEST(test_modulation_custom_path_decision_covers_all_profiles);
     RUN_TEST(test_345mhz_header_name_matches_its_wds_bandwidth);
     RUN_TEST(test_raw_partial_flush_reaches_displayed_sample_count);
