@@ -469,14 +469,18 @@ void setting_esp32_firmware_update(void)
 
 	bool use_rpc_ota = false;
 	bool esp32_transport_acquired = false;
+	bool esp32_foreground_acquired = false;
 	bool rom_loader_used = false;
 	old_op_mode = m1_device_stat.op_mode;
 	m1_device_stat.op_mode = M1_OPERATION_MODE_FIRMWARE_UPDATE;
 	if (uret != M1_FW_UPDATE_LOW_BATTERY &&
-	    esp32_update_status == M1_FW_UPDATE_READY &&
-	    esp32_image_app_only)
+	    esp32_update_status == M1_FW_UPDATE_READY)
 	{
 		m1_esp32_rpc_foreground_acquire();
+		esp32_foreground_acquired = true;
+	}
+	if (esp32_foreground_acquired && esp32_image_app_only)
+	{
 		m1_esp32_ensure_init();
 		esp32_transport_acquired = true;
 		m1_esp32_caps_init();
@@ -557,10 +561,9 @@ void setting_esp32_firmware_update(void)
 	} // if ( (uret==M1_FW_UPDATE_FAILED) || (uret==M1_FW_UPDATE_SUCCESS) )
 
 	if (esp32_transport_acquired)
-	{
 		m1_esp32_deinit();
+	if (esp32_foreground_acquired)
 		m1_esp32_rpc_foreground_release();
-	}
 
 	/* Restore op_mode and flush any stale queue entries before showing the
 	 * message box.  While op_mode == M1_OPERATION_MODE_FIRMWARE_UPDATE the
@@ -872,6 +875,7 @@ void setting_esp32_backup_flash(void)
 	uint32_t offset = 0;
 	UINT bw;
 
+	m1_esp32_rpc_foreground_acquire();
 	old_op_mode = m1_device_stat.op_mode;
 	m1_device_stat.op_mode = M1_OPERATION_MODE_FIRMWARE_UPDATE;
 
@@ -1051,6 +1055,7 @@ backup_cleanup:
 	esp32_UART_change_baudrate(ESP32_UART_BAUDRATE);
 	m1_ringbuffer_reset(&esp32_rb_hdl);
 	esp32_UART_deinit();
+	m1_esp32_rpc_foreground_release();
 
 	m1_device_stat.op_mode = old_op_mode;
 	xQueueReset(main_q_hdl);
@@ -1084,6 +1089,8 @@ void setting_esp32_check_info(void)
 		HAL_Delay(3000);
 		return;
 	}
+
+	m1_esp32_rpc_foreground_acquire();
 
 	/* Show "Resetting..." */
 	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
@@ -1124,10 +1131,7 @@ void setting_esp32_check_info(void)
 		m1_info_box_display_draw(INFO_BOX_ROW_1, "No response");
 		m1_u8g2_nextpage();
 		HAL_Delay(3000);
-		free(buf);
-		esp32_UART_deinit();
-		xQueueReset(main_q_hdl);
-		return;
+		goto info_cleanup;
 	}
 
 	/* Parse printable lines from boot output.
@@ -1155,10 +1159,7 @@ void setting_esp32_check_info(void)
 		m1_info_box_display_draw(INFO_BOX_ROW_1, "No printable data");
 		m1_u8g2_nextpage();
 		HAL_Delay(3000);
-		free(buf);
-		esp32_UART_deinit();
-		xQueueReset(main_q_hdl);
-		return;
+		goto info_cleanup;
 	}
 
 	/* Row 1: byte count + line count + first line preview */
@@ -1193,8 +1194,10 @@ void setting_esp32_check_info(void)
 
 	m1_u8g2_nextpage();
 	HAL_Delay(8000);
+info_cleanup:
 	free(buf);
 	esp32_UART_deinit();
+	m1_esp32_rpc_foreground_release();
 	xQueueReset(main_q_hdl);
 } // void setting_esp32_check_info(void)
 

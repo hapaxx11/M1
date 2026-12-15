@@ -438,6 +438,46 @@ static void test_boot_ownership_covers_cleanup_and_quiet_initialization(void)
     free(hal);
 }
 
+static void test_esp32_reset_and_rom_operations_hold_boot_exclusion(void)
+{
+    char *source = read_file("m1_csrc/m1_esp32_fw_update.c");
+    const char *update = strstr(source, "void setting_esp32_firmware_update(void)\n{");
+    const char *backup = strstr(source, "void setting_esp32_backup_flash(void)\n{");
+    const char *info = strstr(source, "void setting_esp32_check_info(void)\n{");
+    TEST_ASSERT_NOT_NULL(update);
+    TEST_ASSERT_NOT_NULL(backup);
+    TEST_ASSERT_NOT_NULL(info);
+
+    assert_sequence(update, "m1_esp32_rpc_foreground_acquire();",
+                    "uret = m1_fw_app(&hfile_fw);",
+                    "m1_esp32_rpc_foreground_release();");
+    assert_sequence(update, "m1_esp32_rpc_foreground_acquire();",
+                    "if (esp32_foreground_acquired && esp32_image_app_only)",
+                    "uret = m1_fw_app(&hfile_fw);");
+    assert_sequence(update, "esp_loader_reset_target();",
+                    "m1_esp32_deinit();", "m1_esp32_rpc_foreground_release();");
+    TEST_ASSERT_TRUE(strstr(update, "m1_esp32_rpc_foreground_release();") < backup);
+    assert_sequence(backup, "m1_esp32_rpc_foreground_acquire();",
+                    "connect_to_target_with_stub(",
+                    "m1_esp32_rpc_foreground_release();");
+    TEST_ASSERT_TRUE(strstr(backup, "m1_esp32_rpc_foreground_release();") < info);
+    const char *backup_cleanup = strstr(backup, "\nbackup_cleanup:");
+    TEST_ASSERT_NOT_NULL(backup_cleanup);
+    assert_pair(backup_cleanup, "esp32_UART_deinit();",
+                "m1_esp32_rpc_foreground_release();");
+    assert_sequence(info, "m1_esp32_rpc_foreground_acquire();",
+                    "HAL_GPIO_WritePin(ESP32_RESET_GPIO_Port, ESP32_RESET_Pin, GPIO_PIN_RESET);",
+                    "m1_esp32_rpc_foreground_release();");
+    assert_sequence(info, "if (!buf)", "return;",
+                    "m1_esp32_rpc_foreground_acquire();");
+    TEST_ASSERT_NULL(strstr(strstr(info, "m1_esp32_rpc_foreground_acquire();"), "return;"));
+    const char *info_cleanup = strstr(info, "\ninfo_cleanup:");
+    TEST_ASSERT_NOT_NULL(info_cleanup);
+    assert_pair(info_cleanup, "esp32_UART_deinit();",
+                "m1_esp32_rpc_foreground_release();");
+    free(source);
+}
+
 static void test_badbt_starts_legacy_task_only_for_at(void)
 {
     char *badbt = read_file("m1_csrc/m1_badbt.c");
@@ -472,6 +512,7 @@ int main(void)
     RUN_TEST(test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease);
     RUN_TEST(test_wifi_boot_autoconnect_runs_after_settings_load);
     RUN_TEST(test_boot_ownership_covers_cleanup_and_quiet_initialization);
+    RUN_TEST(test_esp32_reset_and_rom_operations_hold_boot_exclusion);
     RUN_TEST(test_badbt_starts_legacy_task_only_for_at);
     return UNITY_END();
 }
