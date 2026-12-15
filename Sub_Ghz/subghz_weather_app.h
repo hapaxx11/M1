@@ -16,6 +16,7 @@ typedef struct {
     SubGhzReceiverHopper hopper;
     uint32_t saved_custom_frequency_hz;
     uint32_t last_age_tick_ms;
+    uint32_t last_signal_ms;
     uint8_t saved_frequency_index;
     uint8_t saved_modulation_index;
     uint8_t selected_sensor;

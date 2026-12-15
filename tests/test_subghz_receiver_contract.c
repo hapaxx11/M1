@@ -415,6 +415,82 @@ void test_weather_hopping_preserves_custom_frequency_modulation_and_events(void)
     free(radio);
 }
 
+void test_weather_config_preserves_automatic_ook_fsk_scan(void)
+{
+    char *content = read_file("m1_csrc/m1_subghz_scene_config.c");
+    char *value = slice_between(content, "static const char *get_value_text(",
+                                "static void change_value(");
+    TEST_ASSERT_NOT_NULL(strstr(value,
+        "if (cfg_filter_mode == SubGhzConfigFilterWeather)\n"
+        "                return \"AUTO\";"));
+    free(value);
+
+    char *change = slice_between(content, "static void change_value(",
+                                 "/* Scene callbacks");
+    TEST_ASSERT_NOT_NULL(strstr(change,
+        "case CFG_MODULATION:\n"
+        "        {\n"
+        "            if (cfg_filter_mode == SubGhzConfigFilterWeather)\n"
+        "                break;"));
+    free(change);
+
+    char *draw = slice_between(content, "static void draw(SubGhzApp *app)",
+                               "const SubGhzSceneHandlers");
+    TEST_ASSERT_NOT_NULL(strstr(draw,
+        "ri == CFG_MODULATION &&\n"
+        "                                cfg_filter_mode == SubGhzConfigFilterWeather"));
+    TEST_ASSERT_NOT_NULL(strstr(draw, "if (i == cfg_sel && value_editable)"));
+    free(draw);
+    free(content);
+
+    char *scene = read_file("m1_csrc/m1_subghz_scene_weather_station.c");
+    char *enter = slice_between(scene, "static void scene_on_enter(SubGhzApp *app)",
+                                "static bool scene_on_event(SubGhzApp *app");
+    TEST_ASSERT_NOT_NULL(strstr(enter, "WX_SCAN_MOD_OOK, true, now"));
+    TEST_ASSERT_NOT_NULL(strstr(enter, "subghz_receiver_hopper_select_frequency("));
+    TEST_ASSERT_NOT_NULL(strstr(enter, "state->hopper.enabled = app->hopping;"));
+    TEST_ASSERT_NULL(strstr(enter, "app->hopping = true;"));
+    free(enter);
+
+    char *hop = slice_between(scene, "case SubGhzEventHopperTick:",
+                              "case SubGhzEventRxData:");
+    TEST_ASSERT_NOT_NULL(strstr(hop,
+        "subghz_weather_hopper_ready(app->rssi, state->last_signal_ms, now)"));
+    free(hop);
+
+    char *tick = slice_between(scene, "case SubGhzEventTick:",
+                               "default:");
+    TEST_ASSERT_NOT_NULL(strstr(tick,
+        "if (app->rssi > WX_HOPPER_RSSI_THRESHOLD_DBM)"));
+    TEST_ASSERT_NOT_NULL(strstr(tick,
+        "subghz_weather_hopper_ready(app->rssi, state->last_signal_ms, now)"));
+    free(tick);
+    free(scene);
+}
+
+void test_smart_scan_config_is_limited_to_general_read(void)
+{
+    char *content = read_file("m1_csrc/m1_subghz_scene_config.c");
+    char *visibility = slice_between(content, "static bool cfg_smart_scan_hidden(void)",
+                                    "/* Layout constants");
+    TEST_ASSERT_NOT_NULL(strstr(visibility,
+        "return cfg_filter_mode != SubGhzConfigFilterFullRegistry || cfg_hide_hopping;"));
+    TEST_ASSERT_NOT_NULL(strstr(visibility, "cfg_smart_scan_hidden() ? 1U : 0U"));
+    TEST_ASSERT_NOT_NULL(strstr(visibility, "real_idx >= CFG_SMART_SCAN"));
+    TEST_ASSERT_NOT_NULL(strstr(visibility, "real_idx++"));
+    free(visibility);
+
+    char *change = slice_between(content, "static void change_value(",
+                                 "/* Scene callbacks");
+    TEST_ASSERT_NOT_NULL(strstr(change,
+        "case CFG_SMART_SCAN:\n"
+        "            if (cfg_smart_scan_hidden())\n"
+        "                break;\n"
+        "            app->smart_scan = !app->smart_scan;"));
+    free(change);
+    free(content);
+}
+
 void test_restaurant_config_uses_restaurant_protocol_mask(void)
 {
     char *content = read_file("m1_csrc/m1_subghz_scene_config.c");
@@ -431,6 +507,8 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_restaurant_config_uses_restaurant_protocol_mask);
+    RUN_TEST(test_weather_config_preserves_automatic_ook_fsk_scan);
+    RUN_TEST(test_smart_scan_config_is_limited_to_general_read);
     RUN_TEST(test_weather_hopping_preserves_custom_frequency_modulation_and_events);
     RUN_TEST(test_tpms_hopping_retunes_computed_frequency_without_queue_reset);
     RUN_TEST(test_modulation_custom_path_decision_covers_all_profiles);

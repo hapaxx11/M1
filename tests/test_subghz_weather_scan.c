@@ -141,6 +141,14 @@ void test_single_mode_never_switches(void)
     TEST_ASSERT_EQUAL(WX_SCAN_MOD_FSK, s.mod);
 }
 
+void test_hopper_waits_for_rssi_to_fall_and_hold_to_expire(void)
+{
+    TEST_ASSERT_FALSE(subghz_weather_hopper_ready(-89, 0U, 5000U));
+    TEST_ASSERT_FALSE(subghz_weather_hopper_ready(-90, 1000U, 1999U));
+    TEST_ASSERT_TRUE(subghz_weather_hopper_ready(-90, 1000U, 2000U));
+    TEST_ASSERT_TRUE(subghz_weather_hopper_ready(-91, UINT32_MAX - 499U, 500U));
+}
+
 void test_tick_null_safe(void)
 {
     TEST_ASSERT_FALSE(subghz_weather_scan_tick(NULL, 1234));
@@ -160,6 +168,7 @@ int main(void)
     RUN_TEST(test_tick_alternates_over_time);
     RUN_TEST(test_tick_handles_tick_wraparound);
     RUN_TEST(test_single_mode_never_switches);
+    RUN_TEST(test_hopper_waits_for_rssi_to_fall_and_hold_to_expire);
     RUN_TEST(test_tick_null_safe);
     return UNITY_END();
 }

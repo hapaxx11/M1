@@ -448,15 +448,21 @@ class TestRegistry(unittest.TestCase):
                     mock.patch.object(subghz_audit.m1_ux_audit, "observe"),
                 ):
                     self.assertIs(client, subghz_audit._audit_receiver_config(client, selection))
-                self.assertEqual([
+                expected_clicks = [
                     mock.call(client, "ok"), mock.call(client, "left"),
                     mock.call(client, "down", selection), mock.call(client, "ok"),
                     mock.call(client, "left"), mock.call(client, "up", 10),
-                    mock.call(client, "right"), mock.call(client, "left"),
+                ]
+                if selection != 8:
+                    expected_clicks.extend((
+                        mock.call(client, "right"), mock.call(client, "left"),
+                    ))
+                expected_clicks.extend((
                     mock.call(client, "back"), mock.call(client, "back"),
                     mock.call(client, "ok"), mock.call(client, "left"),
                     mock.call(client, "back"), mock.call(client, "back"),
-                ], click.call_args_list)
+                ))
+                self.assertEqual(expected_clicks, click.call_args_list)
 
     def test_misc_audit_never_selects_badusb_scripts_or_external_apps(self):
         client = mock.MagicMock()
