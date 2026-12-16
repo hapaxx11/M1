@@ -167,9 +167,10 @@ changes; host decoder/encoder suites own per-protocol correctness. Set
 `M1_SUBGHZ_FULL_ADD_MANUALLY=1` only when the full matrix is specifically
 requested or a shared protocol-specific editor change makes it relevant.
 
-The active `ble-spam`, `tx-menu-audit`, and `subghz-flex4-tx-rx` cases run only
-when selected explicitly with `--test`; they are excluded from default runs and
-unfiltered PR updates. `subghz-flex4-tx-rx` performs authorized RF TX at both
+The active `ble-spam`, `tx-menu-audit`, and `subghz-flex4-tx-rx` cases, plus the
+external-fixture `subghz-weather-station-rx` case, run only when selected
+explicitly with `--test`; they are excluded from default runs and unfiltered PR
+updates. `subghz-flex4-tx-rx` performs authorized RF TX at both
 rates and then an on-target digital decode loopback; the Si4463 is half-duplex,
 so this is not self-RF reception or independent off-air validation. Recursive
 menu audits checkpoint each passed destination under `build/hil-results/`.
@@ -237,11 +238,15 @@ triggers a bounded reboot/reconnect and retries restoration from Main; injected-
 failure `unittest` coverage exercises both cleanup paths. The hopper case compares title-region CRCs so
 RSSI changes cannot count as hops and captures a fresh baseline after enabling
 hopping and again after re-entry. Read Raw uses the action-bar CRC to reject
-Loaded/Send startup regressions. The Weather case assumes one local station is
-available unless explicitly instructed otherwise. It uses framebuffers only in
-memory, never invokes the generic capture/redacted-artifact path, and reports only
-generic receiver/decode/pass/fail outcomes. Never log or persist station protocol,
-ID, channel, measurements, RSSI, frequency, pulse timings, or raw display data.
+Loaded/Send startup regressions. The opt-in Weather case runs only when explicitly
+selected and assumes one local station is available unless explicitly instructed
+otherwise. It requires a selected decoded-list row on two consecutive in-memory
+frames, reads Config Hopping to select and verify fixed-frequency fixture
+reception, restores the original setting, and checks bounded receiver and
+parent-menu identities on entry, return, exit, and re-entry. It never
+invokes the generic capture/redacted-artifact path and reports only generic
+receiver/decode/pass/fail outcomes. Never log or persist station protocol, ID,
+channel, measurements, RSSI, frequency, pulse timings, or raw display data.
 Smart ID handoff and live Honda V1/Kia decoding need an external transmitter
 and must use a bounded guided validation, not an automated single-device case.
 

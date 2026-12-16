@@ -412,9 +412,13 @@ the scene manager without rewriting each tool.
   `subghz-gfsk10k-rx`, Ford's `subghz-fm24k-rx`, and `subghz-hondafm-rx`), all
   six pager profiles (`subghz-pager-profiles`), Config toggle/restore
   (`subghz-smart-scan-config`), and empty-cache hopper progression/re-entry
-  (`subghz-read-hopper`). `subghz-weather-station-rx` proves live Weather decode,
-  RPC responsiveness, exit, and re-entry using the guaranteed local fixture; all
-  frames stay in memory and output contains only generic outcomes.
+  (`subghz-read-hopper`). Opt-in `subghz-weather-station-rx` proves live Weather
+  decode, RPC responsiveness, exit, and re-entry using the guaranteed local fixture;
+  it runs only when explicitly selected. Consecutive selected-list frames prove
+  decode, Config supplies the actual Hopping state for verified fixed-frequency
+  fixture reception and restoration, and bounded title/action-bar checks prove
+  exit and re-entry. All frames stay in memory and output contains only generic
+  outcomes.
   `subghz-tpms-lifecycle` checks TPMS saved configuration, exit, and re-entry
   without claiming live RF decode. The recursive `subghz-menu-audit` covers destinations
   but defaults to only CAME Atomo and KeeLoq Add Manually representatives; all
