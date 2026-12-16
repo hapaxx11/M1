@@ -143,7 +143,7 @@ volatile uint8_t tx_cptl_usart1 = 0;
 
 const osThreadAttr_t Usb2SerTask_attributes = {
   .name = "Usb2SerTask",
-  .priority = (osPriority_t)TASK_PRIORITY_LOG_DB_HANDLER,
+  .priority = (osPriority_t)TASK_PRIORITY_SYSTEM_TASK_HANDLER,
   //.stack_size = M1_TASK_STACK_SIZE_4096
   .stack_size = M1_TASK_STACK_SIZE_2048
 };

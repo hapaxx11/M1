@@ -561,7 +561,6 @@ are **actively called** as blocking delegates from their scene wrappers:
 | `sub_ghz_spectrum_analyzer()` | `m1_subghz_scene_spectrum_analyzer.c` | Blocking delegate |
 | `sub_ghz_rssi_meter()` | `m1_subghz_scene_rssi_meter.c` | Blocking delegate |
 | `sub_ghz_freq_scanner()` | `m1_subghz_scene_freq_scanner.c` | Blocking delegate |
-| `sub_ghz_weather_station()` | `m1_subghz_scene_weather_station.c` | Blocking delegate |
 | `sub_ghz_brute_force()` | `m1_subghz_scene_brute_force.c` | Blocking delegate |
 | `sub_ghz_replay_flipper_file()` | `m1_subghz_scene_saved.c` (PACKET/key emulate path) and `m1_subghz_scene_playlist.c` | Direct call for TX; RAW files go through Read Raw scene instead |
 

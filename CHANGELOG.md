@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.8.8] - 2026-12-16
+
+### Fixed
+
+- **Sub-GHz: Weather Station reception** — Restored reliable live decoding across automatic modulation and frequency scans, kept USB controls responsive during reception, and made TPMS honor the saved receiver configuration.
+
 ## [0.9.8.7] - 2026-12-15
 
 ### Changed

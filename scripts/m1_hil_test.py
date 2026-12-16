@@ -29,6 +29,7 @@ from m1_rfid_menu_audit import run_read_stability
 from m1_settings_menu_audit import run as run_settings_menu_tree
 from m1_settings_menu_audit import _audit_lcd_row, _reboot_settings
 from m1_subghz_menu_audit import run as run_subghz_menu_tree
+from m1_subghz_menu_audit import _audit_receiver_config as audit_subghz_receiver_config
 from m1_bt_menu_audit import _reboot_menu as reboot_subghz_menu
 from m1_text_scroll_audit import run as run_text_scroll_audit
 from m1_tx_menu_audit import run as run_tx_menu_tree
@@ -359,7 +360,9 @@ def run_tx_menu_audit(client: M1Hil, artifacts: Path) -> str:
     return run_tx_menu_tree(client)
 
 
-OPT_IN_CASE_IDS = frozenset({"ble-spam", "tx-menu-audit", "subghz-flex4-tx-rx"})
+OPT_IN_CASE_IDS = frozenset({
+    "ble-spam", "tx-menu-audit", "subghz-flex4-tx-rx", "subghz-weather-station-rx",
+})
 
 
 def select_cases(cases: tuple[HilCase, ...], requested: list[str] | None) -> list[HilCase]:
@@ -650,6 +653,184 @@ def run_subghz_proto_pirate_scan_config(client: M1Hil, artifacts: Path) -> str:
     return "Proto Pirate hopping and Smart Scan toggled and restored"
 
 
+WEATHER_DECODE_TIMEOUT_S = 250.0
+
+
+def weather_pixel(framebuffer: bytes, x: int, y: int) -> int:
+    return (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+
+
+def weather_decoded_list_visible(framebuffer: bytes) -> bool:
+    if len(framebuffer) != 1024:
+        raise ValueError("expected a 1024-byte framebuffer")
+    background = weather_pixel(framebuffer, 0, 13)
+    return all(
+        weather_pixel(framebuffer, x, y) != background
+        for y in range(14, 26)
+        for x in (0, 127)
+    )
+
+
+def weather_hopping_crc(framebuffer: bytes) -> int:
+    if len(framebuffer) != 1024:
+        raise ValueError("expected a 1024-byte framebuffer")
+    region = bytes(
+        weather_pixel(framebuffer, x, y)
+        for y in range(20, 28)
+        for x in range(48, 112)
+    )
+    return zlib.crc32(region)
+
+
+def weather_hopping_enabled(framebuffer: bytes) -> bool:
+    value_crc = weather_hopping_crc(framebuffer)
+    if value_crc == 0x8C1E8DDC:
+        return True
+    if value_crc == 0x6B03AD40:
+        return False
+    raise AssertionError("Weather Config Hopping value is unreadable")
+
+
+def weather_frame(client: M1Hil) -> bytes:
+    try:
+        framebuffer = client.request(0x13, {0x12}, timeout=8)
+    except TimeoutError:
+        raise AssertionError("weather receive polling: response timed out") from None
+    except (OSError, RuntimeError, ValueError):
+        raise AssertionError("weather receive polling: invalid response or connection error") from None
+    if len(framebuffer) != 1024 or len(set(framebuffer)) < 2:
+        raise AssertionError("Weather Station display is missing or blank")
+    return framebuffer
+
+
+def wait_for_weather_menu(client: M1Hil, expected_title: int,
+                          timeout_s: float = 8.0) -> bytes:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        frame = weather_frame(client)
+        if title_crc(frame) == expected_title:
+            return frame
+        time.sleep(0.1)
+    raise AssertionError("Weather Station exit did not reach the Sub-GHz menu")
+
+
+def wait_for_weather_receiver(client: M1Hil, menu_title: int,
+                              expected_bottom: int | None = None,
+                              timeout_s: float = 8.0) -> bytes:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        frame = weather_frame(client)
+        if (title_crc(frame) != menu_title and
+                (expected_bottom is None or bottom_crc(frame) == expected_bottom)):
+            return frame
+        time.sleep(0.1)
+    raise AssertionError("Weather Station receiver identity did not render")
+
+
+def wait_for_weather_decode(client: M1Hil, initial: bytes,
+                            timeout_s: float = WEATHER_DECODE_TIMEOUT_S) -> None:
+    del initial
+    selected_frames = 0
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if weather_decoded_list_visible(weather_frame(client)):
+            selected_frames += 1
+            if selected_frames == 2:
+                return
+        else:
+            selected_frames = 0
+        time.sleep(0.25)
+    raise AssertionError("no weather station decoded within the bounded receive window")
+
+
+def restore_weather_hopping(client: M1Hil, location: str, menu_title: int,
+                            receiver_bottom: int, original_enabled: bool) -> None:
+    if location == "config":
+        if weather_hopping_enabled(weather_frame(client)) != original_enabled:
+            click(client, "right")
+        click(client, "back")
+        wait_for_weather_receiver(client, menu_title, expected_bottom=receiver_bottom)
+        location = "receiver"
+    if location == "receiver":
+        click(client, "back")
+        wait_for_weather_menu(client, menu_title)
+    click(client, "ok")
+    wait_for_weather_receiver(client, menu_title, expected_bottom=receiver_bottom)
+    click(client, "left")
+    click(client, "down")
+    if weather_hopping_enabled(weather_frame(client)) != original_enabled:
+        click(client, "right")
+    click(client, "back")
+    wait_for_weather_receiver(client, menu_title, expected_bottom=receiver_bottom)
+    click(client, "back")
+    wait_for_weather_menu(client, menu_title)
+
+
+def run_subghz_weather_station(client: M1Hil, artifacts: Path) -> str:
+    del artifacts
+    client = reboot_subghz_menu(client, 0)
+    menu = weather_frame(client)
+    menu_title = title_crc(menu)
+    click(client, "down", 8)
+    click(client, "ok")
+    initial = wait_for_weather_receiver(client, menu_title)
+    receiver_bottom = bottom_crc(initial)
+    location = "receiver"
+    original_hopping = False
+    restore_hopping = False
+    try:
+        click(client, "left")
+        location = "config"
+        click(client, "down")
+        original_hopping = weather_hopping_enabled(weather_frame(client))
+        if original_hopping:
+            click(client, "right")
+            restore_hopping = True
+            if weather_hopping_enabled(weather_frame(client)):
+                raise AssertionError("Weather Config Hopping did not turn OFF")
+        click(client, "back")
+        location = "receiver"
+        initial = wait_for_weather_receiver(
+            client, menu_title, expected_bottom=receiver_bottom
+        )
+        try:
+            wait_for_weather_decode(client, initial)
+        finally:
+            try:
+                click(client, "back")
+                location = "menu"
+                wait_for_weather_menu(client, menu_title)
+            except TimeoutError:
+                raise AssertionError("weather station exit: response timed out") from None
+            except (OSError, RuntimeError, ValueError):
+                raise AssertionError("weather station exit: connection or response error") from None
+        try:
+            client.info()
+            click(client, "ok")
+            location = "receiver"
+            wait_for_weather_receiver(
+                client, menu_title, expected_bottom=receiver_bottom
+            )
+            click(client, "back")
+            location = "menu"
+            wait_for_weather_menu(client, menu_title)
+            client.info()
+        except TimeoutError:
+            raise AssertionError("weather exit/re-entry responsiveness: response timed out") from None
+    finally:
+        if restore_hopping:
+            restore_weather_hopping(
+                client, location, menu_title, receiver_bottom, original_hopping
+            )
+    return "weather station decoded; station data was not recorded"
+
+
+def run_subghz_tpms_lifecycle(client: M1Hil, artifacts: Path) -> str:
+    client = audit_subghz_receiver_config(client, 7)
+    client.info()
+    return "TPMS receiver configuration, exit, and re-entry passed"
+
+
 def run_subghz_read_hopper(client: M1Hil, artifacts: Path) -> str:
     open_subghz_read(client)
     first = capture(client, artifacts, "hopper-initial")
@@ -712,6 +893,8 @@ CASES = (
     HilCase("subghz-pager-profiles", "Sub-GHz pager modem profile lifecycle", run_subghz_pager_profiles),
     HilCase("subghz-smart-scan-config", "Sub-GHz Smart Scan configuration", run_subghz_smart_scan_config),
     HilCase("subghz-proto-pirate-scan-config", "Proto Pirate scan configuration", run_subghz_proto_pirate_scan_config),
+    HilCase("subghz-weather-station-rx", "Weather Station live sensor reception", run_subghz_weather_station),
+    HilCase("subghz-tpms-lifecycle", "TPMS receiver configuration and lifecycle", run_subghz_tpms_lifecycle),
     HilCase("subghz-read-hopper", "Sub-GHz Read hopper lifecycle", run_subghz_read_hopper),
     HilCase("subghz-proto-pirate-recovery", "Sub-GHz Proto Pirate recovery entry lifecycle", run_subghz_proto_pirate_recovery),
     HilCase("wifi-airtime", "WiFi Channel Airtime lifecycle", run_wifi_airtime),

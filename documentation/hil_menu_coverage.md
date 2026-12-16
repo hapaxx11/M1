@@ -51,7 +51,7 @@ in `tests/test_m1_hil_test.py` at the same time.
 
 | Menu or feature area | Registered recursive coverage | Focused cases to select when relevant |
 |---|---|---|
-| Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` includes Proto Pirate receiver Config and pager action/receiver/config and compose/review/cancel, but only CAME Atomo and KeeLoq Add Manually representatives by default; full 20-editor matrix requires `M1_SUBGHZ_FULL_ADD_MANUALLY=1` and an explicit reason | `subghz-proto-pirate-scan-config` for hopping and Smart Scan; `subghz-hondafm-rx` for HondaFM; `subghz-fm24k-rx` for Ford FM24K; `subghz-pager-profiles` for all six pager RX profiles; `subghz-proto-pirate-recovery` for recovery entry/cancel/re-entry; opt-in `tx-menu-audit` covers POCSAG/FLEX2 TX completion on an authorized ISM test channel, without off-air decode claims; opt-in `subghz-flex4-tx-rx` covers authorized FLEX4 RF TX plus on-target digital decode, not self-RF reception |
+| Sub-GHz, including Analyzer, saved/MoreRAW, Add Manually, Remote, and Bind | `subghz-menu-audit` includes Proto Pirate receiver Config and pager action/receiver/config and compose/review/cancel, but only CAME Atomo and KeeLoq Add Manually representatives by default; full 20-editor matrix requires `M1_SUBGHZ_FULL_ADD_MANUALLY=1` and an explicit reason | `subghz-proto-pirate-scan-config` for hopping and Smart Scan; `subghz-hondafm-rx` for HondaFM; `subghz-fm24k-rx` for Ford FM24K; `subghz-pager-profiles` for all six pager RX profiles; `subghz-proto-pirate-recovery` for recovery entry/cancel/re-entry; opt-in `subghz-weather-station-rx` for guaranteed-fixture live Weather decode, RPC, exit, and re-entry; `subghz-tpms-lifecycle` for TPMS receiver configuration, exit, and re-entry without an RF decode claim; opt-in `tx-menu-audit` covers POCSAG/FLEX2 TX completion on an authorized ISM test channel, without off-air decode claims; opt-in `subghz-flex4-tx-rx` covers authorized FLEX4 RF TX plus on-target digital decode, not self-RF reception |
 | RFID, all manual protocols, utilities, and saved actions | `rfid-menu-audit` | `rfid-read-stability` |
 | NFC, Extra, NDEF, manual card types, saved and card actions | `nfc-menu-audit` | — |
 | Infrared, GPIO/CAN, Games, BadUSB, and Apps | `misc-menu-audit` | — |
@@ -65,11 +65,23 @@ connection outcome and its hourglass/WiFi/blank indicators on the main menu and
 splash/home screen require an enabled primary network and a reachable access
 point, so they are not covered by a self-contained HIL case.
 
+The opt-in `subghz-weather-station-rx` case runs only when explicitly selected and
+assumes one local weather transmitter is available unless a run is explicitly
+instructed otherwise. It requires a selected decoded-list row on two consecutive
+in-memory frames, reads Config Hopping to select and verify fixed-frequency fixture
+reception, restores the original setting, and checks bounded receiver and
+parent-menu identities on entry, return, exit, and re-entry.
+It never calls the generic capture path and writes no frame artifacts. Its output
+is limited to generic decode, RPC, and lifecycle outcomes: never record station
+protocol, identifiers, channel, measurements, RSSI, frequency, pulse timings, or
+raw frames. `subghz-tpms-lifecycle` verifies receiver configuration,
+exit, and re-entry only; it does not claim live TPMS RF decoding.
+
 Run `python scripts/m1_hil_test.py --list` for the registered case IDs and
 `python scripts/m1_hil_test.py --test <id>` to run one case. Do not invent test
-IDs in a PR or review. The active `ble-spam`, `tx-menu-audit`, and
-`subghz-flex4-tx-rx` cases are opt-in: they run only when selected explicitly
-and are excluded from default runs and unfiltered PR updates.
+IDs in a PR or review. The active `ble-spam`, `subghz-weather-station-rx`,
+`tx-menu-audit`, and `subghz-flex4-tx-rx` cases are opt-in: they run only when
+selected explicitly and are excluded from default runs and unfiltered PR updates.
 
 Recursive audits atomically checkpoint each passed destination under
 `build/hil-results/`. After a failure, rerun the same command to skip passed

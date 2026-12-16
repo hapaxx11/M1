@@ -38,7 +38,7 @@ class TestRegistry(unittest.TestCase):
         self.assertNotIn("ble-spam", default_ids)
         self.assertNotIn("tx-menu-audit", default_ids)
         self.assertNotIn("subghz-flex4-tx-rx", default_ids)
-        self.assertEqual(len(hil.CASES) - 3, len(default_ids))
+        self.assertEqual(len(hil.CASES) - len(hil.OPT_IN_CASE_IDS), len(default_ids))
         explicit_ids = {case.test_id for case in hil.select_cases(hil.CASES, ["ble-spam"])}
         self.assertEqual({"ble-spam"}, explicit_ids)
         tx_ids = {case.test_id for case in hil.select_cases(hil.CASES, ["tx-menu-audit"])}
@@ -1062,6 +1062,8 @@ class TestTransmitReview(unittest.TestCase):
         ids = {case.test_id for case in hil.CASES}
         self.assertIn("subghz-smart-scan-config", ids)
         self.assertIn("subghz-proto-pirate-scan-config", ids)
+        self.assertIn("subghz-weather-station-rx", ids)
+        self.assertIn("subghz-tpms-lifecycle", ids)
         self.assertIn("subghz-read-hopper", ids)
         self.assertIn("subghz-read-raw-start", ids)
         self.assertIn("subghz-fsk-tuner-stability", ids)
@@ -1069,6 +1071,172 @@ class TestTransmitReview(unittest.TestCase):
             self.assertIn(f"subghz-{profile}-rx", ids)
         self.assertIn("subghz-pager-profiles", ids)
         self.assertEqual(hil.SUBGHZ_MOD_PRESET_COUNT, 9)
+
+    @staticmethod
+    def weather_test_frame(selected=False):
+        frame = bytearray(1024)
+        frame[2] = 0x55
+        if selected:
+            for y in range(14, 26):
+                for x in (0, 127):
+                    frame[x + (y // 8) * 128] |= 1 << (y % 8)
+        return bytes(frame)
+
+    def test_weather_decode_requires_stable_decoded_list_evidence(self):
+        client = mock.MagicMock()
+        initial = self.weather_test_frame()
+        partial_redraw = bytearray(initial)
+        partial_redraw[256] ^= 1
+        client.request.side_effect = [bytes(partial_redraw)]
+        with (
+            mock.patch.object(hil.time, "monotonic", side_effect=[0.0, 2.0]),
+            mock.patch.object(hil.time, "sleep"),
+        ):
+            with self.assertRaisesRegex(AssertionError, "bounded receive window"):
+                hil.wait_for_weather_decode(client, initial, timeout_s=1.0)
+
+    def test_weather_decode_requires_two_selected_list_frames(self):
+        client = mock.MagicMock()
+        initial = self.weather_test_frame()
+        selected = self.weather_test_frame(selected=True)
+        client.request.side_effect = [selected, selected]
+        with (
+            mock.patch.object(hil.time, "monotonic", return_value=0.0),
+            mock.patch.object(hil.time, "sleep"),
+        ):
+            hil.wait_for_weather_decode(client, initial, timeout_s=1.0)
+        self.assertEqual(2, client.request.call_count)
+
+    def test_weather_station_case_checks_identities_without_recording_sensor_data(self):
+        client = mock.MagicMock()
+        menu = self.weather_test_frame()
+        receiver = self.weather_test_frame(selected=True)
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture") as capture,
+            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver) as wait_receiver,
+            mock.patch.object(hil, "wait_for_weather_menu", return_value=menu) as wait_menu,
+            mock.patch.object(hil, "weather_hopping_enabled", return_value=False) as hopping,
+            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "click") as click,
+        ):
+            result = hil.run_subghz_weather_station(client, pathlib.Path("."))
+        self.assertEqual("weather station decoded; station data was not recorded", result)
+        capture.assert_not_called()
+        hopping.assert_called_once()
+        self.assertEqual(3, wait_receiver.call_count)
+        self.assertEqual(2, wait_menu.call_count)
+        self.assertEqual(hil.bottom_crc(receiver), wait_receiver.call_args_list[-1].kwargs["expected_bottom"])
+        click.assert_has_calls([mock.call(client, "down", 8),
+                                mock.call(client, "ok"), mock.call(client, "left"),
+                                mock.call(client, "down"), mock.call(client, "back"),
+                                mock.call(client, "back"), mock.call(client, "ok"),
+                                mock.call(client, "back")])
+        self.assertEqual(2, client.info.call_count)
+
+    def test_weather_station_selects_fixed_frequency_and_restores_enabled_hopper(self):
+        client = mock.MagicMock()
+        menu = self.weather_test_frame()
+        receiver = self.weather_test_frame(selected=True)
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture") as capture,
+            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver, receiver, receiver]),
+            mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
+            mock.patch.object(hil, "wait_for_weather_menu", return_value=menu),
+            mock.patch.object(hil, "weather_hopping_enabled", side_effect=[True, False, False]),
+            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "click") as click,
+        ):
+            hil.run_subghz_weather_station(client, pathlib.Path("."))
+        capture.assert_not_called()
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "right")))
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "left")))
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "down")))
+        self.assertEqual(2, client.info.call_count)
+
+    def test_weather_hopping_uses_config_value_not_frequency_motion(self):
+        frame = self.weather_test_frame()
+        with mock.patch.object(hil, "weather_hopping_crc", side_effect=[0x8C1E8DDC, 0x6B03AD40, 0]):
+            self.assertTrue(hil.weather_hopping_enabled(frame))
+            self.assertFalse(hil.weather_hopping_enabled(frame))
+            with self.assertRaisesRegex(AssertionError, "Hopping value"):
+                hil.weather_hopping_enabled(frame)
+
+    def test_weather_live_case_is_opt_in(self):
+        self.assertIn("subghz-weather-station-rx", hil.OPT_IN_CASE_IDS)
+        default_ids = {case.test_id for case in hil.select_cases(hil.CASES, None)}
+        explicit_ids = {case.test_id for case in hil.select_cases(
+            hil.CASES, ["subghz-weather-station-rx"])}
+        self.assertNotIn("subghz-weather-station-rx", default_ids)
+        self.assertIn("subghz-weather-station-rx", explicit_ids)
+
+    def test_tpms_lifecycle_case_uses_focused_receiver_audit(self):
+        client = mock.MagicMock()
+        with mock.patch.object(hil, "audit_subghz_receiver_config",
+                               return_value=client) as audit:
+            result = hil.run_subghz_tpms_lifecycle(client, pathlib.Path("."))
+        audit.assert_called_once_with(client, 7)
+        client.info.assert_called_once_with()
+        self.assertEqual("TPMS receiver configuration, exit, and re-entry passed", result)
+
+    def test_weather_station_case_cleans_up_when_decode_fails(self):
+        client = mock.MagicMock()
+        menu = self.weather_test_frame()
+        receiver = self.weather_test_frame(selected=True)
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture") as capture,
+            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
+            mock.patch.object(hil, "wait_for_weather_menu", return_value=menu) as wait_menu,
+            mock.patch.object(hil, "weather_hopping_enabled", return_value=False),
+            mock.patch.object(hil, "wait_for_weather_decode",
+                              side_effect=AssertionError("no weather station decoded")),
+            mock.patch.object(hil, "click") as click,
+        ):
+            with self.assertRaisesRegex(AssertionError, "no weather station decoded"):
+                hil.run_subghz_weather_station(client, pathlib.Path("."))
+        capture.assert_not_called()
+        wait_menu.assert_called_once()
+        self.assertEqual(mock.call(client, "back"), click.call_args_list[-1])
+
+    def test_weather_station_polling_timeout_identifies_receive_stage(self):
+        client = mock.MagicMock()
+        initial = self.weather_test_frame()
+        client.request.side_effect = TimeoutError("private response bytes")
+        with self.assertRaisesRegex(AssertionError,
+                                    "^weather receive polling: response timed out$"):
+            hil.wait_for_weather_decode(client, initial)
+
+    def test_weather_station_exit_timeout_is_not_reported_as_decode_failure(self):
+        client = mock.MagicMock()
+        menu = self.weather_test_frame()
+        receiver = self.weather_test_frame(selected=True)
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "capture") as capture,
+            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
+            mock.patch.object(hil, "weather_hopping_enabled", return_value=False),
+            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "click",
+                              side_effect=[None, None, None, None, None,
+                                           TimeoutError("private response bytes")]),
+        ):
+            with self.assertRaisesRegex(AssertionError,
+                                        "^weather station exit: response timed out$"):
+                hil.run_subghz_weather_station(client, pathlib.Path("."))
+        capture.assert_not_called()
+
+    def test_weather_decode_wait_is_bounded(self):
+        client = mock.MagicMock()
+        initial = self.weather_test_frame()
+        with mock.patch.object(hil.time, "monotonic", side_effect=[0.0, 2.0]):
+            with self.assertRaisesRegex(AssertionError, "bounded receive window"):
+                hil.wait_for_weather_decode(client, initial, timeout_s=1.0)
+        client.request.assert_not_called()
 
     def test_proto_pirate_scan_toggles_and_restores_both_rows(self):
         client = mock.MagicMock()

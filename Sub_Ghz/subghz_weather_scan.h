@@ -13,16 +13,16 @@
  *   - 2FSK         (Bresser 5-in-1 / 6-in-1 and Fine Offset derivatives)
  *
  * Both are represented in the protocol registry, so neither modulation may be
- * dropped from automatic scan mode.  The modulation switch is enabled while
- * frequency hopping is on; fixed-frequency mode uses the selected modulation.
+ * dropped from automatic scan mode.  Automatic modulation scanning alternates
+ * in both hopping and fixed-frequency modes.
  *
  * The M1 SI4463 demodulator can only be configured for one modulation at a
  * time, so — exactly like Flipper/Momentum's Weather Station app — we dwell
  * on each modulation for a fixed period and alternate.  This module owns the
  * timing/state decision so it can be unit-tested on the host without any
- * radio hardware; the firmware calls subghz_weather_scan_tick() each main-loop
- * iteration and re-arms the radio whenever it returns true.  RSSI activity
- * also holds both modulation and frequency changes briefly.
+ * radio hardware; the firmware calls subghz_weather_scan_tick() on each receiver
+ * tick and re-arms the radio whenever it returns true.  RSSI activity
+ * holds frequency changes briefly without delaying modulation changes.
  */
 
 #ifndef SUBGHZ_WEATHER_SCAN_H
