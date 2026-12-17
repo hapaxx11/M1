@@ -140,8 +140,7 @@ void test_weather_app_mask_keeps_weather_am_and_fsk_but_excludes_vehicle_profile
         subghz_protocol_registry, subghz_protocol_registry_count,
         SubGhzProtocolFilter_Weather);
 
-    TEST_ASSERT_EQUAL_UINT32((1u << 0) | (1u << 1) |
-                             (1u << SUBGHZ_MOD_PRESET_FM476), mask);
+    TEST_ASSERT_EQUAL_UINT32((1u << SUBGHZ_MOD_PRESET_FORD_FM24K) - 1u, mask);
     TEST_ASSERT_BITS_LOW((1u << SUBGHZ_MOD_PRESET_FORD_FM24K) |
                          (1u << SUBGHZ_MOD_PRESET_HONDA_FM), mask);
 }

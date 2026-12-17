@@ -6,19 +6,13 @@
  *
  * Supports KeeLoq, Star Line, and Jarolift (64-bit Flipper format).
  *
- * Key layout reference (Flipper SubGhz Key File format, 64 bits):
- *
- *   KeeLoq / Jarolift (Flipper Bit: 64):
- *     bits [63:32] = FIX = (button[3:0] << 28) | serial[27:0]
- *     bits [31: 0] = HOP = encrypted hop word
- *
- *   Star Line (Bit: 64):
- *     bits [63:32] = HOP = encrypted hop word
- *     bits [31: 4] = serial[27:0]
- *     bits [ 3: 0] = button[3:0]
+ * Flipper keys are bit-reversed over the 64-bit frame. After reversal:
+ * KeeLoq/Jarolift use FIX = button << 28 | serial, followed by HOP.
+ * Star Line uses button << 24 | serial, followed by HOP.
  */
 
 #include "subghz_keeloq_encoder.h"
+#include "subghz_protocol_registry.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -59,20 +53,12 @@ bool keeloq_is_keeloq_protocol(const char *protocol)
 /**
  * Extract HOP and serial from a 64-bit key value based on the protocol.
  *
- * KeeLoq / Jarolift (Flipper format, Bit: 64):
- *   HOP    = key[31:0]
- *   serial = key[59:32] (28 bits)
- *   button = key[63:60] (4 bits)
- *
- * Star Line (Bit: 64):
- *   HOP    = key[63:32]
- *   serial = key[31:4]  (28 bits)
- *   button = key[3:0]   (4 bits)
+ * The input key is reversed before splitting FIX and HOP. Star Line uses
+ * a 24-bit serial and an 8-bit button field; KeeLoq/Jarolift use 28/4 bits.
  */
 static void extract_fields(const char *protocol, uint64_t key,
                             uint32_t *hop, uint32_t *serial, uint8_t *button)
 {
-    /* Case-insensitive check for Star Line */
     bool is_starline = false;
     const char *a = protocol ? protocol : "";
     const char *b = "Star Line";
@@ -81,15 +67,15 @@ static void extract_fields(const char *protocol, uint64_t key,
     }
     is_starline = (*b == '\0');
 
+    uint64_t reversed = subghz_protocol_blocks_reverse_key(key, 64);
+    uint32_t fixed = (uint32_t)(reversed >> 32);
+    *hop = (uint32_t)reversed;
     if (is_starline) {
-        *hop    = (uint32_t)(key >> 32);
-        *serial = (uint32_t)((key >> 4) & 0x0FFFFFFFUL);
-        *button = (uint8_t)(key & 0x0FU);
+        *serial = fixed & 0x00FFFFFFUL;
+        *button = (uint8_t)(fixed >> 24);
     } else {
-        /* KeeLoq / Jarolift */
-        *hop    = (uint32_t)(key & 0xFFFFFFFFUL);
-        *serial = (uint32_t)((key >> 32) & 0x0FFFFFFFUL);
-        *button = (uint8_t)((key >> 60) & 0x0FU);
+        *serial = fixed & 0x0FFFFFFFUL;
+        *button = (uint8_t)(fixed >> 28);
     }
 }
 
@@ -108,11 +94,11 @@ static uint64_t reconstruct_key(const char *protocol, uint32_t new_hop,
     is_starline = (*b == '\0');
 
     if (is_starline) {
-        return ((uint64_t)new_hop << 32) |
-               ((uint64_t)(serial & 0x0FFFFFFFUL) << 4) |
-               (button & 0x0FU);
+        return ((uint64_t)(button & 0xFFU) << 56) |
+               ((uint64_t)(serial & 0x00FFFFFFUL) << 32) |
+               (uint64_t)new_hop;
     } else {
-        return ((uint64_t)((button & 0x0FU)) << 60) |
+        return ((uint64_t)(button & 0x0FU) << 60) |
                ((uint64_t)(serial & 0x0FFFFFFFUL) << 32) |
                (uint64_t)new_hop;
     }
@@ -124,24 +110,16 @@ static uint64_t reconstruct_key(const char *protocol, uint32_t new_hop,
 
 uint32_t keeloq_pairs_per_rep(uint32_t preamble_pulses, uint32_t data_bits)
 {
-    /*
-     * One repetition consists of:
-     *   preamble_pulses pairs  (alternating short-high + short-low)
-     *   data_bits pairs        (each bit = one high + one low)
-     *   1 guard pair           (short-high + extra-long-low for inter-frame gap)
-     */
-    return preamble_pulses + data_bits + 1U;
+    /* Preamble, sync, data, status, and terminal guard pairs. */
+    return preamble_pulses + data_bits + 3U;
 }
 
 /**
  * Encode a single KeeLoq repetition into @p out.
  *
  * Preamble: preamble_count pulses of te_short HIGH + te_short LOW (50% duty).
- * Data: each bit encoded as:
- *   0 → te_short HIGH + te_long LOW
- *   1 → te_long  HIGH + te_short LOW
- * Data bits are sent MSB first (matches Flipper encoder output).
- * Guard: te_short HIGH + 10×te_long LOW (inter-frame gap).
+ * Data is sent MSB first with 1 = short HIGH + long LOW and
+ * 0 = long HIGH + short LOW, followed by status and terminal guard pairs.
  *
  * @return number of pairs written.
  */
@@ -150,35 +128,33 @@ static uint32_t encode_one_rep(SubGhzRawPair *out,
                                 uint32_t bits,
                                 uint32_t te_short_us,
                                 uint32_t te_long_us,
-                                uint32_t preamble_count)
+                                uint32_t preamble_count,
+                                uint32_t guard_low_us)
 {
     uint32_t pos = 0;
-
-    /* Preamble: alternating short pulses (each pair = one clock pulse) */
     for (uint32_t i = 0; i < preamble_count; i++) {
         out[pos].high_us = te_short_us;
-        out[pos].low_us  = te_short_us;
+        out[pos].low_us = te_short_us;
         pos++;
     }
 
-    /* Data bits, MSB first */
-    for (int32_t bit_idx = (int32_t)bits - 1; bit_idx >= 0; bit_idx--) {
-        uint32_t bit_val = (uint32_t)((key >> bit_idx) & 1U);
-        if (bit_val == 0) {
-            out[pos].high_us = te_short_us;
-            out[pos].low_us  = te_long_us;
-        } else {
-            out[pos].high_us = te_long_us;
-            out[pos].low_us  = te_short_us;
-        }
-        pos++;
-    }
-
-    /* Guard: short high + long low (inter-frame gap) */
     out[pos].high_us = te_short_us;
-    out[pos].low_us  = te_long_us * 10U;
+    out[pos].low_us = te_short_us * 10U;
     pos++;
 
+    for (int32_t bit_idx = (int32_t)bits - 1; bit_idx >= 0; bit_idx--) {
+        bool one = ((key >> bit_idx) & 1U) != 0;
+        out[pos].high_us = one ? te_short_us : te_long_us;
+        out[pos].low_us = one ? te_long_us : te_short_us;
+        pos++;
+    }
+
+    out[pos].high_us = te_short_us;
+    out[pos].low_us = te_long_us;
+    pos++;
+    out[pos].high_us = te_short_us;
+    out[pos].low_us = guard_low_us;
+    pos++;
     return pos;
 }
 
@@ -257,7 +233,7 @@ KeeLoqEncResult keeloq_encode_replay(
         new_hop = keeloq_increment_hop(hop, device_key);
     }
 
-    /* Sync HOP-plaintext button bits [15:12] with the FIX-portion button
+    /* Sync HOP-plaintext button bits [31:28] with the FIX-portion button
      * nibble before re-encrypting.  Without this, a packet whose FIX
      * button was mutated by subghz_button_override_apply() would
      * transmit FIX-button=new but HOP-plaintext-button=captured, which
@@ -267,13 +243,14 @@ KeeLoqEncResult keeloq_encode_replay(
      * construction on a real remote. */
     {
         uint32_t plain = keeloq_decrypt(new_hop, device_key);
-        plain = (plain & 0xFFFF0FFFU) |
-                ((uint32_t)(button & 0x0FU) << 12);
+        plain = (plain & 0x0FFFFFFFU) |
+                ((uint32_t)(button & 0x0FU) << 28);
         new_hop = keeloq_encrypt(plain, device_key);
     }
 
     /* Reconstruct the 64-bit key with the new hop word */
-    uint64_t new_key = reconstruct_key(params->protocol, new_hop, serial, button);
+    uint64_t new_key = subghz_protocol_blocks_reverse_key(
+        reconstruct_key(params->protocol, new_hop, serial, button), 64);
 
     /* TE timing */
     uint32_t te_short_us = (params->te > 0) ? params->te : KEELOQ_TE_SHORT;
@@ -287,10 +264,12 @@ KeeLoqEncResult keeloq_encode_replay(
 
     /* Encode @p reps repetitions */
     uint32_t written = 0;
+    const uint32_t guard_low_us = te_short_us *
+        (strcmp(params->manufacture, "Sommer") == 0 ? 29U : 40U);
     for (uint8_t r = 0; r < reps; r++) {
         written += encode_one_rep(buf + written, new_key, 64U,
                                   te_short_us, te_long_us,
-                                  KEELOQ_PREAMBLE_PULSES);
+                                  KEELOQ_PREAMBLE_PULSES, guard_low_us);
     }
 
     *pairs_out  = buf;

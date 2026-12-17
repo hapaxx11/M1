@@ -919,6 +919,70 @@ void test_flipper_and_legacy_protocol_name_aliases(void)
 		subghz_protocol_find_by_name("Honeywell Sec"));
 }
 
+void test_protocol_timing_regressions(void)
+{
+    static const struct {
+        uint16_t protocol;
+        uint16_t te_short;
+        uint16_t te_long;
+        uint16_t te_delta;
+        uint16_t bits;
+    } expected[] = {
+        {BETT, 340, 2000, 150, 18},
+        {CLEMSA, 385, 2695, 150, 18},
+        {CAME_ATOMO, 600, 1200, 250, 62},
+        {CAME_TWEE, 500, 1000, 250, 54},
+        {DOITRAND, 400, 1100, 150, 37},
+        {DOOYA, 366, 733, 120, 40},
+        {MASTERCODE, 1072, 2145, 150, 36},
+        {MEGACODE, 1000, 1000, 200, 24},
+        {HONEYWELL, 143, 280, 51, 64},
+        {AMBIENT_WEATHER, 500, 1000, 120, 48},
+        {GT_WT03, 285, 570, 120, 41},
+        {NEXUS_TH, 490, 1980, 150, 36},
+        {SOLIGHT_TE44, 490, 3000, 150, 36},
+        {LACROSSE_TX141THBV2, 208, 417, 120, 40},
+        {BRESSER_5IN1, 124, 124, 60, 208},
+        {BRESSER_6IN1, 124, 124, 60, 144},
+        {ALUTECH_AT4N, 400, 800, 140, 72},
+        {LINEAR_10BIT, 500, 1500, 350, 10},
+        {KEELOQ, 400, 800, 180, 64},
+        {HORMANN, 500, 1000, 200, 44},
+        {MARANTEC, 1000, 2000, 200, 49},
+        {STAR_LINE, 250, 500, 120, 64},
+        {SMC5326, 300, 900, 200, 25},
+        {POWER_SMART, 225, 450, 100, 64},
+        {IDO, 450, 1450, 150, 48},
+        {INFACTORY, 500, 2000, 150, 40},
+        {DICKERT_MAHS, 400, 800, 100, 36},
+        {HOLLARM, 200, 1000, 200, 42},
+        {HOLTEK_BASE, 430, 870, 100, 40},
+        {INTERTECHNO_V3, 275, 1375, 150, 32},
+        {KIA_SEED, 250, 500, 100, 61},
+        {LEGRAND, 375, 1125, 150, 18},
+        {LINEAR_DELTA3, 500, 2000, 150, 8},
+        {MARANTEC24, 800, 1600, 200, 24},
+        {NERO_SKETCH, 330, 660, 150, 40},
+        {PHOENIX_V2, 427, 853, 100, 52},
+        {SECURITY_PLUS_20, 250, 500, 110, 62},
+        {OREGON_V2, 500, 1000, 200, 32},
+        {ACURITE, 200, 400, 90, 56},
+        {LACROSSE_TX, 550, 1300, 120, 40},
+        {FAAC_SLH, 255, 595, 100, 64},
+        {SOMFY_TELIS, 640, 1280, 250, 56},
+    };
+
+    for (uint8_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++)
+    {
+        const SubGhzProtocolDef *proto = subghz_protocol_get(expected[i].protocol);
+        TEST_ASSERT_NOT_NULL(proto);
+        TEST_ASSERT_EQUAL_UINT16(expected[i].te_short, proto->timing.te_short);
+        TEST_ASSERT_EQUAL_UINT16(expected[i].te_long, proto->timing.te_long);
+        TEST_ASSERT_EQUAL_UINT16(expected[i].te_delta, proto->timing.te_delta);
+        TEST_ASSERT_EQUAL_UINT16(expected[i].bits, proto->timing.min_count_bit_for_found);
+    }
+}
+
 void test_protocol_info_renderers_wired(void)
 {
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_nice_flor_s_info,
@@ -1008,6 +1072,7 @@ int main(void)
 	RUN_TEST(test_known_protocol_freqs_have_presets);
 	RUN_TEST(test_flipper_and_legacy_protocol_name_aliases);
 	RUN_TEST(test_protocol_info_renderers_wired);
+	RUN_TEST(test_protocol_timing_regressions);
 
 	return UNITY_END();
 }

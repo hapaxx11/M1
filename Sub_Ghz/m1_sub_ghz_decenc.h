@@ -326,7 +326,7 @@ enum {
 
 /* Weather station decoded data */
 typedef struct {
-    uint16_t id;            /* Sensor ID */
+    uint32_t id;            /* Sensor ID */
     uint8_t  channel;       /* Channel (1-8) */
     int16_t  temp_raw;      /* Temperature in 0.1 deg C units */
     uint8_t  humidity;      /* Humidity 0-100% */
@@ -392,6 +392,7 @@ static inline bool subghz_psa_capture_needs_bruteforce(uint16_t protocol,
  *  - Chrysler V0: 2 bytes (the 16-bit second wire word), stored in key2.
  *  - Ford V1: 8 bytes (full Key_2), stored in the key2 field.
  *  - Ford V2: 5 bytes (TailRaw), stored in the key2 field.
+ *  - Somfy Keytis: 3 bytes (Duration_Counter), stored in the key2 field.
  *  - Fiat V1: 8 bytes (m1_fiat_v1_pack_key2: 6-byte matched Hitag2 key,
  *    TE variant, tail bits, known-key-valid flag, frame XOR), stored in
  *    the key2 field.
@@ -413,6 +414,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 8u;
     if (protocol == (uint16_t)FORD_V2)
         return 5u;
+    if (protocol == (uint16_t)SOMFY_KEYTIS)
+        return 3u;
     return 0u;
 }
 
@@ -497,6 +500,9 @@ uint8_t subghz_decode_bin_raw(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_generic_pwm(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_generic_manchester(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_generic_ppm(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_generic_pcm(uint16_t p, uint16_t pulsecount,
+                                  uint64_t sync, uint8_t sync_bits,
+                                  uint8_t *payload, uint16_t payload_bits);
 
 /* Advanced weather protocols */
 uint8_t subghz_decode_acurite_592txr(uint16_t p, uint16_t pulsecount);

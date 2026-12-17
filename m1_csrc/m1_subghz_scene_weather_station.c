@@ -236,7 +236,8 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                     fields.humidity = legacy->humidity;
                     fields.temp_d10 = legacy->temp_raw;
                     fields.has_temp = true;
-                    valid = (legacy->id != 0U) || (legacy->temp_raw != 0);
+                    valid = legacy->valid &&
+                            ((legacy->id != 0U) || (legacy->temp_raw != 0));
                 }
 
                 if (valid)

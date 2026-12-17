@@ -587,6 +587,47 @@ void test_restaurant_config_uses_restaurant_protocol_mask(void)
     free(content);
 }
 
+void test_weather_legacy_fallback_requires_valid_checksum(void)
+{
+    char *content = read_file("m1_csrc/m1_subghz_scene_weather_station.c");
+    char *event = slice_between(content, "case SubGhzEventRxData:",
+                                "case SubGhzEventTick:");
+    TEST_ASSERT_NOT_NULL(strstr(event,
+        "valid = legacy->valid &&"));
+    free(event);
+    free(content);
+}
+
+void test_dedicated_receivers_apply_scope_and_ignore_filter(void)
+{
+    char *content = read_file("Sub_Ghz/m1_sub_ghz_decenc.c");
+    char *decode = slice_between(content,
+        "static bool decode_try_all_protocols(uint16_t pulsecount)",
+        "static bool decode_try_sliding(uint16_t pulsecount)");
+    TEST_ASSERT_NOT_NULL(strstr(decode,
+        "subghz_decode_protocol_allowed(i, decode_weather_only, decode_tpms_only)"));
+    TEST_ASSERT_NULL(strstr(decode, "else if ( subghz_ignore_is_ignored(i) )"));
+    free(decode);
+    free(content);
+}
+
+void test_tpms_hopper_resets_partial_decoder_state(void)
+{
+    char *content = read_file("m1_csrc/m1_subghz_scene_tpms.c");
+    char *start = slice_between(content, "static void start_rx(SubGhzApp *app)\n{",
+                                "static void scene_on_enter(SubGhzApp *app)\n{");
+    char *active = slice_between(start, "if (state->radio_active)",
+                                 "state->radio_active = true;");
+    char *reset = strstr(active, "subghz_pulse_handler_reset()");
+    char *retune = strstr(active, "subghz_retune_custom_config_ext");
+    TEST_ASSERT_NOT_NULL(reset);
+    TEST_ASSERT_NOT_NULL(retune);
+    TEST_ASSERT_TRUE(reset < retune);
+    free(active);
+    free(start);
+    free(content);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -596,6 +637,9 @@ int main(void)
     RUN_TEST(test_proto_pirate_read_keeps_hopping_available);
     RUN_TEST(test_weather_hopping_preserves_custom_frequency_modulation_and_events);
     RUN_TEST(test_tpms_hopping_retunes_computed_frequency_without_queue_reset);
+    RUN_TEST(test_tpms_hopper_resets_partial_decoder_state);
+    RUN_TEST(test_dedicated_receivers_apply_scope_and_ignore_filter);
+    RUN_TEST(test_weather_legacy_fallback_requires_valid_checksum);
     RUN_TEST(test_tpms_entry_honors_saved_receiver_configuration);
     RUN_TEST(test_protocol_decode_pulse_batches_leave_task_scheduling_opportunities);
     RUN_TEST(test_usb_rpc_priority_matches_realtime_receiver);

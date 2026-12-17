@@ -93,6 +93,8 @@ static bool mock_try_decode(const uint16_t *pulse_buf,
 typedef struct {
     uint16_t protocol;
     uint64_t key;
+    uint64_t key2;
+    uint16_t bit_len;
     uint16_t min_pulses;
 } MockProtoEntry;
 
@@ -121,7 +123,8 @@ static bool multi_mock_try_decode(const uint16_t *pulse_buf,
 
     out->protocol = e->protocol;
     out->key      = e->key;
-    out->bit_len  = 24;
+    out->key2     = e->key2;
+    out->bit_len  = e->bit_len ? e->bit_len : 24;
     out->te       = 350;
     ctx->next_entry++;
     return true;
@@ -447,6 +450,48 @@ void test_max_results_clamped(void)
         raw, idx, 433920000, results, 2, multi_mock_try_decode, &ctx);
 
     TEST_ASSERT_EQUAL_UINT8(2, count);
+}
+
+void test_same_key_with_different_auxiliary_payload_is_not_duplicate(void)
+{
+    int16_t raw[200];
+    uint16_t len = build_raw_data(raw, 200, 2, 48, 300, 6000);
+    SubGhzRawDecodeResult results[4];
+    MultiMockCtx ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.entries[0] = (MockProtoEntry){
+        .protocol = 7, .key = 0x1234, .key2 = 0xAAAA, .min_pulses = 40};
+    ctx.entries[1] = (MockProtoEntry){
+        .protocol = 7, .key = 0x1234, .key2 = 0xBBBB, .min_pulses = 40};
+    ctx.entry_count = 2;
+
+    uint8_t count = subghz_decode_raw_offline(
+        raw, len, 0, results, 4, multi_mock_try_decode, &ctx);
+
+    TEST_ASSERT_EQUAL_UINT8(2, count);
+    TEST_ASSERT_EQUAL_UINT64(0xAAAA, results[0].key2);
+    TEST_ASSERT_EQUAL_UINT64(0xBBBB, results[1].key2);
+}
+
+void test_same_key_with_different_width_is_not_duplicate(void)
+{
+    int16_t raw[200];
+    uint16_t len = build_raw_data(raw, 200, 2, 48, 300, 6000);
+    SubGhzRawDecodeResult results[4];
+    MultiMockCtx ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.entries[0] = (MockProtoEntry){
+        .protocol = 7, .key = 0x1234, .bit_len = 40, .min_pulses = 40};
+    ctx.entries[1] = (MockProtoEntry){
+        .protocol = 7, .key = 0x1234, .bit_len = 41, .min_pulses = 40};
+    ctx.entry_count = 2;
+
+    uint8_t count = subghz_decode_raw_offline(
+        raw, len, 0, results, 4, multi_mock_try_decode, &ctx);
+
+    TEST_ASSERT_EQUAL_UINT8(2, count);
+    TEST_ASSERT_EQUAL_UINT16(40, results[0].bit_len);
+    TEST_ASSERT_EQUAL_UINT16(41, results[1].bit_len);
 }
 
 /*============================================================================*/
@@ -827,6 +872,8 @@ int main(void)
 
     /* Deduplication */
     RUN_TEST(test_duplicate_protocol_key_deduplicated);
+    RUN_TEST(test_same_key_with_different_auxiliary_payload_is_not_duplicate);
+    RUN_TEST(test_same_key_with_different_width_is_not_duplicate);
 
     /* Trailing packet */
     RUN_TEST(test_trailing_packet_without_gap);

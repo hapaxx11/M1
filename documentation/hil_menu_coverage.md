@@ -68,8 +68,8 @@ point, so they are not covered by a self-contained HIL case.
 The opt-in `subghz-weather-station-rx` case runs only when explicitly selected and
 assumes one local weather transmitter is available unless a run is explicitly
 instructed otherwise. It requires a selected decoded-list row on two consecutive
-in-memory frames, reads Config Hopping to select and verify fixed-frequency fixture
-reception, restores the original setting, and checks bounded receiver and
+in-memory frames, verifies fixture reception with Config Hopping both disabled and
+enabled, restores the original setting, and checks bounded receiver and
 parent-menu identities on entry, return, exit, and re-entry.
 It never calls the generic capture path and writes no frame artifacts. Its output
 is limited to generic decode, RPC, and lifecycle outcomes: never record station

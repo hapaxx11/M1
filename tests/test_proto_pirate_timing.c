@@ -312,7 +312,7 @@ void test_proto_ref_corrected_automotive_values(void)
         { "Honda V1",   1000, 2000, 400 },
         { "Kia V1",      800, 1600, 200 },
         { "PSA AM",      250,  500, 100 },
-        { "CAME Atomo",  200,  400,  40 },
+        { "CAME Atomo",  600, 1200, 250 },
     };
     for (uint8_t e = 0; e < sizeof(expect) / sizeof(expect[0]); e++)
     {

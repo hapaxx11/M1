@@ -331,26 +331,7 @@ static bool decode_try_all_protocols(uint16_t pulsecount)
 
 	  for(i = 0; i < subghz_protocol_registry_count; i++)
 	  {
-		  /* Weather Station scene: restrict the scope to weather-typed
-		   * protocols so a generic gate/remote protocol cannot consume
-		   * the burst first. */
-		  if ( decode_weather_only )
-		  {
-			  if ( !subghz_protocol_is_weather(i) )
-			  {
-				  continue;
-			  }
-		  }
-		  else if ( decode_tpms_only )
-		  {
-			  if ( !subghz_protocol_is_tpms(i) )
-			  {
-				  continue;
-			  }
-		  }
-		  /* Skip protocols the user has chosen to ignore
-		   * (Protocol Filter) during live Read capture. */
-		  else if ( subghz_ignore_is_ignored(i) )
+		  if ( !subghz_decode_protocol_allowed(i, decode_weather_only, decode_tpms_only) )
 		  {
 			  continue;
 		  }

@@ -78,7 +78,7 @@ static bool parse_lacrosse_tx141thbv2(uint64_t data, uint16_t bit_len,
     uint8_t msg[4];
 
     if (bit_len == 41U) {
-        data >>= 1;             /* Flipper tolerates a leading stray bit */
+        data >>= 1;             /* Flipper tolerates a trailing unknown bit */
     } else if (bit_len != 40U) {
         return false;
     }
@@ -108,6 +108,18 @@ static bool parse_nexus_th(uint64_t data, uint16_t bit_len,
     if (bit_len != 36U) return false;
     if (((data >> 8) & 0x0FU) != 0x0FU) return false;
     if ((data >> 4) == 0xFFFFFFFFULL) return false;
+    if (!((data >> 23) & 1U) && ((data >> 12) & 0x07FFU) > 1000U)
+        return false;
+    if (((data >> 23) & 1U) && (~(data >> 12) & 0x07FFU) > 500U)
+        return false;
+    if ((data & 0xFFU) > 100U) return false;
+
+    uint8_t rubicson[] = {
+        (uint8_t)(data >> 28), (uint8_t)(data >> 20), (uint8_t)(data >> 12),
+        0xF0U, (uint8_t)data,
+    };
+    if (subghz_protocol_blocks_crc8(rubicson, 5, 0x31, 0x6C) == 0U)
+        return false;
 
     fields_init(o);
     o->id          = (uint32_t)((data >> 28) & 0xFFU);
@@ -498,8 +510,28 @@ static bool parse_wendox_w6726(uint64_t data, uint16_t bit_len,
 static bool parse_bresser_3ch(uint64_t data, uint16_t bit_len,
                               SubGhzWeatherFields *o)
 {
-    uint8_t msg[4];
+    if (bit_len == 36U) {
+        uint32_t id = (uint32_t)((data >> 28) & 0xFFU);
+        uint32_t flags = (uint32_t)((data >> 25) & 0x0FU);
+        uint32_t humidity = (uint32_t)(data & 0xFFU);
+        if (data == 0U || ((data >> 8) & 0x0FU) != 0x0FU ||
+            id == 0U || id == 0xFFU || flags == 0U || flags == 0x0FU ||
+            ((data >> 12) & 0x0FFFU) == 0x0FFFU ||
+            humidity < 20U || humidity > 95U) {
+            return false;
+        }
+        fields_init(o);
+        o->id = id;
+        o->channel = (uint8_t)(((data >> 27) & 1U) | (((data >> 26) & 1U) << 1));
+        o->button = (uint8_t)((data >> 25) & 1U);
+        o->battery_low = (uint8_t)((data >> 24) & 1U);
+        o->temp_d10 = sign_extend((uint32_t)((data >> 12) & 0x0FFFU), 12);
+        o->has_temp = true;
+        o->humidity = (uint8_t)humidity;
+        return true;
+    }
 
+    uint8_t msg[4];
     if (bit_len != 40U) return false;
 
     msg_from_data(data, 4, 32, msg);
@@ -543,6 +575,114 @@ static bool parse_tx_8300(uint64_t data, uint16_t bit_len,
     return true;
 }
 
+static bool parse_acurite_986(uint64_t data, uint16_t bit_len,
+                              SubGhzWeatherFields *o)
+{
+    uint8_t msg[4];
+    if (bit_len != 40U || data == 0) return false;
+    msg_from_data(data, 4, 32, msg);
+    if (subghz_protocol_blocks_crc8(msg, 4, 0x07, 0) != (uint8_t)data) return false;
+    fields_init(o);
+    o->id = subghz_protocol_blocks_reverse_key((data >> 24) & 0xFFU, 8) << 8;
+    o->id |= subghz_protocol_blocks_reverse_key((data >> 16) & 0xFFU, 8);
+    o->channel = (uint8_t)(((data >> 15) & 1U) + 1U);
+    o->battery_low = (uint8_t)((data >> 14) & 1U);
+    int32_t temp = (int32_t)subghz_protocol_blocks_reverse_key((data >> 32) & 0xFFU, 8);
+    if (temp & 0x80) temp = -(temp & 0x7F);
+    o->temp_d10 = subghz_weather_f_to_c_d10(temp * 10);
+    o->has_temp = true;
+    return true;
+}
+
+static bool parse_acurite_5n1(uint64_t data, uint16_t bit_len,
+                              SubGhzWeatherFields *o)
+{
+    static const uint8_t channel_map[4] = {3U, 0U, 2U, 1U};
+    uint8_t msg[7];
+    if (bit_len != 64U || ((data >> 40) & 0x3FU) != 0x38U) return false;
+    msg_from_data(data, 7, 56, msg);
+    if (subghz_protocol_blocks_add_bytes(msg, 7) != (uint8_t)data ||
+        subghz_protocol_blocks_parity_bytes(&msg[2], 5) != 0U) return false;
+    fields_init(o);
+    o->channel = channel_map[(data >> 62) & 3U];
+    o->id = (uint32_t)((data >> 48) & 0x3FFFU);
+    o->battery_low = ((data >> 46) & 1U) ? 0U : 1U;
+    o->humidity = humidity_or_none((data >> 8) & 0x7FU);
+    uint16_t raw = (uint16_t)(((data >> 17) & 0x780U) | ((data >> 16) & 0x7FU));
+    o->temp_d10 = subghz_weather_f_to_c_d10((int32_t)raw - 400);
+    o->has_temp = true;
+    return true;
+}
+
+static bool parse_lacrosse_tx(uint64_t data, uint16_t bit_len,
+                              SubGhzWeatherFields *o)
+{
+    uint8_t crc = 0;
+    uint8_t type;
+    if (bit_len != 44U || data == 0 ||
+        (data & 0x0F000000000ULL) != 0x0A000000000ULL) return false;
+    for (int8_t shift = 36; shift >= 4; shift -= 4)
+        crc += (uint8_t)(data >> shift) & 0x0FU;
+    if ((crc & 0x0FU) != (data & 0x0FU)) return false;
+    type = (uint8_t)(data >> 32) & 0x0FU;
+    if (type != 0U && type != 0x0EU) return false;
+    fields_init(o);
+    o->id = (uint32_t)((((data >> 28) & 0x0FU) << 3) |
+                       (((data >> 24) & 0x0FU) >> 1));
+    int16_t value = (int16_t)(((data >> 20) & 0x0FU) * 100U +
+                              ((data >> 16) & 0x0FU) * 10U +
+                              ((data >> 12) & 0x0FU));
+    if (type == 0U) {
+        o->temp_d10 = value - 500;
+        o->has_temp = true;
+    } else {
+        o->humidity = humidity_or_none((uint32_t)value / 10U);
+    }
+    return true;
+}
+
+static bool parse_oregon_v1(uint64_t data, uint16_t bit_len,
+                            SubGhzWeatherFields *o)
+{
+    if (bit_len != 32U || data == 0) return false;
+    uint32_t decoded = (uint32_t)subghz_protocol_blocks_reverse_key(data, 32);
+    uint16_t crc = (decoded & 0xFFU) + ((decoded >> 8) & 0xFFU) +
+                   ((decoded >> 16) & 0xFFU);
+    crc = (crc & 0xFFU) + (crc >> 8);
+    if (crc != ((decoded >> 24) & 0xFFU)) return false;
+    fields_init(o);
+    o->id = decoded & 0xFFU;
+    o->channel = (uint8_t)(((decoded >> 6) & 3U) + 1U);
+    o->battery_low = ((data >> 23) & 1U) ? 0U : 1U;
+    o->temp_d10 = (int16_t)(((decoded >> 16) & 0x0FU) * 100U +
+                            ((decoded >> 12) & 0x0FU) * 10U +
+                            ((decoded >> 8) & 0x0FU));
+    if ((decoded >> 21) & 1U) o->temp_d10 = -o->temp_d10;
+    o->has_temp = true;
+    return true;
+}
+
+static bool parse_oregon_fixed(uint16_t protocol, uint64_t data, uint16_t bit_len,
+                               SubGhzWeatherFields *o)
+{
+    if (bit_len != 32U || data == 0) return false;
+    if (protocol == OREGON3 && (data >> 16) != 0xF824U) return false;
+    fields_init(o);
+    o->id = (uint32_t)(data >> 16);
+    o->battery_low = (data & 4U) ? 1U : 0U;
+    if (protocol == OREGON_V2) {
+        uint8_t bits = (uint8_t)((data >> 12) & 0x0FU);
+        o->channel = 1;
+        while (bits > 1U) {
+            o->channel++;
+            bits >>= 1;
+        }
+    } else {
+        o->channel = (uint8_t)((data >> 12) & 0x0FU);
+    }
+    return true;
+}
+
 /*============================================================================*/
 /* Dispatch                                                                   */
 /*============================================================================*/
@@ -561,7 +701,14 @@ bool subghz_weather_parse(uint16_t protocol, uint64_t data, uint16_t bit_len,
         case GT_WT03:             return parse_gt_wt03(data, bit_len, out);
         case ACURITE_606TX:       return parse_acurite_606tx(data, bit_len, out);
         case ACURITE_609TXC:      return parse_acurite_609txc(data, bit_len, out);
+        case ACURITE:
         case ACURITE_592TXR:      return parse_acurite_592txr(data, bit_len, out);
+        case ACURITE_986:         return parse_acurite_986(data, bit_len, out);
+        case ACURITE_5N1:         return parse_acurite_5n1(data, bit_len, out);
+        case LACROSSE_TX:         return parse_lacrosse_tx(data, bit_len, out);
+        case OREGON_V1:           return parse_oregon_v1(data, bit_len, out);
+        case OREGON_V2:
+        case OREGON3:             return parse_oregon_fixed(protocol, data, bit_len, out);
         case INFACTORY:           return parse_infactory(data, bit_len, out);
         case AMBIENT_WEATHER:     return parse_ambient_weather(data, bit_len, out);
         case THERMOPRO_TX2:
@@ -587,7 +734,14 @@ bool subghz_weather_parse_supported(uint16_t protocol)
         case GT_WT03:
         case ACURITE_606TX:
         case ACURITE_609TXC:
+        case ACURITE:
         case ACURITE_592TXR:
+        case ACURITE_986:
+        case ACURITE_5N1:
+        case LACROSSE_TX:
+        case OREGON_V1:
+        case OREGON_V2:
+        case OREGON3:
         case INFACTORY:
         case AMBIENT_WEATHER:
         case THERMOPRO_TX2:

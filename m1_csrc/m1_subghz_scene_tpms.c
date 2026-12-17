@@ -77,6 +77,7 @@ static void start_rx(SubGhzApp *app)
     subghz_record_mode_flag = 0;
     if (state->radio_active)
     {
+        subghz_pulse_handler_reset();
         subghz_retune_custom_config_ext(frequency_hz, app->mod_idx);
     }
     else

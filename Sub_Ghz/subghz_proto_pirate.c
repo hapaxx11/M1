@@ -1504,9 +1504,11 @@ static uint32_t encode_star_line(const SubGhzKeyParams *params,
                                   uint32_t max_pairs,
                                   uint8_t reps)
 {
-    uint32_t serial = params->serial ? params->serial : (uint32_t)(params->key_value >> 32);
-    uint8_t  btn    = params->btn ? (uint8_t)params->btn : (uint8_t)((params->key_value >> 60) & 0x0FU);
-    uint16_t cnt    = (uint16_t)(params->cnt ? params->cnt : (params->key_value & 0xFFFFU));
+    const uint64_t reversed = subghz_protocol_blocks_reverse_key(params->key_value, 64);
+    const uint32_t fixed = (uint32_t)(reversed >> 32);
+    uint32_t serial = params->serial ? params->serial : fixed & 0x00FFFFFFU;
+    uint8_t  btn    = params->btn ? (uint8_t)params->btn : (uint8_t)(fixed >> 24);
+    uint16_t cnt    = (uint16_t)(params->cnt ? params->cnt : (reversed & 0xFFFFU));
 
     uint64_t mfr_key = 0;
     for (int i = 0; i < 8; i++) mfr_key = (mfr_key << 8) | params->extra[i];
@@ -1522,7 +1524,7 @@ static uint32_t encode_star_line(const SubGhzKeyParams *params,
          * key_value low 32 bits as the hop word so TX still produces a signal. */
         device_key = 0;
     }
-    uint32_t hop = (device_key != 0) ? keeloq_encrypt(decrypt, device_key) : (uint32_t)(params->key_value & 0xFFFFFFFFU);
+    uint32_t hop = (device_key != 0) ? keeloq_encrypt(decrypt, device_key) : (uint32_t)reversed;
     uint64_t yek = ((uint64_t)fix << 32) | hop;
     uint64_t data = subghz_protocol_blocks_reverse_key(yek, 64);
 

@@ -652,9 +652,8 @@ void test_rolling_came_twee_allowed(void)
 
     uint8_t ret = subghz_key_resolve_timing(&params, &timing);
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_OK, ret);
-    /* CAME TWEE: te_short=260, te_long=520 */
-    TEST_ASSERT_EQUAL_UINT32(260, timing.te_short);
-    TEST_ASSERT_EQUAL_UINT32(520, timing.te_long);
+    TEST_ASSERT_EQUAL_UINT32(500, timing.te_short);
+    TEST_ASSERT_EQUAL_UINT32(1000, timing.te_long);
 }
 
 void test_rolling_nice_flor_s_allowed(void)

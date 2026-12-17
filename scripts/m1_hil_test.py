@@ -691,6 +691,13 @@ def weather_hopping_enabled(framebuffer: bytes) -> bool:
     raise AssertionError("Weather Config Hopping value is unreadable")
 
 
+def set_weather_hopping(client: M1Hil, enabled: bool) -> None:
+    if weather_hopping_enabled(weather_frame(client)) != enabled:
+        click(client, "right")
+    if weather_hopping_enabled(weather_frame(client)) != enabled:
+        raise AssertionError("Weather Config Hopping did not reach the requested state")
+
+
 def weather_frame(client: M1Hil) -> bytes:
     try:
         framebuffer = client.request(0x13, {0x12}, timeout=8)
@@ -746,8 +753,7 @@ def wait_for_weather_decode(client: M1Hil, initial: bytes,
 def restore_weather_hopping(client: M1Hil, location: str, menu_title: int,
                             receiver_bottom: int, original_enabled: bool) -> None:
     if location == "config":
-        if weather_hopping_enabled(weather_frame(client)) != original_enabled:
-            click(client, "right")
+        set_weather_hopping(client, original_enabled)
         click(client, "back")
         wait_for_weather_receiver(client, menu_title, expected_bottom=receiver_bottom)
         location = "receiver"
@@ -758,8 +764,7 @@ def restore_weather_hopping(client: M1Hil, location: str, menu_title: int,
     wait_for_weather_receiver(client, menu_title, expected_bottom=receiver_bottom)
     click(client, "left")
     click(client, "down")
-    if weather_hopping_enabled(weather_frame(client)) != original_enabled:
-        click(client, "right")
+    set_weather_hopping(client, original_enabled)
     click(client, "back")
     wait_for_weather_receiver(client, menu_title, expected_bottom=receiver_bottom)
     click(client, "back")
@@ -777,17 +782,15 @@ def run_subghz_weather_station(client: M1Hil, artifacts: Path) -> str:
     receiver_bottom = bottom_crc(initial)
     location = "receiver"
     original_hopping = False
-    restore_hopping = False
+    current_hopping = False
     try:
         click(client, "left")
         location = "config"
         click(client, "down")
         original_hopping = weather_hopping_enabled(weather_frame(client))
-        if original_hopping:
-            click(client, "right")
-            restore_hopping = True
-            if weather_hopping_enabled(weather_frame(client)):
-                raise AssertionError("Weather Config Hopping did not turn OFF")
+        current_hopping = original_hopping
+        set_weather_hopping(client, False)
+        current_hopping = False
         click(client, "back")
         location = "receiver"
         initial = wait_for_weather_receiver(
@@ -817,12 +820,32 @@ def run_subghz_weather_station(client: M1Hil, artifacts: Path) -> str:
             client.info()
         except TimeoutError:
             raise AssertionError("weather exit/re-entry responsiveness: response timed out") from None
+
+        click(client, "ok")
+        location = "receiver"
+        wait_for_weather_receiver(client, menu_title, expected_bottom=receiver_bottom)
+        click(client, "left")
+        location = "config"
+        click(client, "down")
+        set_weather_hopping(client, True)
+        current_hopping = True
+        click(client, "back")
+        location = "receiver"
+        initial = wait_for_weather_receiver(
+            client, menu_title, expected_bottom=receiver_bottom
+        )
+        try:
+            wait_for_weather_decode(client, initial)
+        finally:
+            click(client, "back")
+            location = "menu"
+            wait_for_weather_menu(client, menu_title)
     finally:
-        if restore_hopping:
+        if current_hopping != original_hopping:
             restore_weather_hopping(
                 client, location, menu_title, receiver_bottom, original_hopping
             )
-    return "weather station decoded; station data was not recorded"
+    return "weather station decoded with hopping off and on; station data was not recorded"
 
 
 def run_subghz_tpms_lifecycle(client: M1Hil, artifacts: Path) -> str:

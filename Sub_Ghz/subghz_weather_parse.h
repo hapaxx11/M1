@@ -61,9 +61,8 @@ typedef struct {
  *         Returning false for an unsupported protocol lets the caller fall
  *         back to a raw-data-only display.
  *
- * Checksum validation is part of the contract: the Weather Station scene runs
- * the decoders over sliding pulse offsets, so mis-aligned garbage frames must
- * be rejected here rather than shown to the user.
+ * Generic weather candidates are validated before commit so a rejected match
+ * does not prevent dispatch from trying other protocol decoders.
  */
 bool subghz_weather_parse(uint16_t protocol, uint64_t data, uint16_t bit_len,
                           SubGhzWeatherFields *out);

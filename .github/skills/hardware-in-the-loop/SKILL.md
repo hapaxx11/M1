@@ -241,8 +241,8 @@ hopping and again after re-entry. Read Raw uses the action-bar CRC to reject
 Loaded/Send startup regressions. The opt-in Weather case runs only when explicitly
 selected and assumes one local station is available unless explicitly instructed
 otherwise. It requires a selected decoded-list row on two consecutive in-memory
-frames, reads Config Hopping to select and verify fixed-frequency fixture
-reception, restores the original setting, and checks bounded receiver and
+frames, verifies reception with Config Hopping both disabled and enabled,
+restores the original setting, and checks bounded receiver and
 parent-menu identities on entry, return, exit, and re-entry. It never
 invokes the generic capture/redacted-artifact path and reports only generic
 receiver/decode/pass/fail outcomes. Never log or persist station protocol, ID,

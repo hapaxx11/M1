@@ -1129,6 +1129,8 @@ add_test(NAME subghz_key_encoder COMMAND test_subghz_key_encoder)
 #   - CAME 12-bit: standard 1:2 OOK PWM (verified correct)
 #   - GateTX 24-bit: standard 1:2 OOK PWM (verified correct)
 #   - Nice FLO 12-bit: standard 1:2 OOK PWM (verified correct)
+#   - Weather framing: TX141THBv2, GT-WT03, Ambient, Solight, Nexus, GT-WT02
+#   - Shared generic weather validation before a candidate is committed
 # ------------------------------------------------------------------
 add_executable(test_subghz_protocol_decode
     test_subghz_protocol_decode.c
@@ -1139,6 +1141,15 @@ add_executable(test_subghz_protocol_decode
     ${M1_ROOT}/Sub_Ghz/protocols/m1_princeton_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_holtek_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_ansonic_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_lacrosse_tx141thbv2_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_gt_wt03_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_ambient_weather_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_solight_te44_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_nexus_th_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_gt_wt02_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_generic_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_block_generic.c
+    ${M1_ROOT}/Sub_Ghz/subghz_weather_parse.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${STUBS_DIR}/subghz_decode_impl.c
 )
@@ -1153,6 +1164,120 @@ if(TARGET sanitizers)
     target_link_libraries(test_subghz_protocol_decode PRIVATE sanitizers)
 endif()
 add_test(NAME subghz_protocol_decode COMMAND test_subghz_protocol_decode)
+
+add_executable(test_subghz_manchester_protocols
+    test_subghz_manchester_protocols.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_revers_rb2_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_somfy_keytis_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_came_atomo_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_came_twee_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_honeywell_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_generic_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_block_generic.c
+    ${M1_ROOT}/Sub_Ghz/subghz_weather_parse.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_manchester_protocols PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_manchester_protocols PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_manchester_protocols PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_manchester_protocols COMMAND test_subghz_manchester_protocols)
+
+add_executable(test_subghz_pwm_framing
+    test_subghz_pwm_framing.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_doitrand_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_dooya_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_megacode_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_bresser_3ch_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_bresser_5in1_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_bresser_6in1_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_alutech_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alutech_at_4n.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_generic_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_block_generic.c
+    ${M1_ROOT}/Sub_Ghz/subghz_weather_parse.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_pwm_framing PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_pwm_framing PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_pwm_framing PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_pwm_framing COMMAND test_subghz_pwm_framing)
+
+add_executable(test_subghz_custom_waveforms
+    test_subghz_custom_waveforms.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_linear_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_keeloq_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_hormann_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_marantec_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_starline_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_smc5326_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_power_smart_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_ido_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_infactory_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_bin_raw_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_dickert_mahs_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_hollarm_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_holtek_base_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_intertechno_v3_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_kia_seed_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_legrand_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_linear_delta3_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_marantec24_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_nero_sketch_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_phoenix_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_elplast_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_honeywell_wdb_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_keyfinder_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_x10_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_pocsag_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_acurite_592txr_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_acurite_986_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_acurite_5n1_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_tx_8300_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_oregon_v1_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_oregon3_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_jarolift_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_secplus_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_oregon_v2_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_acurite_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_acurite_592txr_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_lacrosse_tx_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_faac_slh_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_somfy_telis_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_beninca_arc_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_hormann_bisecur_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_weather_parse.c
+    ${M1_ROOT}/Sub_Ghz/subghz_block_generic.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_custom_waveforms PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_custom_waveforms PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_custom_waveforms PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_custom_waveforms COMMAND test_subghz_custom_waveforms)
 
 add_executable(test_subghz_allstar_firefly
     test_subghz_allstar_firefly.c

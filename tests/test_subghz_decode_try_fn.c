@@ -225,6 +225,7 @@ void test_decode_match_decenc_succeed_returns_true(void)
     g_decenc_read_info.te            = 350;
     g_decenc_read_info.serial_number = 0x12345678;
     g_decenc_read_info.rolling_code  = 0xAABB;
+    g_decenc_read_info.key2          = 0x1122334455667788ULL;
     g_decenc_read_info.button_id     = 7;
 
     SubGhzRawDecodeResult result;
@@ -239,6 +240,7 @@ void test_decode_match_decenc_succeed_returns_true(void)
     TEST_ASSERT_EQUAL_UINT16(350, result.te);
     TEST_ASSERT_EQUAL_UINT32(0x12345678, result.serial_number);
     TEST_ASSERT_EQUAL_UINT32(0xAABB, result.rolling_code);
+    TEST_ASSERT_EQUAL_UINT64(0x1122334455667788ULL, result.key2);
     TEST_ASSERT_EQUAL_UINT8(7, result.button_id);
 
     /* decoder[2] must NOT have been called after the early return. */

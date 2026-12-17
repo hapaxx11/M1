@@ -304,7 +304,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=250, .te_long=500, .te_tolerance_pct=20, .preamble_bits=16, .min_count_bit_for_found=46 },
+        .timing = { .te_short=250, .te_long=500, .te_delta=110, .min_count_bit_for_found=62 },
         .decode = subghz_decode_security_plus_20,
     },
     [CAME_12BIT] = {
@@ -328,7 +328,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_300,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=500, .te_long=1500, .te_tolerance_pct=25, .min_count_bit_for_found=10 },
+        .timing = { .te_short=500, .te_long=1500, .te_delta=350, .min_count_bit_for_found=10 },
         .decode = subghz_decode_linear,
     },
     [HOLTEK_HT12E] = {
@@ -344,7 +344,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_300_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=400, .te_long=800, .te_tolerance_pct=20, .min_count_bit_for_found=66 },
+        .timing = { .te_short=400, .te_long=800, .te_delta=180, .min_count_bit_for_found=64 },
         .decode = subghz_decode_keeloq,
         .get_string = subghz_signal_format_keeloq_info,
     },
@@ -353,7 +353,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=488, .te_long=976, .te_tolerance_pct=25, .preamble_bits=24, .min_count_bit_for_found=64 },
+        .timing = { .te_short=500, .te_long=1000, .te_delta=200, .min_count_bit_for_found=32 },
         .decode = subghz_decode_oregon_v2,
     },
     [ACURITE] = {
@@ -361,7 +361,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=200, .te_long=600, .te_tolerance_pct=25, .preamble_bits=4, .min_count_bit_for_found=56 },
+        .timing = { .te_short=200, .te_long=400, .te_delta=90, .min_count_bit_for_found=56 },
         .decode = subghz_decode_acurite,
     },
     [LACROSSE_TX] = {
@@ -369,7 +369,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=550, .te_long=1100, .te_tolerance_pct=25, .min_count_bit_for_found=44 },
+        .timing = { .te_short=550, .te_long=1300, .te_delta=120, .min_count_bit_for_found=40 },
         .decode = subghz_decode_lacrosse_tx,
     },
     [FAAC_SLH] = {
@@ -377,7 +377,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=255, .te_long=510, .te_tolerance_pct=20, .min_count_bit_for_found=64 },
+        .timing = { .te_short=255, .te_long=595, .te_delta=100, .min_count_bit_for_found=64 },
         .decode = subghz_decode_faac_slh,
     },
     [HORMANN] = {
@@ -385,7 +385,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433 | SubGhzProtocolFlag_868,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=500, .te_long=1000, .te_tolerance_pct=20, .min_count_bit_for_found=44 },
+        .timing = { .te_short=500, .te_long=1000, .te_delta=200, .min_count_bit_for_found=44 },
         .decode = subghz_decode_hormann,
     },
     [MARANTEC] = {
@@ -393,7 +393,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433 | SubGhzProtocolFlag_868,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=800, .te_long=1600, .te_tolerance_pct=20, .min_count_bit_for_found=12 },
+        .timing = { .te_short=1000, .te_long=2000, .te_delta=200, .min_count_bit_for_found=49 },
         .decode = subghz_decode_marantec,
     },
     [SOMFY_TELIS] = {
@@ -401,7 +401,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=640, .te_long=1280, .te_tolerance_pct=25, .preamble_bits=4, .min_count_bit_for_found=56 },
+        .timing = { .te_short=640, .te_long=1280, .te_delta=250, .min_count_bit_for_found=56 },
         .decode = subghz_decode_somfy_telis,
     },
     [STAR_LINE] = {
@@ -409,7 +409,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=400, .te_long=800, .te_tolerance_pct=20, .min_count_bit_for_found=64 },
+        .timing = { .te_short=250, .te_long=500, .te_delta=120, .min_count_bit_for_found=64 },
         .decode = subghz_decode_starline,
         .get_string = subghz_signal_format_keeloq_info,
     },
@@ -426,7 +426,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=300, .te_long=900, .te_tolerance_pct=25, .min_count_bit_for_found=25 },
+        .timing = { .te_short=300, .te_long=900, .te_delta=200, .min_count_bit_for_found=25 },
         .decode = subghz_decode_smc5326,
     },
     [POWER_SMART] = {
@@ -434,15 +434,15 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=225, .te_long=675, .te_tolerance_pct=25, .min_count_bit_for_found=16 },
+        .timing = { .te_short=225, .te_long=450, .te_delta=100, .min_count_bit_for_found=64 },
         .decode = subghz_decode_power_smart,
     },
     [IDO] = {
         .name   = "iDo 117/111",
-        .type   = SubGhzProtocolTypeStatic,
-        .flags  = F_STATIC_433,
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=450, .te_long=1350, .te_tolerance_pct=25, .min_count_bit_for_found=48 },
+        .timing = { .te_short=450, .te_long=1450, .te_delta=150, .min_count_bit_for_found=48 },
         .decode = subghz_decode_ido,
     },
     [ANSONIC] = {
@@ -458,7 +458,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=500, .te_long=1500, .te_tolerance_pct=25, .preamble_bits=4, .min_count_bit_for_found=40 },
+        .timing = { .te_short=500, .te_long=2000, .te_delta=150, .preamble_bits=4, .min_count_bit_for_found=40 },
         .decode = subghz_decode_infactory,
     },
     [SCHRADER_TPMS] = {
@@ -486,7 +486,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=385, .te_long=1155, .te_tolerance_pct=25, .min_count_bit_for_found=18 },
+        .timing = { .te_short=385, .te_long=2695, .te_delta=150, .min_count_bit_for_found=18 },
         .decode = subghz_decode_clemsa,
     },
     [DOITRAND] = {
@@ -494,7 +494,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=450, .te_long=900, .te_tolerance_pct=20, .min_count_bit_for_found=37 },
+        .timing = { .te_short=400, .te_long=1100, .te_delta=150, .min_count_bit_for_found=37 },
         .decode = subghz_decode_doitrand,
     },
     [BETT] = {
@@ -502,7 +502,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=340, .te_long=680, .te_tolerance_pct=20, .min_count_bit_for_found=18 },
+        .timing = { .te_short=340, .te_long=2000, .te_delta=150, .min_count_bit_for_found=18 },
         .decode = subghz_decode_bett,
     },
     [NERO_RADIO] = {
@@ -526,7 +526,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433_PWM,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=260, .te_long=520, .te_tolerance_pct=20, .min_count_bit_for_found=54 },
+        .timing = { .te_short=500, .te_long=1000, .te_delta=250, .min_count_bit_for_found=54 },
         .decode = subghz_decode_came_twee,
     },
     [CAME_ATOMO] = {
@@ -534,7 +534,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433_PWM,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=200, .te_long=400, .te_tolerance_pct=20, .min_count_bit_for_found=62 },
+        .timing = { .te_short=600, .te_long=1200, .te_delta=250, .min_count_bit_for_found=62 },
         .decode = subghz_decode_came_atomo,
         .get_string = subghz_signal_format_came_atomo_info,
     },
@@ -552,7 +552,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433_PWM,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=400, .te_long=800, .te_tolerance_pct=20, .min_count_bit_for_found=72 },
+        .timing = { .te_short=400, .te_long=800, .te_delta=140, .min_count_bit_for_found=72 },
         .decode = subghz_decode_alutech,
         .get_string = subghz_signal_format_alutech_at_4n_info,
     },
@@ -577,7 +577,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=1000, .te_long=2000, .te_tolerance_pct=20, .min_count_bit_for_found=24 },
+        .timing = { .te_short=1000, .te_long=1000, .te_delta=200, .min_count_bit_for_found=24 },
         .decode = subghz_decode_megacode,
     },
     [MASTERCODE] = {
@@ -585,7 +585,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=500, .te_long=1500, .te_tolerance_pct=20, .min_count_bit_for_found=36 },
+        .timing = { .te_short=1072, .te_long=2145, .te_delta=150, .min_count_bit_for_found=36 },
         .decode = subghz_decode_mastercode,
     },
     [CHAMBERLAIN_7BIT] = {
@@ -625,15 +625,15 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=400, .te_long=1200, .te_tolerance_pct=20, .min_count_bit_for_found=40 },
+        .timing = { .te_short=366, .te_long=733, .te_delta=120, .min_count_bit_for_found=40 },
         .decode = subghz_decode_dooya,
     },
     [HONEYWELL] = {
         .name   = "Honeywell Sec",
         .type   = SubGhzProtocolTypeStatic,
-        .flags  = F_STATIC_433,
+        .flags  = F_STATIC_315_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=250, .te_long=750, .te_tolerance_pct=25, .min_count_bit_for_found=48 },
+        .timing = { .te_short=143, .te_long=280, .te_delta=51, .min_count_bit_for_found=64 },
         .decode = subghz_decode_honeywell,
     },
     [INTERTECHNO] = {
@@ -657,7 +657,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=500, .te_long=1000, .te_tolerance_pct=25, .min_count_bit_for_found=40 },
+        .timing = { .te_short=500, .te_long=1000, .te_delta=120, .min_count_bit_for_found=48 },
         .decode = subghz_decode_ambient_weather,
     },
     [BRESSER_3CH] = {
@@ -671,17 +671,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [BRESSER_5IN1] = {
         .name   = "Bresser 5in1",
         .type   = SubGhzProtocolTypeWeather,
-        .flags  = F_WEATHER,
+        .flags  = F_WEATHER | SubGhzProtocolFlag_FM,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=250, .te_long=500, .te_tolerance_pct=25, .min_count_bit_for_found=56 },
+        .timing = { .te_short=124, .te_long=124, .te_delta=60, .min_count_bit_for_found=208 },
         .decode = subghz_decode_bresser_5in1,
     },
     [BRESSER_6IN1] = {
         .name   = "Bresser 6in1",
         .type   = SubGhzProtocolTypeWeather,
-        .flags  = F_WEATHER,
+        .flags  = F_WEATHER | SubGhzProtocolFlag_FM,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=250, .te_long=500, .te_tolerance_pct=25, .min_count_bit_for_found=104 },
+        .timing = { .te_short=124, .te_long=124, .te_delta=60, .min_count_bit_for_found=144 },
         .decode = subghz_decode_bresser_6in1,
     },
     [TFA_DOSTMANN] = {
@@ -697,7 +697,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=500, .te_long=1000, .te_tolerance_pct=25, .min_count_bit_for_found=36 },
+        .timing = { .te_short=490, .te_long=1980, .te_delta=150, .min_count_bit_for_found=36 },
         .decode = subghz_decode_nexus_th,
     },
     [THERMOPRO_TX2] = {
@@ -713,7 +713,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=500, .te_long=1000, .te_tolerance_pct=25, .min_count_bit_for_found=40 },
+        .timing = { .te_short=285, .te_long=570, .te_delta=120, .min_count_bit_for_found=41 },
         .decode = subghz_decode_gt_wt03,
     },
     [SCHER_KHAN_MAGICAR] = {
@@ -756,7 +756,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=400, .te_long=800, .te_tolerance_pct=20, .min_count_bit_for_found=36 },
+        .timing = { .te_short=400, .te_long=800, .te_delta=100, .min_count_bit_for_found=36 },
         .decode = subghz_decode_dickert_mahs,
     },
     [FERON] = {
@@ -788,7 +788,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=200, .te_long=1000, .te_tolerance_pct=20, .min_count_bit_for_found=42 },
+        .timing = { .te_short=200, .te_long=1000, .te_delta=200, .min_count_bit_for_found=42 },
         .decode = subghz_decode_hollarm,
     },
     [HOLTEK_BASE] = {
@@ -796,7 +796,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=430, .te_long=870, .te_tolerance_pct=20, .min_count_bit_for_found=40 },
+        .timing = { .te_short=430, .te_long=870, .te_delta=100, .min_count_bit_for_found=40 },
         .decode = subghz_decode_holtek_base,
     },
     [INTERTECHNO_V3] = {
@@ -804,7 +804,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=275, .te_long=1375, .te_tolerance_pct=20, .min_count_bit_for_found=32 },
+        .timing = { .te_short=275, .te_long=1375, .te_delta=150, .min_count_bit_for_found=32 },
         .decode = subghz_decode_intertechno_v3,
     },
     [KIA_SEED] = {
@@ -812,7 +812,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = F_ROLLING_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=250, .te_long=500, .te_tolerance_pct=20, .min_count_bit_for_found=61 },
+        .timing = { .te_short=250, .te_long=500, .te_delta=100, .min_count_bit_for_found=61 },
         .decode = subghz_decode_kia_seed,
     },
     [LEGRAND] = {
@@ -820,7 +820,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=375, .te_long=1125, .te_tolerance_pct=25, .min_count_bit_for_found=18 },
+        .timing = { .te_short=375, .te_long=1125, .te_delta=150, .min_count_bit_for_found=18 },
         .decode = subghz_decode_legrand,
     },
     [LINEAR_DELTA3] = {
@@ -828,7 +828,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_300,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=500, .te_long=2000, .te_tolerance_pct=20, .min_count_bit_for_found=8 },
+        .timing = { .te_short=500, .te_long=2000, .te_delta=150, .min_count_bit_for_found=8 },
         .decode = subghz_decode_linear_delta3,
     },
     [MAGELLAN] = {
@@ -844,7 +844,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433 | SubGhzProtocolFlag_868,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=800, .te_long=1600, .te_tolerance_pct=20, .min_count_bit_for_found=24 },
+        .timing = { .te_short=800, .te_long=1600, .te_delta=200, .min_count_bit_for_found=24 },
         .decode = subghz_decode_marantec24,
     },
     [NERO_SKETCH] = {
@@ -852,15 +852,15 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=330, .te_long=660, .te_tolerance_pct=20, .min_count_bit_for_found=40 },
+        .timing = { .te_short=330, .te_long=660, .te_delta=150, .min_count_bit_for_found=40 },
         .decode = subghz_decode_nero_sketch,
     },
     [PHOENIX_V2] = {
         .name   = "Phoenix_V2",
-        .type   = SubGhzProtocolTypeStatic,
-        .flags  = F_STATIC_433,
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=427, .te_long=853, .te_tolerance_pct=20, .min_count_bit_for_found=52 },
+        .timing = { .te_short=427, .te_long=853, .te_delta=100, .min_count_bit_for_found=52 },
         .decode = subghz_decode_phoenix_v2,
         .get_string = subghz_signal_format_phoenix_v2_info,
     },
@@ -928,7 +928,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeWeather,
         .flags  = F_WEATHER,
         .filter = SubGhzProtocolFilter_Weather,
-        .timing = { .te_short=490, .te_long=1960, .te_delta=150, .min_count_bit_for_found=36 },
+        .timing = { .te_short=490, .te_long=3000, .te_delta=150, .min_count_bit_for_found=36 },
         .decode = subghz_decode_solight_te44,
     },
     [THERMOPRO_TX4] = {
@@ -1145,8 +1145,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [HORMANN_BISECUR] = {
         .name   = "Hormann BiSecur",
         .type   = SubGhzProtocolTypeDynamic,
-        /* BiSecur operates at 868 MHz (OOK-Manchester) */
-        .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_AM |
+        /* BiSecur operates at 868 MHz (FM Manchester) */
+        .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
                   SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
         .filter = SubGhzProtocolFilter_Auto,
         /* Manchester: 176-bit, te=208 µs, te_long=416 µs */

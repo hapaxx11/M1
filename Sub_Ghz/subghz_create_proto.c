@@ -22,10 +22,7 @@
  * generator (see Sub_Ghz/subghz_new_remote_gen.c proto_specs[]) so the
  * two flows stay byte-for-byte consistent.
  *
- * Bit-count notes:
- *   - Alutech AT-4N: registry min_count_bit is 72, but the decoder also
- *     stores at most 64 bits.  64-bit keys transmit all data the
- *     decoder can recover within that limit.
+ * Alutech AT-4N uses a 64-bit primary key and an auxiliary tail byte.
  */
 static const SubGhzCreateProtoSpec s_proto_catalog[SUBGHZ_CREATE_PROTO_COUNT] = {
     [SUBGHZ_CREATE_PROTO_CAME_ATOMO] = {
@@ -33,7 +30,7 @@ static const SubGhzCreateProtoSpec s_proto_catalog[SUBGHZ_CREATE_PROTO_COUNT] = 
         .proto_name  = "CAME Atomo",
         .freq_hz     = 433920000U,
         .bit_count   = 62U,
-        .te          = 200U,
+        .te          = 600U,
         .field_flags = SUBGHZ_CREATE_FIELD_KEY,
         .file_prefix = "CameAtomo",
     },
@@ -221,10 +218,8 @@ static const SubGhzCreateProtoSpec s_proto_catalog[SUBGHZ_CREATE_PROTO_COUNT] = 
      *   - Counter (16 bits) — rolling counter (post-decrypt)
      *   - Manufacture (name) — selects the manufacturer key for encryption
      *
-     * The create-from-scratch editors collect these four values, assemble
-     * the 64-bit Flipper-format key (KeeLoq/Jarolift:
-     * (button<<60)|(serial<<32)|HOP; Star Line: HOP<<32|(serial<<4)|button),
-     * write a `.sub` file with the `Manufacture:` field set, and replay it
+     * The editors assemble FIX/HOP and bit-reverse the complete 64-bit frame
+     * for the Flipper `Key:` field, then write the `Manufacture:` field and replay it
      * via the existing counter-mode encoder.
      *
      * Bit widths are constant across the family.  bit_count is 64 — the

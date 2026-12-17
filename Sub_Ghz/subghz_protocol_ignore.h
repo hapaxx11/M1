@@ -115,6 +115,9 @@ void subghz_ignore_cache_warmup(void);
  */
 bool subghz_ignore_is_ignored(uint16_t index);
 
+/** Apply receiver scope and the ignore set to a registry decoder index. */
+bool subghz_decode_protocol_allowed(uint16_t index, bool weather_only, bool tpms_only);
+
 /*============================================================================*/
 /* Per-group API — used by the Protocol Filter UI and persistence             */
 /*============================================================================*/

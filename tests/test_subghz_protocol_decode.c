@@ -17,6 +17,11 @@
  *   - Princeton    (24-bit, 1:3 OOK PWM, auto te-detect from first 8 pulses)
  *   - Holtek_HT12X (12-bit, 1:3 OOK PWM, 25% tolerance, reads from registry)
  *   - Ansonic      (12-bit, 1:2 OOK PWM, reads timing from protocol list)
+ *   - TX141THBv2   (40/41-bit weather frames with preamble and checksum)
+ *   - GT-WT03      (41-bit PWM frame, preamble, and checksum)
+ *   - Ambient      (Manchester sync, polarity, 48-bit payload, and CRC)
+ *   - Solight/Nexus (PPM gap mapping and semantic validation)
+ *   - GT-WT02      (shared weather checksum rejection and buffer preservation)
  *
  * The Magellan tests specifically cover the bug fixed in this PR:
  *   The original decoder delegated to subghz_decode_generic_pwm() which
@@ -32,6 +37,8 @@
 #include <string.h>
 #include "unity.h"
 #include "m1_sub_ghz_decenc.h"
+#include "subghz_protocol_registry.h"
+#include "subghz_weather_parse.h"
 
 /* ======================================================================= */
 /* Forward declarations for decoder functions under test                   */
@@ -44,6 +51,76 @@ uint8_t subghz_decode_nice_flo(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_princeton(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_holtek(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_ansonic(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_lacrosse_tx141thbv2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_gt_wt03(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_ambient_weather(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_solight_te44(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_nexus_th(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_gt_wt02(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_generic_pwm(uint16_t p, uint16_t pulsecount);
+
+const SubGhzProtocolDef subghz_protocol_registry[] = {
+    [0] = {
+        .name = "TX141THBv2",
+        .type = SubGhzProtocolTypeWeather,
+        .timing = {
+            .te_short = 208,
+            .te_long = 417,
+            .te_delta = 120,
+            .min_count_bit_for_found = 40,
+        },
+    },
+    [GT_WT03] = {
+        .name = "GT-WT03",
+        .type = SubGhzProtocolTypeWeather,
+        .timing = {
+            .te_short = 285,
+            .te_long = 570,
+            .te_delta = 120,
+            .min_count_bit_for_found = 40,
+        },
+    },
+    [AMBIENT_WEATHER] = {
+        .name = "Ambient_Weather",
+        .type = SubGhzProtocolTypeWeather,
+        .timing = {
+            .te_short = 500,
+            .te_long = 1000,
+            .te_delta = 120,
+            .min_count_bit_for_found = 40,
+        },
+    },
+    [SOLIGHT_TE44] = {
+        .name = "Solight TE44",
+        .type = SubGhzProtocolTypeWeather,
+        .timing = {
+            .te_short = 490,
+            .te_long = 1960,
+            .te_delta = 150,
+            .min_count_bit_for_found = 36,
+        },
+    },
+    [NEXUS_TH] = {
+        .name = "Nexus-TH",
+        .type = SubGhzProtocolTypeWeather,
+        .timing = {
+            .te_short = 490,
+            .te_long = 1980,
+            .te_delta = 150,
+            .min_count_bit_for_found = 36,
+        },
+    },
+    [GT_WT02] = {
+        .name = "GT-WT02",
+        .type = SubGhzProtocolTypeWeather,
+        .timing = {
+            .te_short = 500,
+            .te_long = 2000,
+            .te_delta = 150,
+            .min_count_bit_for_found = 37,
+        },
+    },
+};
 
 /* ======================================================================= */
 /* Test helpers                                                             */
@@ -908,6 +985,319 @@ void test_ansonic_roundtrip_alternating(void)
 }
 
 /* ======================================================================= */
+/* LaCrosse TX141THBv2 pulse-level tests                                   */
+/* ======================================================================= */
+
+static uint8_t lacrosse_checksum(uint32_t payload)
+{
+    uint8_t sum = 0;
+    uint8_t key = 0xF4;
+
+    for (uint8_t byte = 0; byte < 4; byte++)
+    {
+        uint8_t value = (uint8_t)(payload >> (byte * 8));
+        for (uint8_t bit = 0; bit < 8; bit++)
+        {
+            if (value & (1u << bit))
+                sum ^= key;
+            key = (uint8_t)((key << 1) ^ ((key & 0x80) ? 0x31 : 0));
+        }
+    }
+    return sum;
+}
+
+static uint64_t lacrosse_data(uint32_t payload, bool trailing_bit)
+{
+    uint64_t data = ((uint64_t)payload << 8) | lacrosse_checksum(payload);
+    return trailing_bit ? (data << 1) | 1u : data;
+}
+
+static uint16_t build_lacrosse_pulses(uint64_t data, uint8_t bits, bool preamble)
+{
+    const uint16_t te_short = 208;
+    const uint16_t te_long = 417;
+    uint16_t idx = 0;
+
+    if (preamble)
+    {
+        for (uint8_t i = 0; i < 4; i++)
+        {
+            subghz_decenc_ctl.pulse_times[idx++] = te_short * 4;
+            subghz_decenc_ctl.pulse_times[idx++] = te_short * 4;
+        }
+    }
+    for (int bit = (int)bits - 1; bit >= 0; bit--)
+    {
+        bool one = (data & (1ULL << bit)) != 0;
+        subghz_decenc_ctl.pulse_times[idx++] = one ? te_long : te_short;
+        subghz_decenc_ctl.pulse_times[idx++] = one ? te_short : te_long;
+    }
+    subghz_decenc_ctl.pulse_times[idx++] = te_short * 3;
+    subghz_decenc_ctl.pulse_times[idx++] = te_short * 4;
+    return idx;
+}
+
+void test_lacrosse_41bit_payload_is_not_truncated(void)
+{
+    uint64_t data = lacrosse_data(0x12345678u, true);
+    uint16_t pc = build_lacrosse_pulses(data, 41, false);
+
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_lacrosse_tx141thbv2(0, pc));
+    TEST_ASSERT_EQUAL_UINT16(41, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT64(data, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_lacrosse_40bit_full_frame(void)
+{
+    uint64_t data = lacrosse_data(0x12345678u, false);
+    uint16_t pc = build_lacrosse_pulses(data, 40, true);
+
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_lacrosse_tx141thbv2(0, pc));
+    TEST_ASSERT_EQUAL_UINT16(40, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT64(data, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_lacrosse_41bit_full_frame(void)
+{
+    uint64_t data = lacrosse_data(0x12345678u, true);
+    uint16_t pc = build_lacrosse_pulses(data, 41, true);
+
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_lacrosse_tx141thbv2(0, pc));
+    TEST_ASSERT_EQUAL_UINT16(41, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT64(data, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_lacrosse_rejects_bad_checksum(void)
+{
+    uint64_t data = lacrosse_data(0x12345678u, true) ^ 2u;
+    uint16_t pc = build_lacrosse_pulses(data, 41, true);
+
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_lacrosse_tx141thbv2(0, pc));
+}
+
+/* ======================================================================= */
+/* Additional weather protocol pulse-level regressions                     */
+/* ======================================================================= */
+
+static uint8_t gt_wt03_checksum(uint32_t payload)
+{
+    uint8_t sum = 0;
+    for (uint8_t byte = 0; byte < 4; byte++)
+    {
+        uint8_t value = (uint8_t)(payload >> (24 - byte * 8));
+        uint16_t key = 0x3100;
+        for (int8_t bit = 7; bit >= 0; bit--)
+        {
+            if (value & (1u << bit))
+                sum ^= (uint8_t)key;
+            key >>= 1;
+        }
+    }
+    return sum ^ 0x2D;
+}
+
+static uint64_t gt_wt03_data(uint32_t payload)
+{
+    return ((uint64_t)payload << 9) | ((uint64_t)gt_wt03_checksum(payload) << 1);
+}
+
+static uint16_t build_gt_wt03_pulses(uint64_t data)
+{
+    uint16_t idx = 0;
+    for (uint8_t i = 0; i < 4; i++)
+    {
+        subghz_decenc_ctl.pulse_times[idx++] = 855;
+        subghz_decenc_ctl.pulse_times[idx++] = 855;
+    }
+    for (int8_t bit = 40; bit >= 0; bit--)
+    {
+        bool one = (data & (1ULL << bit)) != 0;
+        subghz_decenc_ctl.pulse_times[idx++] = one ? 570 : 285;
+        subghz_decenc_ctl.pulse_times[idx++] = one ? 285 : 570;
+    }
+    subghz_decenc_ctl.pulse_times[idx++] = 855;
+    subghz_decenc_ctl.pulse_times[idx++] = 855;
+    return idx;
+}
+
+void test_gt_wt03_full_41bit_frame(void)
+{
+    uint64_t data = gt_wt03_data(0xA53C69C3u);
+    uint16_t pc = build_gt_wt03_pulses(data);
+
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_gt_wt03(GT_WT03, pc));
+    TEST_ASSERT_EQUAL_UINT16(41, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT64(data, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_gt_wt03_rejects_bad_checksum(void)
+{
+    uint16_t pc = build_gt_wt03_pulses(gt_wt03_data(0xA53C69C3u) ^ 2u);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_gt_wt03(GT_WT03, pc));
+}
+
+static void append_manchester_bit(uint16_t *idx, ManchesterState *state, bool data)
+{
+    ManchesterState target = data ? ManchesterStateMid1 : ManchesterStateMid0;
+    if (*state == ManchesterStateMid1)
+    {
+        if (target == ManchesterStateMid1)
+        {
+            subghz_decenc_ctl.pulse_times[(*idx)++] = 500;
+            subghz_decenc_ctl.pulse_times[(*idx)++] = 500;
+        }
+        else
+        {
+            subghz_decenc_ctl.pulse_times[(*idx)++] = 1000;
+        }
+    }
+    else
+    {
+        if (target == ManchesterStateMid1)
+        {
+            subghz_decenc_ctl.pulse_times[(*idx)++] = 1000;
+        }
+        else
+        {
+            subghz_decenc_ctl.pulse_times[(*idx)++] = 500;
+            subghz_decenc_ctl.pulse_times[(*idx)++] = 500;
+        }
+    }
+    *state = target;
+}
+
+static uint16_t build_ambient_pulses(uint64_t payload, uint16_t header)
+{
+    uint64_t frame = ((uint64_t)((header >> 4) & 0x0FFFu) << 48) | payload;
+    ManchesterState state = ManchesterStateMid1;
+    uint16_t idx = 0;
+
+    for (int8_t bit = 59; bit >= 0; bit--)
+    {
+        bool raw_bit = (frame & (1ULL << bit)) != 0;
+        append_manchester_bit(&idx, &state, !raw_bit);
+    }
+    return idx;
+}
+
+static uint64_t ambient_payload(uint8_t id)
+{
+    uint8_t msg[6] = {0x45, id, 0x24, 0x7E, 0x3D, 0};
+    uint64_t payload = 0;
+    msg[5] = lfsr_digest8(msg, 5, 0x98, 0x3E) ^ 0x64;
+    for (uint8_t i = 0; i < 6; i++)
+        payload = (payload << 8) | msg[i];
+    return payload;
+}
+
+void test_ambient_weather_manchester_header_and_polarity(void)
+{
+    const uint64_t payload = ambient_payload(0x67);
+    uint16_t pc = build_ambient_pulses(payload, 0xFFD4);
+    SubGhzWeatherFields fields;
+
+    TEST_ASSERT_TRUE(subghz_weather_parse(AMBIENT_WEATHER, payload, 48, &fields));
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_ambient_weather(AMBIENT_WEATHER, pc));
+    TEST_ASSERT_EQUAL_UINT16(48, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT64(payload, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_ambient_weather_alternate_header(void)
+{
+    const uint64_t payload = ambient_payload(0x67);
+    uint16_t pc = build_ambient_pulses(payload, 0x0014);
+
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_ambient_weather(AMBIENT_WEATHER, pc));
+    TEST_ASSERT_EQUAL_UINT64(payload, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_ambient_weather_rejects_bad_checksum(void)
+{
+    uint16_t pc = build_ambient_pulses(ambient_payload(0x67) ^ 1u, 0xFFD4);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_ambient_weather(AMBIENT_WEATHER, pc));
+}
+
+static uint16_t build_ppm_pulses(uint64_t data, uint8_t bits,
+                                 uint16_t high, uint16_t zero, uint16_t one,
+                                 uint16_t sync, bool leading_sync)
+{
+    uint16_t idx = 0;
+    if (leading_sync)
+    {
+        subghz_decenc_ctl.pulse_times[idx++] = high;
+        subghz_decenc_ctl.pulse_times[idx++] = sync;
+    }
+    for (int8_t bit = (int8_t)bits - 1; bit >= 0; bit--)
+    {
+        subghz_decenc_ctl.pulse_times[idx++] = high;
+        subghz_decenc_ctl.pulse_times[idx++] =
+            (data & (1ULL << bit)) ? one : zero;
+    }
+    subghz_decenc_ctl.pulse_times[idx++] = high;
+    subghz_decenc_ctl.pulse_times[idx++] = sync;
+    return idx;
+}
+
+void test_solight_te44_ppm_bit_mapping(void)
+{
+    const uint64_t data = 0x81B12CF4CULL;
+    uint16_t pc = build_ppm_pulses(data, 36, 490, 980, 1960, 3890, true);
+
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_solight_te44(SOLIGHT_TE44, pc));
+    TEST_ASSERT_EQUAL_UINT16(36, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT64(data, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_solight_te44_rejects_bad_checksum(void)
+{
+    uint16_t pc = build_ppm_pulses(0x81B12CF4CULL ^ 1u, 36,
+                                   490, 980, 1960, 3890, true);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_solight_te44(SOLIGHT_TE44, pc));
+}
+
+void test_nexus_th_ppm_framing(void)
+{
+    const uint64_t data = 0x5A90EAF37ULL;
+    uint16_t pc = build_ppm_pulses(data, 36, 490, 980, 1960, 3920, true);
+
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_nexus_th(NEXUS_TH, pc));
+    TEST_ASSERT_EQUAL_UINT16(36, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT64(data, subghz_decenc_ctl.n64_decodedvalue);
+}
+
+void test_nexus_th_rejects_invalid_constant(void)
+{
+    uint16_t pc = build_ppm_pulses(0x5A90EAF37ULL ^ 0x100u, 36,
+                                   490, 980, 1960, 3920, true);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_nexus_th(NEXUS_TH, pc));
+}
+
+void test_generic_weather_rejects_bad_checksum_without_clearing_pulses(void)
+{
+    const uint64_t valid = 0x78DF93001ULL;
+    uint16_t pc = build_ppm_pulses(valid ^ 1u, 37, 500, 2000, 4000, 4000, false);
+    uint16_t before[PACKET_PULSE_COUNT_MAX];
+    memcpy(before, subghz_decenc_ctl.pulse_times, sizeof(before));
+    subghz_decenc_ctl.n64_decodedvalue = 0xA5A5A5A5A5A5A5A5ULL;
+
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_gt_wt02(GT_WT02, pc));
+    TEST_ASSERT_EQUAL_UINT64(0xA5A5A5A5A5A5A5A5ULL,
+                             subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT16_ARRAY(before, subghz_decenc_ctl.pulse_times,
+                                   PACKET_PULSE_COUNT_MAX);
+}
+
+void test_generic_weather_accepts_valid_checksum(void)
+{
+    const uint64_t valid = 0x78DF93001ULL;
+    uint16_t pc = build_ppm_pulses(valid, 37, 500, 2000, 4000, 4000, false);
+
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_gt_wt02(GT_WT02, pc));
+    TEST_ASSERT_EQUAL_UINT64(valid, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT16(37, subghz_decenc_ctl.ndecodedbitlength);
+}
+
+/* ======================================================================= */
 /* main                                                                    */
 /* ======================================================================= */
 
@@ -966,6 +1356,25 @@ int main(void)
     RUN_TEST(test_ansonic_roundtrip_all_ones);
     RUN_TEST(test_ansonic_roundtrip_all_zeros);
     RUN_TEST(test_ansonic_roundtrip_alternating);
+
+    /* LaCrosse TX141THBv2 — preamble, 40/41-bit payloads, and checksum */
+    RUN_TEST(test_lacrosse_41bit_payload_is_not_truncated);
+    RUN_TEST(test_lacrosse_40bit_full_frame);
+    RUN_TEST(test_lacrosse_41bit_full_frame);
+    RUN_TEST(test_lacrosse_rejects_bad_checksum);
+
+    /* Weather framing and semantic-validation regressions */
+    RUN_TEST(test_gt_wt03_full_41bit_frame);
+    RUN_TEST(test_gt_wt03_rejects_bad_checksum);
+    RUN_TEST(test_ambient_weather_manchester_header_and_polarity);
+    RUN_TEST(test_ambient_weather_alternate_header);
+    RUN_TEST(test_ambient_weather_rejects_bad_checksum);
+    RUN_TEST(test_solight_te44_ppm_bit_mapping);
+    RUN_TEST(test_solight_te44_rejects_bad_checksum);
+    RUN_TEST(test_nexus_th_ppm_framing);
+    RUN_TEST(test_nexus_th_rejects_invalid_constant);
+    RUN_TEST(test_generic_weather_rejects_bad_checksum_without_clearing_pulses);
+    RUN_TEST(test_generic_weather_accepts_valid_checksum);
 
     return UNITY_END();
 }

@@ -777,10 +777,9 @@ void test_is_keeloq_protocol_negative(void)
 
 void test_pairs_per_rep(void)
 {
-    /* 12 preamble + 64 data + 1 guard = 77 */
-    TEST_ASSERT_EQUAL_UINT32(77, keeloq_pairs_per_rep(12, 64));
-    TEST_ASSERT_EQUAL_UINT32(1,  keeloq_pairs_per_rep(0, 0));
-    TEST_ASSERT_EQUAL_UINT32(67, keeloq_pairs_per_rep(0, 66));
+    TEST_ASSERT_EQUAL_UINT32(78, keeloq_pairs_per_rep(11, 64));
+    TEST_ASSERT_EQUAL_UINT32(3,  keeloq_pairs_per_rep(0, 0));
+    TEST_ASSERT_EQUAL_UINT32(69, keeloq_pairs_per_rep(0, 66));
 }
 
 void test_encode_replay_no_key_returns_error(void)
@@ -937,6 +936,58 @@ void test_encode_replay_static_counter_deterministic(void)
     free(pairs_b);
 }
 
+void test_encode_replay_reference_waveform(void)
+{
+    TEST_ASSERT_TRUE(keeloq_mfkeys_load_text("0123456789ABCDEF:1:BFT\n"));
+    const uint32_t serial = 0x01234567U;
+    const uint8_t button = 0x0AU;
+    const uint64_t device_key = keeloq_learn_simple(serial, 0x0123456789ABCDEFULL);
+    const uint32_t hop = keeloq_encrypt(((uint32_t)button << 28) | 0x1234U, device_key);
+    const uint64_t logical = ((uint64_t)button << 60) | ((uint64_t)serial << 32) | hop;
+    uint64_t raw = 0;
+    for (uint8_t i = 0; i < 64; i++)
+        raw = (raw << 1) | ((logical >> i) & 1U);
+
+    KeeLoqEncParams params;
+    memset(&params, 0, sizeof(params));
+    params.protocol = "KeeLoq";
+    params.manufacture = "BFT";
+    params.key_value = raw;
+    params.bit_count = 64;
+    params.static_counter = true;
+    SubGhzRawPair *pairs = NULL;
+    uint32_t count = 0;
+    TEST_ASSERT_EQUAL_INT(KEELOQ_ENC_OK, keeloq_encode_replay(&params, &pairs, &count, 1));
+    TEST_ASSERT_EQUAL_UINT32(78, count);
+    for (uint8_t i = 0; i < 11; i++)
+    {
+        TEST_ASSERT_EQUAL_UINT32(400, pairs[i].high_us);
+        TEST_ASSERT_EQUAL_UINT32(400, pairs[i].low_us);
+    }
+    TEST_ASSERT_EQUAL_UINT32(400, pairs[11].high_us);
+    TEST_ASSERT_EQUAL_UINT32(4000, pairs[11].low_us);
+    uint64_t actual_raw = 0;
+    for (uint8_t i = 0; i < 64; i++)
+    {
+        bool one = pairs[12 + i].high_us == 400U;
+        TEST_ASSERT_EQUAL_UINT32(one ? 800 : 400, pairs[12 + i].low_us);
+        TEST_ASSERT_EQUAL_UINT32(one ? 400 : 800, pairs[12 + i].high_us);
+        actual_raw = (actual_raw << 1) | one;
+    }
+    uint64_t actual = 0;
+    for (uint8_t i = 0; i < 64; i++)
+        actual = (actual << 1) | ((actual_raw >> i) & 1U);
+    TEST_ASSERT_EQUAL_UINT32(serial, (actual >> 32) & 0x0FFFFFFFU);
+    TEST_ASSERT_EQUAL_UINT8(button, actual >> 60);
+    TEST_ASSERT_EQUAL_UINT32(0x1234U,
+        keeloq_decrypt((uint32_t)actual, device_key) & 0xFFFFU);
+    TEST_ASSERT_EQUAL_UINT32(400, pairs[76].high_us);
+    TEST_ASSERT_EQUAL_UINT32(800, pairs[76].low_us);
+    TEST_ASSERT_EQUAL_UINT32(400, pairs[77].high_us);
+    TEST_ASSERT_EQUAL_UINT32(16000, pairs[77].low_us);
+    free(pairs);
+}
+
 /*============================================================================*/
 /* Main                                                                        */
 /*============================================================================*/
@@ -1013,6 +1064,7 @@ int main(void)
     RUN_TEST(test_is_keeloq_protocol_positive);
     RUN_TEST(test_is_keeloq_protocol_negative);
     RUN_TEST(test_pairs_per_rep);
+    RUN_TEST(test_encode_replay_reference_waveform);
     RUN_TEST(test_encode_replay_no_key_returns_error);
     RUN_TEST(test_encode_replay_bad_bits);
     RUN_TEST(test_encode_replay_bad_protocol);

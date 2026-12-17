@@ -1,79 +1,57 @@
 /* See COPYING.txt for license details. */
-/*
- * Ported from Momentum Firmware — https://github.com/Next-Flip/Momentum-Firmware
- * Original: lib/subghz/protocols/elplast.c
- * Licensed under GPLv3
- *
- * m1_elplast_decode.c
- * Elplast/P-11B/3BK remote — 18 bits, inverted PWM
- * te=230/1550µs, bit1=1550H+230L, bit0=230H+1550L
- * GAP ≈ 1550*8 = 12400µs between repetitions
- */
+/* Ported from Momentum Firmware, lib/subghz/protocols/elplast.c, GPLv3. */
 #include "m1_sub_ghz_decenc.h"
+#include "subghz_protocol_registry.h"
 
 uint8_t subghz_decode_elplast(uint16_t p, uint16_t pulsecount)
 {
-    uint64_t code = 0;
-    uint16_t te_short, te_long, tol;
-    uint16_t bits_count = 0;
-    uint16_t max_bits;
+    const SubGhzProtocolDef *proto = &subghz_protocol_registry[p];
+    const uint16_t te_short = proto->timing.te_short;
+    const uint16_t te_long = proto->timing.te_long;
+    const uint16_t te_delta = proto->timing.te_delta;
+    SubGhzBlockDecoder decoder = {0};
+    uint16_t start = pulsecount;
 
-    max_bits = subghz_protocols_list[p].data_bits;
-    te_short = subghz_protocols_list[p].te_short;
-    te_long  = subghz_protocols_list[p].te_long;
-    tol = (te_short * subghz_protocols_list[p].te_tolerance) / 100;
-    if (tol < 160) tol = 160;  /* match Momentum te_delta=160 */
-
-    for (uint16_t i = 0; i + 1 < pulsecount && bits_count < max_bits; i += 2)
+    for (uint16_t i = 0; i < pulsecount; i += 2)
     {
-        uint16_t t_hi = subghz_decenc_ctl.pulse_times[i];
-        uint16_t t_lo = subghz_decenc_ctl.pulse_times[i + 1];
-
-        code <<= 1;
-
-        /* bit 1: long HIGH + short LOW */
-        if (get_diff(t_hi, te_long) < tol &&
-            get_diff(t_lo, te_short) < tol)
+        if (DURATION_DIFF(subghz_decenc_ctl.pulse_times[i], te_long * 8u) < te_delta * 13u)
         {
-            code |= 1;
-        }
-        /* bit 0: short HIGH + long LOW */
-        else if (get_diff(t_hi, te_short) < tol &&
-                 get_diff(t_lo, te_long) < tol)
-        {
-            /* bit 0 — no action */
-        }
-        /* bit 0 with GAP at end: short HIGH + long gap */
-        else if (get_diff(t_hi, te_short) < tol &&
-                 t_lo > te_long * 4)
-        {
-            /* last bit is 0, gap follows */
-            bits_count++;
+            start = i + 1u;
             break;
         }
-        /* bit 1 with GAP at end: long HIGH + long gap */
-        else if (get_diff(t_hi, te_long) < tol &&
-                 t_lo > te_long * 4)
+    }
+    if (start >= pulsecount)
+        return 1;
+
+    for (uint16_t i = start;
+         i + 1u < pulsecount && decoder.decode_count_bit < proto->timing.min_count_bit_for_found;
+         i += 2)
+    {
+        uint16_t high = subghz_decenc_ctl.pulse_times[i];
+        uint16_t low = subghz_decenc_ctl.pulse_times[i + 1u];
+        if (DURATION_DIFF(low, te_long * 8u) < te_delta * 13u)
         {
-            code |= 1;
-            bits_count++;
+            if (DURATION_DIFF(high, te_long) < te_delta)
+                subghz_protocol_blocks_add_bit(&decoder, 1);
+            else if (DURATION_DIFF(high, te_short) < te_delta)
+                subghz_protocol_blocks_add_bit(&decoder, 0);
             break;
         }
+        if (DURATION_DIFF(high, te_long) < te_delta &&
+            DURATION_DIFF(low, te_short) < te_delta)
+            subghz_protocol_blocks_add_bit(&decoder, 1);
+        else if (DURATION_DIFF(high, te_short) < te_delta &&
+                 DURATION_DIFF(low, te_long) < te_delta)
+            subghz_protocol_blocks_add_bit(&decoder, 0);
         else
-        {
             break;
-        }
-        bits_count++;
     }
+    if (decoder.decode_count_bit != proto->timing.min_count_bit_for_found)
+        return 1;
 
-    if (bits_count >= max_bits)
-    {
-        subghz_decenc_ctl.n64_decodedvalue = code;
-        subghz_decenc_ctl.ndecodedbitlength = bits_count;
-        subghz_decenc_ctl.ndecodeddelay = 0;
-        subghz_decenc_ctl.ndecodedprotocol = p;
-        return 0;
-    }
-
-    return 1;
+    SubGhzBlockGeneric generic = {0};
+    generic.data = decoder.decode_data;
+    generic.data_count_bit = decoder.decode_count_bit;
+    subghz_block_generic_commit_to_m1(&generic, p);
+    return 0;
 }

@@ -160,7 +160,7 @@ static void check_keeloq_proto(SubGhzCreateProtoId id, const char *proto_name,
 static void test_came_atomo_metadata(void)
 {
     check_proto(SUBGHZ_CREATE_PROTO_CAME_ATOMO,
-                "CAME Atomo", 433920000U, 62U, 200U, "CameAtomo");
+                "CAME Atomo", 433920000U, 62U, 600U, "CameAtomo");
 }
 
 static void test_nice_flors_metadata(void)

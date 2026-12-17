@@ -1114,19 +1114,22 @@ class TestTransmitReview(unittest.TestCase):
         with (
             mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
             mock.patch.object(hil, "capture") as capture,
-            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
             mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver) as wait_receiver,
             mock.patch.object(hil, "wait_for_weather_menu", return_value=menu) as wait_menu,
             mock.patch.object(hil, "weather_hopping_enabled", return_value=False) as hopping,
-            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "set_weather_hopping") as set_hopping,
+            mock.patch.object(hil, "wait_for_weather_decode") as decode,
             mock.patch.object(hil, "click") as click,
         ):
             result = hil.run_subghz_weather_station(client, pathlib.Path("."))
-        self.assertEqual("weather station decoded; station data was not recorded", result)
+        self.assertEqual("weather station decoded with hopping off and on; station data was not recorded", result)
         capture.assert_not_called()
         hopping.assert_called_once()
-        self.assertEqual(3, wait_receiver.call_count)
-        self.assertEqual(2, wait_menu.call_count)
+        self.assertEqual(2, decode.call_count)
+        set_hopping.assert_has_calls([
+            mock.call(client, False), mock.call(client, True), mock.call(client, False)
+        ])
         self.assertEqual(hil.bottom_crc(receiver), wait_receiver.call_args_list[-1].kwargs["expected_bottom"])
         click.assert_has_calls([mock.call(client, "down", 8),
                                 mock.call(client, "ok"), mock.call(client, "left"),
@@ -1142,16 +1145,20 @@ class TestTransmitReview(unittest.TestCase):
         with (
             mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
             mock.patch.object(hil, "capture") as capture,
-            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver, receiver, receiver]),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
             mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
             mock.patch.object(hil, "wait_for_weather_menu", return_value=menu),
-            mock.patch.object(hil, "weather_hopping_enabled", side_effect=[True, False, False]),
-            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "weather_hopping_enabled", return_value=True),
+            mock.patch.object(hil, "set_weather_hopping") as set_hopping,
+            mock.patch.object(hil, "wait_for_weather_decode") as decode,
             mock.patch.object(hil, "click") as click,
         ):
             hil.run_subghz_weather_station(client, pathlib.Path("."))
         capture.assert_not_called()
-        self.assertEqual(2, click.call_args_list.count(mock.call(client, "right")))
+        self.assertEqual(2, decode.call_count)
+        set_hopping.assert_has_calls([
+            mock.call(client, False), mock.call(client, True)
+        ])
         self.assertEqual(2, click.call_args_list.count(mock.call(client, "left")))
         self.assertEqual(2, click.call_args_list.count(mock.call(client, "down")))
         self.assertEqual(2, client.info.call_count)
@@ -1188,7 +1195,7 @@ class TestTransmitReview(unittest.TestCase):
         with (
             mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
             mock.patch.object(hil, "capture") as capture,
-            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
             mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
             mock.patch.object(hil, "wait_for_weather_menu", return_value=menu) as wait_menu,
             mock.patch.object(hil, "weather_hopping_enabled", return_value=False),
@@ -1217,7 +1224,7 @@ class TestTransmitReview(unittest.TestCase):
         with (
             mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
             mock.patch.object(hil, "capture") as capture,
-            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
             mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
             mock.patch.object(hil, "weather_hopping_enabled", return_value=False),
             mock.patch.object(hil, "wait_for_weather_decode"),
