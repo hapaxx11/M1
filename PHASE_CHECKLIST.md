@@ -13,12 +13,12 @@
 
 ### Phase 2 — LF-RFID contracts
 - **Description**: Compare decoder/encoder contracts and fix failures with waveform tests.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Fix LF-RFID waveform and framing contracts`
 
 ### Phase 3 — NFC contracts
 - **Description**: Audit card/protocol parsers, integrity checks, and file round trips.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: _(pending)_
 
 ### Phase 4 — IR and remaining protocols

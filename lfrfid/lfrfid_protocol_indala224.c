@@ -59,7 +59,9 @@ static bool check_inv_preamble(const uint8_t *d, size_t off) {
 static bool can_decode(const uint8_t *d) {
     bool first = check_preamble(d, 0);
     bool second = check_preamble(d, INDALA224_ENCODED_BIT_SIZE) ||
-                  check_inv_preamble(d, INDALA224_ENCODED_BIT_SIZE);
+                  check_inv_preamble(d, INDALA224_ENCODED_BIT_SIZE) ||
+                  check_preamble(d, INDALA224_ENCODED_BIT_SIZE + 1U) ||
+                  check_inv_preamble(d, INDALA224_ENCODED_BIT_SIZE + 1U);
     return first && second;
 }
 static bool feed_buf(bool pol, uint32_t t, uint8_t *d) {
@@ -109,7 +111,9 @@ static void indala224_render(void *p, char *r) {
 
 static bool indala224_encoder_begin(void *proto)
 {
-    return lfrfid_psk_wave(((LFRFID_TAG_INFO *)proto)->uid, INDALA224_DECODED_DATA_SIZE * 8, true);
+    uint8_t frame[INDALA224_ENCODED_DATA_SIZE] = {0};
+    memcpy(frame + 1, ((LFRFID_TAG_INFO *)proto)->uid, INDALA224_DECODED_DATA_SIZE);
+    return lfrfid_psk_wave(frame, INDALA224_ENCODED_BIT_SIZE + 1U, true);
 }
 
 static bool indala224_write_begin(void *proto, void *data)
