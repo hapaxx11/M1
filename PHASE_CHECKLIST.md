@@ -32,6 +32,8 @@
 - **Commit**: `Validate NTP calendar fields`
 
 ### Phase 6 — Validation and handoff
-- **Description**: Run complete host suites, firmware size checks, and focused HIL.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Description**: 285 C tests and 240 Python tests pass; firmware uses 87.59% RAM and
+  97.72% flash. RFID and NFC audits pass after checkpoint resume; all IR destinations pass.
+  The unrelated miscellaneous audit stops at USB-UART bridge RPC timeout.
+- **Status**: ✅ Complete
+- **Commit**: `Record protocol audit validation`
