@@ -28,10 +28,10 @@
 
 ### Phase 5 — Remaining protocols
 - **Description**: Audit BLE, NTP, ESP-NOW RPC, BadUSB, Meshtastic, and file-format handlers.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Validate NTP calendar fields`
 
 ### Phase 6 — Validation and handoff
 - **Description**: Run complete host suites, firmware size checks, and focused HIL.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: _(pending)_

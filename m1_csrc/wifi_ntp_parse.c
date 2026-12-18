@@ -91,6 +91,11 @@ bool wifi_ntp_parse_time(const char *response, clock_time_t *out)
     if (month == 0)
         return false;
 
+    if ((month == 2U && day > (((year % 4U == 0) &&
+                               (year % 100U != 0 || year % 400U == 0)) ? 29 : 28)) ||
+        ((month == 4U || month == 6U || month == 9U || month == 11U) && day > 30))
+        return false;
+
     /* Look up weekday */
     for (uint8_t i = 0; i < 7; i++)
     {
