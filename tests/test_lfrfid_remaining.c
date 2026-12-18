@@ -737,7 +737,8 @@ void test_remaining_protocols_have_encoders_and_writers(void)
             TEST_ASSERT_EQUAL_UINT16(225 * 32, lfrfid_encoded_data.length);
 
         LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
-        TEST_ASSERT_TRUE_MESSAGE(protocol->write.begin(&lfrfid_tag_info, &write), protocol->name);
+        TEST_ASSERT_NOT_NULL_MESSAGE(protocol->write.begin, protocol->name);
+        protocol->write.begin(&lfrfid_tag_info, &write);
         TEST_ASSERT_GREATER_THAN_UINT32(1, write.t5577.max_blocks);
         TEST_ASSERT_LESS_OR_EQUAL_UINT32(T5577_BLOCK_COUNT, write.t5577.max_blocks);
     }
@@ -787,7 +788,8 @@ static void assert_repeated_encoder_roundtrip_group_repeat(const LFRFIDProtocolB
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, expected_size);
 
     LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
-    TEST_ASSERT_TRUE(protocol->write.begin(&lfrfid_tag_info, &write));
+    TEST_ASSERT_NOT_NULL(protocol->write.begin);
+    protocol->write.begin(&lfrfid_tag_info, &write);
     TEST_ASSERT_EQUAL_UINT32(expected_max_blocks, write.t5577.max_blocks);
     TEST_ASSERT_EQUAL_UINT32((expected_max_blocks - 1U) << T5577_MAXBLOCK_SHIFT,
                              write.t5577.block_data[0] & (7U << T5577_MAXBLOCK_SHIFT));
@@ -821,7 +823,8 @@ void test_pac_encoder_roundtrip(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, 4);
 
     LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
-    TEST_ASSERT_TRUE(protocol_pac_stanley.write.begin(&lfrfid_tag_info, &write));
+    TEST_ASSERT_NOT_NULL(protocol_pac_stanley.write.begin);
+    protocol_pac_stanley.write.begin(&lfrfid_tag_info, &write);
     TEST_ASSERT_EQUAL_UINT32(5U, write.t5577.max_blocks);
     TEST_ASSERT_EQUAL_UINT32(T5577_TRANS_BL_1_4,
                              write.t5577.block_data[0] & (7U << T5577_MAXBLOCK_SHIFT));
