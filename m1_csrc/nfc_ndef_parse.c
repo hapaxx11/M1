@@ -99,11 +99,12 @@ uint16_t ndef_parse_records(const uint8_t *ndef_msg, uint16_t ndef_len,
         }
 
         /* Type field */
-        if (pos + type_len > ndef_len) break;
+        if ((uint32_t)pos + type_len > ndef_len) break;
         uint8_t type_byte = (type_len > 0) ? ndef_msg[pos] : 0;
         pos += type_len;
 
         /* ID field */
+        if ((uint32_t)pos + id_len > ndef_len) break;
         pos += id_len;
 
         /* Payload */

@@ -18,12 +18,12 @@
 
 ### Phase 3 — NFC contracts
 - **Description**: Audit card/protocol parsers, integrity checks, and file round trips.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Fix NDEF input cursor bounds`
 
 ### Phase 4 — IR and remaining protocols
 - **Description**: Audit IRMP integration and other custom protocol parsers/decoders.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: _(pending)_
 
 ### Phase 5 — Validation and handoff
