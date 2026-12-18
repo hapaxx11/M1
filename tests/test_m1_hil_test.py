@@ -394,6 +394,41 @@ class TestRegistry(unittest.TestCase):
             for _label, path, _repeat in module:
                 self.assertIn(path[0], range(count))
 
+    def test_misc_uart_bridge_reconnects_after_exit_and_reentry(self):
+        client = mock.MagicMock()
+        client.port.port = "TEST"
+        client.port.baudrate = 115200
+        reconnected = mock.MagicMock()
+        reconnected.port.port = "TEST"
+        reconnected.port.baudrate = 115200
+        final = mock.MagicMock()
+        with (
+            mock.patch.object(misc_audit, "connect", side_effect=(reconnected, final)) as reconnect,
+            mock.patch.object(misc_audit, "_frame", return_value=b"menu"),
+            mock.patch.object(misc_audit, "_title_crc", return_value=1234),
+            mock.patch.object(misc_audit, "_wait_change", return_value=b"bridge"),
+            mock.patch.object(misc_audit, "_wait_title", return_value=b"menu") as wait_title,
+            mock.patch.object(misc_audit, "_click") as click,
+            mock.patch.object(misc_audit.m1_ux_audit, "observe") as observe,
+        ):
+            result = misc_audit._audit_uart_bridge(client)
+
+        self.assertIs(final, result)
+        self.assertEqual(2, reconnect.call_count)
+        reconnect.assert_has_calls((
+            mock.call("TEST", 115200, timeout=20),
+            mock.call("TEST", 115200, timeout=20),
+        ))
+        self.assertEqual([
+            mock.call(client, "down", 3), mock.call(client, "ok"),
+            mock.call(client, "back"), mock.call(reconnected, "ok"),
+            mock.call(reconnected, "back"),
+        ], click.call_args_list)
+        self.assertEqual(2, wait_title.call_count)
+        self.assertEqual(2, observe.call_count)
+        client.close.assert_called_once_with()
+        reconnected.close.assert_called_once_with()
+
     def test_subghz_audit_covers_safe_destinations(self):
         self.assertEqual(30, len(subghz_audit.TOP_LEVEL_TARGETS))
         self.assertIn(("Analyzer/Proto Pirate Receiver/Config", (4, 5, 0), True),
@@ -485,6 +520,8 @@ class TestRegistry(unittest.TestCase):
             mock.patch.object(misc_audit, "_open_apps_menu", return_value=False),
             mock.patch.object(misc_audit, "_audit_path", side_effect=audit),
             mock.patch.object(misc_audit, "_audit_power_toggle"),
+            mock.patch.object(misc_audit, "_audit_uart_bridge",
+                              side_effect=lambda current: current),
             mock.patch.object(misc_audit, "_wait_title", return_value=b"frame"),
             mock.patch.object(misc_audit, "_run_ir_saved_actions",
                               side_effect=lambda current: (current, 0, [])),

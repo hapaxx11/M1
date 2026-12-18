@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import m1_ux_audit
-from m1_hil import M1Hil
+from m1_hil import M1Hil, connect
 from m1_resume import log_pass, resume_targets, should_run
 from m1_bt_menu_audit import (
     _audit_path, _click, _frame, _open_apps_menu, _reboot_main, _reboot_menu,
@@ -233,6 +233,32 @@ def _audit_power_toggle(client: M1Hil, selection: int) -> None:
         raise AssertionError("power rail was not restored to its original state")
 
 
+def _reconnect(client: M1Hil) -> M1Hil:
+    port = client.port.port
+    baud = client.port.baudrate
+    client.close()
+    return connect(port, baud, timeout=20)
+
+
+def _audit_uart_bridge(client: M1Hil) -> M1Hil:
+    try:
+        parent = _frame(client)
+        parent_title = _title_crc(parent)
+        for attempt in range(2):
+            if attempt == 0:
+                _click(client, "down", 3)
+            _click(client, "ok")
+            current = _wait_change(client, parent, 8.0)
+            m1_ux_audit.observe(current)
+            _click(client, "back")
+            client = _reconnect(client)
+            _wait_title(client, parent_title, 4.0)
+        return client
+    except Exception:
+        client.close()
+        raise
+
+
 def run(client: M1Hil) -> str:
     skipped = [
         "External app/script execution",
@@ -260,6 +286,8 @@ def run(client: M1Hil) -> str:
                 _audit_gpio_control(client)
             elif path in ((1,), (2,)):
                 _audit_power_toggle(client, path[0])
+            elif path == (3,):
+                client = _audit_uart_bridge(client)
             else:
                 _audit_path(client, path, False, 8.0)
                 if repeat:
