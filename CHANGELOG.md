@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.9.1] - 2026-12-18
+
+### Changed
+
+- **Tests: Infrared protocol integrity** — Cover malformed NEC inverse-byte classification
+  while preserving valid Apple and Onkyo frames and all enabled encoder/decoder round trips.
+
+### Fixed
+
+- **RFID: protocol emulation and decoding** — Publish EM4100 waveform lengths, use the
+  correct Manchester polarity, preserve Indala224 leading-phase framing, and emit complete
+  InstaFob frames. Add encoder/decoder round trips and malformed parity, checksum, preamble,
+  and Manchester-symbol tests across the protocol registry.
+- **NFC: NDEF parser bounds** — Reject oversized type and ID fields before advancing the
+  input cursor, preventing malformed records from wrapping the cursor and reading unrelated
+  message bytes.
+- **WiFi: NTP calendar validation** — Reject impossible dates and out-of-range minute or
+  second fields while accepting valid leap-year dates.
+
 ## [0.9.9.0] - 2026-12-18
 
 ### Fixed
