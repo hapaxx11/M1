@@ -11,6 +11,7 @@
 #include "nfc_ndef_parse.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -381,6 +382,37 @@ void test_il_flag_skips_id(void)
     TEST_ASSERT_EQUAL_UINT16(14, n);
 }
 
+void test_oversized_id_cannot_wrap_input_cursor(void)
+{
+    const uint16_t length = UINT16_MAX;
+    uint8_t *msg = calloc(length, 1);
+    TEST_ASSERT_NOT_NULL(msg);
+    size_t pos = 0;
+    msg[pos++] = 0x84; /* MB, non-SR, external type */
+    msg[pos++] = 1;
+    const uint32_t first_payload = 65520;
+    msg[pos++] = (uint8_t)(first_payload >> 24);
+    msg[pos++] = (uint8_t)(first_payload >> 16);
+    msg[pos++] = (uint8_t)(first_payload >> 8);
+    msg[pos++] = (uint8_t)first_payload;
+    msg[pos++] = 'X';
+    pos += first_payload;
+    msg[pos++] = 0xD9; /* MB|ME|SR|IL, well-known type */
+    msg[pos++] = 1;
+    msg[pos++] = 3;
+    msg[pos++] = UINT8_MAX;
+    msg[pos++] = 'U';
+    msg[251] = 0x04;
+    msg[252] = 'x';
+    msg[253] = 'y';
+
+    char out[32];
+    uint16_t written = ndef_parse_records(msg, length, out, sizeof(out));
+    free(msg);
+    TEST_ASSERT_EQUAL_UINT16(0, written);
+    TEST_ASSERT_EQUAL_STRING("", out);
+}
+
 /*══════════════════ Roundtrip with nfc_ndef_encode ══════════════════*/
 
 /* If nfc_ndef_encode.h is available, test encode→parse roundtrip */
@@ -463,6 +495,7 @@ int main(void)
     /* Long record / IL flag */
     RUN_TEST(test_long_record_format);
     RUN_TEST(test_il_flag_skips_id);
+    RUN_TEST(test_oversized_id_cannot_wrap_input_cursor);
 
     /* Roundtrip */
     RUN_TEST(test_roundtrip_uri);

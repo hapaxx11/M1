@@ -71,6 +71,17 @@ void test_hid_flipper_waveform_decodes_44_bits(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, sizeof(expected));
 }
 
+void test_hid_rejects_invalid_manchester_pair(void)
+{
+    uint8_t frame[HID_GENERIC_ENCODED_SIZE];
+    lfrfid_evt_t events[1300];
+    build_reference_frame(frame);
+    bl_set_bit(frame, 16, false);
+    bl_set_bit(frame, 17, false);
+    size_t count = frame_events(frame, events, 1300);
+    TEST_ASSERT_FALSE(protocol_hid_generic.decoder.execute(events, count));
+}
+
 void test_hid_saved_credential_is_canonical_source(void)
 {
     static const uint8_t expected[HID_GENERIC_DECODED_SIZE] = {
@@ -111,6 +122,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_hid_flipper_waveform_decodes_44_bits);
+    RUN_TEST(test_hid_rejects_invalid_manchester_pair);
     RUN_TEST(test_hid_saved_credential_is_canonical_source);
     RUN_TEST(test_hid_saved_credential_emulates_one_frame_and_writes);
     RUN_TEST(test_hid_uses_flipper_protocol_name);

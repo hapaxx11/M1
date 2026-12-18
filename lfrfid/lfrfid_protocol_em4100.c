@@ -43,7 +43,7 @@
 /*************************** D E F I N E S ************************************/
 #define EMUL_EM4100_CORR	(3)
 
-#define OUTPUT_INVERT	0
+#define OUTPUT_INVERT	1
 
 #define M1_LOGDB_TAG	"RFID"
 
@@ -961,6 +961,8 @@ bool protocol_em4100_encoder_begin(void* proto)
 
     if (nsteps == 0)
         return false;
+    lfrfid_encoded_data.length = nsteps;
+    lfrfid_encoded_data.index = 0;
 #if 0
     WaveTx_Data_t data = {
         .steps  = gEncoded_data,

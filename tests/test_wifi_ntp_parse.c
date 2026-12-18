@@ -132,6 +132,17 @@ void test_reject_hour_out_of_range(void)
     TEST_ASSERT_FALSE(wifi_ntp_parse_time("Mon Jan 15 25:00:00 2025", &t));
 }
 
+void test_reject_invalid_calendar_dates(void)
+{
+    clock_time_t t;
+    TEST_ASSERT_FALSE(wifi_ntp_parse_time("Mon Apr 31 12:00:00 2025", &t));
+    TEST_ASSERT_FALSE(wifi_ntp_parse_time("Tue Feb 29 12:00:00 2023", &t));
+    TEST_ASSERT_TRUE(wifi_ntp_parse_time("Thu Feb 29 12:00:00 2024", &t));
+    TEST_ASSERT_EQUAL_UINT8(29, t.day);
+    TEST_ASSERT_FALSE(wifi_ntp_parse_time("Mon Jan 15 12:60:00 2025", &t));
+    TEST_ASSERT_FALSE(wifi_ntp_parse_time("Mon Jan 15 12:00:60 2025", &t));
+}
+
 /* =========================================================================
  * Edge cases
  * =========================================================================*/
@@ -171,6 +182,7 @@ int main(void)
     RUN_TEST(test_reject_invalid_day_name);
     RUN_TEST(test_reject_year_out_of_range);
     RUN_TEST(test_reject_hour_out_of_range);
+    RUN_TEST(test_reject_invalid_calendar_dates);
 
     RUN_TEST(test_parse_embedded_in_larger_response);
 

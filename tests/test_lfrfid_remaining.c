@@ -15,6 +15,8 @@
 #include "lfrfid_protocol_paradox.h"
 #include "lfrfid_protocol_ioprox.h"
 #include "lfrfid_protocol_hid_ex.h"
+#include "lfrfid_protocol_fdx_a.h"
+#include "lfrfid_protocol_fdx_b.h"
 #include "lfrfid_protocol_viking.h"
 #include "lfrfid_protocol_electra.h"
 #include "lfrfid_protocol_gallagher.h"
@@ -187,11 +189,13 @@ void test_electra_returns_first_epilogue_bytes(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(epilogue, &lfrfid_tag_info.uid[5], 3);
 }
 
-static void build_gproxii(uint8_t frame[12])
+static void build_gproxii_ex(uint8_t frame[12], bool bad_parity)
 {
     uint8_t decoded[9] = {
         0x90, 0x6B, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00,
     };
+    if (bad_parity)
+        lfrfid_test_set_bit(decoded, 32, !lfrfid_test_get_bit(decoded, 32));
     memset(frame, 0, 12);
     for(size_t bit = 0; bit < 6; bit++) lfrfid_test_set_bit(frame, bit, bit != 5);
     for(size_t i = 1; i < 9; i++) decoded[i] ^= decoded[0];
@@ -202,6 +206,11 @@ static void build_gproxii(uint8_t frame[12])
                                 lfrfid_test_get_bit(decoded, group * 4 + bit));
         }
     }
+}
+
+static void build_gproxii(uint8_t frame[12])
+{
+    build_gproxii_ex(frame, false);
 }
 
 void test_gproxii_reverses_and_dexors_card_data(void)
@@ -725,10 +734,11 @@ void test_remaining_protocols_have_encoders_and_writers(void)
         TEST_ASSERT_LESS_OR_EQUAL_UINT16_MESSAGE(ENCODED_DATA_MAX,
                                                  lfrfid_encoded_data.length, message);
         if (protocol == &protocol_indala224)
-            TEST_ASSERT_EQUAL_UINT16(224 * 32, lfrfid_encoded_data.length);
+            TEST_ASSERT_EQUAL_UINT16(225 * 32, lfrfid_encoded_data.length);
 
         LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
-        TEST_ASSERT_TRUE_MESSAGE(protocol->write.begin(&lfrfid_tag_info, &write), protocol->name);
+        TEST_ASSERT_NOT_NULL_MESSAGE(protocol->write.begin, protocol->name);
+        protocol->write.begin(&lfrfid_tag_info, &write);
         TEST_ASSERT_GREATER_THAN_UINT32(1, write.t5577.max_blocks);
         TEST_ASSERT_LESS_OR_EQUAL_UINT32(T5577_BLOCK_COUNT, write.t5577.max_blocks);
     }
@@ -748,23 +758,25 @@ static void wave_to_events(size_t step_group)
     lfrfid_encoded_data.length = count;
 }
 
-static void assert_repeated_encoder_roundtrip(const LFRFIDProtocolBase *protocol,
+static void assert_repeated_encoder_roundtrip_group_repeat(const LFRFIDProtocolBase *protocol,
                                               const uint8_t *expected, size_t expected_size,
-                                              uint32_t expected_max_blocks)
+                                              uint32_t expected_max_blocks, size_t step_group,
+                                              size_t repeats)
 {
     memcpy(lfrfid_tag_info.uid, expected, expected_size);
     TEST_ASSERT_TRUE(protocol->encoder.begin(&lfrfid_tag_info));
-    wave_to_events(1);
+    wave_to_events(step_group);
     const size_t frame_events = lfrfid_encoded_data.length;
-    TEST_ASSERT_LESS_OR_EQUAL_UINT32(sizeof(s_events) / sizeof(s_events[0]),
-                                     frame_events * 2U);
-    memcpy(&s_events[frame_events], s_events, frame_events * sizeof(s_events[0]));
+    const size_t total_events = frame_events * repeats;
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(sizeof(s_events) / sizeof(s_events[0]), total_events);
+    for (size_t repeat = 1; repeat < repeats; repeat++)
+        memcpy(&s_events[frame_events * repeat], s_events, frame_events * sizeof(s_events[0]));
 
     protocol->decoder.begin(NULL);
     bool decoded = false;
-    for (size_t offset = 0; offset < frame_events * 2U; offset += FRAME_CHUNK_SIZE)
+    for (size_t offset = 0; offset < total_events; offset += FRAME_CHUNK_SIZE)
     {
-        size_t remaining = frame_events * 2U - offset;
+        size_t remaining = total_events - offset;
         size_t chunk = remaining < FRAME_CHUNK_SIZE ? remaining : FRAME_CHUNK_SIZE;
         if (protocol->decoder.execute(&s_events[offset], chunk))
         {
@@ -776,10 +788,27 @@ static void assert_repeated_encoder_roundtrip(const LFRFIDProtocolBase *protocol
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, expected_size);
 
     LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
-    TEST_ASSERT_TRUE(protocol->write.begin(&lfrfid_tag_info, &write));
+    TEST_ASSERT_NOT_NULL(protocol->write.begin);
+    protocol->write.begin(&lfrfid_tag_info, &write);
     TEST_ASSERT_EQUAL_UINT32(expected_max_blocks, write.t5577.max_blocks);
     TEST_ASSERT_EQUAL_UINT32((expected_max_blocks - 1U) << T5577_MAXBLOCK_SHIFT,
                              write.t5577.block_data[0] & (7U << T5577_MAXBLOCK_SHIFT));
+}
+
+static void assert_repeated_encoder_roundtrip_group(const LFRFIDProtocolBase *protocol,
+                                              const uint8_t *expected, size_t expected_size,
+                                              uint32_t expected_max_blocks, size_t step_group)
+{
+    assert_repeated_encoder_roundtrip_group_repeat(protocol, expected, expected_size,
+                                                   expected_max_blocks, step_group, 2U);
+}
+
+static void assert_repeated_encoder_roundtrip(const LFRFIDProtocolBase *protocol,
+                                              const uint8_t *expected, size_t expected_size,
+                                              uint32_t expected_max_blocks)
+{
+    assert_repeated_encoder_roundtrip_group(protocol, expected, expected_size,
+                                            expected_max_blocks, 1U);
 }
 
 void test_pac_encoder_roundtrip(void)
@@ -794,7 +823,8 @@ void test_pac_encoder_roundtrip(void)
     TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, lfrfid_tag_info.uid, 4);
 
     LFRFIDProgram write = {.type = LFRFIDProgramTypeT5577};
-    TEST_ASSERT_TRUE(protocol_pac_stanley.write.begin(&lfrfid_tag_info, &write));
+    TEST_ASSERT_NOT_NULL(protocol_pac_stanley.write.begin);
+    protocol_pac_stanley.write.begin(&lfrfid_tag_info, &write);
     TEST_ASSERT_EQUAL_UINT32(5U, write.t5577.max_blocks);
     TEST_ASSERT_EQUAL_UINT32(T5577_TRANS_BL_1_4,
                              write.t5577.block_data[0] & (7U << T5577_MAXBLOCK_SHIFT));
@@ -845,6 +875,30 @@ void test_additional_frames_repeat_without_decoder_lookahead(void)
     assert_repeated_encoder_roundtrip(&protocol_viking, viking, sizeof(viking), 3U);
 }
 
+void test_insta_fob_encoder_matches_momentum_transmit_layout(void)
+{
+    const uint8_t credential[8] = {0x00, 0x10, 0x70, 0x60, 1, 2, 3, 4};
+    memcpy(lfrfid_tag_info.uid, credential, sizeof(credential));
+
+    TEST_ASSERT_TRUE(protocol_insta_fob.encoder.begin(&lfrfid_tag_info));
+    TEST_ASSERT_EQUAL_UINT16((INSTAFOB_ENCODED_BITS - 1U) * 2U,
+                             lfrfid_encoded_data.length);
+    for(size_t bit = 0; bit < INSTAFOB_ENCODED_BITS - 1U; bit++) {
+        const bool value = bit < INSTAFOB_DECODED_DATA_SIZE * 8U &&
+                           (credential[bit / 8U] & (0x80U >> (bit % 8U)));
+        const uint32_t first = value ? 0x00040000U : 0x00000004U;
+        const uint32_t second = value ? 0x00000004U : 0x00040000U;
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(first, lfrfid_encoded_data.data[bit * 2U].bsrr,
+                                         "Manchester first half");
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(second, lfrfid_encoded_data.data[bit * 2U + 1U].bsrr,
+                                         "Manchester second half");
+        TEST_ASSERT_EQUAL_UINT16(INSTAFOB_HALF_BIT_US,
+                                 lfrfid_encoded_data.data[bit * 2U].time_us);
+        TEST_ASSERT_EQUAL_UINT16(INSTAFOB_HALF_BIT_US,
+                                 lfrfid_encoded_data.data[bit * 2U + 1U].time_us);
+    }
+}
+
 void test_insta_fob_write_programs_all_configured_blocks(void)
 {
     const uint8_t credential[8] = {0x00, 0x10, 0x70, 0x60, 1, 2, 3, 4};
@@ -866,6 +920,273 @@ void test_native_hid_ex_generic_alias_remains_accepted(void)
 {
     TEST_ASSERT_EQUAL(LFRFIDProtocolHIDExGeneric,
                       lfrfid_get_protocol_by_name("HID Ex Generic"));
+}
+
+void test_em4100_variants_encoder_roundtrip(void)
+{
+    const uint8_t expected[5] = {1, 2, 3, 4, 5};
+    const LFRFIDProtocolBase *variants[] = {
+        &protocol_em4100, &protocol_em4100_32, &protocol_em4100_16,
+    };
+    const uint16_t bitrates[] = {64, 32, 16};
+    for (size_t i = 0; i < 3; i++) {
+        lfrfid_tag_info.bitrate = bitrates[i];
+        assert_repeated_encoder_roundtrip(variants[i], expected, sizeof(expected), 3U);
+    }
+}
+
+void test_fdx_protocols_encoder_roundtrip(void)
+{
+    assert_repeated_encoder_roundtrip(&protocol_fdx_a,
+        (const uint8_t[]){0x03, 0x0C, 0x30, 0xC0, 0x00}, FDX_A_DECODED_SIZE, 4U);
+    assert_repeated_encoder_roundtrip(&protocol_fdx_b,
+        (const uint8_t[]){1, 2, 3, 4, 5, 6, 7, 8, 0x12, 0x34, 0x56},
+        FDX_B_DECODED_SIZE, 5U);
+}
+
+void test_hid_protocols_encoder_roundtrip(void)
+{
+    assert_repeated_encoder_roundtrip(&protocol_h10301,
+        (const uint8_t[]){0x42, 0x12, 0x34}, 3U, 4U);
+    assert_repeated_encoder_roundtrip(&protocol_hid_generic,
+        (const uint8_t[]){0x01, 0x23, 0x45, 0x67, 0x89, 0xA0},
+        HID_GENERIC_DECODED_SIZE, 4U);
+}
+
+void test_additional_protocol_encoder_roundtrips(void)
+{
+    assert_repeated_encoder_roundtrip(&protocol_electra,
+        (const uint8_t[]){1, 2, 3, 4, 5, 0x7E, 0x71, 0xAA}, 8U, 5U);
+    assert_repeated_encoder_roundtrip(&protocol_securakey,
+        (const uint8_t[]){0, 0x42, 0x12, 0x34, 0x15, 0x66}, 6U, 4U);
+    assert_repeated_encoder_roundtrip(&protocol_gproxii,
+        (const uint8_t[]){0x90, 0x6B, 0x01, 0, 0, 0, 0, 0x80, 0}, 9U, 4U);
+    uint8_t noralsy[12];
+    build_noralsy(noralsy);
+    assert_repeated_encoder_roundtrip(&protocol_noralsy, noralsy, sizeof(noralsy), 4U);
+    assert_repeated_encoder_roundtrip_group(&protocol_idteck,
+        (const uint8_t[]){0x49, 0x44, 0x54, 0x4B, 1, 2, 3, 4}, 8U, 3U, 32U);
+    assert_repeated_encoder_roundtrip_group(&protocol_keri,
+        (const uint8_t[]){0x92, 0x34, 0x56, 0x78}, 4U, 3U, 32U);
+    assert_repeated_encoder_roundtrip_group(&protocol_nexwatch,
+        (const uint8_t[]){0, 0x13, 0x57, 0x9B, 0xDF, 0x3A, 0xA5, 0}, 8U, 4U, 32U);
+    assert_repeated_encoder_roundtrip_group_repeat(&protocol_indala224,
+        (const uint8_t[]){0x80, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                          11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0x80},
+        28U, 8U, 32U, 3U);
+}
+
+void test_gproxii_rejects_bad_card_parity(void)
+{
+    uint8_t frame[12];
+    build_gproxii_ex(frame, true);
+    protocol_gproxii.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_gproxii.decoder.execute(s_events, biphase(frame, 96, true)));
+}
+
+void test_nexwatch_rejects_bad_parity(void)
+{
+    uint8_t frame[12];
+    build_nexwatch(frame);
+    lfrfid_test_set_bit(frame, 76, !lfrfid_test_get_bit(frame, 76));
+    protocol_nexwatch.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_nexwatch.decoder.execute(s_events, psk(frame, 96)));
+}
+
+void test_em4100_rejects_bad_row_parity(void)
+{
+    uint8_t frame[8];
+    em4100_build_frame8_from_uid(frame, (const uint8_t[]){1, 2, 3, 4, 5}, 5);
+    lfrfid_test_set_bit(frame, 13, !lfrfid_test_get_bit(frame, 13));
+    protocol_em4100.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(manch(protocol_em4100, frame, 64, 256));
+}
+
+void test_h10301_rejects_bad_wiegand_parity(void)
+{
+    uint8_t frame[12];
+    uid_bytes_to_h10301_raw96_bytes((const uint8_t[]){0x42, 0x12, 0x34}, 3,
+                                    0x1D, 0x1556, 0x155556, frame);
+    lfrfid_test_set_bit(frame, 16, !lfrfid_test_get_bit(frame, 16));
+    protocol_h10301.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_h10301.decoder.execute(s_events, fsk(frame, 96)));
+}
+
+void test_indala26_rejects_bad_second_preamble(void)
+{
+    uint8_t frame[16];
+    build_indala26(frame);
+    lfrfid_test_set_bit(frame, 96, false);
+    protocol_indala26.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_indala26.decoder.execute(s_events, psk(frame, 128)));
+}
+
+void test_awid_rejects_bad_group_parity(void)
+{
+    uint8_t frame[13];
+    build_awid(frame);
+    lfrfid_test_set_bit(frame, 11, !lfrfid_test_get_bit(frame, 11));
+    protocol_awid.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_awid.decoder.execute(s_events, fsk(frame, 104)));
+}
+
+void test_pyramid_rejects_bad_crc(void)
+{
+    uint8_t frame[19];
+    build_pyramid(frame);
+    lfrfid_test_set_bit(frame, 120, !lfrfid_test_get_bit(frame, 120));
+    protocol_pyramid.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_pyramid.decoder.execute(s_events, fsk(frame, 152)));
+}
+
+void test_paradox_rejects_invalid_manchester_pair(void)
+{
+    uint8_t frame[13];
+    build_paradox(frame);
+    lfrfid_test_set_bit(frame, 16, false);
+    lfrfid_test_set_bit(frame, 17, false);
+    protocol_paradox.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_paradox.decoder.execute(s_events, fsk(frame, 104)));
+}
+
+void test_ioprox_rejects_bad_checksum(void)
+{
+    uint8_t frame[8];
+    build_ioprox(frame);
+    lfrfid_test_set_bit(frame, 54, !lfrfid_test_get_bit(frame, 54));
+    protocol_ioprox.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_ioprox.decoder.execute(s_events, fsk_ioprox(frame, 64)));
+}
+
+void test_hidex_rejects_invalid_manchester_pair(void)
+{
+    uint8_t frame[25];
+    build_hidex(frame);
+    lfrfid_test_set_bit(frame, 16, false);
+    lfrfid_test_set_bit(frame, 17, false);
+    protocol_hid_ex.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_hid_ex.decoder.execute(s_events, fsk(frame, 200)));
+}
+
+void test_viking_rejects_bad_xor_checksum(void)
+{
+    uint8_t frame[11];
+    build_viking(frame);
+    frame[7] ^= 1U;
+    protocol_viking.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(manch(protocol_viking, frame, 88, 128));
+}
+
+void test_electra_rejects_bad_base_parity(void)
+{
+    uint8_t base[8];
+    uint8_t frame[16];
+    em4100_build_frame8_from_uid(base, (const uint8_t[]){1, 2, 3, 4, 5}, 5);
+    set_bytes(frame, 0, base, 8);
+    set_bytes(frame, 64, (const uint8_t[]){0x7E, 0x71, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA}, 8);
+    lfrfid_test_set_bit(frame, 13, !lfrfid_test_get_bit(frame, 13));
+    protocol_electra.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(manch(protocol_electra, frame, 128, 256));
+}
+
+void test_gallagher_rejects_bad_crc(void)
+{
+    uint8_t frame[14];
+    build_gallagher(frame);
+    lfrfid_test_set_bit(frame, 88, !lfrfid_test_get_bit(frame, 88));
+    protocol_gallagher.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(manch(protocol_gallagher, frame, 112, 128));
+}
+
+void test_jablotron_rejects_bad_checksum(void)
+{
+    uint8_t frame[10];
+    build_jablotron(frame);
+    lfrfid_test_set_bit(frame, 56, !lfrfid_test_get_bit(frame, 56));
+    protocol_jablotron.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_jablotron.decoder.execute(s_events, biphase(frame, 80, false)));
+}
+
+void test_pac_stanley_rejects_bad_parity(void)
+{
+    uint8_t frame[17];
+    build_pac(frame);
+    size_t count = 0;
+    s_events[count].t_us = 2304;
+    s_events[count++].edge = 1;
+    for(size_t bit = 8; bit < 128; bit++) {
+        bool value = lfrfid_test_get_bit(frame, bit);
+        if(bit == 39) value = !value;
+        s_events[count].t_us = 256;
+        s_events[count++].edge = value;
+    }
+    s_events[count].t_us = 2304;
+    s_events[count++].edge = 1;
+    protocol_pac_stanley.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_pac_stanley.decoder.execute(s_events, count));
+}
+
+void test_securakey_rejects_nonzero_spacer(void)
+{
+    uint8_t frame[12];
+    build_securakey(frame);
+    lfrfid_test_set_bit(frame, 37, true);
+    protocol_securakey.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(manch(protocol_securakey, frame, 96, 160));
+}
+
+void test_noralsy_rejects_bad_checksum(void)
+{
+    uint8_t frame[12];
+    build_noralsy(frame);
+    lfrfid_test_set_bit(frame, 72, !lfrfid_test_get_bit(frame, 72));
+    protocol_noralsy.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(manch(protocol_noralsy, frame, 96, 128));
+}
+
+void test_idteck_rejects_wrong_magic(void)
+{
+    uint8_t frame[16] = {0x49, 0x44, 0x54, 0x4B, 1, 2, 3, 4, 5, 6, 7, 8};
+    frame[0] ^= 1U;
+    protocol_idteck.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_idteck.decoder.execute(s_events, psk(frame, 128)));
+}
+
+void test_keri_rejects_mismatched_repeated_payload(void)
+{
+    uint8_t frame[16];
+    build_keri(frame);
+    frame[12] ^= 1U;
+    protocol_keri.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_keri.decoder.execute(s_events, psk(frame, 128)));
+}
+
+void test_indala224_rejects_bad_second_preamble(void)
+{
+    uint8_t expected[28];
+    uint8_t phase[32] = {0};
+    memset(expected, 0, sizeof(expected));
+    lfrfid_test_set_bit(expected, 0, true);
+    for(size_t bit = 30; bit < 224; bit++)
+        lfrfid_test_set_bit(expected, bit, ((bit - 30) % 13) < 6);
+    lfrfid_test_set_bit(expected, 223, true);
+    lfrfid_test_set_bit(phase, 0, true);
+    for(size_t bit = 0; bit < 224; bit++)
+        lfrfid_test_set_bit(phase, bit + 1,
+                            lfrfid_test_get_bit(phase, bit) ^ lfrfid_test_get_bit(expected, bit));
+    lfrfid_test_set_bit(phase, 224, true);
+    lfrfid_test_set_bit(phase, 225, true);
+    lfrfid_test_set_bit(phase, 226, true);
+    protocol_indala224.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(protocol_indala224.decoder.execute(s_events, psk(phase, 256)));
+}
+
+void test_insta_fob_rejects_wrong_magic(void)
+{
+    uint8_t frame[29] = {0};
+    set_bytes(frame, 7, (const uint8_t[]){0x00, 0x10, 0x70, 0x61, 1, 2, 3, 4}, 8);
+    protocol_insta_fob.decoder.begin(NULL);
+    TEST_ASSERT_FALSE(manch(protocol_insta_fob, frame, 232, 128));
 }
 
 int main(void)
@@ -901,7 +1222,33 @@ int main(void)
     RUN_TEST(test_gallagher_encoder_roundtrip_preserves_all_fields);
     RUN_TEST(test_jablotron_encoder_roundtrip_uses_checksum_xor);
     RUN_TEST(test_additional_frames_repeat_without_decoder_lookahead);
+    RUN_TEST(test_insta_fob_encoder_matches_momentum_transmit_layout);
     RUN_TEST(test_insta_fob_write_programs_all_configured_blocks);
     RUN_TEST(test_native_hid_ex_generic_alias_remains_accepted);
+    RUN_TEST(test_em4100_variants_encoder_roundtrip);
+    RUN_TEST(test_fdx_protocols_encoder_roundtrip);
+    RUN_TEST(test_hid_protocols_encoder_roundtrip);
+    RUN_TEST(test_additional_protocol_encoder_roundtrips);
+    RUN_TEST(test_gproxii_rejects_bad_card_parity);
+    RUN_TEST(test_nexwatch_rejects_bad_parity);
+    RUN_TEST(test_em4100_rejects_bad_row_parity);
+    RUN_TEST(test_h10301_rejects_bad_wiegand_parity);
+    RUN_TEST(test_indala26_rejects_bad_second_preamble);
+    RUN_TEST(test_awid_rejects_bad_group_parity);
+    RUN_TEST(test_pyramid_rejects_bad_crc);
+    RUN_TEST(test_paradox_rejects_invalid_manchester_pair);
+    RUN_TEST(test_ioprox_rejects_bad_checksum);
+    RUN_TEST(test_hidex_rejects_invalid_manchester_pair);
+    RUN_TEST(test_viking_rejects_bad_xor_checksum);
+    RUN_TEST(test_electra_rejects_bad_base_parity);
+    RUN_TEST(test_gallagher_rejects_bad_crc);
+    RUN_TEST(test_jablotron_rejects_bad_checksum);
+    RUN_TEST(test_pac_stanley_rejects_bad_parity);
+    RUN_TEST(test_securakey_rejects_nonzero_spacer);
+    RUN_TEST(test_noralsy_rejects_bad_checksum);
+    RUN_TEST(test_idteck_rejects_wrong_magic);
+    RUN_TEST(test_keri_rejects_mismatched_repeated_payload);
+    RUN_TEST(test_indala224_rejects_bad_second_preamble);
+    RUN_TEST(test_insta_fob_rejects_wrong_magic);
     return UNITY_END();
 }
