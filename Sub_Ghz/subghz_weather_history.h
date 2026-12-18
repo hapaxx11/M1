@@ -53,6 +53,8 @@ typedef struct {
 
 /** Clear the table (may be called with NULL — no-op). */
 void subghz_weather_history_reset(SubGhzWeatherHistory *h);
+void subghz_weather_history_reset_on_hopping_change(SubGhzWeatherHistory *h,
+                                                    bool previous, bool current);
 
 /**
  * Insert or refresh a sensor row.

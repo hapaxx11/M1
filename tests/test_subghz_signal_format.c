@@ -53,21 +53,18 @@ void tearDown(void) {}
 /* Helpers                                                                    */
 /*============================================================================*/
 
-/* Build a KeeLoq-layout 64-bit Flipper key: [63:60]=button, [59:32]=serial,
- * [31:0]=enc_hop.  Mirrors subghz_signal_fields.c::extract_keeloq(). */
 static uint64_t build_keeloq_key(uint32_t serial, uint8_t button, uint32_t hop)
 {
-    return ((uint64_t)(button & 0x0F) << 60) |
-           ((uint64_t)(serial & 0x0FFFFFFFU) << 32) |
-           (uint64_t)hop;
+    return subghz_protocol_blocks_reverse_key(
+        ((uint64_t)(button & 0x0F) << 60) |
+        ((uint64_t)(serial & 0x0FFFFFFFU) << 32) | hop, 64);
 }
 
-/* Build a Star Line layout key: [63:32]=enc_hop, [31:4]=serial, [3:0]=button. */
 static uint64_t build_starline_key(uint32_t serial, uint8_t button, uint32_t hop)
 {
-    return ((uint64_t)hop << 32) |
-           ((uint64_t)(serial & 0x0FFFFFFFU) << 4) |
-           (uint64_t)(button & 0x0F);
+    return subghz_protocol_blocks_reverse_key(
+        ((uint64_t)(button & 0x0F) << 56) |
+        ((uint64_t)(serial & 0x00FFFFFFU) << 32) | hop, 64);
 }
 
 /*============================================================================*/
@@ -143,14 +140,14 @@ void test_jarolift_uses_same_layout_as_keeloq(void)
 
 void test_starline_uses_reversed_layout(void)
 {
-    uint64_t key = build_starline_key(0x07654321U, 0x3, 0xCAFEBABEU);
+    uint64_t key = build_starline_key(0x00654321U, 0x3, 0xCAFEBABEU);
     SubGhzSignalView view = { .protocol = "Star Line", .key = key, .bit_count = 64, .te = 400 };
 
     char buf[128];
     subghz_signal_format_keeloq_info(&view, buf, sizeof(buf));
 
     TEST_ASSERT_NOT_NULL(strstr(buf, "Proto: Star Line"));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "Serial: 0x7654321"));
+    TEST_ASSERT_NOT_NULL(strstr(buf, "Serial: 0x0654321"));
     TEST_ASSERT_NOT_NULL(strstr(buf, "Button: 0x3"));
     TEST_ASSERT_NOT_NULL(strstr(buf, "EncHop: 0xCAFEBABE"));
 }

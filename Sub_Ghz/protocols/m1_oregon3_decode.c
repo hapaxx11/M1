@@ -6,10 +6,27 @@
 #define OREGON3_PREAMBLE 0x0FFFFFF5UL
 #define OREGON3_SENSOR_THGR221 0xF824U
 
-static uint32_t oregon3_reverse_nibbles(uint32_t value)
+static uint64_t oregon3_reverse_nibbles(uint64_t value)
 {
-    value = ((value & 0x55555555U) << 1) | ((value & 0xAAAAAAAAU) >> 1);
-    return ((value & 0x33333333U) << 2) | ((value & 0xCCCCCCCCU) >> 2);
+    value = ((value & 0x5555555555555555ULL) << 1) |
+            ((value & 0xAAAAAAAAAAAAAAAAULL) >> 1);
+    return ((value & 0x3333333333333333ULL) << 2) |
+           ((value & 0xCCCCCCCCCCCCCCCCULL) >> 2);
+}
+
+static bool oregon3_checksum_valid(uint32_t fixed, uint64_t var)
+{
+    uint8_t sum = fixed & 0x0FU;
+    const uint8_t reference = (uint8_t)var;
+    var >>= 4;
+    for (uint8_t i = 1; i < 8; i++)
+    {
+        fixed >>= 4;
+        var >>= 4;
+        sum = (uint8_t)(sum + (fixed & 0x0FU) + (var & 0x0FU));
+    }
+    sum = (uint8_t)((sum >> 4) | (sum << 4));
+    return sum == reference;
 }
 
 uint8_t subghz_decode_oregon3(uint16_t p, uint16_t pulsecount)
@@ -66,6 +83,10 @@ uint8_t subghz_decode_oregon3(uint16_t p, uint16_t pulsecount)
         }
         else if (phase == 2 && decoder.decode_count_bit == 36u)
         {
+            uint64_t var = oregon3_reverse_nibbles(decoder.decode_data);
+            if (!oregon3_checksum_valid(fixed, var))
+                return 1;
+            subghz_decenc_ctl.n32_key2 = var;
             SubGhzBlockGeneric generic = {0};
             generic.data = fixed;
             generic.data_count_bit = 32;

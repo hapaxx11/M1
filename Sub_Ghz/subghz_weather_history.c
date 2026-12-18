@@ -18,6 +18,13 @@ void subghz_weather_history_reset(SubGhzWeatherHistory *h)
     h->count = 0;
 }
 
+void subghz_weather_history_reset_on_hopping_change(SubGhzWeatherHistory *h,
+                                                    bool previous, bool current)
+{
+    if (previous != current)
+        subghz_weather_history_reset(h);
+}
+
 int subghz_weather_history_add(SubGhzWeatherHistory *h,
                                const SubGhzWeatherSensor *in,
                                uint32_t now_ms)

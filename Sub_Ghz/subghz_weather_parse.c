@@ -662,8 +662,23 @@ static bool parse_oregon_v1(uint64_t data, uint16_t bit_len,
     return true;
 }
 
-static bool parse_oregon_fixed(uint16_t protocol, uint64_t data, uint16_t bit_len,
-                               SubGhzWeatherFields *o)
+static bool oregon_bcd_valid(uint32_t data)
+{
+    return (data & 0x0FU) <= 9U && ((data >> 4) & 0x0FU) <= 9U;
+}
+
+static bool oregon_temp_d10(uint32_t data, int16_t *out)
+{
+    if (!oregon_bcd_valid(data >> 4) || ((data >> 12) & 0x0FU) > 9U)
+        return false;
+    int16_t value = (int16_t)((((data >> 4) & 0x0FU) * 10U + ((data >> 8) & 0x0FU)) * 10U +
+                              ((data >> 12) & 0x0FU));
+    *out = (data & 0x0FU) ? (int16_t)-value : value;
+    return true;
+}
+
+static bool parse_oregon_fixed(uint16_t protocol, uint64_t data, uint64_t key2,
+                               uint16_t bit_len, SubGhzWeatherFields *o)
 {
     if (bit_len != 32U || data == 0) return false;
     if (protocol == OREGON3 && (data >> 16) != 0xF824U) return false;
@@ -677,8 +692,31 @@ static bool parse_oregon_fixed(uint16_t protocol, uint64_t data, uint16_t bit_le
             o->channel++;
             bits >>= 1;
         }
+        if (key2) {
+            bool has_humidity = o->id == 0x1D20U;
+            uint32_t humidity_data = (uint32_t)(key2 >> 8);
+            uint32_t temp_data = (uint32_t)(key2 >> (has_humidity ? 16 : 8));
+            if (!oregon_temp_d10(temp_data, &o->temp_d10))
+                return false;
+            if (has_humidity) {
+                if (!oregon_bcd_valid(humidity_data))
+                    return false;
+                o->humidity = humidity_or_none((humidity_data & 0x0FU) * 10U +
+                                               ((humidity_data >> 4) & 0x0FU));
+            }
+            o->has_temp = true;
+        }
     } else {
         o->channel = (uint8_t)((data >> 12) & 0x0FU);
+        if (key2) {
+            uint32_t humidity_data = (uint32_t)(key2 >> 12);
+            if (!oregon_bcd_valid(humidity_data) ||
+                !oregon_temp_d10((uint32_t)(key2 >> 20), &o->temp_d10))
+                return false;
+            o->humidity = humidity_or_none((humidity_data & 0x0FU) * 10U +
+                                           ((humidity_data >> 4) & 0x0FU));
+            o->has_temp = true;
+        }
     }
     return true;
 }
@@ -689,6 +727,12 @@ static bool parse_oregon_fixed(uint16_t protocol, uint64_t data, uint16_t bit_le
 
 bool subghz_weather_parse(uint16_t protocol, uint64_t data, uint16_t bit_len,
                           SubGhzWeatherFields *out)
+{
+    return subghz_weather_parse_ex(protocol, data, 0, bit_len, out);
+}
+
+bool subghz_weather_parse_ex(uint16_t protocol, uint64_t data, uint64_t key2,
+                             uint16_t bit_len, SubGhzWeatherFields *out)
 {
     if (out == NULL) {
         return false;
@@ -708,7 +752,7 @@ bool subghz_weather_parse(uint16_t protocol, uint64_t data, uint16_t bit_len,
         case LACROSSE_TX:         return parse_lacrosse_tx(data, bit_len, out);
         case OREGON_V1:           return parse_oregon_v1(data, bit_len, out);
         case OREGON_V2:
-        case OREGON3:             return parse_oregon_fixed(protocol, data, bit_len, out);
+        case OREGON3:             return parse_oregon_fixed(protocol, data, key2, bit_len, out);
         case INFACTORY:           return parse_infactory(data, bit_len, out);
         case AMBIENT_WEATHER:     return parse_ambient_weather(data, bit_len, out);
         case THERMOPRO_TX2:

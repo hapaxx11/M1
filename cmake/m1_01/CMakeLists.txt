@@ -341,6 +341,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/m1_sub_ghz_api.c
     ../../Sub_Ghz/subghz_cts_wait.c
     ../../Sub_Ghz/m1_sub_ghz_decenc.c
+    ../../Sub_Ghz/subghz_live_capture.c
     ../../Sub_Ghz/subghz_protocol_registry.c
     ../../Sub_Ghz/subghz_decode_try_fn.c
     ../../Sub_Ghz/subghz_protocol_ignore.c

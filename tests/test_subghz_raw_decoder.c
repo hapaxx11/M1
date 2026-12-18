@@ -782,7 +782,7 @@ void test_reopen_hard_gap_separates_undecoded_junk(void)
         raw[idx++] = 800;
         raw[idx++] = 1600;    /* mid-size gap: reopen while undecoded */
     }
-    raw[idx++] = 6000;        /* hard separator: reset */
+    raw[idx++] = 20000;       /* hard separator: reset */
     for (int i = 0; i < 60; i++)
         raw[idx++] = (i & 1) ? 400 : -400;
     raw[idx++] = 10000;

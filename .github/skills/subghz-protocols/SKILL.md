@@ -414,9 +414,10 @@ the scene manager without rewriting each tool.
   (`subghz-smart-scan-config`), and empty-cache hopper progression/re-entry
   (`subghz-read-hopper`). Opt-in `subghz-weather-station-rx` proves live Weather
   decode, RPC responsiveness, exit, and re-entry using the guaranteed local fixture;
-  it runs only when explicitly selected. Consecutive selected-list frames prove
-  decode, Config supplies the actual Hopping state for verified fixed-frequency
-  fixture reception and restoration, and bounded title/action-bar checks prove
+  it runs only when explicitly selected. Each mode must observe empty history before
+  two consecutive selected-list frames, so cached rows cannot prove reception. Config
+  supplies the actual Hopping state for verified fixed-frequency fixture reception and
+  unconditional restoration after the original value is read; bounded title/action-bar checks prove
   exit and re-entry. Each run requires captures with Hopping both disabled and
   enabled, then restores the original setting. All frames stay in memory and output contains only generic
   outcomes.

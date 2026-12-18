@@ -75,19 +75,9 @@ bool subghz_signal_fields_is_keeloq_family(const char *protocol);
  * Extract the {serial, button, encrypted-hop} triplet from a 64-bit
  * Flipper-format KeeLoq-family key.
  *
- * The bit layout is protocol-dependent and mirrors the encoder's
- * `reconstruct_key()` exactly (see `subghz_keeloq_create.h` for the
- * forward direction):
- *
- *   KeeLoq / Jarolift:
- *     [63:60] button[3:0]
- *     [59:32] serial[27:0]
- *     [31: 0] encrypted HOP
- *
- *   Star Line:
- *     [63:32] encrypted HOP
- *     [31: 4] serial[27:0]
- *     [ 3: 0] button[3:0]
+ * The key is bit-reversed over 64 bits, then split into FIX and HOP.
+ * KeeLoq/Jarolift FIX carries a 4-bit button and 28-bit serial; Star Line
+ * FIX carries an 8-bit button and 24-bit serial.
  *
  * @param[in]  protocol  Protocol name — must be a KeeLoq family member.
  * @param[in]  key       64-bit Flipper key as carried by
@@ -106,7 +96,8 @@ bool subghz_signal_fields_keeloq_extract(const char            *protocol,
  * 64-bit Flipper-format KeeLoq-family key from {serial, button,
  * encrypted-hop}, using the protocol-specific layout described above.
  *
- * Field masking: @p serial is masked to 28 bits, @p button to 4 bits.
+ * Field masking: @p serial is masked to 28 bits (24 for Star Line),
+ * @p button to 4 bits.
  * @p enc_hop is taken verbatim as a 32-bit value.
  *
  * @param[in]  protocol  Protocol name — must be a KeeLoq family member.
@@ -127,19 +118,8 @@ bool subghz_signal_fields_keeloq_assemble(const char                   *protocol
 
 /**
  * Decrypt the 32-bit encrypted HOP word @p enc_hop with @p device_key and
- * return its 16-bit rolling counter field (plaintext bits [31:16]).
- *
- * The KeeLoq plaintext HOP-word layout (Microchip HCS301, 32-bit):
- *   [31:16] 16-bit rolling counter
- *   [15:12]  4-bit button code (discriminant)
- *   [11:10]  2-bit VLOW / battery flag
- *   [ 9: 4]  6-bit discriminant (low 6 bits of serial)
- *   [ 3: 0]  4-bit overflow / function counter
- *
- * The lower 16 plaintext bits are not returned by this function — they
- * are recovered for re-encryption by
- * @ref subghz_signal_fields_keeloq_counter_encode, which decrypts
- * internally to preserve them.
+ * return its 16-bit rolling counter field (plaintext bits [15:0]).
+ * Button, VLOW, and serial discriminant occupy the upper 16 bits.
  *
  * The caller is responsible for resolving @p device_key from the captured
  * file's `Manufacture:` line via the manufacturer-key store
@@ -157,8 +137,8 @@ uint16_t subghz_signal_fields_keeloq_counter_decode(uint32_t enc_hop,
 /**
  * Substitute @p new_counter into the 16-bit counter field of the
  * plaintext hop word obtained by decrypting @p enc_hop with
- * @p device_key, preserving the lower 16 plaintext bits (button,
- * VLOW, discriminant, overflow counter), and return the re-encrypted
+ * @p device_key, preserving the upper 16 plaintext bits (button,
+ * VLOW, and discriminant), and return the re-encrypted
  * 32-bit hop word.
  *
  * Mathematical relation to @ref keeloq_increment_hop:
@@ -168,7 +148,7 @@ uint16_t subghz_signal_fields_keeloq_counter_decode(uint32_t enc_hop,
  *       k)
  * is equivalent to keeloq_increment_hop(h, k) for any (h, k).
  *
- * @param  enc_hop      Current 32-bit encrypted HOP word (its low 16
+ * @param  enc_hop      Current 32-bit encrypted HOP word (its upper 16
  *                      plaintext bits are preserved verbatim).
  * @param  new_counter  Replacement 16-bit counter value.
  * @param  device_key   64-bit derived device key.

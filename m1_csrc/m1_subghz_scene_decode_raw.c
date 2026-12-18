@@ -54,6 +54,7 @@
 #include "flipper_subghz.h"
 #include "subghz_protocol_registry.h"
 #include "subghz_raw_decoder.h"
+#include "subghz_saved_capture.h"
 #include "subghz_mod_suggest.h"
 #include "rf_fingerprint.h"
 #include "rf_match.h"
@@ -370,17 +371,21 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                 snprintf(save_path, sizeof(save_path), "/SUBGHZ/%s%s", new_name, ext);
 
                 f_mkdir("/SUBGHZ");
-                bool saved;
-                if (fmt == 1)
-                    saved = flipper_subghz_save_m1native_key(save_path,
-                                d->frequency, preset,
-                                protocol_text[d->protocol],
-                                d->bit_len, d->key, te);
-                else
-                    saved = flipper_subghz_save_key(save_path,
-                                d->frequency, preset,
-                                protocol_text[d->protocol],
-                                d->bit_len, d->key, te);
+                SubGHz_Dec_Info_t info = {
+                    .protocol = d->protocol,
+                    .key = d->key,
+                    .key2 = d->key2,
+                    .bit_len = d->bit_len,
+                    .te = te,
+                    .serial_number = d->serial_number,
+                    .rolling_code = d->rolling_code,
+                    .button_id = d->button_id,
+                };
+                flipper_subghz_key_capture_t capture;
+                subghz_saved_capture_from_info(
+                    &info, d->frequency, protocol_text[d->protocol], &capture);
+                capture.preset = preset;
+                bool saved = flipper_subghz_save_key_capture(save_path, fmt == 1, &capture);
 
                 if (saved)
                 {

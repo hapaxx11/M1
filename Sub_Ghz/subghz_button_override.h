@@ -19,10 +19,8 @@
  * naïve bit-replacement would produce a non-decodable signal.  Those
  * will require per-protocol re-encoders in follow-up phases.
  *
- * Supported protocols (KeeLoq family, 4-bit button field):
- *   - KeeLoq     — button at bits [63:60] (upper nibble of FIX half)
- *   - Jarolift   — button at bits [63:60] (same layout as KeeLoq)
- *   - Star Line  — button at bits [ 3: 0] (lower nibble)
+ * Supported protocols use a plain button field in the reversed FIX half:
+ * KeeLoq/Jarolift use FIX[31:28]; Star Line uses FIX[31:24].
  *
  * For supported protocols, the KeeLoq counter-mode encoder will
  * re-encrypt the hop word with the new button when the converter

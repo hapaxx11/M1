@@ -12,7 +12,7 @@ uint8_t subghz_decode_keyfinder(uint16_t p, uint16_t pulsecount)
     SubGhzBlockDecoder decoder = {0};
     uint16_t start = pulsecount;
 
-    for (uint16_t i = 0; i < pulsecount; i += 2)
+    for (uint16_t i = 1; i < pulsecount; i += 2)
     {
         if (DURATION_DIFF(subghz_decenc_ctl.pulse_times[i], te_short * 10u) < te_delta * 5u)
         {

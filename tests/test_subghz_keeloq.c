@@ -30,6 +30,8 @@
 #include "subghz_keeloq.h"
 #include "subghz_keeloq_mfkeys.h"
 #include "subghz_keeloq_encoder.h"
+#include "subghz_keeloq_create.h"
+#include "subghz_button_override.h"
 
 void setUp(void)    { keeloq_mfkeys_free(); }
 void tearDown(void) { keeloq_mfkeys_free(); }
@@ -110,9 +112,9 @@ void test_known_vector_consistency(void)
     /* From Flipper firmware keeloq_common.c test vectors (compatible): */
     /* Encrypt a known serial + discriminant pattern and verify roundtrip */
     uint32_t serial    = 0x00123456UL;
-    uint32_t plaintext = (serial & 0x3FU);          /* discriminant = low 6 bits */
-    plaintext         |= (uint32_t)(0x0034U) << 16; /* counter = 0x0034 */
-    plaintext         |= (uint32_t)(0x1U)    << 12; /* button = 1 */
+    uint32_t plaintext = 0x0034U;
+    plaintext |= (uint32_t)(serial & 0xFFU) << 16;
+    plaintext |= (uint32_t)0x1U << 28;
 
     uint64_t mfr_key   = 0xAABBCCDDEEFF0011ULL;
     uint64_t device_key = keeloq_learn_normal(serial, mfr_key);
@@ -271,12 +273,11 @@ void test_increment_hop_counter_field(void)
     uint64_t dk = keeloq_learn_normal(serial, mfr_key);
 
     uint16_t original_counter = 0x0042U;
-    uint8_t  button = 0x1U;
-    uint8_t  discriminant = (uint8_t)(serial & 0x3FU);
+    uint8_t button = 0x1U;
+    uint8_t discriminant = (uint8_t)serial;
 
-    uint32_t plain = ((uint32_t)original_counter << 16) |
-                     ((uint32_t)button           << 12) |
-                     discriminant;
+    uint32_t plain = ((uint32_t)button << 28) |
+                     ((uint32_t)discriminant << 16) | original_counter;
 
     uint32_t hop_enc = keeloq_encrypt(plain, dk);
 
@@ -285,61 +286,41 @@ void test_increment_hop_counter_field(void)
 
     /* Decrypt the new hop and check the counter */
     uint32_t new_plain = keeloq_decrypt(new_hop, dk);
-    uint16_t new_counter = (uint16_t)(new_plain >> 16);
+    uint16_t new_counter = (uint16_t)new_plain;
 
     TEST_ASSERT_EQUAL_UINT16(original_counter + 1U, new_counter);
 }
 
-void test_increment_hop_preserves_lower_16_bits(void)
+void test_increment_hop_preserves_upper_16_bits(void)
 {
-    /* The lower 16 bits of the plaintext (button/disc/overflow) are preserved */
-    uint32_t serial  = 0x001234UL;
-    uint64_t mfr_key = 0xDEADBEEFDEADBEEFULL;
-    uint64_t dk = keeloq_learn_normal(serial, mfr_key);
+    uint64_t dk = keeloq_learn_normal(0x001234UL, 0xDEADBEEFDEADBEEFULL);
+    uint32_t plain = 0xA55A0055UL;
+    uint32_t new_plain = keeloq_decrypt(keeloq_increment_hop(keeloq_encrypt(plain, dk), dk), dk);
 
-    uint32_t plain   = 0x00550A1BUL; /* counter=0x0055, lower bits = 0x0A1B */
-    uint32_t hop_enc = keeloq_encrypt(plain, dk);
-
-    uint32_t new_hop   = keeloq_increment_hop(hop_enc, dk);
-    uint32_t new_plain = keeloq_decrypt(new_hop, dk);
-
-    /* Counter incremented */
-    TEST_ASSERT_EQUAL_UINT16(0x0056U, (uint16_t)(new_plain >> 16));
-    /* Lower 16 bits unchanged */
-    TEST_ASSERT_EQUAL_UINT16(plain & 0xFFFFU, new_plain & 0xFFFFU);
+    TEST_ASSERT_EQUAL_UINT16(0x0056U, (uint16_t)new_plain);
+    TEST_ASSERT_EQUAL_UINT16(plain >> 16, new_plain >> 16);
 }
 
 void test_increment_hop_counter_wraps(void)
 {
-    /* Counter wrapping from 0xFFFF → 0x0000 */
-    uint32_t serial  = 0x007890UL;
-    uint64_t mfr_key = 0x1234567890ABCDEFULL;
-    uint64_t dk = keeloq_learn_normal(serial, mfr_key);
+    uint64_t dk = keeloq_learn_normal(0x007890UL, 0x1234567890ABCDEFULL);
+    uint32_t plain = 0x1234FFFFUL;
+    uint32_t new_plain = keeloq_decrypt(keeloq_increment_hop(keeloq_encrypt(plain, dk), dk), dk);
 
-    uint32_t plain   = 0xFFFF1234UL; /* counter = 0xFFFF */
-    uint32_t hop_enc = keeloq_encrypt(plain, dk);
-
-    uint32_t new_hop   = keeloq_increment_hop(hop_enc, dk);
-    uint32_t new_plain = keeloq_decrypt(new_hop, dk);
-
-    TEST_ASSERT_EQUAL_UINT16(0x0000U, (uint16_t)(new_plain >> 16));
-    TEST_ASSERT_EQUAL_UINT16(0x1234U, (uint16_t)(new_plain & 0xFFFFU));
+    TEST_ASSERT_EQUAL_UINT16(0x0000U, (uint16_t)new_plain);
+    TEST_ASSERT_EQUAL_UINT16(0x1234U, (uint16_t)(new_plain >> 16));
 }
 
 void test_double_increment(void)
 {
-    uint32_t serial  = 0x00AAAAAL;
-    uint64_t mfr_key = 0xFEDCBA9876543210ULL;
-    uint64_t dk = keeloq_learn_normal(serial, mfr_key);
-
+    uint64_t dk = keeloq_learn_normal(0x00AAAAAL, 0xFEDCBA9876543210ULL);
     uint16_t start_counter = 0x0010U;
-    uint32_t plain   = (uint32_t)start_counter << 16;
-    uint32_t hop1    = keeloq_encrypt(plain, dk);
-    uint32_t hop2    = keeloq_increment_hop(hop1, dk);
-    uint32_t hop3    = keeloq_increment_hop(hop2, dk);
+    uint32_t hop1 = keeloq_encrypt(start_counter, dk);
+    uint32_t hop2 = keeloq_increment_hop(hop1, dk);
+    uint32_t hop3 = keeloq_increment_hop(hop2, dk);
 
-    uint32_t p3 = keeloq_decrypt(hop3, dk);
-    TEST_ASSERT_EQUAL_UINT16(start_counter + 2U, (uint16_t)(p3 >> 16));
+    TEST_ASSERT_EQUAL_UINT16(start_counter + 2U,
+                             (uint16_t)keeloq_decrypt(hop3, dk));
 }
 
 /*============================================================================*/
@@ -981,11 +962,66 @@ void test_encode_replay_reference_waveform(void)
     TEST_ASSERT_EQUAL_UINT8(button, actual >> 60);
     TEST_ASSERT_EQUAL_UINT32(0x1234U,
         keeloq_decrypt((uint32_t)actual, device_key) & 0xFFFFU);
+    free(pairs);
+
+    params.static_counter = false;
+    pairs = NULL;
+    count = 0;
+    TEST_ASSERT_EQUAL_INT(KEELOQ_ENC_OK, keeloq_encode_replay(&params, &pairs, &count, 1));
+    actual_raw = 0;
+    for (uint8_t i = 0; i < 64; i++)
+        actual_raw = (actual_raw << 1) | (pairs[12 + i].high_us == 400U);
+    actual = 0;
+    for (uint8_t i = 0; i < 64; i++)
+        actual = (actual << 1) | ((actual_raw >> i) & 1U);
+    uint32_t incremented = keeloq_decrypt((uint32_t)actual, device_key);
+    TEST_ASSERT_EQUAL_UINT32(0x1235U, incremented & 0xFFFFU);
+    TEST_ASSERT_EQUAL_UINT32((uint32_t)button << 28, incremented & 0xF0000000U);
+    TEST_ASSERT_EQUAL_UINT32(serial, (actual >> 32) & 0x0FFFFFFFU);
     TEST_ASSERT_EQUAL_UINT32(400, pairs[76].high_us);
     TEST_ASSERT_EQUAL_UINT32(800, pairs[76].low_us);
     TEST_ASSERT_EQUAL_UINT32(400, pairs[77].high_us);
     TEST_ASSERT_EQUAL_UINT32(16000, pairs[77].low_us);
     free(pairs);
+}
+
+void test_create_edit_increment_replay(void)
+{
+    TEST_ASSERT_TRUE(keeloq_mfkeys_load_text("0123456789ABCDEF:1:BFT\n"));
+    KeeLoqCreateParams create = {
+        .protocol = "KeeLoq", .serial = 0x01234567U, .button = 1U,
+        .counter = 0x2345U, .mfr_key = 0x0123456789ABCDEFULL,
+        .learn_type = KEELOQ_LEARN_SIMPLE,
+    };
+    uint64_t created = 0;
+    uint64_t edited = 0;
+    TEST_ASSERT_EQUAL_INT(KEELOQ_CREATE_OK, subghz_keeloq_create_key(&create, &created));
+    TEST_ASSERT_TRUE(subghz_button_override_apply("KeeLoq", created, 7U, &edited));
+
+    KeeLoqEncParams params;
+    memset(&params, 0, sizeof(params));
+    params.protocol = "KeeLoq";
+    params.manufacture = "BFT";
+    params.key_value = edited;
+    params.bit_count = 64;
+    SubGhzRawPair *pairs = NULL;
+    uint32_t count = 0;
+    TEST_ASSERT_EQUAL_INT(KEELOQ_ENC_OK, keeloq_encode_replay(&params, &pairs, &count, 1));
+    TEST_ASSERT_EQUAL_UINT32(78U, count);
+
+    uint64_t raw = 0;
+    for (uint8_t i = 0; i < 64; i++)
+        raw = (raw << 1) | (pairs[12 + i].high_us == 400U);
+    free(pairs);
+    uint64_t actual = 0;
+    for (uint8_t i = 0; i < 64; i++)
+        actual = (actual << 1) | ((raw >> i) & 1U);
+    uint64_t device_key = keeloq_learn_simple(create.serial, create.mfr_key);
+    uint32_t plain = keeloq_decrypt((uint32_t)actual, device_key);
+    TEST_ASSERT_EQUAL_UINT32(create.serial, (actual >> 32) & 0x0FFFFFFFU);
+    TEST_ASSERT_EQUAL_UINT8(7U, actual >> 60);
+    TEST_ASSERT_EQUAL_UINT32(0x2346U, plain & 0xFFFFU);
+    TEST_ASSERT_EQUAL_UINT32(7U, plain >> 28);
 }
 
 /*============================================================================*/
@@ -1019,7 +1055,7 @@ int main(void)
 
     /* Counter-mode increment */
     RUN_TEST(test_increment_hop_counter_field);
-    RUN_TEST(test_increment_hop_preserves_lower_16_bits);
+    RUN_TEST(test_increment_hop_preserves_upper_16_bits);
     RUN_TEST(test_increment_hop_counter_wraps);
     RUN_TEST(test_double_increment);
 
@@ -1065,6 +1101,7 @@ int main(void)
     RUN_TEST(test_is_keeloq_protocol_negative);
     RUN_TEST(test_pairs_per_rep);
     RUN_TEST(test_encode_replay_reference_waveform);
+    RUN_TEST(test_create_edit_increment_replay);
     RUN_TEST(test_encode_replay_no_key_returns_error);
     RUN_TEST(test_encode_replay_bad_bits);
     RUN_TEST(test_encode_replay_bad_protocol);

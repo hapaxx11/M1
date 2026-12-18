@@ -27,6 +27,8 @@
 
 /* Declaration from flipper_subghz.h — we include the header directly */
 #include "flipper_subghz.h"
+#include "subghz_saved_capture.h"
+#include "subghz_raw_decoder.h"
 #include "subghz_modem_profile.h"
 #include "subghz_psa_bruteforce.h"  /* subghz_psa_bf_result_t */
 #include "ff.h"
@@ -2047,6 +2049,87 @@ void test_save_vag_writes_tx_fields(void)
 	remove(path);
 }
 
+void test_multiword_capture_widths_roundtrip(void)
+{
+    const struct {
+        uint16_t protocol;
+        const char *name;
+        uint8_t width;
+    } cases[] = {
+        {ALUTECH_AT4N, "Alutech AT-4N", 1},
+        {JAROLIFT, "Jarolift", 8},
+        {BENINCA_ARC, "Beninca ARC", 8},
+        {HORMANN_BISECUR, "Hormann BiSecur", 8},
+        {SECURITY_PLUS_20, "Security+ 2.0", 8},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+    {
+        TEST_ASSERT_EQUAL_UINT8(cases[i].width,
+            subghz_capture_key2_len(cases[i].protocol, 0x12345678));
+        SubGHz_Dec_Info_t info = {
+            .protocol = cases[i].protocol, .key = 0x0123456789ABCDEFULL,
+            .key2 = 0xFEDCBA9876543210ULL, .bit_len = 72, .te = 400,
+            .serial_number = 0x12345678, .rolling_code = 0x1234, .button_id = 2,
+        };
+        flipper_subghz_key_capture_t capture;
+        subghz_saved_capture_from_info(&info, 433920000, cases[i].name, &capture);
+        const char *path = i & 1 ? "/tmp/test_aux_capture.sgh" : "/tmp/test_aux_capture.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, i & 1, &capture));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_TRUE(loaded.has_key_2);
+        uint64_t mask = cases[i].width == 8 ? UINT64_MAX : 0xFFU;
+        TEST_ASSERT_EQUAL_HEX64(info.key2 & mask, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
+        remove(path);
+    }
+}
+
+static bool offline_multiword_result(const uint16_t *pulses, uint16_t count,
+                                     SubGhzRawDecodeResult *out, void *ctx)
+{
+    (void)pulses;
+    (void)ctx;
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT16(40, count);
+    *out = (SubGhzRawDecodeResult){
+        .protocol = JAROLIFT, .key = 0x0123456789ABCDEFULL,
+        .key2 = 0xFEDCBA9876543210ULL, .bit_len = 72, .te = 400,
+        .frequency = 433920000, .serial_number = 0x01234567,
+        .rolling_code = 0x1234, .button_id = 3,
+    };
+    return true;
+}
+
+void test_offline_decode_save_roundtrip_preserves_key2(void)
+{
+    int16_t raw[42];
+    for (size_t i = 0; i < 42; i++)
+        raw[i] = (i & 1) ? -100 : 100;
+    raw[41] = -5000;
+    SubGhzRawDecodeResult result = {0};
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_raw_offline(
+        raw, 42, 433920000, &result, 1, offline_multiword_result, NULL));
+
+    SubGHz_Dec_Info_t info = {
+        .protocol = result.protocol, .key = result.key, .key2 = result.key2,
+        .bit_len = result.bit_len, .te = result.te,
+        .serial_number = result.serial_number, .rolling_code = result.rolling_code,
+        .button_id = result.button_id,
+    };
+    flipper_subghz_key_capture_t capture;
+    subghz_saved_capture_from_info(&info, result.frequency, "Jarolift", &capture);
+    const char *path = "/tmp/test_offline_multiword.sub";
+    TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, false, &capture));
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+    TEST_ASSERT_TRUE(loaded.has_key_2);
+    TEST_ASSERT_EQUAL_HEX64(result.key, loaded.key);
+    TEST_ASSERT_EQUAL_HEX64(result.key2, loaded.key_2);
+    remove(path);
+}
+
 int main(void)
 {
 	UNITY_BEGIN();
@@ -2169,6 +2252,8 @@ int main(void)
 	RUN_TEST(test_load_vag_legacy_key2_field_aliases);
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
+	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_offline_decode_save_roundtrip_preserves_key2);
 
 	/* PSA brute-force recovered-capture write-back */
 	RUN_TEST(test_save_psa_recovered_writes_all_fields);

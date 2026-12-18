@@ -56,7 +56,7 @@ uint8_t subghz_decode_keeloq(uint16_t p, uint16_t pulsecount)
     SubGhzBlockGeneric generic = {0};
     generic.data = decoder.decode_data;
     generic.data_count_bit = decoder.decode_count_bit;
-    generic.serial = (uint32_t)(reversed & 0x0FFFFFFFU);
+    generic.serial = (uint32_t)((reversed >> 32) & 0x0FFFFFFFU);
     generic.btn = (uint8_t)((reversed >> 32) >> 28);
     generic.cnt = (uint32_t)reversed;
     subghz_block_generic_commit_to_m1(&generic, p);

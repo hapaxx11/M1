@@ -716,9 +716,13 @@ add_executable(test_flipper_subghz
     test_flipper_subghz.c
     ${M1_ROOT}/m1_csrc/flipper_subghz.c
     ${M1_ROOT}/m1_csrc/flipper_file.c
+    ${M1_ROOT}/m1_csrc/subghz_saved_capture.c
     ${M1_ROOT}/Sub_Ghz/subghz_modem_profile.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
     ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_decoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_saved_match.c
+    ${STUBS_DIR}/fatfs_dir_posix.c
 )
 target_include_directories(test_flipper_subghz PRIVATE
     ${STUBS_DIR}            # ff.h, m1_io_defs.h, m1_ring_buffer.h stubs
@@ -1966,6 +1970,21 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME subghz_pulse_buffer COMMAND test_subghz_pulse_buffer)
 
+add_executable(test_subghz_live_capture
+    test_subghz_live_capture.c
+    ${M1_ROOT}/Sub_Ghz/subghz_live_capture.c
+)
+target_include_directories(test_subghz_live_capture PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+)
+target_link_libraries(test_subghz_live_capture PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_live_capture PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_live_capture COMMAND test_subghz_live_capture)
+
 # ------------------------------------------------------------------
 # Module under test: subghz_mod_suggest (waveform → modulation hint)
 # Pure timing heuristic (issue #616) that suggests OOK/AM vs FSK/FM
@@ -3196,6 +3215,8 @@ add_executable(test_subghz_keeloq
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq_mfkeys.c
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq_mfkeys_builtin.c
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_keeloq_create.c
+    ${M1_ROOT}/Sub_Ghz/subghz_button_override.c
     ${M1_ROOT}/m1_csrc/m1_crypto.c
     ${STUBS_DIR}/m1_crypto_stub.c
 )
@@ -3323,6 +3344,7 @@ add_executable(test_subghz_keeloq_create
 )
 target_include_directories(test_subghz_keeloq_create PRIVATE
     ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/m1_csrc
     ${STUBS_DIR}
 )
 target_link_libraries(test_subghz_keeloq_create PRIVATE unity)
@@ -4150,6 +4172,7 @@ add_executable(test_subghz_button_override
 )
 target_include_directories(test_subghz_button_override PRIVATE
     ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/m1_csrc
 )
 target_link_libraries(test_subghz_button_override PRIVATE unity)
 if(TARGET sanitizers)

@@ -67,6 +67,9 @@ typedef struct {
 bool subghz_weather_parse(uint16_t protocol, uint64_t data, uint16_t bit_len,
                           SubGhzWeatherFields *out);
 
+bool subghz_weather_parse_ex(uint16_t protocol, uint64_t data, uint64_t key2,
+                             uint16_t bit_len, SubGhzWeatherFields *out);
+
 /** True when @p protocol has a field-extraction implementation. */
 bool subghz_weather_parse_supported(uint16_t protocol);
 

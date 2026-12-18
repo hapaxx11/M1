@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "m1_sub_ghz_decenc.h"
 #include "subghz_protocol_registry.h"
+#include "subghz_weather_parse.h"
 
 uint8_t subghz_decode_linear(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_keeloq(uint16_t p, uint16_t pulsecount);
@@ -351,7 +352,7 @@ void test_keeloq_64bit_reversed_fields(void)
     TEST_ASSERT_EQUAL_UINT16(64, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_UINT64(data, subghz_decenc_ctl.n64_decodedvalue);
     uint64_t reversed = subghz_protocol_blocks_reverse_key(data, 64);
-    TEST_ASSERT_EQUAL_UINT32(reversed & 0x0FFFFFFFU,
+    TEST_ASSERT_EQUAL_UINT32((reversed >> 32) & 0x0FFFFFFFU,
                              subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8((reversed >> 32) >> 28,
                             subghz_decenc_ctl.n8_buttonid);
@@ -603,7 +604,7 @@ static void append_hollarm_frame(uint64_t data)
 {
     uint64_t raw = data << 2;
     uint16_t idx = 0;
-    subghz_decenc_ctl.pulse_times[idx++] = 2400;
+    append_pair(&idx, 200, 2400);
     for (int8_t bit = 41; bit >= 0; bit--)
         append_pair(&idx, 200, (raw & (1ULL << bit)) ? 1600 : 1000);
     subghz_decenc_ctl.pulse_times[idx - 1] = 2400;
@@ -818,7 +819,7 @@ void test_honeywell_wdb_header_parity_and_footer(void)
 {
     uint64_t data = honeywell_wdb_test_data();
     uint16_t idx = 0;
-    subghz_decenc_ctl.pulse_times[idx++] = 480;
+    append_pair(&idx, 160, 480);
     append_pwm(&idx, data, 48, 160, 320);
     subghz_decenc_ctl.pulse_times[idx++] = 480;
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_honeywell_wdb(HONEYWELL_WDB, idx));
@@ -830,7 +831,7 @@ void test_honeywell_wdb_header_parity_and_footer(void)
 void test_honeywell_wdb_rejects_bad_parity(void)
 {
     uint16_t idx = 0;
-    subghz_decenc_ctl.pulse_times[idx++] = 480;
+    append_pair(&idx, 160, 480);
     append_pwm(&idx, honeywell_wdb_test_data() ^ 1U, 48, 160, 320);
     subghz_decenc_ctl.pulse_times[idx++] = 480;
     TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_honeywell_wdb(HONEYWELL_WDB, idx));
@@ -840,7 +841,7 @@ void test_keyfinder_payload_end_sequence_and_fields(void)
 {
     const uint32_t data = 0xC396FEU;
     uint16_t idx = 0;
-    subghz_decenc_ctl.pulse_times[idx++] = 4000;
+    append_pair(&idx, 400, 4000);
     append_pwm_short_high_one(&idx, data, 24, 400, 1200);
     for (uint8_t i = 0; i < 3; i++)
         append_pair(&idx, 400, 400);
@@ -855,7 +856,7 @@ void test_keyfinder_payload_end_sequence_and_fields(void)
 void test_keyfinder_rejects_missing_end_sequence(void)
 {
     uint16_t idx = 0;
-    subghz_decenc_ctl.pulse_times[idx++] = 4000;
+    append_pair(&idx, 400, 4000);
     append_pwm_short_high_one(&idx, 0xC396FEU, 24, 400, 1200);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_keyfinder(KEYFINDER, idx));
 }
@@ -1072,21 +1073,74 @@ static uint32_t reverse_nibbles_test(uint32_t value)
     return ((value & 0x33333333U) << 2) | ((value & 0xCCCCCCCCU) >> 2);
 }
 
-void test_oregon3_preamble_fixed_and_variable_sections(void)
+static uint64_t oregon3_test_var(uint32_t fixed, uint32_t payload)
 {
-    const uint32_t fixed = 0xF8241A54U;
+    uint64_t var = (uint64_t)payload << 8;
+    uint64_t work = var >> 4;
+    uint8_t sum = fixed & 0x0FU;
+    for (uint8_t i = 1; i < 8; i++)
+    {
+        fixed >>= 4;
+        work >>= 4;
+        sum = (uint8_t)(sum + (fixed & 0x0FU) + (work & 0x0FU));
+    }
+    return var | (uint8_t)((sum >> 4) | (sum << 4));
+}
+
+static uint32_t oregon2_test_var(uint32_t fixed, uint32_t payload)
+{
+    uint32_t var = payload << 8;
+    uint32_t work = var >> 8;
+    uint8_t sum = fixed & 0x0FU;
+    for (uint8_t i = 1; i < 8; i++)
+    {
+        fixed >>= 4;
+        work >>= 4;
+        sum = (uint8_t)(sum + (fixed & 0x0FU) + (work & 0x0FU));
+    }
+    return var | (uint8_t)((sum >> 4) | (sum << 4));
+}
+
+static void append_oregon3_frame(uint32_t fixed, uint64_t var)
+{
     uint32_t raw_fixed = reverse_nibbles_test(fixed);
+    uint64_t raw_var = ((var & 0x5555555555555555ULL) << 1) |
+                       ((var & 0xAAAAAAAAAAAAAAAAULL) >> 1);
+    raw_var = ((raw_var & 0x3333333333333333ULL) << 2) |
+              ((raw_var & 0xCCCCCCCCCCCCCCCCULL) >> 2);
     uint16_t idx = 0;
     ManchesterState state = ManchesterStateMid1;
     append_manchester(&idx, &state, 0x1FFFFFF5U, 29, 500, 1100);
     append_manchester(&idx, &state, raw_fixed, 32, 500, 1100);
-    append_manchester(&idx, &state, 0, 36, 500, 1100);
+    for (int8_t bit = 35; bit >= 0; bit--)
+        append_manchester(&idx, &state, (raw_var >> bit) & 1U, 1, 500, 1100);
     memmove(subghz_decenc_ctl.pulse_times, subghz_decenc_ctl.pulse_times + 1,
             (--idx) * sizeof(uint16_t));
-    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_oregon3(OREGON3, idx));
+    subghz_decenc_ctl.npulsecount = idx;
+}
+
+void test_oregon3_preamble_fixed_and_variable_sections(void)
+{
+    const uint32_t fixed = 0xF8241A54U;
+    const uint64_t var = oregon3_test_var(fixed, (0x4320UL << 12) | (0x56UL << 4));
+    append_oregon3_frame(fixed, var);
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_oregon3(OREGON3, subghz_decenc_ctl.npulsecount));
     TEST_ASSERT_EQUAL_UINT16(32, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_UINT32(fixed, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT64(var, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT32(0xF824U, subghz_decenc_ctl.n32_serialnumber);
+    SubGhzWeatherFields fields;
+    TEST_ASSERT_TRUE(subghz_weather_parse_ex(OREGON3, fixed, var, 32, &fields));
+    TEST_ASSERT_EQUAL_INT16(234, fields.temp_d10);
+    TEST_ASSERT_EQUAL_UINT8(65, fields.humidity);
+}
+
+void test_oregon3_rejects_bad_variable_checksum(void)
+{
+    const uint32_t fixed = 0xF8241A54U;
+    const uint64_t var = oregon3_test_var(fixed, (0x4320UL << 12) | (0x56UL << 4)) ^ 1U;
+    append_oregon3_frame(fixed, var);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_oregon3(OREGON3, subghz_decenc_ctl.npulsecount));
 }
 
 void test_jarolift_primary_group_and_reversed_serial(void)
@@ -1185,9 +1239,8 @@ static void append_oregon2_bit(uint16_t *idx, ManchesterState *state, bool data)
     append_manchester(idx, state, data ? 1 : 0, 1, 500, 1000);
 }
 
-void test_oregon_v2_inverted_differential_manchester(void)
+static void append_oregon2_frame(uint32_t fixed, uint32_t var)
 {
-    const uint32_t fixed = 0x1D202A54U;
     uint32_t raw_fixed = reverse_nibbles_test(fixed);
     uint16_t idx = 0;
     ManchesterState state = ManchesterStateMid1;
@@ -1195,14 +1248,51 @@ void test_oregon_v2_inverted_differential_manchester(void)
         append_oregon2_bit(&idx, &state, (0x0FFFF5U >> bit) & 1U);
     for (int8_t bit = 31; bit >= 0; bit--)
         append_oregon2_bit(&idx, &state, (raw_fixed >> bit) & 1U);
-    for (uint8_t bit = 0; bit < 32; bit++)
-        append_oregon2_bit(&idx, &state, false);
+    const uint32_t raw_var = reverse_nibbles_test(var);
+    const uint8_t var_total_bits = (fixed >> 16) == 0x1D20U ? 32U : 24U;
+    for (int8_t bit = (int8_t)var_total_bits - 1; bit >= 0; bit--)
+        append_oregon2_bit(&idx, &state, (raw_var >> bit) & 1U);
     memmove(subghz_decenc_ctl.pulse_times, subghz_decenc_ctl.pulse_times + 1,
             (--idx) * sizeof(uint16_t));
+    subghz_decenc_ctl.npulsecount = idx;
+}
+
+void test_oregon_v2_inverted_differential_manchester(void)
+{
+    const uint32_t fixed = 0x1D202A54U;
+    const uint32_t var = oregon2_test_var(fixed, (0x4320UL << 8) | 0x56U);
+    append_oregon2_frame(fixed, var);
+    uint16_t idx = subghz_decenc_ctl.npulsecount;
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_oregon_v2(OREGON_V2, idx));
     TEST_ASSERT_EQUAL_UINT16(32, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_UINT32(fixed, subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_UINT32(0x1D20U, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT32(var, subghz_decenc_ctl.n32_key2);
+    SubGhzWeatherFields fields;
+    TEST_ASSERT_TRUE(subghz_weather_parse_ex(OREGON_V2, fixed, var, 32, &fields));
+    TEST_ASSERT_EQUAL_INT16(234, fields.temp_d10);
+    TEST_ASSERT_EQUAL_UINT8(65, fields.humidity);
+}
+
+void test_oregon_v2_temperature_only_variable_section(void)
+{
+    const uint32_t fixed = 0xEC402A54U;
+    const uint32_t var = oregon2_test_var(fixed, 0x4320U);
+    append_oregon2_frame(fixed, var);
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_oregon_v2(OREGON_V2, subghz_decenc_ctl.npulsecount));
+    TEST_ASSERT_EQUAL_UINT32(var, subghz_decenc_ctl.n32_key2);
+    SubGhzWeatherFields fields;
+    TEST_ASSERT_TRUE(subghz_weather_parse_ex(OREGON_V2, fixed, var, 32, &fields));
+    TEST_ASSERT_EQUAL_INT16(234, fields.temp_d10);
+    TEST_ASSERT_EQUAL_UINT8(WX_NO_HUMIDITY, fields.humidity);
+}
+
+void test_oregon_v2_rejects_bad_variable_checksum(void)
+{
+    const uint32_t fixed = 0x1D202A54U;
+    const uint32_t var = oregon2_test_var(fixed, (0x4320UL << 8) | 0x56U) ^ 1U;
+    append_oregon2_frame(fixed, var);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_oregon_v2(OREGON_V2, subghz_decenc_ctl.npulsecount));
 }
 
 void test_legacy_acurite_uses_592txr_contract(void)
@@ -1392,9 +1482,12 @@ int main(void)
     RUN_TEST(test_tx_8300_implicit_bit_dual_package_and_checksum);
     RUN_TEST(test_oregon_v1_sync_manchester_reversal_and_checksum);
     RUN_TEST(test_oregon3_preamble_fixed_and_variable_sections);
+    RUN_TEST(test_oregon3_rejects_bad_variable_checksum);
     RUN_TEST(test_jarolift_primary_group_and_reversed_serial);
     RUN_TEST(test_secplus_v2_two_full_packet_waveforms);
     RUN_TEST(test_oregon_v2_inverted_differential_manchester);
+    RUN_TEST(test_oregon_v2_temperature_only_variable_section);
+    RUN_TEST(test_oregon_v2_rejects_bad_variable_checksum);
     RUN_TEST(test_legacy_acurite_uses_592txr_contract);
     RUN_TEST(test_lacrosse_tx_sync_gap_bits_and_nibble_checksum);
     RUN_TEST(test_faac_slh_pwm_header_and_fields);

@@ -9,6 +9,38 @@ static uint32_t oregon2_reverse_nibbles(uint32_t value)
     return ((value & 0x33333333U) << 2) | ((value & 0xCCCCCCCCU) >> 2);
 }
 
+static uint8_t oregon2_var_bits(uint16_t sensor)
+{
+    switch (sensor)
+    {
+        case 0xEC40U:
+        case 0x9CD3U:
+        case 0xACD3U:
+        case 0xBCD3U:
+        case 0xCCD3U:
+        case 0xDCD3U:
+            return 16;
+        case 0x1D20U:
+            return 24;
+        default:
+            return 0;
+    }
+}
+
+static bool oregon2_checksum_valid(uint32_t fixed, uint32_t var)
+{
+    uint8_t sum = fixed & 0x0FU;
+    uint32_t payload = var >> 8;
+    for (uint8_t i = 1; i < 8; i++)
+    {
+        fixed >>= 4;
+        payload >>= 4;
+        sum = (uint8_t)(sum + (fixed & 0x0FU) + (payload & 0x0FU));
+    }
+    sum = (uint8_t)((sum >> 4) | (sum << 4));
+    return sum == (uint8_t)var;
+}
+
 uint8_t subghz_decode_oregon_v2(uint16_t p, uint16_t pulsecount)
 {
     const SubGhzProtocolDef *proto = &subghz_protocol_registry[p];
@@ -83,9 +115,9 @@ uint8_t subghz_decode_oregon_v2(uint16_t p, uint16_t pulsecount)
             fixed = oregon2_reverse_nibbles((uint32_t)decoder.decode_data);
             decoder.decode_data = 0;
             decoder.decode_count_bit = 0;
-            if ((fixed >> 16) == 0x1D20U)
+            var_bits = oregon2_var_bits(fixed >> 16);
+            if (var_bits != 0)
             {
-                var_bits = 24;
                 phase = 2;
             }
             else
@@ -101,6 +133,10 @@ uint8_t subghz_decode_oregon_v2(uint16_t p, uint16_t pulsecount)
         }
         else if (phase == 2 && decoder.decode_count_bit == var_bits + 8u)
         {
+            uint32_t var = oregon2_reverse_nibbles((uint32_t)decoder.decode_data);
+            if (!oregon2_checksum_valid(fixed, var))
+                return 1;
+            subghz_decenc_ctl.n32_key2 = var;
             SubGhzBlockGeneric generic = {0};
             generic.data = fixed;
             generic.data_count_bit = 32;

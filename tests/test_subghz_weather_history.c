@@ -200,10 +200,23 @@ void test_celsius_to_fahrenheit(void)
     TEST_ASSERT_EQUAL_INT16(2120, subghz_weather_c_to_f_d10(1000));  /* 100C  */
 }
 
+void test_hopping_change_invalidates_cached_history(void)
+{
+    SubGhzWeatherHistory h;
+    SubGhzWeatherSensor sensor = mk(1, 0x67, 1, 215);
+    subghz_weather_history_reset(&h);
+    subghz_weather_history_add(&h, &sensor, 0);
+    subghz_weather_history_reset_on_hopping_change(&h, false, false);
+    TEST_ASSERT_EQUAL_UINT8(1, h.count);
+    subghz_weather_history_reset_on_hopping_change(&h, false, true);
+    TEST_ASSERT_EQUAL_UINT8(0, h.count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_reset_clears);
+    RUN_TEST(test_hopping_change_invalidates_cached_history);
     RUN_TEST(test_null_safe);
     RUN_TEST(test_same_sensor_updates_in_place);
     RUN_TEST(test_distinct_sensors_get_own_rows);

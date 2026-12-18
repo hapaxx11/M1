@@ -57,7 +57,7 @@
  * open across the gap instead of resetting; a gap of INTERPACKET_REOPEN_MAX
  * or longer still hard-separates captures (the affected fobs use repeat
  * gaps of 25 ms and up). */
-#define INTERPACKET_REOPEN_MAX				5000 // uS
+#define INTERPACKET_REOPEN_MAX				16000 // uS
 
 typedef struct SubGHz_protocol
 {
@@ -416,6 +416,11 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 5u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;
+    if (protocol == (uint16_t)ALUTECH_AT4N)
+        return 1u;
+    if (protocol == (uint16_t)JAROLIFT || protocol == (uint16_t)BENINCA_ARC ||
+        protocol == (uint16_t)HORMANN_BISECUR || protocol == (uint16_t)SECURITY_PLUS_20)
+        return 8u;
     return 0u;
 }
 

@@ -89,31 +89,45 @@ void subghz_saved_capture_identity_from_info(
     out->has_counter = out->has_serial;
 }
 
-void subghz_saved_capture_from_history(
-    const SubGHz_History_Entry_t *entry, const char *protocol_name,
+void subghz_saved_capture_from_info(
+    const SubGHz_Dec_Info_t *info, uint32_t frequency, const char *protocol_name,
     flipper_subghz_key_capture_t *out)
 {
     if (!out)
         return;
 
     memset(out, 0, sizeof(*out));
-    if (!entry || !protocol_name)
+    if (!info || !protocol_name)
         return;
 
-    out->frequency = entry->frequency;
+    out->frequency = frequency;
     out->preset = SUBGHZ_DEFAULT_PRESET;
     out->protocol = protocol_name;
-    out->bit_count = entry->info.bit_len;
-    out->key = entry->info.key;
-    out->key_2 = subghz_capture_key2_value(&entry->info);
-    out->key_2_len = subghz_capture_key2_len(entry->info.protocol,
-                                             entry->info.serial_number);
-    out->te = entry->info.te;
-    out->serial = entry->info.serial_number;
-    out->button = entry->info.button_id;
-    out->counter = entry->info.rolling_code;
-    out->type = (uint8_t)((entry->info.key2 >> 16) & 0xFFu);
-    out->fx = (uint8_t)(entry->info.key2 & 0xFFu);
+    out->bit_count = info->bit_len;
+    out->key = info->key;
+    out->key_2 = subghz_capture_key2_value(info);
+    out->key_2_len = subghz_capture_key2_len(info->protocol, info->serial_number);
+    out->te = info->te;
+    out->serial = info->serial_number;
+    out->button = info->button_id;
+    out->counter = info->rolling_code;
+    out->type = (uint8_t)((info->key2 >> 16) & 0xFFu);
+    out->fx = (uint8_t)(info->key2 & 0xFFu);
+    out->raw_len = subghz_capture_raw_len(info->protocol);
+    out->variant = subghz_capture_ford_v3_variant(info);
+}
+
+void subghz_saved_capture_from_history(
+    const SubGHz_History_Entry_t *entry, const char *protocol_name,
+    flipper_subghz_key_capture_t *out)
+{
+    if (!entry)
+    {
+        if (out)
+            memset(out, 0, sizeof(*out));
+        return;
+    }
+    subghz_saved_capture_from_info(&entry->info, entry->frequency, protocol_name, out);
 }
 
 bool subghz_saved_capture_read_identity(
