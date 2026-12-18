@@ -17,6 +17,7 @@
 #include "unity.h"
 #include "irmp.h"
 #include <string.h>
+#include <stdbool.h>
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -27,7 +28,7 @@ static void feed(uint32_t pulse_len_us, uint8_t rx_logic_high)
 
 /* Post a NEC frame (8-bit address + 8-bit command, each followed by its
    inverse), LSB first. Standard NEC timings in microseconds. */
-static void feed_nec(uint8_t addr, uint8_t cmd)
+static void feed_nec_with_inverse(uint8_t addr, uint8_t cmd, bool valid_inverse)
 {
     feed(9000, 1);            /* end of 9 ms lead mark  -> rising */
     feed(4500, 0);            /* end of 4.5 ms lead space -> falling */
@@ -35,7 +36,7 @@ static void feed_nec(uint8_t addr, uint8_t cmd)
     uint32_t bits = ((uint32_t)addr)
                   | ((uint32_t)(uint8_t)~addr << 8)
                   | ((uint32_t)cmd  << 16)
-                  | ((uint32_t)(uint8_t)~cmd  << 24);
+                  | ((uint32_t)(valid_inverse ? (uint8_t)~cmd : (uint8_t)cmd) << 24);
 
     for (int i = 0; i < 32; i++)
     {
@@ -44,6 +45,11 @@ static void feed_nec(uint8_t addr, uint8_t cmd)
     }
     feed(560, 1);             /* final stop-bit mark -> rising */
     feed(20000, 1);           /* long darkness -> timeout flush */
+}
+
+static void feed_nec(uint8_t addr, uint8_t cmd)
+{
+    feed_nec_with_inverse(addr, cmd, true);
 }
 
 void test_nec_decode_basic(void)
@@ -65,9 +71,20 @@ void test_nec_decode_basic(void)
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(IRMP_NEC_PROTOCOL, d.protocol, "wrong protocol");
 }
 
+void test_nec_bad_command_inverse_is_not_reported_as_nec(void)
+{
+    irmp_init();
+    feed_nec_with_inverse(0x04, 0x08, false);
+    IRMP_DATA data;
+    memset(&data, 0, sizeof(data));
+    TEST_ASSERT_TRUE(irmp_get_data(&data));
+    TEST_ASSERT_NOT_EQUAL(IRMP_NEC_PROTOCOL, data.protocol);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_nec_decode_basic);
+    RUN_TEST(test_nec_bad_command_inverse_is_not_reported_as_nec);
     return UNITY_END();
 }

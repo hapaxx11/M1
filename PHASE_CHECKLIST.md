@@ -21,12 +21,17 @@
 - **Status**: ✅ Complete
 - **Commit**: `Fix NDEF input cursor bounds`
 
-### Phase 4 — IR and remaining protocols
-- **Description**: Audit IRMP integration and other custom protocol parsers/decoders.
+### Phase 4 — IR contracts
+- **Description**: Audit IRMP integration and malformed-frame classification.
+- **Status**: ✅ Complete
+- **Commit**: `Cover IR protocol integrity classification`
+
+### Phase 5 — Remaining protocols
+- **Description**: Audit BLE, NTP, ESP-NOW RPC, BadUSB, Meshtastic, and file-format handlers.
 - **Status**: 🔄 In progress
 - **Commit**: _(pending)_
 
-### Phase 5 — Validation and handoff
+### Phase 6 — Validation and handoff
 - **Description**: Run complete host suites, firmware size checks, and focused HIL.
 - **Status**: 🔲 Not started
 - **Commit**: _(pending)_
