@@ -875,6 +875,30 @@ void test_additional_frames_repeat_without_decoder_lookahead(void)
     assert_repeated_encoder_roundtrip(&protocol_viking, viking, sizeof(viking), 3U);
 }
 
+void test_insta_fob_encoder_matches_momentum_transmit_layout(void)
+{
+    const uint8_t credential[8] = {0x00, 0x10, 0x70, 0x60, 1, 2, 3, 4};
+    memcpy(lfrfid_tag_info.uid, credential, sizeof(credential));
+
+    TEST_ASSERT_TRUE(protocol_insta_fob.encoder.begin(&lfrfid_tag_info));
+    TEST_ASSERT_EQUAL_UINT16((INSTAFOB_ENCODED_BITS - 1U) * 2U,
+                             lfrfid_encoded_data.length);
+    for(size_t bit = 0; bit < INSTAFOB_ENCODED_BITS - 1U; bit++) {
+        const bool value = bit < INSTAFOB_DECODED_DATA_SIZE * 8U &&
+                           (credential[bit / 8U] & (0x80U >> (bit % 8U)));
+        const uint32_t first = value ? 0x00040000U : 0x00000004U;
+        const uint32_t second = value ? 0x00000004U : 0x00040000U;
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(first, lfrfid_encoded_data.data[bit * 2U].bsrr,
+                                         "Manchester first half");
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(second, lfrfid_encoded_data.data[bit * 2U + 1U].bsrr,
+                                         "Manchester second half");
+        TEST_ASSERT_EQUAL_UINT16(INSTAFOB_HALF_BIT_US,
+                                 lfrfid_encoded_data.data[bit * 2U].time_us);
+        TEST_ASSERT_EQUAL_UINT16(INSTAFOB_HALF_BIT_US,
+                                 lfrfid_encoded_data.data[bit * 2U + 1U].time_us);
+    }
+}
+
 void test_insta_fob_write_programs_all_configured_blocks(void)
 {
     const uint8_t credential[8] = {0x00, 0x10, 0x70, 0x60, 1, 2, 3, 4};
@@ -950,8 +974,6 @@ void test_additional_protocol_encoder_roundtrips(void)
         (const uint8_t[]){0x80, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
                           11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0x80},
         28U, 8U, 32U, 3U);
-    assert_repeated_encoder_roundtrip(&protocol_insta_fob,
-        (const uint8_t[]){0x00, 0x10, 0x70, 0x60, 1, 2, 3, 4}, 8U, 8U);
 }
 
 void test_gproxii_rejects_bad_card_parity(void)
@@ -1200,6 +1222,7 @@ int main(void)
     RUN_TEST(test_gallagher_encoder_roundtrip_preserves_all_fields);
     RUN_TEST(test_jablotron_encoder_roundtrip_uses_checksum_xor);
     RUN_TEST(test_additional_frames_repeat_without_decoder_lookahead);
+    RUN_TEST(test_insta_fob_encoder_matches_momentum_transmit_layout);
     RUN_TEST(test_insta_fob_write_programs_all_configured_blocks);
     RUN_TEST(test_native_hid_ex_generic_alias_remains_accepted);
     RUN_TEST(test_em4100_variants_encoder_roundtrip);

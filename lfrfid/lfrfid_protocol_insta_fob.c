@@ -84,10 +84,9 @@ static void fob_render(void *p, char *r) {
 static bool fob_encoder_begin(void *proto)
 {
     uint8_t frame[INSTAFOB_ENCODED_BYTES] = {0};
-    bl_copy_bits(frame, INSTAFOB_DATA_OFFSET_BITS,
-                 INSTAFOB_DECODED_DATA_SIZE * 8U,
+    bl_copy_bits(frame, 0, INSTAFOB_DECODED_DATA_SIZE * 8U,
                  ((LFRFID_TAG_INFO *)proto)->uid, 0);
-    return lfrfid_manchester_wave(frame, INSTAFOB_ENCODED_BYTES * 8U,
+    return lfrfid_manchester_wave(frame, INSTAFOB_ENCODED_BITS - 1U,
                                   INSTAFOB_HALF_BIT_US);
 }
 
