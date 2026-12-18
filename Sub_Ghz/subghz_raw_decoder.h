@@ -42,7 +42,7 @@
 #define PACKET_PULSE_COUNT_MAX      1280
 #endif
 #ifndef INTERPACKET_REOPEN_MAX
-#define INTERPACKET_REOPEN_MAX      5000   /* µs — keep in sync with m1_sub_ghz_decenc.h */
+#define INTERPACKET_REOPEN_MAX      16000  /* µs — keep in sync with m1_sub_ghz_decenc.h */
 #endif
 
 /*============================================================================*/
@@ -60,6 +60,7 @@ typedef struct {
     /* Extended fields */
     uint32_t serial_number;
     uint32_t rolling_code;
+    uint64_t key2;          /**< Protocol-specific second payload word */
     uint8_t  button_id;
     uint8_t  repeat_count;  /**< Number of times this protocol+key was decoded
                                  from distinct packet segments.  A genuine

@@ -13,13 +13,14 @@
 #include <string.h>
 
 #include "subghz_keeloq.h"
+#include "subghz_blocks_math.h"
 
 /*============================================================================*/
 /* Field masks                                                                 */
 /*============================================================================*/
 
 #define KEELOQ_SERIAL_MASK_28       0x0FFFFFFFUL
-#define KEELOQ_SERIAL_DISCRIM_MASK  0x3FUL        /* low 6 bits of serial */
+#define KEELOQ_SERIAL_DISCRIM_MASK  0xFFUL
 #define KEELOQ_BUTTON_MASK_4        0x0FU
 #define KEELOQ_COUNTER_MASK_16      0xFFFFUL
 
@@ -67,13 +68,9 @@ static bool is_supported_keeloq(const char *protocol)
 uint32_t subghz_keeloq_create_plaintext(uint32_t serial, uint8_t button,
                                          uint32_t counter)
 {
-    uint32_t plain  = 0U;
-    plain |= ((counter & KEELOQ_COUNTER_MASK_16) << 16);          /* [31:16] */
-    plain |= ((uint32_t)(button & KEELOQ_BUTTON_MASK_4) << 12);   /* [15:12] */
-    /* [11:10] VLOW = 0 */
-    plain |= ((serial & KEELOQ_SERIAL_DISCRIM_MASK) << 4);        /* [ 9: 4] */
-    /* [ 3: 0] overflow = 0 */
-    return plain;
+    return ((uint32_t)(button & KEELOQ_BUTTON_MASK_4) << 28) |
+           ((serial & KEELOQ_SERIAL_DISCRIM_MASK) << 16) |
+           (counter & KEELOQ_COUNTER_MASK_16);
 }
 
 /*============================================================================*/
@@ -86,16 +83,12 @@ static uint64_t assemble_flipper_key(const char *protocol, uint32_t hop_enc,
     const uint32_t s = serial & KEELOQ_SERIAL_MASK_28;
     const uint8_t  b = button & KEELOQ_BUTTON_MASK_4;
 
+    uint64_t logical;
     if (is_star_line(protocol))
-    {
-        return ((uint64_t)hop_enc << 32) |
-               ((uint64_t)s << 4) |
-               (uint64_t)b;
-    }
-    /* KeeLoq / Jarolift */
-    return ((uint64_t)b << 60) |
-           ((uint64_t)s << 32) |
-           (uint64_t)hop_enc;
+        logical = ((uint64_t)b << 56) | ((uint64_t)(s & 0x00FFFFFFUL) << 32) | hop_enc;
+    else
+        logical = ((uint64_t)b << 60) | ((uint64_t)s << 32) | hop_enc;
+    return subghz_protocol_blocks_reverse_key(logical, 64);
 }
 
 KeeLoqCreateResult subghz_keeloq_create_key(const KeeLoqCreateParams *params,

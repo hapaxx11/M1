@@ -29,6 +29,7 @@
  */
 
 #include "subghz_button_override.h"
+#include "subghz_blocks_math.h"
 #include <stddef.h>
 #include <ctype.h>
 
@@ -72,8 +73,8 @@ static int icase_eq_trimmed(const char *input, const char *canonical)
 
 typedef enum {
     BTN_OVR_PROTO_UNSUPPORTED = 0,
-    BTN_OVR_PROTO_KEELOQ,    /* KeeLoq / Jarolift — button at bits [63:60] */
-    BTN_OVR_PROTO_STARLINE,  /* Star Line         — button at bits [ 3: 0] */
+    BTN_OVR_PROTO_KEELOQ,
+    BTN_OVR_PROTO_STARLINE,
 } btn_ovr_proto_t;
 
 static btn_ovr_proto_t classify_protocol(const char *protocol)
@@ -112,27 +113,26 @@ bool subghz_button_override_apply(const char *protocol,
     *key_out = key_in;
 
     const uint64_t btn = (uint64_t)(button_index & 0x0FU);
+    const uint64_t reversed = subghz_protocol_blocks_reverse_key(key_in, 64);
+    const uint32_t fixed = (uint32_t)(reversed >> 32);
+    uint32_t new_fixed = fixed;
 
     switch (classify_protocol(protocol))
     {
         case BTN_OVR_PROTO_KEELOQ:
-        {
-            /* Clear bits [63:60] then OR in the new button nibble. */
-            uint64_t cleared = key_in & ~((uint64_t)0x0FU << 60);
-            *key_out = cleared | (btn << 60);
-            return true;
-        }
+            new_fixed = (fixed & 0x0FFFFFFFU) | ((uint32_t)btn << 28);
+            break;
 
         case BTN_OVR_PROTO_STARLINE:
-        {
-            /* Clear bits [3:0] then OR in the new button nibble. */
-            uint64_t cleared = key_in & ~((uint64_t)0x0FU);
-            *key_out = cleared | btn;
-            return true;
-        }
+            new_fixed = (fixed & 0x00FFFFFFU) | ((uint32_t)btn << 24);
+            break;
 
         case BTN_OVR_PROTO_UNSUPPORTED:
         default:
             return false;
     }
+
+    const uint64_t logical = ((uint64_t)new_fixed << 32) | (uint32_t)reversed;
+    *key_out = subghz_protocol_blocks_reverse_key(logical, 64);
+    return true;
 }

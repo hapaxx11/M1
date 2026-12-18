@@ -13,6 +13,10 @@ void subghz_saved_capture_identity_from_info(
     const SubGHz_Dec_Info_t *info, const char *protocol_name,
     subghz_saved_match_identity_t *out);
 
+void subghz_saved_capture_from_info(
+    const SubGHz_Dec_Info_t *info, uint32_t frequency, const char *protocol_name,
+    flipper_subghz_key_capture_t *out);
+
 void subghz_saved_capture_from_history(
     const SubGHz_History_Entry_t *entry, const char *protocol_name,
     flipper_subghz_key_capture_t *out);

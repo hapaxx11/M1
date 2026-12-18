@@ -1099,13 +1099,21 @@ class TestTransmitReview(unittest.TestCase):
         client = mock.MagicMock()
         initial = self.weather_test_frame()
         selected = self.weather_test_frame(selected=True)
-        client.request.side_effect = [selected, selected]
+        client.request.side_effect = [initial, selected, selected]
         with (
             mock.patch.object(hil.time, "monotonic", return_value=0.0),
             mock.patch.object(hil.time, "sleep"),
         ):
             hil.wait_for_weather_decode(client, initial, timeout_s=1.0)
-        self.assertEqual(2, client.request.call_count)
+        self.assertEqual(3, client.request.call_count)
+
+    def test_weather_decode_rejects_stale_selected_history(self):
+        client = mock.MagicMock()
+        selected = self.weather_test_frame(selected=True)
+        with mock.patch.object(hil.time, "monotonic", side_effect=[0.0, 2.0]):
+            with self.assertRaisesRegex(AssertionError, "bounded receive window"):
+                hil.wait_for_weather_decode(client, selected, timeout_s=1.0)
+        client.request.assert_not_called()
 
     def test_weather_station_case_checks_identities_without_recording_sensor_data(self):
         client = mock.MagicMock()
@@ -1114,26 +1122,31 @@ class TestTransmitReview(unittest.TestCase):
         with (
             mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
             mock.patch.object(hil, "capture") as capture,
-            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
             mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver) as wait_receiver,
             mock.patch.object(hil, "wait_for_weather_menu", return_value=menu) as wait_menu,
             mock.patch.object(hil, "weather_hopping_enabled", return_value=False) as hopping,
-            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "set_weather_hopping") as set_hopping,
+            mock.patch.object(hil, "wait_for_weather_decode") as decode,
             mock.patch.object(hil, "click") as click,
         ):
             result = hil.run_subghz_weather_station(client, pathlib.Path("."))
-        self.assertEqual("weather station decoded; station data was not recorded", result)
+        self.assertEqual("weather station decoded with hopping off and on; station data was not recorded", result)
         capture.assert_not_called()
         hopping.assert_called_once()
-        self.assertEqual(3, wait_receiver.call_count)
-        self.assertEqual(2, wait_menu.call_count)
+        self.assertEqual(2, decode.call_count)
+        set_hopping.assert_has_calls([
+            mock.call(client, False), mock.call(client, True), mock.call(client, False)
+        ])
         self.assertEqual(hil.bottom_crc(receiver), wait_receiver.call_args_list[-1].kwargs["expected_bottom"])
         click.assert_has_calls([mock.call(client, "down", 8),
                                 mock.call(client, "ok"), mock.call(client, "left"),
                                 mock.call(client, "down"), mock.call(client, "back"),
                                 mock.call(client, "back"), mock.call(client, "ok"),
-                                mock.call(client, "back")])
-        self.assertEqual(2, client.info.call_count)
+                                mock.call(client, "left"), mock.call(client, "down"),
+                                mock.call(client, "back"), mock.call(client, "back"),
+                                mock.call(client, "ok"), mock.call(client, "back")])
+        self.assertEqual(3, client.info.call_count)
 
     def test_weather_station_selects_fixed_frequency_and_restores_enabled_hopper(self):
         client = mock.MagicMock()
@@ -1142,19 +1155,54 @@ class TestTransmitReview(unittest.TestCase):
         with (
             mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
             mock.patch.object(hil, "capture") as capture,
-            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver, receiver, receiver]),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
             mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
             mock.patch.object(hil, "wait_for_weather_menu", return_value=menu),
-            mock.patch.object(hil, "weather_hopping_enabled", side_effect=[True, False, False]),
-            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "weather_hopping_enabled", return_value=True),
+            mock.patch.object(hil, "set_weather_hopping") as set_hopping,
+            mock.patch.object(hil, "wait_for_weather_decode") as decode,
             mock.patch.object(hil, "click") as click,
         ):
             hil.run_subghz_weather_station(client, pathlib.Path("."))
         capture.assert_not_called()
-        self.assertEqual(2, click.call_args_list.count(mock.call(client, "right")))
-        self.assertEqual(2, click.call_args_list.count(mock.call(client, "left")))
-        self.assertEqual(2, click.call_args_list.count(mock.call(client, "down")))
-        self.assertEqual(2, client.info.call_count)
+        self.assertEqual(2, decode.call_count)
+        set_hopping.assert_has_calls([
+            mock.call(client, False), mock.call(client, True)
+        ])
+        self.assertEqual(3, click.call_args_list.count(mock.call(client, "left")))
+        self.assertEqual(3, click.call_args_list.count(mock.call(client, "down")))
+        self.assertEqual(3, client.info.call_count)
+
+    def assert_weather_restoration_after_verification_failure(self, original, failing_call):
+        client = mock.MagicMock()
+        menu = self.weather_test_frame()
+        receiver = self.weather_test_frame(selected=True)
+        toggles = []
+
+        def set_hopping(_client, enabled):
+            toggles.append(enabled)
+            if len(toggles) == failing_call:
+                raise AssertionError("verification failed")
+
+        with (
+            mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
+            mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
+            mock.patch.object(hil, "wait_for_weather_menu", return_value=menu),
+            mock.patch.object(hil, "weather_hopping_enabled", return_value=original),
+            mock.patch.object(hil, "set_weather_hopping", side_effect=set_hopping),
+            mock.patch.object(hil, "wait_for_weather_decode"),
+            mock.patch.object(hil, "click"),
+        ):
+            with self.assertRaisesRegex(AssertionError, "verification failed"):
+                hil.run_subghz_weather_station(client, pathlib.Path("."))
+        self.assertEqual(original, toggles[-1])
+
+    def test_weather_restores_original_after_disable_verification_failure(self):
+        self.assert_weather_restoration_after_verification_failure(False, 1)
+
+    def test_weather_restores_original_after_enable_verification_failure(self):
+        self.assert_weather_restoration_after_verification_failure(True, 2)
 
     def test_weather_hopping_uses_config_value_not_frequency_motion(self):
         frame = self.weather_test_frame()
@@ -1188,7 +1236,7 @@ class TestTransmitReview(unittest.TestCase):
         with (
             mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
             mock.patch.object(hil, "capture") as capture,
-            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
             mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
             mock.patch.object(hil, "wait_for_weather_menu", return_value=menu) as wait_menu,
             mock.patch.object(hil, "weather_hopping_enabled", return_value=False),
@@ -1199,16 +1247,23 @@ class TestTransmitReview(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "no weather station decoded"):
                 hil.run_subghz_weather_station(client, pathlib.Path("."))
         capture.assert_not_called()
-        wait_menu.assert_called_once()
+        self.assertEqual(2, wait_menu.call_count)
         self.assertEqual(mock.call(client, "back"), click.call_args_list[-1])
 
     def test_weather_station_polling_timeout_identifies_receive_stage(self):
         client = mock.MagicMock()
         initial = self.weather_test_frame()
-        client.request.side_effect = TimeoutError("private response bytes")
+        client.request.side_effect = [TimeoutError("private response bytes")] * 3
         with self.assertRaisesRegex(AssertionError,
                                     "^weather receive polling: response timed out$"):
             hil.wait_for_weather_decode(client, initial)
+
+    def test_weather_polling_retries_one_rpc_timeout(self):
+        client = mock.MagicMock()
+        frame = self.weather_test_frame()
+        client.request.side_effect = [TimeoutError("transient"), frame]
+        self.assertEqual(frame, hil.weather_frame(client))
+        self.assertEqual(2, client.request.call_count)
 
     def test_weather_station_exit_timeout_is_not_reported_as_decode_failure(self):
         client = mock.MagicMock()
@@ -1217,13 +1272,13 @@ class TestTransmitReview(unittest.TestCase):
         with (
             mock.patch.object(hil, "reboot_subghz_menu", return_value=client),
             mock.patch.object(hil, "capture") as capture,
-            mock.patch.object(hil, "weather_frame", side_effect=[menu, receiver]),
+            mock.patch.object(hil, "weather_frame", side_effect=[menu] + [receiver] * 32),
             mock.patch.object(hil, "wait_for_weather_receiver", return_value=receiver),
             mock.patch.object(hil, "weather_hopping_enabled", return_value=False),
             mock.patch.object(hil, "wait_for_weather_decode"),
             mock.patch.object(hil, "click",
                               side_effect=[None, None, None, None, None,
-                                           TimeoutError("private response bytes")]),
+                                           TimeoutError("private response bytes")] + [None] * 12),
         ):
             with self.assertRaisesRegex(AssertionError,
                                         "^weather station exit: response timed out$"):

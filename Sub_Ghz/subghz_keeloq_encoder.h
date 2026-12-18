@@ -13,23 +13,9 @@
  *   5. Encodes the resulting packet as OOK PWM timing pairs.
  *
  * Supported protocols:
- *   - KeeLoq (Bit: 64 Flipper format — FIX[63:32] = (button<<28)|serial, HOP[31:0])
- *   - Star Line (Bit: 64 Flipper format — HOP[63:32], serial[31:4], button[3:0])
- *   - Jarolift (Bit: 64 Flipper format — same layout as KeeLoq)
- *
- * Note: M1-native Bit:66 (KeeLoq) and Bit:72 (Jarolift) captures are NOT
- * supported — the M1 decoder accumulates these into a uint64 via left-shift,
- * losing the low-order HOP bits and making decryption unreliable.
- * Only Flipper-captured Bit:64 files are accepted.
- *
- * Key format (64-bit, Flipper SubGhz Key File compatible):
- *   bits [63:32] = FIX = (button[3:0] << 28) | serial[27:0]
- *   bits [31: 0] = HOP = encrypted rolling-code word
- *
- * Star Line key format:
- *   bits [63:32] = HOP = encrypted rolling-code word
- *   bits [31: 4] = serial[27:0]
- *   bits [ 3: 0] = button[3:0]
+ * The 64-bit Flipper key is bit-reversed before field extraction. KeeLoq and
+ * Jarolift use 28-bit serial/4-bit button fields; Star Line uses 24/8 fields.
+ * Only Bit:64 files are accepted by this counter-mode path.
  */
 
 #pragma once
@@ -60,7 +46,7 @@ typedef enum {
 /** Long pulse duration (µs) for KeeLoq OOK PWM. */
 #define KEELOQ_TE_LONG   800U
 /** Number of preamble pulses (alternating HIGH/LOW at te_short). */
-#define KEELOQ_PREAMBLE_PULSES  12U
+#define KEELOQ_PREAMBLE_PULSES  11U
 
 /*============================================================================*/
 /* SubGhzRawPair — from subghz_key_encoder.h                                  */

@@ -225,6 +225,17 @@ bool subghz_ignore_is_ignored(uint16_t index)
     return (subghz_ignore_group_mask_of(index) & g_ignored_groups) != 0;
 }
 
+bool subghz_decode_protocol_allowed(uint16_t index, bool weather_only, bool tpms_only)
+{
+    if (index >= subghz_protocol_registry_count || (weather_only && tpms_only))
+        return false;
+    if (weather_only && subghz_protocol_registry[index].type != SubGhzProtocolTypeWeather)
+        return false;
+    if (tpms_only && subghz_protocol_registry[index].type != SubGhzProtocolTypeTPMS)
+        return false;
+    return !subghz_ignore_is_ignored(index);
+}
+
 /*============================================================================*/
 /* Per-group API                                                              */
 /*============================================================================*/

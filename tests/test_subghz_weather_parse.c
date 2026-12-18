@@ -12,9 +12,8 @@
  *   successful decode of (for example) a LaCrosse TX141TH-Bv2 produced a raw
  *   data word and nothing else.  This module turns the decoded word into
  *   id / channel / battery / temperature / humidity using the same bit layouts
- *   and checksums as the Flipper Weather Station app, and rejects frames that
- *   fail their checksum (the scene retries decoding at sliding pulse offsets,
- *   so mis-aligned garbage must not reach the UI).
+ *   and checksums as the Flipper Weather Station app. Generic decoders reject
+ *   invalid candidates before committing them, allowing dispatch to continue.
  *
  * The LaCrosse vector is a real over-the-air capture (the Flipper screenshot
  * in the issue: "TX141THBv2 41b, Sn: 0x67, Btn: 0, Batt: ok,
@@ -98,6 +97,12 @@ void test_nexus_th_requires_const_nibble(void)
     SubGhzWeatherFields f;
     TEST_ASSERT_FALSE(subghz_weather_parse(NEXUS_TH,
                                            0x5A90EAF37ULL & ~0x100ULL, 36, &f));
+}
+
+void test_nexus_th_rejects_rubicson_frame(void)
+{
+    SubGhzWeatherFields f;
+    TEST_ASSERT_FALSE(subghz_weather_parse(NEXUS_TH, 0x81B12CF4CULL, 36, &f));
 }
 
 void test_gt_wt02_negative_temp(void)
@@ -243,6 +248,16 @@ void test_bresser_3ch(void)
     TEST_ASSERT_EQUAL_UINT8(45, f.humidity);
 }
 
+void test_bresser_3ch_v0(void)
+{
+    SubGhzWeatherFields f;
+    TEST_ASSERT_TRUE(subghz_weather_parse(BRESSER_3CH, 0x94212FF2AULL, 36, &f));
+    TEST_ASSERT_EQUAL_UINT32(0x94, f.id);
+    TEST_ASSERT_EQUAL_INT16(303, f.temp_d10);
+    TEST_ASSERT_EQUAL_UINT8(42, f.humidity);
+    TEST_ASSERT_FALSE(subghz_weather_parse(BRESSER_3CH, 0x94212FE2AULL, 36, &f));
+}
+
 void test_tx_8300(void)
 {
     SubGhzWeatherFields f;
@@ -278,6 +293,29 @@ void test_fahrenheit_to_celsius_helper(void)
     TEST_ASSERT_EQUAL_INT16(-178, subghz_weather_f_to_c_d10(0));
 }
 
+void test_extended_decoder_field_mappings(void)
+{
+    SubGhzWeatherFields f;
+    TEST_ASSERT_TRUE(subghz_weather_parse(ACURITE_986, 0x64AB620076ULL, 40, &f));
+    TEST_ASSERT_EQUAL_UINT32(0xD546, f.id);
+    TEST_ASSERT_EQUAL_INT16(33, f.temp_d10);
+    TEST_ASSERT_TRUE(subghz_weather_parse(ACURITE_5N1, 0xC123781203C5568CULL, 64, &f));
+    TEST_ASSERT_EQUAL_UINT32(0x123, f.id);
+    TEST_ASSERT_EQUAL_INT16(-148, f.temp_d10);
+    TEST_ASSERT_EQUAL_UINT8(86, f.humidity);
+    TEST_ASSERT_TRUE(subghz_weather_parse(LACROSSE_TX, 0x8A026523231ULL, 44, &f));
+    TEST_ASSERT_EQUAL_INT16(23, f.temp_d10);
+    TEST_ASSERT_TRUE(subghz_weather_parse(OREGON_V1, 0xE65A2CAF, 32, &f));
+    TEST_ASSERT_EQUAL_UINT32(103, f.id);
+    TEST_ASSERT_EQUAL_UINT8(2, f.channel);
+    TEST_ASSERT_TRUE(subghz_weather_parse(OREGON_V2, 0x1D202A54ULL, 32, &f));
+    TEST_ASSERT_EQUAL_UINT32(0x1D20, f.id);
+    TEST_ASSERT_EQUAL_UINT8(2, f.channel);
+    TEST_ASSERT_TRUE(subghz_weather_parse(OREGON3, 0xF8241A54ULL, 32, &f));
+    TEST_ASSERT_EQUAL_UINT32(0xF824, f.id);
+    TEST_ASSERT_EQUAL_UINT8(1, f.channel);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -287,6 +325,7 @@ int main(void)
     RUN_TEST(test_wrong_bit_length_rejected);
     RUN_TEST(test_nexus_th);
     RUN_TEST(test_nexus_th_requires_const_nibble);
+    RUN_TEST(test_nexus_th_rejects_rubicson_frame);
     RUN_TEST(test_gt_wt02_negative_temp);
     RUN_TEST(test_acurite_609txc);
     RUN_TEST(test_acurite_606tx_no_humidity);
@@ -301,7 +340,9 @@ int main(void)
     RUN_TEST(test_vauno_en8822c);
     RUN_TEST(test_wendox_w6726);
     RUN_TEST(test_bresser_3ch);
+    RUN_TEST(test_bresser_3ch_v0);
     RUN_TEST(test_tx_8300);
+    RUN_TEST(test_extended_decoder_field_mappings);
     RUN_TEST(test_unsupported_protocol_returns_false);
     RUN_TEST(test_null_output_is_safe);
     RUN_TEST(test_fahrenheit_to_celsius_helper);

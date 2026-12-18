@@ -21,6 +21,7 @@
 #include "subghz_keeloq.h"
 #include "subghz_keeloq_create.h"
 #include "subghz_keeloq_mfkeys.h"
+#include "subghz_blocks_math.h"
 
 void setUp(void) { }
 void tearDown(void) { }
@@ -31,21 +32,12 @@ void tearDown(void) { }
 
 static void test_plaintext_layout(void)
 {
-    /* serial low 6 bits = 0x2A (discriminant), button = 0x5 (masked
-     * down to 4 bits in field), counter = 0x1234.  The plaintext layout
-     * should be:
-     *   [31:16] counter = 0x1234
-     *   [15:12] button  = 0x5
-     *   [11:10] VLOW    = 0
-     *   [ 9: 4] discrim = 0x2A
-     *   [ 3: 0] overflow= 0
-     */
+    /* Button, serial discriminant, and counter occupy [31:28], [23:16],
+     * and [15:0] respectively. */
     uint32_t plain = subghz_keeloq_create_plaintext(0x0001E02AU,
                                                      0x5U,
                                                      0x1234U);
-    uint32_t expected = (0x1234UL << 16) |
-                        (0x5UL    << 12) |
-                        (0x2AUL   <<  4);
+    uint32_t expected = (0x5UL << 28) | (0x2AUL << 16) | 0x1234UL;
     TEST_ASSERT_EQUAL_HEX32(expected, plain);
 }
 
@@ -56,10 +48,7 @@ static void test_plaintext_masks_fields(void)
     uint32_t plain = subghz_keeloq_create_plaintext(0xFFFFFFFFU,
                                                      0xFFU,
                                                      0xDEADBEEFU);
-    /* counter masked to 0xBEEF, button masked to 0xF, discrim = 0x3F */
-    uint32_t expected = (0xBEEFUL << 16) |
-                        (0xFUL    << 12) |
-                        (0x3FUL   <<  4);
+    uint32_t expected = (0xFUL << 28) | (0xFFUL << 16) | 0xBEEFUL;
     TEST_ASSERT_EQUAL_HEX32(expected, plain);
 }
 
@@ -139,16 +128,16 @@ static void test_keeloq_normal_learning_layout(void)
     uint64_t device_key = keeloq_learn_normal(serial & 0x0FFFFFFFUL, mfr_key);
     uint32_t hop_enc    = keeloq_encrypt(plain, device_key);
 
-    uint64_t expected = ((uint64_t)(button & 0x0FU)) << 60
-                      | ((uint64_t)(serial & 0x0FFFFFFFUL)) << 32
-                      | (uint64_t)hop_enc;
+    uint64_t expected = subghz_protocol_blocks_reverse_key(
+        ((uint64_t)(button & 0x0FU) << 60) |
+        ((uint64_t)(serial & 0x0FFFFFFFUL) << 32) | hop_enc, 64);
 
     TEST_ASSERT_EQUAL_HEX64(expected, key);
 
-    /* Sanity: high four bits = button, next 28 = serial. */
-    TEST_ASSERT_EQUAL_UINT8(button, (uint8_t)((key >> 60) & 0x0FU));
+    uint64_t reversed = subghz_protocol_blocks_reverse_key(key, 64);
+    TEST_ASSERT_EQUAL_UINT8(button, (uint8_t)(reversed >> 60));
     TEST_ASSERT_EQUAL_UINT32(serial & 0x0FFFFFFFUL,
-                             (uint32_t)((key >> 32) & 0x0FFFFFFFUL));
+                             (uint32_t)((reversed >> 32) & 0x0FFFFFFFUL));
 }
 
 static void test_keeloq_simple_learning_layout(void)
@@ -171,9 +160,9 @@ static void test_keeloq_simple_learning_layout(void)
     uint64_t device_key = keeloq_learn_simple(serial & 0x0FFFFFFFUL, mfr_key);
     uint32_t hop_enc    = keeloq_encrypt(plain, device_key);
 
-    uint64_t expected = ((uint64_t)(button & 0x0FU)) << 60
-                      | ((uint64_t)(serial & 0x0FFFFFFFUL)) << 32
-                      | (uint64_t)hop_enc;
+    uint64_t expected = subghz_protocol_blocks_reverse_key(
+        ((uint64_t)(button & 0x0FU) << 60) |
+        ((uint64_t)(serial & 0x0FFFFFFFUL) << 32) | hop_enc, 64);
     TEST_ASSERT_EQUAL_HEX64(expected, key);
 }
 
@@ -201,16 +190,15 @@ static void test_starline_layout(void)
     uint64_t device_key = keeloq_learn_normal(serial & 0x0FFFFFFFUL, mfr_key);
     uint32_t hop_enc    = keeloq_encrypt(plain, device_key);
 
-    /* Star Line: HOP[63:32], serial[31:4], button[3:0]. */
-    uint64_t expected = ((uint64_t)hop_enc << 32)
-                      | ((uint64_t)(serial & 0x0FFFFFFFUL) << 4)
-                      | ((uint64_t)(button & 0x0FU));
+    uint64_t expected = subghz_protocol_blocks_reverse_key(
+        ((uint64_t)(button & 0x0FU) << 56) |
+        ((uint64_t)(serial & 0x00FFFFFFUL) << 32) | hop_enc, 64);
     TEST_ASSERT_EQUAL_HEX64(expected, key);
 
-    /* Sanity: low nibble = button, bits [31:4] = serial. */
-    TEST_ASSERT_EQUAL_UINT8(button, (uint8_t)(key & 0x0FU));
-    TEST_ASSERT_EQUAL_UINT32(serial & 0x0FFFFFFFUL,
-                             (uint32_t)((key >> 4) & 0x0FFFFFFFUL));
+    uint64_t reversed = subghz_protocol_blocks_reverse_key(key, 64);
+    TEST_ASSERT_EQUAL_UINT8(button, (uint8_t)(reversed >> 56));
+    TEST_ASSERT_EQUAL_UINT32(serial & 0x00FFFFFFUL,
+                             (uint32_t)((reversed >> 32) & 0x00FFFFFFUL));
 }
 
 /* ------------------------------------------------------------------ */
@@ -237,11 +225,10 @@ static void test_counter_changes_hop(void)
     TEST_ASSERT_EQUAL_INT(KEELOQ_CREATE_OK,
                           subghz_keeloq_create_key(&p2, &k2));
 
-    /* FIX part (high 32 bits for KeeLoq) is identical — same button + serial. */
-    TEST_ASSERT_EQUAL_HEX32((uint32_t)(k1 >> 32), (uint32_t)(k2 >> 32));
-    /* HOP part (low 32 bits) MUST differ — counter is part of the
-     * plaintext and the cipher is non-degenerate. */
-    TEST_ASSERT_NOT_EQUAL((uint32_t)k1, (uint32_t)k2);
+    uint64_t r1 = subghz_protocol_blocks_reverse_key(k1, 64);
+    uint64_t r2 = subghz_protocol_blocks_reverse_key(k2, 64);
+    TEST_ASSERT_EQUAL_HEX32((uint32_t)(r1 >> 32), (uint32_t)(r2 >> 32));
+    TEST_ASSERT_NOT_EQUAL((uint32_t)r1, (uint32_t)r2);
 }
 
 /* ------------------------------------------------------------------ */

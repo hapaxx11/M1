@@ -19,6 +19,7 @@
 #include "subghz_protocol_registry.h"
 #include "subghz_protocol_ignore.h"
 #include "subghz_pulse_buffer.h"
+#include "subghz_live_capture.h"
 #include "m1_sub_ghz.h"
 #include "m1_sub_ghz_api.h"
 #include "si446x_cmd.h"
@@ -331,26 +332,7 @@ static bool decode_try_all_protocols(uint16_t pulsecount)
 
 	  for(i = 0; i < subghz_protocol_registry_count; i++)
 	  {
-		  /* Weather Station scene: restrict the scope to weather-typed
-		   * protocols so a generic gate/remote protocol cannot consume
-		   * the burst first. */
-		  if ( decode_weather_only )
-		  {
-			  if ( !subghz_protocol_is_weather(i) )
-			  {
-				  continue;
-			  }
-		  }
-		  else if ( decode_tpms_only )
-		  {
-			  if ( !subghz_protocol_is_tpms(i) )
-			  {
-				  continue;
-			  }
-		  }
-		  /* Skip protocols the user has chosen to ignore
-		   * (Protocol Filter) during live Read capture. */
-		  else if ( subghz_ignore_is_ignored(i) )
+		  if ( !subghz_decode_protocol_allowed(i, decode_weather_only, decode_tpms_only) )
 		  {
 			  continue;
 		  }
@@ -399,105 +381,27 @@ static bool decode_try_sliding(uint16_t pulsecount)
 	  return false;
 }
 
+static bool live_capture_decode(uint16_t pulse_count, void *ctx)
+{
+    (void)ctx;
+    return decode_weather_only ? decode_try_sliding(pulse_count)
+                               : decode_try_all_protocols(pulse_count);
+}
+
 uint8_t subghz_pulse_handler(uint16_t duration)
 {
-	  int16_t rssi;
-	  struct si446x_reply_GET_MODEM_STATUS_map *pmodemstat;
-	  /* Weather PPM protocols encode bits as gaps of up to ~4 ms, so the
-	   * Read scene's 1.5 ms packet-boundary threshold cut every frame in
-	   * half.  Weather mode uses a longer boundary (sensor sync gaps are
-	   * 8-9 ms) so a complete frame is accumulated before decoding. */
-	  const uint32_t gap_min = decode_weather_only ? WEATHER_INTERPACKET_GAP_MIN
-	                                               : INTERPACKET_GAP_MIN;
+    uint8_t result = subghz_live_capture_feed(
+        duration, subghz_decenc_ctl.pulse_times, &subghz_decenc_ctl.npulsecount,
+        &pulse_handler_interpacket_gap, decode_weather_only, live_capture_decode, NULL);
 
-	  if (duration >= PACKET_PULSE_TIME_MIN)
-	  {
-		  if (duration >= gap_min) // Possible gap between packets?
-		  {
-			  subghz_pulse_buffer_append(
-			      subghz_decenc_ctl.pulse_times,
-			      &subghz_decenc_ctl.npulsecount,
-			      PACKET_PULSE_COUNT_MAX, duration); // End bit
-
-			  M1_LOG_D(M1_LOGDB_TAG, "Valid gap: %d, pulses:%d\r\n", duration, subghz_decenc_ctl.npulsecount);
-			  bool decoded = false;
-			  if ( subghz_decenc_ctl.npulsecount >= PACKET_PULSE_COUNT_MIN ) // Potential packet received?
-			  {
-				  if ( decode_weather_only )
-				  {
-					  decoded = decode_try_sliding(subghz_decenc_ctl.npulsecount);
-				  }
-				  else
-				  {
-					  decoded = decode_try_all_protocols(subghz_decenc_ctl.npulsecount);
-				  }
-			  } // if ( subghz_decenc_ctl.npulsecount >= PACKET_PULSE_COUNT_MIN )
-			  pulse_handler_interpacket_gap = duration; // update
-
-			  /* Some automotive keyfobs carry intra-frame symbols longer than
-			   * the generic 1.5 ms boundary (Kia V1 te_long = 1.6 ms, Honda V1
-			   * te_long = 2 ms, Ford V0 has a 3.5 ms mid-frame gap).  When the
-			   * buffer failed to decode, keep it open across the gap so such
-			   * frames accumulate into one packet; gaps of
-			   * INTERPACKET_REOPEN_MAX or longer still hard-separate captures. */
-			  if ( !decoded && !decode_weather_only &&
-			       duration < INTERPACKET_REOPEN_MAX &&
-			       subghz_decenc_ctl.npulsecount < PACKET_PULSE_COUNT_MAX )
-			  {
-				  return PULSE_DET_NORMAL; // keep accumulating
-			  }
-
-			  subghz_decenc_ctl.npulsecount = 0;
-			  // A potential interpacket gap has been detected, so it's not required to check for this condition for the next packet, if any.
-			  return PULSE_DET_EOP; // error or end of packet has been met
-		  } // if (duration >= INTERPACKET_GAP_MIN)
-	  } // if (duration >= PACKET_PULSE_TIME_MIN)
-	  else
-	  {
-		  subghz_decenc_ctl.npulsecount = 0; // reset
-		  pulse_handler_interpacket_gap += duration;
-		  // Interpacket gap has been timeout for a potential packet
-		  if ( pulse_handler_interpacket_gap > INTERPACKET_GAP_MAX )
-		  {
-			  pulse_handler_interpacket_gap = 0; // reset
-			  return PULSE_DET_IDLE; // error
-		  }
-		  else
-		  {
-			  return PULSE_DET_NORMAL;
-		  }
-	  } // else
-	  // detect overflow
-	  if (subghz_decenc_ctl.npulsecount >= PACKET_PULSE_COUNT_MAX)
-	  {
-		  /* Weather frames repeat back-to-back and can fill the buffer
-		   * before a sync gap arrives — try to decode what we have instead
-		   * of throwing the whole burst away. */
-		  if ( decode_weather_only )
-		  {
-			  decode_try_sliding(subghz_decenc_ctl.npulsecount);
-		  }
-		  subghz_decenc_ctl.npulsecount = 0; // Reset rx buffer
-		  return PULSE_DET_IDLE; // error
-	  }
-	  subghz_pulse_buffer_append(
-	      subghz_decenc_ctl.pulse_times,
-	      &subghz_decenc_ctl.npulsecount,
-	      PACKET_PULSE_COUNT_MAX, duration);
-	  // Read RSSI when half of this potential packet has been received
-	  if ( subghz_decenc_ctl.npulsecount==PACKET_PULSE_COUNT_MIN/2 )
-	  {
-		  // Read INTs, clear pending ones
-		  SI446x_Get_IntStatus(0, 0, 0);
-		  pmodemstat = SI446x_Get_ModemStatus(0x00);
-		  // RF_Input_Level_dBm = (RSSI_value / 2) – MODEM_RSSI_COMP – 70
-		  rssi = pmodemstat->CURR_RSSI/2 - MODEM_RSSI_COMP - 70;
-		  subghz_decenc_ctl.ndecodedrssi = rssi;
-	  } // if ( subghz_decenc_ctl.npulsecount==PACKET_PULSE_COUNT_MIN/2 )
-
-	  return PULSE_DET_NORMAL;
-} // uint8_t subghz_pulse_handler(uint16_t duration)
-
+    if (subghz_decenc_ctl.npulsecount == PACKET_PULSE_COUNT_MIN / 2)
+    {
+        SI446x_Get_IntStatus(0, 0, 0);
+        struct si446x_reply_GET_MODEM_STATUS_map *pmodemstat = SI446x_Get_ModemStatus(0x00);
+        subghz_decenc_ctl.ndecodedrssi = pmodemstat->CURR_RSSI / 2 - MODEM_RSSI_COMP - 70;
+    }
+    return result;
+}
 
 
 /*============================================================================*/

@@ -49,7 +49,7 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 static const char *stristr(const char *haystack, const char *needle);
 
 static bool subghz_parse_key_2(const char *value, uint64_t *key_2,
-                               bool full_width)
+                               bool allow_single_byte)
 {
 	uint8_t key_bytes[9];
 	uint8_t count;
@@ -59,14 +59,15 @@ static bool subghz_parse_key_2(const char *value, uint64_t *key_2,
 	if (key_2 == NULL)
 		return false;
 
-	/* ProtoPirate auxiliary fields are 2..8 bytes; keep all bytes big-endian. */
+	/* Auxiliary fields are 1..8 bytes; keep all bytes big-endian. */
 	count = ff_parse_hex_bytes(value, key_bytes, sizeof(key_bytes));
-	if (count < 2 || count > 8)
+	if (count < (allow_single_byte ? 1 : 2) || count > 8)
 		return false;
 
 	for (i = 0; i < count; i++)
 		v = (v << 8) | key_bytes[i];
-	*key_2 = full_width ? v : (v & UINT32_MAX);
+	(void)allow_single_byte;
+	*key_2 = v;
 	return true;
 }
 
@@ -253,9 +254,9 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Key_2") == 0 ||
 		         subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0)
 		{
-			/* Accept 2–8 bytes; retain all 64 bits only for Ford V1. */
+			/* Accept 1–8 bytes and retain the complete auxiliary word. */
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
-				                   subghz_strcasecmp(out->protocol, "Ford V1") == 0))
+				                   subghz_strcasecmp(out->protocol, "Alutech AT-4N") == 0))
 				out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
@@ -432,7 +433,7 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		         subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0)
 		{
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
-				                   subghz_strcasecmp(out->protocol, "Ford V1") == 0))
+				                   subghz_strcasecmp(out->protocol, "Alutech AT-4N") == 0))
 				out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)

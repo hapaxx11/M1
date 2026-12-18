@@ -5145,9 +5145,8 @@ void sub_ghz_weather_station(void)
                 SubGhzWeatherSensor s;
                 bool ok;
 
-                ok = subghz_weather_parse(decoded_data.protocol,
-                                          decoded_data.key,
-                                          decoded_data.bit_len, &f);
+                ok = subghz_weather_parse_ex(decoded_data.protocol, decoded_data.key,
+                                             decoded_data.key2, decoded_data.bit_len, &f);
                 if (!ok)
                 {
                     /* Protocols whose decoder already fills the shared

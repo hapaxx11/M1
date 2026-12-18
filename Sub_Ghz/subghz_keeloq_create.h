@@ -15,24 +15,14 @@
  * KeeLoq, Star Line, and Jarolift in Flipper-format .sub files
  * (see `subghz_keeloq.h::keeloq_increment_hop` for the layout):
  *
- *   [31:16] rolling counter (16 bits)
- *   [15:12] button code     (4 bits)
- *   [11:10] VLOW            (0)
- *   [ 9: 4] discriminant    (low 6 bits of serial)
- *   [ 3: 0] overflow        (0)
+ *   [31:28] button code     (4 bits)
+ *   [27:26] VLOW            (0)
+ *   [23:16] discriminant    (low 8 bits of serial)
+ *   [15: 0] rolling counter (16 bits)
  *
- * The 64-bit Flipper key layout is protocol-dependent and matches the
- * encoder's `reconstruct_key()` exactly:
- *
- *   KeeLoq / Jarolift (Bit:64):
- *     [63:60] button[3:0]
- *     [59:32] serial[27:0]
- *     [31: 0] encrypted HOP
- *
- *   Star Line (Bit:64):
- *     [63:32] encrypted HOP
- *     [31: 4] serial[27:0]
- *     [ 3: 0] button[3:0]
+ * The logical frame is FIX followed by HOP. KeeLoq/Jarolift FIX carries a
+ * 4-bit button and 28-bit serial; Star Line carries an 8-bit button and
+ * 24-bit serial. The stored Flipper key is bit-reversed over all 64 bits.
  *
  * The module has zero hardware dependencies — no SI4463, no HAL, no
  * FreeRTOS, no FAT FS — and is fully testable on the host.

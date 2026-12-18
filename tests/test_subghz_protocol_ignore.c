@@ -204,6 +204,30 @@ void test_group_out_of_range_is_noop(void)
     TEST_ASSERT_FALSE(subghz_ignore_group_get(SubGhzIgnoreGroupCount));
 }
 
+void test_decode_scope_and_ignore_filter(void)
+{
+    TEST_ASSERT_TRUE(subghz_decode_protocol_allowed(P_OREGON, false, false));
+    TEST_ASSERT_TRUE(subghz_decode_protocol_allowed(P_OREGON, true, false));
+    TEST_ASSERT_FALSE(subghz_decode_protocol_allowed(P_PRINCETON, true, false));
+    TEST_ASSERT_TRUE(subghz_decode_protocol_allowed(P_SCHRADER, false, true));
+    TEST_ASSERT_FALSE(subghz_decode_protocol_allowed(P_OREGON, false, true));
+    TEST_ASSERT_FALSE(subghz_decode_protocol_allowed(P_OREGON, true, true));
+    TEST_ASSERT_FALSE(subghz_decode_protocol_allowed(P_COUNT, false, false));
+}
+
+void test_decode_scope_still_honors_ignored_groups(void)
+{
+    subghz_ignore_group_set(SubGhzIgnoreGroupWeather, true);
+    TEST_ASSERT_FALSE(subghz_decode_protocol_allowed(P_OREGON, true, false));
+    TEST_ASSERT_FALSE(subghz_decode_protocol_allowed(P_OREGON, false, false));
+    TEST_ASSERT_TRUE(subghz_decode_protocol_allowed(P_SCHRADER, false, true));
+
+    subghz_ignore_reset();
+    subghz_ignore_group_set(SubGhzIgnoreGroupTPMS, true);
+    TEST_ASSERT_FALSE(subghz_decode_protocol_allowed(P_SCHRADER, false, true));
+    TEST_ASSERT_TRUE(subghz_decode_protocol_allowed(P_OREGON, true, false));
+}
+
 /*============================================================================*/
 /* Names / counts                                                             */
 /*============================================================================*/
@@ -338,6 +362,8 @@ int main(void)
     RUN_TEST(test_uncategorised_never_ignored);
     RUN_TEST(test_group_toggle_and_clear);
     RUN_TEST(test_group_out_of_range_is_noop);
+    RUN_TEST(test_decode_scope_and_ignore_filter);
+    RUN_TEST(test_decode_scope_still_honors_ignored_groups);
 
     RUN_TEST(test_group_names);
     RUN_TEST(test_group_protocol_counts);

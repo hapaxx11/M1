@@ -14,7 +14,7 @@
  *
  * Additional coverage:
  *   - KeeLoq 16-bit counter decode / encode round-trip
- *   - Counter substitution preserves the lower 16 plaintext bits
+ *   - Counter substitution preserves the upper 16 plaintext bits
  *   - Cross-check against keeloq_increment_hop() (counter+1 equivalence)
  *   - Distinct counters yield distinct ciphertext
  */
@@ -75,16 +75,10 @@ static void test_is_keeloq_family_rejects_others(void)
 
 static void test_keeloq_extract_known_layout(void)
 {
-    /* Hand-built key: button = 0xA, serial = 0x0123456 (28 bits set across
-     * the range), enc_hop = 0xDEADBEEF.
-     *
-     *   [63:60] = 0xA
-     *   [59:32] = 0x0123456
-     *   [31: 0] = 0xDEADBEEF
-     */
-    const uint64_t key = ((uint64_t)0xAULL << 60) |
-                         ((uint64_t)0x0123456ULL << 32) |
-                         (uint64_t)0xDEADBEEFULL;
+    /* Reversed wire key with independent FIX and HOP fields. */
+    const uint64_t key = subghz_protocol_blocks_reverse_key(
+        ((uint64_t)0xAULL << 60) | ((uint64_t)0x0123456ULL << 32) |
+        (uint64_t)0xDEADBEEFULL, 64);
 
     subghz_keeloq_fields_t f;
     TEST_ASSERT_TRUE(subghz_signal_fields_keeloq_extract("KeeLoq", key, &f));
@@ -95,9 +89,9 @@ static void test_keeloq_extract_known_layout(void)
 
 static void test_jarolift_uses_keeloq_layout(void)
 {
-    const uint64_t key = ((uint64_t)0x5ULL << 60) |
-                         ((uint64_t)0x0FEDCBAULL << 32) |
-                         (uint64_t)0x12345678ULL;
+    const uint64_t key = subghz_protocol_blocks_reverse_key(
+        ((uint64_t)0x5ULL << 60) | ((uint64_t)0x0FEDCBAULL << 32) |
+        (uint64_t)0x12345678ULL, 64);
 
     subghz_keeloq_fields_t f;
     TEST_ASSERT_TRUE(subghz_signal_fields_keeloq_extract("Jarolift", key, &f));
@@ -116,9 +110,9 @@ static void test_keeloq_assemble_known_layout(void)
     uint64_t key = 0xFFFFFFFFFFFFFFFFULL;     /* sentinel non-zero */
     TEST_ASSERT_TRUE(subghz_signal_fields_keeloq_assemble("KeeLoq", &f, &key));
 
-    const uint64_t expected = ((uint64_t)0x3ULL << 60) |
-                              ((uint64_t)0x0ABCDEFULL << 32) |
-                              (uint64_t)0xCAFEBABEULL;
+    const uint64_t expected = subghz_protocol_blocks_reverse_key(
+        ((uint64_t)0x3ULL << 60) | ((uint64_t)0x0ABCDEFULL << 32) |
+        (uint64_t)0xCAFEBABEULL, 64);
     TEST_ASSERT_EQUAL_HEX64(expected, key);
 }
 
@@ -128,13 +122,10 @@ static void test_keeloq_assemble_known_layout(void)
 
 static void test_star_line_extract_known_layout(void)
 {
-    /*   [63:32] = enc_hop
-     *   [31: 4] = serial[27:0]
-     *   [ 3: 0] = button[3:0]
-     */
-    const uint64_t key = ((uint64_t)0x11223344ULL << 32) |
-                         ((uint64_t)0x0ABCDEFULL << 4)   |
-                         (uint64_t)0x7ULL;
+    /* Star Line FIX uses an 8-bit button and 24-bit serial before reversal. */
+    const uint64_t key = subghz_protocol_blocks_reverse_key(
+        ((uint64_t)0x7ULL << 56) | ((uint64_t)0x0ABCDEFULL << 32) |
+        (uint64_t)0x11223344ULL, 64);
 
     subghz_keeloq_fields_t f;
     TEST_ASSERT_TRUE(subghz_signal_fields_keeloq_extract("Star Line", key, &f));
@@ -153,9 +144,9 @@ static void test_star_line_assemble_known_layout(void)
     uint64_t key = 0xFFFFFFFFFFFFFFFFULL;
     TEST_ASSERT_TRUE(subghz_signal_fields_keeloq_assemble("Star Line", &f, &key));
 
-    const uint64_t expected = ((uint64_t)0xBADC0FFEULL << 32) |
-                              ((uint64_t)0x0AAAAAAULL << 4)   |
-                              (uint64_t)0xFULL;
+    const uint64_t expected = subghz_protocol_blocks_reverse_key(
+        ((uint64_t)0xFULL << 56) | ((uint64_t)0x0AAAAAAULL << 32) |
+        (uint64_t)0xBADC0FFEULL, 64);
     TEST_ASSERT_EQUAL_HEX64(expected, key);
 }
 
@@ -172,7 +163,8 @@ static void check_round_trip(const char *proto, const subghz_keeloq_fields_t *in
     memset(&out, 0xCC, sizeof(out));
     TEST_ASSERT_TRUE(subghz_signal_fields_keeloq_extract(proto, key, &out));
 
-    TEST_ASSERT_EQUAL_HEX32(in->serial & 0x0FFFFFFFU, out.serial);
+    TEST_ASSERT_EQUAL_HEX32(in->serial & (strcmp(proto, "Star Line") == 0 ? 0x00FFFFFFU : 0x0FFFFFFFU),
+                            out.serial);
     TEST_ASSERT_EQUAL_HEX8 (in->button & 0x0FU,       out.button);
     TEST_ASSERT_EQUAL_HEX32(in->enc_hop,              out.enc_hop);
 }
@@ -320,8 +312,9 @@ static void test_assemble_masks_overrange_serial(void)
     uint64_t key = 0ULL;
     TEST_ASSERT_TRUE(subghz_signal_fields_keeloq_assemble("KeeLoq", &f, &key));
 
-    /* [63:60] button = 0, [59:32] serial = 0xFFFFFFF, [31:0] enc_hop = 0 */
-    const uint64_t expected = ((uint64_t)0x0FFFFFFFULL << 32);
+    /* Only the 28-bit serial survives in reversed FIX. */
+    const uint64_t expected = subghz_protocol_blocks_reverse_key(
+        (uint64_t)0x0FFFFFFFULL << 32, 64);
     TEST_ASSERT_EQUAL_HEX64(expected, key);
 }
 
@@ -336,8 +329,8 @@ static void test_assemble_masks_overrange_button(void)
     uint64_t key = 0ULL;
     TEST_ASSERT_TRUE(subghz_signal_fields_keeloq_assemble("KeeLoq", &f, &key));
 
-    /* button bits land at [63:60] only. */
-    const uint64_t expected = ((uint64_t)0xFULL << 60);
+    /* Only the four-bit button survives in reversed FIX. */
+    const uint64_t expected = subghz_protocol_blocks_reverse_key((uint64_t)0xFULL << 60, 64);
     TEST_ASSERT_EQUAL_HEX64(expected, key);
 }
 
@@ -359,11 +352,10 @@ static uint32_t make_enc_hop(uint16_t counter,
                              uint8_t  overflow,
                              uint64_t device_key)
 {
-    const uint32_t plain = ((uint32_t)counter       << 16) |
-                           ((uint32_t)(button & 0xF) << 12) |
-                           ((uint32_t)(vlow   & 0x3) << 10) |
-                           ((uint32_t)(discriminant & 0x3F) << 4) |
-                           (uint32_t)(overflow & 0xF);
+    const uint32_t plain = ((uint32_t)(button & 0xF) << 28) |
+                           ((uint32_t)(vlow & 0x3) << 26) |
+                           ((uint32_t)discriminant << 16) |
+                           (uint32_t)(overflow & 0xF) | counter;
     return keeloq_encrypt(plain, device_key);
 }
 
@@ -398,13 +390,12 @@ static void test_counter_encode_round_trip(void)
     }
 }
 
-static void test_counter_encode_preserves_low_16_plain_bits(void)
+static void test_counter_encode_preserves_upper_16_plain_bits(void)
 {
     /* Distinct sentinel for each of the 16 plaintext bits below counter. */
     uint32_t enc = make_enc_hop(0xC0DE, 0xB, 0x2, 0x29, 0x7, TEST_DEVICE_KEY);
 
-    /* Substituting a different counter must not perturb the lower 16
-     * plaintext bits (button / VLOW / discriminant / overflow). */
+    /* Counter substitution preserves button, VLOW, and discriminant. */
     uint32_t new_enc =
         subghz_signal_fields_keeloq_counter_encode(enc, 0x1111,
                                                    TEST_DEVICE_KEY);
@@ -412,9 +403,9 @@ static void test_counter_encode_preserves_low_16_plain_bits(void)
     uint32_t old_plain = keeloq_decrypt(enc,     TEST_DEVICE_KEY);
     uint32_t new_plain = keeloq_decrypt(new_enc, TEST_DEVICE_KEY);
 
-    TEST_ASSERT_EQUAL_HEX32((uint32_t)0x1111U << 16, new_plain & 0xFFFF0000U);
-    TEST_ASSERT_EQUAL_HEX32(old_plain & 0x0000FFFFU,
-                            new_plain & 0x0000FFFFU);
+    TEST_ASSERT_EQUAL_HEX32(0x1111U, new_plain & 0xFFFFU);
+    TEST_ASSERT_EQUAL_HEX32(old_plain & 0xFFFF0000U,
+                            new_plain & 0xFFFF0000U);
 }
 
 static void test_counter_encode_matches_increment_hop(void)
@@ -1014,7 +1005,7 @@ int main(void)
     /* Counter decode / encode pure logic */
     RUN_TEST(test_counter_decode_recovers_known_counter);
     RUN_TEST(test_counter_encode_round_trip);
-    RUN_TEST(test_counter_encode_preserves_low_16_plain_bits);
+    RUN_TEST(test_counter_encode_preserves_upper_16_plain_bits);
     RUN_TEST(test_counter_encode_matches_increment_hop);
     RUN_TEST(test_counter_distinct_inputs_yield_distinct_ciphertext);
     RUN_TEST(test_counter_encode_masks_to_16_bits);

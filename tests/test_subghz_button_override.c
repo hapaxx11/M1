@@ -8,8 +8,8 @@
  *
  *   1. Supported protocols (KeeLoq, Jarolift, Star Line) — verify the
  *      correct bit-field is mutated for each button index 0..15.
- *   2. KeeLoq + Jarolift share the [63:60] layout — verify mutation
- *      preserves serial (bits 32..59) and hop (bits 0..31).
+ *   2. KeeLoq + Jarolift share the reversed FIX layout — verify mutation
+ *      preserves the serial and encrypted HOP.
  *   3. Star Line — verify mutation preserves serial (bits 4..31) and
  *      hop (bits 32..63).
  *   4. Round-trip: applying button N then back to original button
@@ -28,6 +28,7 @@
 
 #include "unity.h"
 #include "subghz_button_override.h"
+#include "subghz_blocks_math.h"
 
 #include <string.h>
 
@@ -35,14 +36,15 @@ void setUp(void) {}
 void tearDown(void) {}
 
 /*============================================================================*/
-/* KeeLoq layout: button at bits [63:60], serial at [59:32], hop at [31:0]    */
+/* KeeLoq fields are edited after reversing the 64-bit wire key. */
 /*============================================================================*/
 
 static uint64_t kl_key(uint8_t button, uint32_t serial28, uint32_t hop32)
 {
-    return ((uint64_t)(button & 0x0FU) << 60) |
-           ((uint64_t)(serial28 & 0x0FFFFFFFUL) << 32) |
-           (uint64_t)hop32;
+    const uint64_t logical = ((uint64_t)(button & 0x0FU) << 60) |
+                             ((uint64_t)(serial28 & 0x0FFFFFFFUL) << 32) |
+                             (uint64_t)hop32;
+    return subghz_protocol_blocks_reverse_key(logical, 64);
 }
 
 void test_keeloq_button_override_basic(void)
@@ -67,9 +69,10 @@ void test_keeloq_button_override_preserves_serial_and_hop(void)
         uint64_t out = 0;
         TEST_ASSERT_TRUE(subghz_button_override_apply("KeeLoq", in, b, &out));
 
-        TEST_ASSERT_EQUAL_HEX32(hop,    (uint32_t)(out & 0xFFFFFFFFUL));
-        TEST_ASSERT_EQUAL_HEX32(serial, (uint32_t)((out >> 32) & 0x0FFFFFFFUL));
-        TEST_ASSERT_EQUAL_HEX8(b,       (uint8_t)((out >> 60) & 0x0FU));
+        uint64_t reversed = subghz_protocol_blocks_reverse_key(out, 64);
+        TEST_ASSERT_EQUAL_HEX32(hop, (uint32_t)reversed);
+        TEST_ASSERT_EQUAL_HEX32(serial, (uint32_t)((reversed >> 32) & 0x0FFFFFFFUL));
+        TEST_ASSERT_EQUAL_HEX8(b, (uint8_t)(reversed >> 60));
     }
 }
 
@@ -80,7 +83,7 @@ void test_keeloq_button_override_all_16_indices(void)
     {
         uint64_t out = 0;
         TEST_ASSERT_TRUE(subghz_button_override_apply("KeeLoq", in, b, &out));
-        TEST_ASSERT_EQUAL_HEX8(b, (uint8_t)((out >> 60) & 0x0FU));
+        TEST_ASSERT_EQUAL_HEX8(b, (uint8_t)(subghz_protocol_blocks_reverse_key(out, 64) >> 60));
     }
 }
 
@@ -92,7 +95,7 @@ void test_keeloq_button_override_index_wraps_above_15(void)
 
     TEST_ASSERT_TRUE(subghz_button_override_apply("KeeLoq", in, 0xF7u, &out));
     /* 0xF7 & 0x0F = 0x7 */
-    TEST_ASSERT_EQUAL_HEX8(0x7u, (uint8_t)((out >> 60) & 0x0FU));
+    TEST_ASSERT_EQUAL_HEX8(0x7u, (uint8_t)(subghz_protocol_blocks_reverse_key(out, 64) >> 60));
 }
 
 void test_jarolift_button_override_uses_keeloq_layout(void)
@@ -110,9 +113,10 @@ void test_jarolift_button_override_uses_keeloq_layout(void)
 
 static uint64_t sl_key(uint8_t button, uint32_t serial28, uint32_t hop32)
 {
-    return ((uint64_t)hop32 << 32) |
-           ((uint64_t)(serial28 & 0x0FFFFFFFUL) << 4) |
-           (uint64_t)(button & 0x0FU);
+    const uint64_t logical = ((uint64_t)(button & 0x0FU) << 56) |
+                             ((uint64_t)(serial28 & 0x00FFFFFFUL) << 32) |
+                             (uint64_t)hop32;
+    return subghz_protocol_blocks_reverse_key(logical, 64);
 }
 
 void test_starline_button_override_basic(void)
@@ -135,9 +139,10 @@ void test_starline_button_override_preserves_serial_and_hop(void)
         uint64_t out = 0;
         TEST_ASSERT_TRUE(subghz_button_override_apply("Star Line", in, b, &out));
 
-        TEST_ASSERT_EQUAL_HEX32(hop,    (uint32_t)(out >> 32));
-        TEST_ASSERT_EQUAL_HEX32(serial, (uint32_t)((out >> 4) & 0x0FFFFFFFUL));
-        TEST_ASSERT_EQUAL_HEX8(b,       (uint8_t)(out & 0x0FU));
+        uint64_t reversed = subghz_protocol_blocks_reverse_key(out, 64);
+        TEST_ASSERT_EQUAL_HEX32(hop, (uint32_t)reversed);
+        TEST_ASSERT_EQUAL_HEX32(serial, (uint32_t)((reversed >> 32) & 0x00FFFFFFUL));
+        TEST_ASSERT_EQUAL_HEX8(b, (uint8_t)((reversed >> 56) & 0x0FU));
     }
 }
 
@@ -251,23 +256,23 @@ void test_case_insensitive_protocol_match(void)
 {
     uint64_t out = 0;
     TEST_ASSERT_TRUE(subghz_button_override_apply("keeloq",    0u, 5u, &out));
-    TEST_ASSERT_EQUAL_HEX8(5u, (uint8_t)((out >> 60) & 0x0FU));
+    TEST_ASSERT_EQUAL_HEX8(5u, (uint8_t)(subghz_protocol_blocks_reverse_key(out, 64) >> 60));
 
     TEST_ASSERT_TRUE(subghz_button_override_apply("KEELOQ",    0u, 6u, &out));
-    TEST_ASSERT_EQUAL_HEX8(6u, (uint8_t)((out >> 60) & 0x0FU));
+    TEST_ASSERT_EQUAL_HEX8(6u, (uint8_t)(subghz_protocol_blocks_reverse_key(out, 64) >> 60));
 
     TEST_ASSERT_TRUE(subghz_button_override_apply("star line", 0u, 7u, &out));
-    TEST_ASSERT_EQUAL_HEX8(7u, (uint8_t)(out & 0x0FU));
+    TEST_ASSERT_EQUAL_HEX8(7u, (uint8_t)(subghz_protocol_blocks_reverse_key(out, 64) >> 56));
 
     TEST_ASSERT_TRUE(subghz_button_override_apply("JaRoLiFt",  0u, 4u, &out));
-    TEST_ASSERT_EQUAL_HEX8(4u, (uint8_t)((out >> 60) & 0x0FU));
+    TEST_ASSERT_EQUAL_HEX8(4u, (uint8_t)(subghz_protocol_blocks_reverse_key(out, 64) >> 60));
 }
 
 void test_whitespace_trimmed_protocol_match(void)
 {
     uint64_t out = 0;
     TEST_ASSERT_TRUE(subghz_button_override_apply("  KeeLoq  ", 0u, 1u, &out));
-    TEST_ASSERT_EQUAL_HEX8(1u, (uint8_t)((out >> 60) & 0x0FU));
+    TEST_ASSERT_EQUAL_HEX8(1u, (uint8_t)(subghz_protocol_blocks_reverse_key(out, 64) >> 60));
     TEST_ASSERT_TRUE(subghz_button_override_supports("\tStar Line "));
 }
 

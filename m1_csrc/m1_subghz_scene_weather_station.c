@@ -111,7 +111,15 @@ static void scene_on_enter(SubGhzApp *app)
     }
     else
     {
+        subghz_weather_history_reset_on_hopping_change(
+            &state->history, state->hopper.enabled, app->hopping);
         state->hopper.enabled = app->hopping;
+        if (state->history.count == 0U)
+        {
+            state->selected_sensor = 0;
+            state->first_visible_sensor = 0;
+            state->detail_view = false;
+        }
     }
 
     subghz_receiver_hopper_select_frequency(
@@ -223,8 +231,8 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                 state->last_signal_ms = current_time_ms();
                 SubGhzWeatherFields fields;
                 SubGhzWeatherSensor sensor;
-                bool valid = subghz_weather_parse(decoded.protocol, decoded.key,
-                                                   decoded.bit_len, &fields);
+                bool valid = subghz_weather_parse_ex(decoded.protocol, decoded.key, decoded.key2,
+                                                      decoded.bit_len, &fields);
                 if (!valid)
                 {
                     const SubGHz_Weather_Data_t *legacy =
@@ -236,7 +244,8 @@ static bool scene_on_event(SubGhzApp *app, SubGhzEvent event)
                     fields.humidity = legacy->humidity;
                     fields.temp_d10 = legacy->temp_raw;
                     fields.has_temp = true;
-                    valid = (legacy->id != 0U) || (legacy->temp_raw != 0);
+                    valid = legacy->valid &&
+                            ((legacy->id != 0U) || (legacy->temp_raw != 0));
                 }
 
                 if (valid)

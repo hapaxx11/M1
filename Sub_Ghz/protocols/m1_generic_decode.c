@@ -21,8 +21,28 @@
 #include "m1_sub_ghz_decenc.h"
 #include "subghz_protocol_registry.h"   /* includes all block headers */
 #include "m1_log_debug.h"
+#include "subghz_weather_parse.h"
 
 #define M1_LOGDB_TAG	"SUBGHZ_GENERIC"
+
+static uint8_t subghz_generic_commit(const SubGhzBlockDecoder *decoder, uint16_t p)
+{
+    if (subghz_weather_parse_supported(p))
+    {
+        SubGhzWeatherFields fields;
+        if (!subghz_weather_parse(p, decoder->decode_data,
+                                  decoder->decode_count_bit, &fields))
+        {
+            return 1;
+        }
+    }
+
+    SubGhzBlockGeneric generic = {0};
+    generic.data = decoder->decode_data;
+    generic.data_count_bit = decoder->decode_count_bit;
+    subghz_block_generic_commit_to_m1(&generic, p);
+    return 0;
+}
 
 /*
  * Generic OOK PWM decoder (works for both 1:2 and 1:3 ratio).
@@ -67,13 +87,7 @@ uint8_t subghz_decode_generic_pwm(uint16_t p, uint16_t pulsecount)
     }
 
     if (decoder.decode_count_bit >= min_bits)
-    {
-        SubGhzBlockGeneric generic = {0};
-        generic.data           = decoder.decode_data;
-        generic.data_count_bit = decoder.decode_count_bit;
-        subghz_block_generic_commit_to_m1(&generic, p);
-        return 0;
-    }
+        return subghz_generic_commit(&decoder, p);
 
     return 1;
 }
@@ -131,13 +145,7 @@ uint8_t subghz_decode_generic_manchester(uint16_t p, uint16_t pulsecount)
     }
 
     if (decoder.decode_count_bit >= min_bits)
-    {
-        SubGhzBlockGeneric generic = {0};
-        generic.data           = decoder.decode_data;
-        generic.data_count_bit = decoder.decode_count_bit;
-        subghz_block_generic_commit_to_m1(&generic, p);
-        return 0;
-    }
+        return subghz_generic_commit(&decoder, p);
 
     return 1;
 }
@@ -191,13 +199,62 @@ uint8_t subghz_decode_generic_ppm(uint16_t p, uint16_t pulsecount)
     }
 
     if (decoder.decode_count_bit >= min_bits)
-    {
-        SubGhzBlockGeneric generic = {0};
-        generic.data           = decoder.decode_data;
-        generic.data_count_bit = decoder.decode_count_bit;
-        subghz_block_generic_commit_to_m1(&generic, p);
-        return 0;
-    }
+        return subghz_generic_commit(&decoder, p);
 
+    return 1;
+}
+
+
+uint8_t subghz_decode_generic_pcm(uint16_t p, uint16_t pulsecount,
+                                  uint64_t sync, uint8_t sync_bits,
+                                  uint8_t *payload, uint16_t payload_bits)
+{
+    const SubGhzProtocolDef *proto = &subghz_protocol_registry[p];
+    const uint16_t te_short = proto->timing.te_short;
+    const uint16_t te_delta = proto->timing.te_delta;
+    uint64_t window = 0;
+    uint64_t sync_mask = (sync_bits == 64u) ? UINT64_MAX : ((1ULL << sync_bits) - 1u);
+    uint16_t payload_count = 0;
+    bool active = false;
+
+    if (!payload || sync_bits == 0u || sync_bits > 64u || payload_bits == 0u)
+        return 1;
+    memset(payload, 0, (payload_bits + 7u) / 8u);
+
+    for (uint16_t i = 0; i < pulsecount; i++)
+    {
+        uint16_t duration = subghz_decenc_ctl.pulse_times[i];
+        uint16_t units = (duration + te_short / 2u) / te_short;
+        if (units == 0u || DURATION_DIFF(duration, units * te_short) >= te_delta * units)
+        {
+            window = 0;
+            payload_count = 0;
+            active = false;
+            continue;
+        }
+
+        bool bit = (i & 1u) == 0;
+        while (units > 0u)
+        {
+            units--;
+            window = (window << 1) | bit;
+            if (!active)
+            {
+                if ((window & sync_mask) == sync)
+                {
+                    active = true;
+                    payload_count = 0;
+                    memset(payload, 0, (payload_bits + 7u) / 8u);
+                }
+                continue;
+            }
+
+            if (bit)
+                payload[payload_count / 8u] |= (uint8_t)(1u << (7u - payload_count % 8u));
+            payload_count++;
+            if (payload_count == payload_bits)
+                return 0;
+        }
+    }
     return 1;
 }

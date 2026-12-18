@@ -125,12 +125,10 @@ uint32_t keeloq_increment_hop(uint32_t hop_enc, uint64_t device_key)
     /* Decrypt to get plaintext hop word */
     uint32_t plain = keeloq_decrypt(hop_enc, device_key);
 
-    /* Extract and increment the 16-bit counter (bits [31:16]) */
-    uint16_t counter = (uint16_t)(plain >> 16);
+    uint16_t counter = (uint16_t)plain;
     counter++;
 
-    /* Reconstruct plaintext with incremented counter, preserve lower 16 bits */
-    uint32_t new_plain = ((uint32_t)counter << 16) | (plain & 0x0000FFFFU);
+    uint32_t new_plain = (plain & 0xFFFF0000U) | counter;
 
     /* Re-encrypt with the same device key */
     return keeloq_encrypt(new_plain, device_key);

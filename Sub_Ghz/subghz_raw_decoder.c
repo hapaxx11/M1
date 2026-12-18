@@ -22,7 +22,7 @@
 
 /**
  * Check if a result is a duplicate of an already-recorded result.
- * Deduplication key: protocol index + key value.
+ * Deduplication key: protocol index + primary and auxiliary payload + width.
  * Returns the index of the duplicate, or -1 if not found.
  */
 static int find_duplicate(const SubGhzRawDecodeResult *results,
@@ -32,7 +32,9 @@ static int find_duplicate(const SubGhzRawDecodeResult *results,
     for (uint8_t i = 0; i < count; i++)
     {
         if (results[i].protocol == candidate->protocol &&
-            results[i].key == candidate->key)
+            results[i].key == candidate->key &&
+            results[i].key2 == candidate->key2 &&
+            results[i].bit_len == candidate->bit_len)
             return (int)i;
     }
     return -1;
@@ -79,7 +81,7 @@ static bool try_packet(const uint16_t *pulse_buf,
     int dup_idx = find_duplicate(results, *decode_count, &result);
     if (dup_idx >= 0)
     {
-        /* Same protocol+key seen again — bump confidence counter.
+        /* Same complete payload seen again — bump confidence counter.
          * Real remotes repeat their transmission several times, so a
          * high repeat_count distinguishes genuine matches from timing
          * coincidences that only fire once. */

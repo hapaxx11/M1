@@ -20,6 +20,7 @@
 /* Global decode-state struct used by all protocol decoders               */
 /* ---------------------------------------------------------------------- */
 SubGHz_DecEnc_t subghz_decenc_ctl;
+SubGHz_Weather_Data_t weather_data;
 
 /* ---------------------------------------------------------------------- */
 /* Legacy protocol-list pointer.                                          */
@@ -27,11 +28,11 @@ SubGHz_DecEnc_t subghz_decenc_ctl;
 /* which is a macro for subghz_protocols_list_ptr[p].                    */
 /* Tests initialise the desired entry before calling the decoder.         */
 /* ---------------------------------------------------------------------- */
-static SubGHz_protocol_t _proto_storage[8]; /* space for a few test protos */
+static SubGHz_protocol_t _proto_storage[132];
 SubGHz_protocol_t *subghz_protocols_list_ptr = _proto_storage;
 
 /* Legacy protocol-name table (unused by the decoders under test) */
-static const char *_text_storage[8];
+static const char *_text_storage[132];
 const char **protocol_text_ptr = _text_storage;
 
 /* ---------------------------------------------------------------------- */

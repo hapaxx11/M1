@@ -50,21 +50,9 @@ bool m1_renault_v1_parse_frame(const uint8_t full[13], uint32_t *serial,
 
 void test_catalog_timings_match_registry(void)
 {
-    /* Known cross-source disagreement, pre-dating the ProtoPirate port:
-     * the Flipper-derived Star Line decoder uses 400/800 us while the
-     * ProtoPirate-ported encoder (and upstream) use 250/500 us.  Resolving
-     * which is right needs a real capture — exclude it here rather than
-     * silently change either side. */
-    const char *skip[] = { "Star Line" };
     for (uint8_t i = 0; i < subghz_proto_pirate_catalog_count; i++)
     {
         const SubGhzProtoPirateDef *def = &subghz_proto_pirate_catalog[i];
-        bool skipped = false;
-        for (uint8_t s = 0; s < sizeof(skip) / sizeof(skip[0]); s++)
-            if (strcmp(skip[s], def->name) == 0)
-                skipped = true;
-        if (skipped)
-            continue;
         bool found = false;
         for (uint16_t r = 0; r < subghz_protocol_registry_count; r++)
         {
@@ -1250,6 +1238,21 @@ void test_star_line_encode_nonzero(void)
     TEST_ASSERT_LESS_OR_EQUAL_UINT32(req, count);
 }
 
+void test_star_line_saved_key_field_reversal(void)
+{
+    const uint64_t logical = 0x02123456ABCDEF01ULL;
+    uint64_t raw = 0;
+    for (uint8_t i = 0; i < 64; i++)
+        raw = (raw << 1) | ((logical >> i) & 1U);
+    SubGhzKeyParams params = make_params("Star Line", raw, 64);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(140, subghz_proto_pirate_encode(&params, out, 256, 1));
+    uint64_t decoded = 0;
+    for (uint8_t i = 0; i < 64; i++)
+        decoded = (decoded << 1) | (out[12 + i * 2].high_us == 500U);
+    TEST_ASSERT_EQUAL_UINT64(raw, decoded);
+}
+
 /* ===================================================================
  * Runner
  * =================================================================== */
@@ -1761,5 +1764,6 @@ int main(void)
     RUN_TEST(test_fiat_v0_encode_nonzero);
     RUN_TEST(test_subaru_encode_nonzero);
     RUN_TEST(test_star_line_encode_nonzero);
+    RUN_TEST(test_star_line_saved_key_field_reversal);
     return UNITY_END();
 }

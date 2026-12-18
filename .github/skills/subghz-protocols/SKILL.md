@@ -414,10 +414,12 @@ the scene manager without rewriting each tool.
   (`subghz-smart-scan-config`), and empty-cache hopper progression/re-entry
   (`subghz-read-hopper`). Opt-in `subghz-weather-station-rx` proves live Weather
   decode, RPC responsiveness, exit, and re-entry using the guaranteed local fixture;
-  it runs only when explicitly selected. Consecutive selected-list frames prove
-  decode, Config supplies the actual Hopping state for verified fixed-frequency
-  fixture reception and restoration, and bounded title/action-bar checks prove
-  exit and re-entry. All frames stay in memory and output contains only generic
+  it runs only when explicitly selected. Each mode must observe empty history before
+  two consecutive selected-list frames, so cached rows cannot prove reception. Config
+  supplies the actual Hopping state for verified fixed-frequency fixture reception and
+  unconditional restoration after the original value is read; bounded title/action-bar checks prove
+  exit and re-entry. Each run requires captures with Hopping both disabled and
+  enabled, then restores the original setting. All frames stay in memory and output contains only generic
   outcomes.
   `subghz-tpms-lifecycle` checks TPMS saved configuration, exit, and re-entry
   without claiming live RF decode. The recursive `subghz-menu-audit` covers destinations
@@ -571,10 +573,9 @@ accepted chunks.
 
 ## Weather Station modulation coverage — do not "optimise" FSK away
 
-Weather protocols in this repo are **not** all OOK/AM.  `Bresser 5in1` (56-bit)
-and `Bresser 6in1` (104-bit) in `Sub_Ghz/subghz_protocol_registry.c` are
-registered as `SubGhzProtocolTypeWeather` and are FSK sensors in the field
-(as are Fine Offset derivatives).  The `F_WEATHER` macro sets
+Weather protocols in this repo are **not** all OOK/AM.  `Bresser 5in1` (208-bit)
+and `Bresser 6in1` (144-bit) in `Sub_Ghz/subghz_protocol_registry.c` are
+FSK-PCM sensors with full-payload integrity checks. The `F_WEATHER` macro sets
 `SubGhzProtocolFlag_AM` on *every* weather entry uniformly — it is authored
 boilerplate, **not** a per-protocol modulation survey, so it must never be
 cited as evidence that a protocol is AM-only.
@@ -763,9 +764,12 @@ The Momentum decoder registry is covered, including Allstar Firefly. Phoenix V2
 counter/button editing is `SUPPORTED` by `subghz_signal_fields_counter_edit_status`.
 Info renderers are wired for KeeLoq, Nice FloR-S, CAME Atomo, Alutech AT-4N,
 and Phoenix V2. Registry names follow Flipper spelling; legacy punctuation and
-older M1 names remain accepted through the registry lookup aliases. Continue
-checking new upstream protocols and run the registry, signal-fields,
-signal-format, and affected waveform tests before declaring coverage complete.
+older M1 names remain accepted through the registry lookup aliases. The custom
+waveform suite covers preambles, guards, polarity, integrity fields, multi-word
+payloads, and multi-packet state; run `subghz_custom_waveforms` together with the
+registry, signal-fields, signal-format, weather-parser, and affected automotive
+waveform tests before declaring coverage complete. Live RF validation for every
+protocol remains a separate external-fixture task.
 
 **Not open work — do not re-open:** three "list-shaped" UIs are intentionally
 excluded from the `subghz_submenu_model` + `m1_submenu_draw` widget migration

@@ -1,67 +1,64 @@
 /* See COPYING.txt for license details. */
-
-/*
-*  m1_power_smart_decode.c
-*
-*  M1 sub-ghz Power Smart 16-bit decoding
-*  Encoding: short-high + long-low → bit 0; long-high + short-low → bit 1
-*  te_short ~225μs, te_long ~675μs (1:3 ratio)
-*  Smart power strip remotes on 433.92 MHz
-*/
-
-#include <string.h>
-#include <stdlib.h>
-#include "stm32h5xx_hal.h"
-#include "bit_util.h"
+/* Ported from Momentum Firmware, lib/subghz/protocols/power_smart.c, GPLv3. */
 #include "m1_sub_ghz_decenc.h"
-#include "m1_log_debug.h"
+#include "subghz_protocol_registry.h"
 
-#define M1_LOGDB_TAG	"SUBGHZ_POWERSMART"
+#define POWER_SMART_PACKET_HEADER      0xFD000000AA000000ULL
+#define POWER_SMART_PACKET_HEADER_MASK 0xFF000000FF000000ULL
+
+static bool power_smart_check_valid(uint64_t packet)
+{
+    return ((packet >> 40) & 0xFFFFU) == ((~packet >> 8) & 0xFFFFU) &&
+           ((packet >> 32) & 0xFFU) == (((~packet) & 0xFFU) - 1u);
+}
 
 uint8_t subghz_decode_power_smart(uint16_t p, uint16_t pulsecount)
 {
-    uint32_t code = 0;
-    uint16_t te_short, te_long, tol_s, tol_l;
-    uint16_t i;
-    uint8_t bits_count = 0;
-    uint8_t max_bits;
+    const SubGhzProtocolDef *proto = &subghz_protocol_registry[p];
+    const uint16_t te_short = proto->timing.te_short;
+    const uint16_t te_long = proto->timing.te_long;
+    const uint16_t te_delta = proto->timing.te_delta;
+    SubGhzBlockDecoder decoder = {0};
+    ManchesterState state = ManchesterStateMid1;
 
-    max_bits = subghz_protocols_list[p].data_bits;
-    te_short = subghz_protocols_list[p].te_short;
-    te_long  = subghz_protocols_list[p].te_long;
-    tol_s = (te_short * subghz_protocols_list[p].te_tolerance) / 100;
-    tol_l = (te_long  * subghz_protocols_list[p].te_tolerance) / 100;
-
-    for (i = 0; i + 1 < pulsecount && bits_count < max_bits; i += 2)
+    for (uint16_t i = 0;
+         i < pulsecount && decoder.decode_count_bit < proto->timing.min_count_bit_for_found;
+         i++)
     {
-        uint16_t t_hi = subghz_decenc_ctl.pulse_times[i];
-        uint16_t t_lo = subghz_decenc_ctl.pulse_times[i + 1];
+        uint16_t duration = subghz_decenc_ctl.pulse_times[i];
+        bool is_high = (i & 1u) == 0;
+        ManchesterEvent event = ManchesterEventReset;
+        if (DURATION_DIFF(duration, te_short) < te_delta)
+            event = is_high ? ManchesterEventShortHigh : ManchesterEventShortLow;
+        else if (DURATION_DIFF(duration, te_long) < te_delta * 2u)
+            event = is_high ? ManchesterEventLongHigh : ManchesterEventLongLow;
 
-        code <<= 1;
+        if (event == ManchesterEventReset)
+        {
+            decoder.decode_data = 0;
+            decoder.decode_count_bit = 0;
+            manchester_advance(state, ManchesterEventReset, &state, NULL);
+            continue;
+        }
 
-        if (get_diff(t_hi, te_short) < tol_s && get_diff(t_lo, te_long) < tol_l)
-        {
-            /* bit 0 */
-        }
-        else if (get_diff(t_hi, te_long) < tol_l && get_diff(t_lo, te_short) < tol_s)
-        {
-            code |= 1;
-        }
-        else
-        {
-            break;
-        }
-        bits_count++;
+        bool data;
+        if (manchester_advance(state, event, &state, &data))
+            subghz_protocol_blocks_add_bit(&decoder, !data);
     }
 
-    if (bits_count >= max_bits)
-    {
-        subghz_decenc_ctl.n64_decodedvalue = code;
-        subghz_decenc_ctl.ndecodedbitlength = bits_count;
-        subghz_decenc_ctl.ndecodeddelay = 0;
-        subghz_decenc_ctl.ndecodedprotocol = p;
-        return 0;
-    }
+    if (decoder.decode_count_bit != proto->timing.min_count_bit_for_found ||
+        (decoder.decode_data & POWER_SMART_PACKET_HEADER_MASK) != POWER_SMART_PACKET_HEADER ||
+        !power_smart_check_valid(decoder.decode_data))
+        return 1;
 
-    return 1;
+    SubGhzBlockGeneric generic = {0};
+    generic.data = decoder.decode_data;
+    generic.data_count_bit = decoder.decode_count_bit;
+    generic.btn = (uint8_t)(((decoder.decode_data >> 54) & 2u) |
+                            ((decoder.decode_data >> 40) & 1u));
+    generic.serial = ((uint32_t)(decoder.decode_data >> 33) & 0x3FFF00U) |
+                     ((uint32_t)(decoder.decode_data >> 32) & 0xFFU);
+    generic.cnt = (uint32_t)((decoder.decode_data >> 49) & 0x3FU);
+    subghz_block_generic_commit_to_m1(&generic, p);
+    return 0;
 }

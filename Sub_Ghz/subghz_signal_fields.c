@@ -80,20 +80,18 @@ bool subghz_signal_fields_keeloq_extract(const char            *protocol,
     if (!subghz_signal_fields_is_keeloq_family(protocol))
         return false;
 
+    const uint64_t reversed = subghz_protocol_blocks_reverse_key(key, 64);
+    const uint32_t fixed = (uint32_t)(reversed >> 32);
+    out->enc_hop = (uint32_t)reversed;
     if (is_star_line(protocol))
     {
-        /* [63:32] encrypted HOP, [31:4] serial[27:0], [3:0] button[3:0] */
-        out->enc_hop = (uint32_t)(key >> 32);
-        out->serial  = (uint32_t)((key >> 4) & SUBGHZ_SF_SERIAL_MASK_28);
-        out->button  = (uint8_t)(key & SUBGHZ_SF_BUTTON_MASK_4);
+        out->serial = fixed & 0x00FFFFFFU;
+        out->button = (uint8_t)(fixed >> 24);
     }
     else
     {
-        /* KeeLoq / Jarolift:
-         *   [63:60] button, [59:32] serial[27:0], [31:0] encrypted HOP */
-        out->enc_hop = (uint32_t)(key & 0xFFFFFFFFULL);
-        out->serial  = (uint32_t)((key >> 32) & SUBGHZ_SF_SERIAL_MASK_28);
-        out->button  = (uint8_t)((key >> 60) & SUBGHZ_SF_BUTTON_MASK_4);
+        out->serial = fixed & SUBGHZ_SF_SERIAL_MASK_28;
+        out->button = (uint8_t)((fixed >> 28) & SUBGHZ_SF_BUTTON_MASK_4);
     }
     return true;
 }
@@ -119,18 +117,12 @@ bool subghz_signal_fields_keeloq_assemble(const char                   *protocol
     const uint8_t  b = fields->button & SUBGHZ_SF_BUTTON_MASK_4;
     const uint32_t h = fields->enc_hop;
 
+    uint64_t logical;
     if (is_star_line(protocol))
-    {
-        *key_out = ((uint64_t)h << 32) |
-                   ((uint64_t)s << 4)  |
-                   (uint64_t)b;
-    }
+        logical = ((uint64_t)b << 56) | ((uint64_t)(s & 0x00FFFFFFU) << 32) | h;
     else
-    {
-        *key_out = ((uint64_t)b << 60) |
-                   ((uint64_t)s << 32) |
-                   (uint64_t)h;
-    }
+        logical = ((uint64_t)b << 60) | ((uint64_t)s << 32) | h;
+    *key_out = subghz_protocol_blocks_reverse_key(logical, 64);
     return true;
 }
 
@@ -142,20 +134,15 @@ uint16_t subghz_signal_fields_keeloq_counter_decode(uint32_t enc_hop,
                                                     uint64_t device_key)
 {
     const uint32_t plain = keeloq_decrypt(enc_hop, device_key);
-    return (uint16_t)(plain >> 16);
+    return (uint16_t)plain;
 }
 
 uint32_t subghz_signal_fields_keeloq_counter_encode(uint32_t enc_hop,
                                                     uint16_t new_counter,
                                                     uint64_t device_key)
 {
-    /* Decrypt to recover the lower 16 plaintext bits
-     * (button / VLOW / discriminant / overflow counter), substitute the
-     * 16-bit rolling counter, and re-encrypt with the same device key.
-     * This mirrors keeloq_increment_hop()'s structure exactly. */
-    const uint32_t plain     = keeloq_decrypt(enc_hop, device_key);
-    const uint32_t new_plain = ((uint32_t)new_counter << 16) |
-                               (plain & 0x0000FFFFU);
+    const uint32_t plain = keeloq_decrypt(enc_hop, device_key);
+    const uint32_t new_plain = (plain & 0xFFFF0000U) | new_counter;
     return keeloq_encrypt(new_plain, device_key);
 }
 

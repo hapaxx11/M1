@@ -58,6 +58,7 @@ bool subghz_registry_decode_try_fn(const uint16_t *pulse_buf,
                 out_result->te            = info.te;
                 out_result->serial_number = info.serial_number;
                 out_result->rolling_code  = info.rolling_code;
+                out_result->key2          = info.key2;
                 out_result->button_id     = info.button_id;
                 return true;
             }
