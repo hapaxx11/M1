@@ -1,0 +1,32 @@
+# Phase Checklist — Remaining protocol contract audit
+
+## PR Metadata
+- **PR Title**: Fix remaining protocol decoder contracts
+- **PR Description**: Audit and correct LF-RFID, NFC, IR, and other protocol implementations with synthetic waveform and malformed-input regression coverage.
+
+## Phases
+
+### Phase 1 — Inventory and baseline
+- **Description**: Inventory implementations, references, existing tests, and coverage gaps.
+- **Status**: ✅ Complete
+- **Commit**: `Track remaining protocol audit phases`
+
+### Phase 2 — LF-RFID contracts
+- **Description**: Compare decoder/encoder contracts and fix failures with waveform tests.
+- **Status**: 🔄 In progress
+- **Commit**: _(pending)_
+
+### Phase 3 — NFC contracts
+- **Description**: Audit card/protocol parsers, integrity checks, and file round trips.
+- **Status**: 🔲 Not started
+- **Commit**: _(pending)_
+
+### Phase 4 — IR and remaining protocols
+- **Description**: Audit IRMP integration and other custom protocol parsers/decoders.
+- **Status**: 🔲 Not started
+- **Commit**: _(pending)_
+
+### Phase 5 — Validation and handoff
+- **Description**: Run complete host suites, firmware size checks, and focused HIL.
+- **Status**: 🔲 Not started
+- **Commit**: _(pending)_
