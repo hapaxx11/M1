@@ -368,6 +368,7 @@ enum {
 	SANTA_FE,
 	MARELLI,
 	VAG_POLO,
+	DUCATO_V0,
 };
 
 /* Weather station decoded data */
@@ -458,7 +459,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
     if (protocol == (uint16_t)RENAULT_V1 || protocol == (uint16_t)RENAULT_V2)
         return 3u;
     if (protocol == (uint16_t)RENAULT_ONE_BUTTON ||
-        protocol == (uint16_t)KIA_MOBIS || protocol == (uint16_t)ISUZU_ROLLING)
+        protocol == (uint16_t)KIA_MOBIS || protocol == (uint16_t)ISUZU_ROLLING ||
+        protocol == (uint16_t)DUCATO_V0)
         return 1u;
     if (protocol == (uint16_t)KIA_DENSO || protocol == (uint16_t)MERCEDES_V0 ||
         protocol == (uint16_t)GM)
@@ -651,6 +653,7 @@ uint8_t subghz_decode_renault_v2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_hyundai_kia_rio(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_santa_fe(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_vag_polo(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_ducato_v0(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

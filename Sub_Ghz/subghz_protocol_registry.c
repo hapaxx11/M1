@@ -1993,6 +1993,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=80 },
         .decode = subghz_decode_vag_polo,
     },
+    [DUCATO_V0] = {
+        .name   = "Fiat Ducato V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=400, .te_delta=99,
+                    .min_count_bit_for_found=71 },
+        .decode = subghz_decode_ducato_v0,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -56,7 +56,7 @@ safely on the target.
 | `hitag2_rke` | Hitag2 | Gap |
 | `nidec_rke` | Nidec RKE | Ported: FSK mark-width RX, 56–64-bit padding, sanity gates, security persistence; no key encoder |
 | `renault_v4` | Renault/xHorse V4 | Gap |
-| `ducato_v0` | Fiat Ducato V0 | Gap |
+| `ducato_v0` | Fiat Ducato V0 | Ported: 71-bit Manchester RX, preamble/serial gates, CRC-status reporting, CRC/Hop/Data persistence; no KAT key encoder |
 | `renault_v2` | Renault V2 | Ported: 82-bit Manchester-like RX, 0x71EA sync/length gates, Data2/Key_2 tail persistence; no upstream encoder |
 | `opel_v0` | Opel V0 | Ported: burst-width RX, 62–66-bit alignment and degenerate-frame gates; no working upstream key encoder |
 | `honda_v6` | Honda V6 | Gap |

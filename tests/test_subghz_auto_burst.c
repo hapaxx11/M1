@@ -22,6 +22,7 @@
 #include "subghz_hyundai_kia_rio.h"
 #include "subghz_santa_fe.h"
 #include "subghz_vag_polo.h"
+#include "subghz_ducato_v0.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1811,6 +1812,91 @@ static void test_vag_polo_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_vag_polo(&decoder, &signal));
 }
 
+static void ducato_wire(uint64_t data, uint8_t crc, uint16_t preamble,
+                        uint32_t sync, uint8_t bits)
+{
+    bool level = true;
+    for (uint16_t i = 0; i < preamble; i++) {
+        emit(level, 200);
+        level = !level;
+    }
+    emit(level, sync);
+    bool mid1 = true;
+    for (uint8_t i = 0; i < bits; i++) {
+        const bool bit = i < 64u ? ((data >> (63u - i)) & 1u) != 0u
+                                 : ((crc >> (70u - i)) & 1u) != 0u;
+        if (mid1) {
+            emit(false, bit ? 200 : 400);
+            if (bit)
+                emit(true, 200);
+            else
+                mid1 = false;
+        } else if (bit) {
+            emit(true, 400);
+            mid1 = true;
+        } else {
+            emit(true, 200);
+            emit(false, 200);
+        }
+    }
+}
+
+static uint8_t feed_ducato(SubGhzDucatoV0Decoder *decoder,
+                           SubGhzDucatoV0Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzDucatoV0Signal signal;
+        if (subghz_ducato_v0_feed(decoder, pulses[i].level,
+                                  pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_ducato_v0_reference_and_crc_status(void)
+{
+    SubGhzDucatoV0Decoder decoder;
+    subghz_ducato_v0_init(&decoder);
+    ducato_wire(0x5A6B7C8D00C0FFE1ULL, 1, 120, 800, 71);
+    SubGhzDucatoV0Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_ducato(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x5A6B7C8D00C0FFE1ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xC0FF, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0xE1, signal.button);
+    TEST_ASSERT_TRUE(signal.crc_valid);
+
+    pulse_count = 0;
+    subghz_ducato_v0_init(&decoder);
+    ducato_wire(0x13579BDF0A1B2C03ULL, 1, 120, 800, 71);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_ducato(&decoder, &signal));
+    TEST_ASSERT_FALSE(signal.crc_valid);
+    TEST_ASSERT_EQUAL_HEX32(0x0A1B2C, signal.serial);
+}
+
+static void test_ducato_v0_rejections(void)
+{
+    SubGhzDucatoV0Decoder decoder;
+    SubGhzDucatoV0Signal signal;
+    subghz_ducato_v0_init(&decoder);
+    ducato_wire(0x5A6B7C8D00C0FFE1ULL, 1, 120, 1200, 71);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ducato(&decoder, &signal));
+    pulse_count = 0;
+    subghz_ducato_v0_init(&decoder);
+    ducato_wire(0x5A6B7C8D00C0FFE1ULL, 1, 119, 800, 71);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ducato(&decoder, &signal));
+    pulse_count = 0;
+    subghz_ducato_v0_init(&decoder);
+    ducato_wire(0x5A6B7C8D000000E1ULL, 1, 120, 800, 71);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ducato(&decoder, &signal));
+    pulse_count = 0;
+    subghz_ducato_v0_init(&decoder);
+    ducato_wire(0x5A6B7C8D00C0FFE1ULL, 1, 120, 800, 70);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ducato(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -2181,6 +2267,16 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x4889D78A, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX16(0xBD48, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(2, subghz_capture_key2_len(VAG_POLO, 0));
+
+    pulse_count = 0;
+    ducato_wire(0x5A6B7C8D00C0FFE1ULL, 1, 120, 800, 71);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_ducato_v0(DUCATO_V0, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x5A6B7C8D00C0FFE1ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0xC0FF, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(DUCATO_V0, 0));
 }
 
 int main(void)
@@ -2229,6 +2325,8 @@ int main(void)
     RUN_TEST(test_santa_fe_rejections);
     RUN_TEST(test_vag_polo_reference_and_atlas_buttons);
     RUN_TEST(test_vag_polo_rejections);
+    RUN_TEST(test_ducato_v0_reference_and_crc_status);
+    RUN_TEST(test_ducato_v0_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -384,6 +384,8 @@ saved keys. The loader derives Serial/Btn/Cnt from Key; no live decoder is
 registered because the reference implementation misframes other protocols.
 VAG Polo persists `Serial`, `Btn`, `ButtonRaw`, `Hdr`, and the complete
 ten-byte `Data` frame in both formats; key TX remains disabled upstream.
+Fiat Ducato V0 persists `CRC`, `Hop`, and nine-byte `Data` (the seven-bit CRC
+left-aligned); its CRC status does not suppress decoded captures.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

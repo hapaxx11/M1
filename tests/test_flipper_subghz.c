@@ -2175,6 +2175,39 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_ducato_v0_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Fiat Ducato V0", .bit_count = 71,
+        .key = 0x5A6B7C8D00C0FFE1ULL, .key_2 = 1, .key_2_len = 1,
+        .serial = 0xC0FF, .button = 0xE1, .te = 200,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_ducato_v0.sgh" : "/tmp/test_ducato_v0.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[768];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NULL(strstr(text, "Key_2:"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 49407"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 225"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Hop: 1516993677"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "CRC: 1"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Data: 5A 6B 7C 8D 00 C0 FF E1 02"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Fiat Ducato V0", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(71, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_TRUE(loaded.has_key_2);
+        TEST_ASSERT_EQUAL_UINT8(1, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        remove(path);
+    }
+}
+
 void test_vag_polo_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -2590,6 +2623,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_ducato_v0_file_roundtrip);
 	RUN_TEST(test_vag_polo_file_roundtrip);
 	RUN_TEST(test_marelli_file_roundtrip_and_derived_fields);
 	RUN_TEST(test_santa_fe_file_roundtrip);

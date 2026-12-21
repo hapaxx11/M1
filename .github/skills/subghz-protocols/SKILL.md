@@ -860,6 +860,10 @@ Consequences for agents:
   button nibbles. The complete header/payload persists as `Hdr`, `ButtonRaw`,
   and ten-byte `Data`; KAT has no key encoder. See
   `tests/test_subghz_auto_burst.c`.
+  Fiat Ducato V0 receives 71 bits after 120 short preamble pulses and an 800 µs
+  sync. It rejects degenerate serials but reports CRC mismatches with invalid
+  status, matching KAT. `CRC`, `Hop`, and left-aligned nine-byte `Data` retain
+  the complete frame; KAT has no key encoder.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -875,7 +879,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  178 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  179 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

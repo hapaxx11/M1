@@ -195,3 +195,8 @@
 - **Description**: Add 80-bit Polo/Atlas Manchester RX, structural/button gates, Hdr/ButtonRaw/Data persistence, and waveform/file tests without key-file TX.
 - **Status**: ✅ Complete
 - **Commit**: `Add VAG Polo and Atlas decoder`
+
+### Phase 5AG — Fiat Ducato V0
+- **Description**: Add 71-bit preamble/sync-gated Manchester RX, CRC-status reporting, CRC/Hop/Data persistence, and waveform/file tests without key-file TX.
+- **Status**: ✅ Complete
+- **Commit**: `Add Fiat Ducato V0 decoder`

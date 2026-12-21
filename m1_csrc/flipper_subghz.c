@@ -125,14 +125,20 @@ static void subghz_format_key_2(char *buf, size_t size, uint64_t key_2,
 	}
 }
 
-static void subghz_format_vag_polo_data(char *buf, size_t size, uint64_t key,
-                                            uint16_t header)
+static void subghz_format_key_data(char *buf, size_t size, uint64_t key,
+                                     uint64_t tail, uint8_t bits, bool tail_first)
 {
 	uint8_t n = 0;
-	for (uint8_t i = 0; i < 10u; i++)
+	const uint8_t tail_bytes = (bits - 64u) / 8u;
+	for (uint8_t i = 0; i < (bits + 7u) / 8u; i++)
 	{
-		const uint8_t value = i < 2u ? (uint8_t)(header >> (8u * (1u - i)))
-		                             : (uint8_t)(key >> (56u - 8u * (i - 2u)));
+		uint8_t value;
+		if (tail_first)
+			value = i < tail_bytes ? (uint8_t)(tail >> (8u * (tail_bytes - 1u - i)))
+			                       : (uint8_t)(key >> (56u - 8u * (i - tail_bytes)));
+		else
+			value = i < 8u ? (uint8_t)(key >> (56u - 8u * i))
+			               : (uint8_t)(tail >> (bits - 8u * (i + 1u)));
 		int w = snprintf(buf + n, size - n, "%s%02X", i == 0u ? "" : " ", value);
 		if (w <= 0 || (size_t)w >= size - n)
 			break;
@@ -319,6 +325,12 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Fiat Ducato V0") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0x7Fu;
+			out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Hdr") == 0 &&
 		         subghz_strcasecmp(out->protocol, "VAG Polo") == 0)
@@ -532,6 +544,12 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Fiat Ducato V0") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0x7Fu;
+			out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Hdr") == 0 &&
 		         subghz_strcasecmp(out->protocol, "VAG Polo") == 0)
@@ -1830,9 +1848,15 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
 		result = ff_write_kv_uint32(&ff, "Data", tail);
 	}
-else if (result && capture != NULL && strcmp(capture->protocol, "VAG Polo") == 0)
+else if (result && capture != NULL && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
 	{
-		subghz_format_vag_polo_data(buf, sizeof(buf), capture->key, capture->key_2);
+		subghz_format_key_data(buf, sizeof(buf), capture->key,
+		                       (capture->key_2 & 0x7Fu) << 1, 72u, false);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "VAG Polo") == 0)
+	{
+		subghz_format_key_data(buf, sizeof(buf), capture->key, capture->key_2, 80u, true);
 		result = ff_write_kv_str(&ff, "Data", buf);
 	}
 	else if (result && capture != NULL && strcmp(capture->protocol, "MARELLI") == 0)
@@ -1861,7 +1885,8 @@ else if (result && capture != NULL && strcmp(capture->protocol, "VAG Polo") == 0
 	                          strcmp(capture->protocol, "Hyundai/Kia RIO") == 0 ||
                           strcmp(capture->protocol, "SantaFe 13-16") == 0 ||
                           strcmp(capture->protocol, "MARELLI") == 0 ||
-                          strcmp(capture->protocol, "VAG Polo") == 0))
+                          strcmp(capture->protocol, "VAG Polo") == 0 ||
+                          strcmp(capture->protocol, "Fiat Ducato V0") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -1870,6 +1895,12 @@ else if (result && capture != NULL && strcmp(capture->protocol, "VAG Polo") == 0
 			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
 		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
 			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
+		if (result && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Hop", (uint32_t)(capture->key >> 32));
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC", capture->key_2 & 0x7Fu);
+		}
 		if (result && strcmp(capture->protocol, "VAG Polo") == 0)
 		{
 			result = ff_write_kv_uint32(&ff, "ButtonRaw", capture->key_2 >> 8);
@@ -2008,9 +2039,15 @@ static bool subghz_save_flipper_key_capture(
 		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
 		result = ff_write_kv_uint32(&ff, "Data", tail);
 	}
-else if (result && strcmp(capture->protocol, "VAG Polo") == 0)
+else if (result && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
 	{
-		subghz_format_vag_polo_data(key_str, sizeof(key_str), capture->key, capture->key_2);
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key,
+		                       (capture->key_2 & 0x7Fu) << 1, 72u, false);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && strcmp(capture->protocol, "VAG Polo") == 0)
+	{
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key, capture->key_2, 80u, true);
 		result = ff_write_kv_str(&ff, "Data", key_str);
 	}
 	else if (result && strcmp(capture->protocol, "MARELLI") == 0)
@@ -2039,7 +2076,8 @@ else if (result && strcmp(capture->protocol, "VAG Polo") == 0)
 	                  strcmp(capture->protocol, "Hyundai/Kia RIO") == 0 ||
                           strcmp(capture->protocol, "SantaFe 13-16") == 0 ||
                           strcmp(capture->protocol, "MARELLI") == 0 ||
-                          strcmp(capture->protocol, "VAG Polo") == 0))
+                          strcmp(capture->protocol, "VAG Polo") == 0 ||
+                          strcmp(capture->protocol, "Fiat Ducato V0") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -2048,6 +2086,12 @@ else if (result && strcmp(capture->protocol, "VAG Polo") == 0)
 			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
 		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
 			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
+		if (result && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Hop", (uint32_t)(capture->key >> 32));
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC", capture->key_2 & 0x7Fu);
+		}
 		if (result && strcmp(capture->protocol, "VAG Polo") == 0)
 		{
 			result = ff_write_kv_uint32(&ff, "ButtonRaw", capture->key_2 >> 8);

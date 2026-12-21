@@ -926,6 +926,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "MARELLI",         433920000UL, "MARELLI saved-key replay" },
 	{ "VAG Polo",        315000000UL, "VW Atlas NA remote" },
 	{ "VAG Polo",        433920000UL, "VW Polo EU remote" },
+	{ "Fiat Ducato V0",  315000000UL, "Ducato NA reference" },
+	{ "Fiat Ducato V0",  433920000UL, "Ducato EU remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)
