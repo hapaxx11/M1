@@ -62,7 +62,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Honda/Acura keyfob (FSK static frame)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 107,   /* HONDA_STATIC */
+        .registry_index = 106,   /* HONDA_STATIC */
     },
     {
         .name = "Ford V1", .category = RF_CAT_AUTOMOTIVE,
@@ -71,7 +71,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Ford keyfob V1 (FSK, 136-bit frame)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 118,   /* FORD_V1 */
+        .registry_index = 117,   /* FORD_V1 */
     },
     {
         .name = "Honda V1", .category = RF_CAT_AUTOMOTIVE,
@@ -80,7 +80,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Honda/Acura keyfob V1 (slow OOK)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 116,   /* HONDA_V1 */
+        .registry_index = 115,   /* HONDA_V1 */
     },
     {
         .name = "Subaru", .category = RF_CAT_AUTOMOTIVE,
@@ -89,7 +89,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Subaru keyfob (64..80-bit commits)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 115,   /* SUBARU_PP */
+        .registry_index = 114,   /* SUBARU_PP */
     },
     {
         .name = "Kia V1", .category = RF_CAT_AUTOMOTIVE,
@@ -98,7 +98,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Kia/Hyundai keyfob V1 (slow OOK)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 109,   /* KIA_V1 */
+        .registry_index = 108,   /* KIA_V1 */
     },
     {
         .name = "Kia V2", .category = RF_CAT_AUTOMOTIVE,
@@ -107,7 +107,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Kia/Hyundai keyfob V2 (two-burst upload)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 110,   /* KIA_V2 */
+        .registry_index = 109,   /* KIA_V2 */
     },
     {
         .name = "Renault V0", .category = RF_CAT_AUTOMOTIVE,
@@ -116,7 +116,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Renault keyfob V0 (125 us OOK)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 112,   /* RENAULT_V0 */
+        .registry_index = 111,   /* RENAULT_V0 */
     },
     {
         .name = "Kia V0", .category = RF_CAT_AUTOMOTIVE,
@@ -125,7 +125,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Kia/Suzuki/Honda V0/Mitsubishi keyfob (61/64/72-bit)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 108,   /* KIA_V0 */
+        .registry_index = 107,   /* KIA_V0 */
     },
     {
         .name = "Kia V7", .category = RF_CAT_AUTOMOTIVE,
@@ -134,7 +134,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Kia/Hyundai keyfob V7 (FSK)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 111,   /* KIA_V7 */
+        .registry_index = 110,   /* KIA_V7 */
     },
     {
         .name = "Honda V2", .category = RF_CAT_AUTOMOTIVE,
@@ -143,7 +143,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Honda/Acura keyfob V2 (FSK, 81-bit frame)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 117,   /* HONDA_V2 */
+        .registry_index = 116,   /* HONDA_V2 */
     },
     {
         .name = "Ford V0", .category = RF_CAT_AUTOMOTIVE,
@@ -152,7 +152,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Ford keyfob V0 (OOK, 3.5 ms mid-frame gap)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 105,   /* FORD_V0 */
+        .registry_index = 104,   /* FORD_V0 */
     },
     {
         .name = "Mazda V0", .category = RF_CAT_AUTOMOTIVE,
@@ -161,7 +161,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Mazda keyfob V0 (AM/FM)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 106,   /* MAZDA_V0 */
+        .registry_index = 105,   /* MAZDA_V0 */
     },
     {
         .name = "Fiat V0", .category = RF_CAT_AUTOMOTIVE,
@@ -170,7 +170,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Fiat keyfob V0 (OOK)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 114,   /* FIAT_V0 */
+        .registry_index = 113,   /* FIAT_V0 */
     },
     {
         .name = "Kia V3/V4", .category = RF_CAT_AUTOMOTIVE,
@@ -179,7 +179,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Kia/Hyundai keyfob V3/V4 (KeeLoq-family, FSK)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 120,   /* KIA_V3 (shared row for KIA_V4) */
+        .registry_index = 119,   /* KIA_V3 (shared row for KIA_V4) */
     },
     {
         .name = "Kia V5", .category = RF_CAT_AUTOMOTIVE,
@@ -188,7 +188,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Kia/Hyundai keyfob V5 (FSK)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 122,   /* KIA_V5 */
+        .registry_index = 121,   /* KIA_V5 */
     },
     {
         .name = "Kia V6", .category = RF_CAT_AUTOMOTIVE,
@@ -197,7 +197,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Kia/Hyundai keyfob V6 (144-bit Manchester AES-128)",
         .security_note = "AES-128 rolling code — decode needs the keystore; not replayable",
-        .registry_index = 129,   /* KIA_V6 */
+        .registry_index = 128,   /* KIA_V6 */
     },
     {
         .name = "Ford V2", .category = RF_CAT_AUTOMOTIVE,
@@ -208,7 +208,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Ford keyfob V2 (FSK, 104-bit frame)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 119,   /* FORD_V2 */
+        .registry_index = 118,   /* FORD_V2 */
     },
     {
         .name = "Fiat V2", .category = RF_CAT_AUTOMOTIVE,
@@ -217,7 +217,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Fiat/FCA keyfob V2 (Manchester 112-bit)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 124,   /* FIAT_V2 */
+        .registry_index = 123,   /* FIAT_V2 */
     },
     {
         .name = "Ford V3", .category = RF_CAT_AUTOMOTIVE,
@@ -226,7 +226,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Ford keyfob V3 (AM/FM, US/EU variants)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 127,   /* FORD_V3 */
+        .registry_index = 126,   /* FORD_V3 */
     },
     {
         .name = "Scher-Khan", .category = RF_CAT_AUTOMOTIVE,
@@ -235,7 +235,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Scher-Khan Magic Code / Magicar PRO (AM/FM)",
         .security_note = "Rolling code — decodable; 51/57-bit forward encoding with counter",
-        .registry_index = 131,   /* SCHER_KHAN_MAGIC_CODE */
+        .registry_index = 130,   /* SCHER_KHAN_MAGIC_CODE */
     },
     {
         .name = "Renault V1", .category = RF_CAT_AUTOMOTIVE,
@@ -244,7 +244,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Renault keyfob V1 (HITAG2 frame, AM/FM)",
         .security_note = "HITAG2 rolling code — M1 can brute-force the seed/IV",
-        .registry_index = 125,   /* RENAULT_V1 */
+        .registry_index = 124,   /* RENAULT_V1 */
     },
     {
         .name = "Fiat V1", .category = RF_CAT_AUTOMOTIVE,
@@ -255,7 +255,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Fiat keyfob V1 (Hitag2; 250/500 or 100/200 us cells)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 123,   /* FIAT_V1 */
+        .registry_index = 122,   /* FIAT_V1 */
     },
     {
         .name = "VAG", .category = RF_CAT_AUTOMOTIVE,
@@ -264,7 +264,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "VW/Audi/Skoda/Seat keyfob (T12, optional AUT64/TEA)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 128,   /* VAG */
+        .registry_index = 127,   /* VAG */
     },
     {
         .name = "PSA", .category = RF_CAT_AUTOMOTIVE,
@@ -273,7 +273,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Peugeot/Citroen keyfob (AM/FM)",
         .security_note = "Rolling code — M1 implements the Direct-XOR decode path",
-        .registry_index = 126,   /* PSA */
+        .registry_index = 125,   /* PSA */
     },
     {
         .name = "Chrysler V0", .category = RF_CAT_AUTOMOTIVE,
@@ -283,7 +283,7 @@ static const rf_protocol_sig_t rf_db[] = {
         .security = RF_SEC_ROLLING, .known_vuln = false,
         .device_note = "Chrysler/Jeep/Dodge keyfob V0 (300/3400 us)",
         .security_note = "Rolling code — resists naive replay; decodable by M1",
-        .registry_index = 113,   /* CHRYSLER_V0 */
+        .registry_index = 112,   /* CHRYSLER_V0 */
     },
 
     /* ---- Automotive: generic catch-alls (keep AFTER the specific rows) - */

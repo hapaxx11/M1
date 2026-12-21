@@ -28,5 +28,10 @@
 
 ### Phase 4 — Verification and documentation
 - **Description**: Run targeted/full host tests and firmware build, inspect RAM headroom, update protocol documentation and the KAT tracker, and add a changelog fragment.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Document KAT protocol parity`
+
+### Phase 5 — Complete KAT coverage
+- **Description**: Inventory all 172 registered KAT decoders and their variants, then implement every remaining compatible RX/TX codec in shared, flash-conscious phases.
+- **Status**: 🔄 In progress
+- **Commit**: _(pending)_

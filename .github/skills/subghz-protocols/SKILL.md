@@ -704,6 +704,28 @@ Consequences for agents:
 
 ---
 
+## KAT-derived protocol implementation notes
+
+- PPA supports 28-bit static and 56-bit rolling captures at 433.92 MHz. The
+  stateful receiver tracks SLOW/FAST words across capture gaps. The custom
+  encoder sends eight static frames or four SLOW plus three FAST rolling frames,
+  advances the 11-bit counter, and preserves unknown remote masks through the
+  captured origin. Keep the exhaustive counter-inverse and live-gap tests in
+  `tests/test_subghz_ppa.c`.
+- JLR V2 accepts only the capture-backed open `D3 74 54 0E 27` and encrypted
+  `D3 2C F4 0E 24` headers with a valid CRC-16/XMODEM, in either Manchester
+  phase or polarity. Open frames persist their 64-bit payload plus six-byte
+  type/flags/folded-ID/CRC auxiliary word. TX is limited to non-release open
+  frames and advances the unmasked counter before sending flags 0x40 and 0x48.
+  Encrypted frames are receive-only. See `Sub_Ghz/subghz_jlr_v2.c`.
+- Chamberlain `Cham_Code` uses KAT's low-first 7/8/9-DIP codec and learns each
+  frame's clock (750–1250 µs units) instead of using generic high-first PWM.
+  `Cham_Tristate` stores ten base-3 digits in a 10-bit `Key` and supports exact
+  TX. Binary masks take priority over tri-state interpretation. The real
+  Security+ 1.0 decoder is registered only as `Security+ 1.0` under
+  `SECURITY_PLUS_10`; the old M1 `Cham_Code` mislabel and generic LiftMaster
+  placeholder were removed. See `tests/test_subghz_chamberlain_code.c`.
+
 ## Automotive protocol implementation notes
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
@@ -719,8 +741,9 @@ Consequences for agents:
   field recovery and AM/FM coverage. TX uses the custom Magic Code waveform
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
-  serial mask, not Flipper-ARF's truncated mask. `SCHER_KHAN_MAGIC_CODE`,
-  `LEGACY_PROTOCOL_MAX`, and `SUBGHZ_IGNORE_MAX_PROTOCOLS` are all 132.
+  serial mask, not Flipper-ARF's truncated mask. The registry currently has
+  134 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  capacity for 135.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the
   corresponding pair count. Keep the 51/57-bit encoder→decoder round trips.
