@@ -804,6 +804,9 @@ Consequences for agents:
   three copies. Subaru V2 uses a bounded 2,560-half-bit differential-
   Manchester burst decoder, requiring twin sync runs 128 bits apart and
   preserving both 64-bit frame words. KAT has no V2 key encoder.
+  Isuzu Rolling uses skew-corrected differential cells, exact 105-cell
+  framing, and a matching nearby copy before emission; its 9-bit trailer is
+  saved as one `Key_2` byte. KAT provides no key encoder.
   See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to

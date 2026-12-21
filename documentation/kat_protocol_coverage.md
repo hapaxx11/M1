@@ -70,7 +70,7 @@ safely on the target.
 | `kia_denso` | Kia Denso | Ported: FSK Manchester RX, dual-copy/lead gates, 6-byte prefix persistence; no upstream encoder |
 | `kia_forte` | Kia Forte | Ported: FSK Manchester RX, framing/twin-copy timing gates, 3-byte prefix persistence; no upstream encoder |
 | `gm_rfa` | GM RFA | Ported: skew-corrected Manchester RX, lead/header gates, 3-byte prefix persistence; no upstream encoder |
-| `isuzu_rolling` | Isuzu Rolling | Gap |
+| `isuzu_rolling` | Isuzu Rolling | Ported: skew-corrected differential-Manchester RX, 105-cell/repeat gates, trailer persistence; no upstream encoder |
 | `isuzu_static` | Isuzu Static | Ported: Manchester RX, exact-frame/twin-copy gates; no upstream encoder |
 | `suzuki_ts002` | Suzuki TS002 | Gap |
 | `opel_rolling` | Opel Rolling | Gap |

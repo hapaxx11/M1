@@ -110,3 +110,8 @@
 - **Description**: Add bounded differential-Manchester RX with twin-sync framing, key-ID recovery, complete 128-bit persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Subaru V2 differential Manchester decoder`
+
+### Phase 5P — Isuzu Rolling
+- **Description**: Add skew-corrected differential-Manchester RX with 105-cell and matching-copy gates, trailer persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Isuzu Rolling decoder`

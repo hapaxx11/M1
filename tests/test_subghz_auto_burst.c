@@ -549,6 +549,81 @@ static void test_subaru_v2_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_subaru_v2(&decoder, &signal));
 }
 
+static void isuzu_rolling_copy(uint64_t data, uint32_t serial,
+                               uint8_t button, uint16_t tail)
+{
+    uint8_t bits[105];
+    for (uint8_t i = 0; i < 64u; i++)
+        bits[i] = (data >> (63u - i)) & 1u;
+    for (uint8_t i = 0; i < 28u; i++)
+        bits[64u + i] = (serial >> (27u - i)) & 1u;
+    for (uint8_t i = 0; i < 4u; i++)
+        bits[92u + i] = (button >> (3u - i)) & 1u;
+    for (uint8_t i = 0; i < 9u; i++)
+        bits[96u + i] = (tail >> (8u - i)) & 1u;
+    bool level = true;
+    for (uint8_t i = 0; i < 105u; i++) {
+        half(level, 406);
+        if (bits[i])
+            level = !level;
+        half(level, 406);
+        level = !level;
+    }
+    half(true, 406);
+    emit(false, 9200);
+}
+
+static uint8_t feed_isuzu_rolling(IsuzuRollingDecoder *decoder,
+                                  SubGhzAutoBurstSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAutoBurstSignal signal;
+        if (isuzu_rolling_feed(decoder, pulses[i].level,
+                               pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_isuzu_rolling_fields_and_copies(void)
+{
+    IsuzuRollingDecoder decoder;
+    isuzu_rolling_init(&decoder);
+    for (uint8_t i = 0; i < 8u; i++)
+        isuzu_rolling_copy(0x6A3502F469186AD7ULL, 0x4A0D2EC, 4, 1);
+    SubGhzAutoBurstSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(7, feed_isuzu_rolling(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x6A3502F469186AD7ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x4A0D2EC, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(4, signal.button);
+    TEST_ASSERT_EQUAL_UINT16(1, signal.key2);
+    TEST_ASSERT_EQUAL_UINT16(105, signal.bit_count);
+}
+
+static void test_isuzu_rolling_skew_and_mismatch(void)
+{
+    IsuzuRollingDecoder decoder;
+    SubGhzAutoBurstSignal signal;
+    isuzu_rolling_init(&decoder);
+    for (uint8_t i = 0; i < 2u; i++)
+        isuzu_rolling_copy(0x6A3502F469186AD7ULL, 0x4A0D2EC, 0, 0x00A);
+    for (uint16_t i = 0; i + 1u < pulse_count; i++) {
+        if (pulses[i].duration < 5000u)
+            pulses[i].duration = pulses[i].level ? pulses[i].duration - 45u
+                                                 : pulses[i].duration + 45u;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1, feed_isuzu_rolling(&decoder, &signal));
+
+    pulse_count = 0;
+    isuzu_rolling_init(&decoder);
+    isuzu_rolling_copy(0x6A3502F469186AD7ULL, 0x4A0D2EC, 4, 3);
+    isuzu_rolling_copy(0x6A3502F469186AC7ULL, 0x4A0D2EC, 4, 3);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_isuzu_rolling(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -613,6 +688,16 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x12345678, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX64(0x12345678ABCDEF00ULL, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(SUBARU_V2, 0));
+
+    pulse_count = 0;
+    for (uint8_t i = 0; i < 2u; i++)
+        isuzu_rolling_copy(0x6A3502F469186AD7ULL, 0x4A0D2EC, 4, 1);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_isuzu_rolling(ISUZU_ROLLING, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x4A0D2EC, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX64(1, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(ISUZU_ROLLING, 0));
 }
 
 int main(void)
@@ -633,6 +718,8 @@ int main(void)
     RUN_TEST(test_subaru_v1_tx_rx_and_counter_wrap);
     RUN_TEST(test_subaru_v2_fields_and_twin_sync);
     RUN_TEST(test_subaru_v2_rejections);
+    RUN_TEST(test_isuzu_rolling_fields_and_copies);
+    RUN_TEST(test_isuzu_rolling_skew_and_mismatch);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

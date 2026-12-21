@@ -179,6 +179,9 @@ void test_timing_isuzu_static_key_rejected(void)
     params = make_params("Subaru V2", 0, 128, 0);
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
         subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Isuzu Rolling", 0, 105, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
 }
 
 void test_timing_unknown_with_te_fallback(void)

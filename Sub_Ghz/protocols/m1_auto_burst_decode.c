@@ -19,6 +19,7 @@ static KiaForteDecoder forte_decoder;
 static GmRfaDecoder gm_decoder;
 static SubGhzSubaruV1Decoder subaru_decoder;
 static SubGhzSubaruV2Decoder subaru_v2_decoder;
+static IsuzuRollingDecoder isuzu_rolling_decoder;
 static bool initialized;
 
 static void auto_burst_init(void)
@@ -33,6 +34,7 @@ static void auto_burst_init(void)
     gm_rfa_init(&gm_decoder);
     subghz_subaru_v1_init(&subaru_decoder);
     subghz_subaru_v2_init(&subaru_v2_decoder);
+    isuzu_rolling_init(&isuzu_rolling_decoder);
     initialized = true;
 }
 
@@ -46,6 +48,7 @@ void subghz_auto_burst_reset(void)
     gm_rfa_init(&gm_decoder);
     subghz_subaru_v1_init(&subaru_decoder);
     subghz_subaru_v2_init(&subaru_v2_decoder);
+    isuzu_rolling_init(&isuzu_rolling_decoder);
     initialized = true;
 }
 
@@ -173,6 +176,18 @@ uint8_t subghz_decode_subaru_v2(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.ndecodeddelay = 700;
         subghz_decenc_ctl.ndecodedprotocol = protocol;
         return 0;
+    }
+    return 1;
+}
+
+uint8_t subghz_decode_isuzu_rolling(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAutoBurstSignal signal;
+        if (isuzu_rolling_feed(&isuzu_rolling_decoder, (i & 1u) == 0u,
+                               subghz_decenc_ctl.pulse_times[i], &signal))
+            return publish(protocol, &signal, 406);
     }
     return 1;
 }

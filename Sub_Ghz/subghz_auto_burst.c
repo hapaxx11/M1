@@ -425,3 +425,107 @@ bool gm_rfa_feed(GmRfaDecoder *decoder, bool level, uint32_t duration,
     return subghz_burst_feed(&decoder->reader, level, duration) &&
            gm_rfa_read(decoder, signal);
 }
+
+#define ISUZU_ROLLING_COPY_US 300000u
+
+typedef struct {
+    uint64_t data;
+    uint32_t serial;
+    uint16_t tail;
+    uint8_t button;
+} IsuzuRollingFrame;
+
+void isuzu_rolling_init(IsuzuRollingDecoder *decoder)
+{
+    subghz_burst_init_skewed(&decoder->reader, 406, 3,
+                             decoder->storage, 1024,
+                             decoder->pulses, 1024);
+    decoder->clock = 0;
+    decoder->last_valid = false;
+}
+
+static bool isuzu_cell(const uint8_t *halves, uint8_t index, bool *bit)
+{
+    if (index > 0u && halves[2u * index - 1u] == halves[2u * index])
+        return false;
+    *bit = halves[2u * index] != halves[2u * index + 1u];
+    return true;
+}
+
+static bool isuzu_cell_number(const uint8_t *halves, uint8_t start,
+                              uint8_t count, uint64_t *value)
+{
+    uint64_t out = 0;
+    for (uint8_t i = 0; i < count; i++) {
+        bool bit;
+        if (!isuzu_cell(halves, start + i, &bit))
+            return false;
+        out = (out << 1) | bit;
+    }
+    *value = out;
+    return true;
+}
+
+static bool isuzu_rolling_read(IsuzuRollingDecoder *decoder,
+                               IsuzuRollingFrame *frame)
+{
+    const uint8_t *halves = decoder->reader.halves;
+    for (uint8_t choice = 0; choice < 2u; choice++) {
+        const uint16_t end = decoder->reader.count - choice;
+        if (choice == 1u && decoder->reader.count == 0u)
+            continue;
+        if (end < 211u)
+            continue;
+        const uint16_t start = end - 211u;
+        const bool paused = start == 1u ? !halves[0]
+            : start >= 3u && !halves[start - 3u] &&
+              !halves[start - 2u] && !halves[start - 1u];
+        if (!paused || !halves[start] || !halves[end - 1u])
+            continue;
+        memset(frame, 0, sizeof(*frame));
+        uint64_t value;
+        if (!isuzu_cell_number(halves + start, 0, 64, &frame->data) ||
+            !isuzu_cell_number(halves + start, 64, 28, &value))
+            continue;
+        frame->serial = value;
+        if (!isuzu_cell_number(halves + start, 92, 4, &value))
+            continue;
+        frame->button = value;
+        if (!isuzu_cell_number(halves + start, 96, 9, &value))
+            continue;
+        frame->tail = value;
+        return true;
+    }
+    return false;
+}
+
+bool isuzu_rolling_feed(IsuzuRollingDecoder *decoder, bool level,
+                        uint32_t duration, SubGhzAutoBurstSignal *signal)
+{
+    const bool ended = subghz_burst_feed(&decoder->reader, level, duration);
+    bool found = false;
+    IsuzuRollingFrame frame;
+    if (ended && isuzu_rolling_read(decoder, &frame)) {
+        found = decoder->last_valid && decoder->last_data == frame.data &&
+                decoder->last_serial == frame.serial &&
+                decoder->last_button == frame.button &&
+                decoder->last_tail == frame.tail &&
+                decoder->clock - decoder->last_time < ISUZU_ROLLING_COPY_US;
+        decoder->last_data = frame.data;
+        decoder->last_serial = frame.serial;
+        decoder->last_button = frame.button;
+        decoder->last_tail = frame.tail;
+        decoder->last_time = decoder->clock;
+        decoder->last_valid = true;
+        if (found) {
+            memset(signal, 0, sizeof(*signal));
+            signal->data = frame.data;
+            signal->serial = frame.serial;
+            signal->button = frame.button;
+            signal->key2 = frame.tail;
+            signal->bit_count = 105;
+        }
+    }
+    decoder->clock += duration;
+    return found;
+}
