@@ -2088,6 +2088,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint64_t key_value = 0;
 	uint32_t key_bit_count = 0;
 	uint32_t key_te = 0;
+	bool key_te_present = false;
 	/* Optional ProtoPirate field lines (Kia V6 / VAG TX): button id and
 	 * Fx byte.  Zero when the file omits them. */
 	uint32_t key_btn = 0;
@@ -2283,11 +2284,13 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		else if (strncmp(line_buf, "TE:", 3) == 0)
 		{
 			key_te = (uint32_t)strtoul(line_buf + 3, NULL, 10);
+			key_te_present = true;
 		}
 		else if (strncmp(line_buf, "BT:", 3) == 0)
 		{
 			/* M1 native .sgh PACKET format uses "BT:" instead of "TE:" */
 			key_te = (uint32_t)strtoul(line_buf + 3, NULL, 10);
+			key_te_present = true;
 		}
 		else if (strncmp(line_buf, "Manufacture:", 12) == 0)
 		{
@@ -2497,6 +2500,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.key_value = key_value;
 		key_params.bit_count = key_bit_count;
 		key_params.te        = key_te;
+		key_params.te_present = key_te_present;
 		key_params.serial    = key_serial;
 		key_params.serial_present = key_serial_present;
 		key_params.btn       = key_btn;

@@ -220,6 +220,10 @@ extern uint8_t subghz_decode_chamberlain_tristate(uint16_t, uint16_t);
 extern uint8_t subghz_decode_freezer(uint16_t, uint16_t);
 extern uint8_t subghz_decode_faac_tm(uint16_t, uint16_t);
 extern uint8_t subghz_decode_proteco(uint16_t, uint16_t);
+extern uint8_t subghz_decode_doorbell32(uint16_t, uint16_t);
+extern uint8_t subghz_decode_keyfinder2(uint16_t, uint16_t);
+extern uint8_t subghz_decode_ht680(uint16_t, uint16_t);
+extern uint8_t subghz_decode_prastel(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -1565,6 +1569,42 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=440, .te_long=880, .te_delta=150,
                     .min_count_bit_for_found=24 },
         .decode = subghz_decode_proteco,
+    },
+    [DOORBELL32] = {
+        .name   = "Doorbell32",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=515, .te_long=1545, .te_delta=200,
+                    .min_count_bit_for_found=32 },
+        .decode = subghz_decode_doorbell32,
+    },
+    [KEYFINDER2] = {
+        .name   = "KeyFinder2",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=350, .te_long=1020, .te_delta=150,
+                    .min_count_bit_for_found=11 },
+        .decode = subghz_decode_keyfinder2,
+    },
+    [HT680] = {
+        .name   = "HT680",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=600, .te_delta=200,
+                    .min_count_bit_for_found=36 },
+        .decode = subghz_decode_ht680,
+    },
+    [PRASTEL] = {
+        .name   = "Prastel",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=320, .te_long=640, .te_delta=150,
+                    .min_count_bit_for_found=42 },
+        .decode = subghz_decode_prastel,
     },
 };
 

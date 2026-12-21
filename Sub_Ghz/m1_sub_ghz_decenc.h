@@ -327,6 +327,10 @@ enum {
 	FREEZER,
 	FAAC_TM,
 	PROTECO,
+	DOORBELL32,
+	KEYFINDER2,
+	HT680,
+	PRASTEL,
 };
 
 /* Weather station decoded data */
@@ -546,6 +550,10 @@ uint8_t subghz_decode_chamberlain_tristate(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_freezer(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_faac_tm(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_proteco(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_doorbell32(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_keyfinder2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_ht680(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_prastel(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

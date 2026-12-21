@@ -40,3 +40,8 @@
 - **Description**: Implement Freezer, Faac TM, and Proteco RX/TX, including repeat, measured-clock, guard, button, and persistence behavior.
 - **Status**: ✅ Complete
 - **Commit**: `Add Freezer Faac TM and Proteco codecs`
+
+### Phase 5B — Gate and home fixed-code family
+- **Description**: Implement Doorbell32, KeyFinder2, HT680, and Prastel with exact receive gates, applicable TX, persistence, and host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Doorbell32 KeyFinder2 HT680 and Prastel`

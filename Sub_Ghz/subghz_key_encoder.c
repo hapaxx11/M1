@@ -20,6 +20,8 @@
 #include "subghz_jlr_v2.h"
 #include "subghz_chamberlain_code.h"
 #include "subghz_rogue_fixed.h"
+#include "subghz_home_fixed.h"
+#include "subghz_prastel.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -223,10 +225,30 @@ static bool rogue_fixed_protocol(const char *name, RogueFixedProtocol *protocol)
     return true;
 }
 
+static bool home_fixed_protocol(const char *name, HomeFixedProtocol *protocol)
+{
+    if (!name)
+        return false;
+    HomeFixedProtocol value;
+    if (subghz_ascii_strcasecmp(name, "Doorbell32") == 0)
+        value = HomeFixedDoorbell32;
+    else if (subghz_ascii_strcasecmp(name, "KeyFinder2") == 0)
+        value = HomeFixedKeyFinder2;
+    else if (subghz_ascii_strcasecmp(name, "HT680") == 0)
+        value = HomeFixedHt680;
+    else
+        return false;
+    if (protocol)
+        *protocol = value;
+    return true;
+}
+
 bool subghz_key_has_custom_encoder(const char *protocol)
 {
     if (!protocol) return false;
-    if (rogue_fixed_protocol(protocol, NULL))
+    if (rogue_fixed_protocol(protocol, NULL) || home_fixed_protocol(protocol, NULL))
+        return true;
+    if (subghz_ascii_strcasecmp(protocol, "Prastel") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -357,6 +379,14 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
         return rogue_fixed_encode(rogue_protocol, params, out, max_pairs,
                                   repetitions);
 
+    HomeFixedProtocol home_protocol;
+    if (home_fixed_protocol(params->protocol, &home_protocol))
+        return home_fixed_encode(home_protocol, params, out, max_pairs,
+                                 repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Prastel") == 0)
+        return prastel_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -369,6 +399,13 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
     if (params && rogue_fixed_protocol(params->protocol, &protocol) &&
         protocol == RogueFixedProteco)
         return 10;
+    HomeFixedProtocol home_protocol;
+    if (params && home_fixed_protocol(params->protocol, &home_protocol)) {
+        if (home_protocol == HomeFixedDoorbell32)
+            return 10;
+        if (home_protocol == HomeFixedKeyFinder2)
+            return 5;
+    }
     return 3;
 }
 
@@ -400,6 +437,13 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
     RogueFixedProtocol rogue_protocol;
     if (rogue_fixed_protocol(params->protocol, &rogue_protocol))
         return rogue_fixed_required_pairs(rogue_protocol, params, repetitions);
+
+    HomeFixedProtocol home_protocol;
+    if (home_fixed_protocol(params->protocol, &home_protocol))
+        return home_fixed_required_pairs(home_protocol, params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Prastel") == 0)
+        return prastel_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

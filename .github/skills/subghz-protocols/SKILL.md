@@ -731,7 +731,15 @@ Consequences for agents:
   low two bits through the TX3 button table. Their TX encoders live in
   `subghz_rogue_fixed.c`. Custom protocols obtain their in-file repetition count
   from `subghz_key_custom_default_repetitions()` (Proteco uses ten; existing
-  protocols retain three). See `tests/test_subghz_rogue_fixed.c`.
+  protocols retain three). Doorbell32 and Proteco use ten, KeyFinder2 uses five;
+  omitted Doorbell TE defaults to 515 µs while an explicit zero rejects TX.
+  See `tests/test_subghz_rogue_fixed.c`.
+- Doorbell32 requires a repeated 32-bit frame and reports measured Te;
+  KeyFinder2 decodes three wide header bits plus eight narrow bits; HT680 checks
+  its 41-symbol sync and fixed-open bits and is receive-only. Prastel unscrambles
+  its 42-bit payload, exposes serial/button/counter, and its custom TX scrambles
+  the next 16-bit counter with the reference button mapping. Their suites are
+  `subghz_home_fixed` and `subghz_prastel`.
 
 ## Automotive protocol implementation notes
 
@@ -749,7 +757,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  137 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  141 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

@@ -28,6 +28,7 @@ typedef struct {
     uint64_t key_value;       /**< Key data, MSB-first */
     uint32_t bit_count;       /**< Number of bits to encode */
     uint32_t te;              /**< Short pulse duration override (0 = use registry default) */
+    bool     te_present;      /**< Distinguishes an omitted TE/BT field from an explicit zero */
 
     /* Extended fields used by protocol-specific encoders (ProtoPirate, etc.).
      * Callers that do not need them can leave them zero-initialized. */

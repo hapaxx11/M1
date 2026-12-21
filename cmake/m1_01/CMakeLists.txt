@@ -561,6 +561,10 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_chamberlain_tristate_decode.c
     ../../Sub_Ghz/subghz_rogue_fixed.c
     ../../Sub_Ghz/protocols/m1_rogue_fixed_decode.c
+    ../../Sub_Ghz/subghz_home_fixed.c
+    ../../Sub_Ghz/protocols/m1_home_fixed_decode.c
+    ../../Sub_Ghz/subghz_prastel.c
+    ../../Sub_Ghz/protocols/m1_prastel_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c

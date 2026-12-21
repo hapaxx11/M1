@@ -1092,6 +1092,8 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
     ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
     ${M1_ROOT}/Sub_Ghz/subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
@@ -1356,6 +1358,8 @@ add_executable(test_subghz_chamberlain_code
     test_subghz_chamberlain_code.c
     ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
     ${M1_ROOT}/Sub_Ghz/subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_7bit_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_8bit_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_9bit_decode.c
@@ -1380,6 +1384,8 @@ add_test(NAME subghz_chamberlain_code COMMAND test_subghz_chamberlain_code)
 add_executable(test_subghz_rogue_fixed
     test_subghz_rogue_fixed.c
     ${M1_ROOT}/Sub_Ghz/subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_rogue_fixed_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c
 )
@@ -1394,6 +1400,45 @@ if(TARGET sanitizers)
     target_link_libraries(test_subghz_rogue_fixed PRIVATE sanitizers)
 endif()
 add_test(NAME subghz_rogue_fixed COMMAND test_subghz_rogue_fixed)
+
+# ------------------------------------------------------------------
+# Module under test: Doorbell32, KeyFinder2, and HT680
+# ------------------------------------------------------------------
+add_executable(test_subghz_home_fixed
+    test_subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_home_fixed_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_home_fixed PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_home_fixed PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_home_fixed PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_home_fixed COMMAND test_subghz_home_fixed)
+
+add_executable(test_subghz_prastel
+    test_subghz_prastel.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_prastel_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_prastel PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_prastel PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_prastel PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_prastel COMMAND test_subghz_prastel)
 
 # ------------------------------------------------------------------
 # Module under test: JLR V2 open/encrypted decoder and open-key encoder
@@ -4542,6 +4587,8 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
     ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
     ${M1_ROOT}/Sub_Ghz/subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
