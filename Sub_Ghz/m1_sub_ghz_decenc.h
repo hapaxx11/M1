@@ -361,6 +361,8 @@ enum {
 	OPEL_V1,
 	GM,
 	MERCEDES_V1,
+	TESLA_CHARGE,
+	NIDEC_RKE,
 };
 
 /* Weather station decoded data */
@@ -442,6 +444,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
                                               uint32_t serial_number)
 {
     if (subghz_psa_capture_needs_bruteforce(protocol, serial_number))
+        return 2u;
+    if (protocol == (uint16_t)NIDEC_RKE)
         return 2u;
     if (protocol == (uint16_t)RENAULT_V0)
         return 3u;
@@ -635,6 +639,8 @@ uint8_t subghz_decode_mercedes_v0(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_opel_v1(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_gm(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_mercedes_v1(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_tesla_charge(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_nidec_rke(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

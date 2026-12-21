@@ -1917,6 +1917,27 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=122 },
         .decode = subghz_decode_mercedes_v1,
     },
+    [TESLA_CHARGE] = {
+        .name   = "Tesla Charge",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=400, .te_long=800, .te_delta=140,
+                    .min_count_bit_for_found=50 },
+        .decode = subghz_decode_tesla_charge,
+    },
+    [NIDEC_RKE] = {
+        .name   = "Nidec RKE",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=120,
+                    .min_count_bit_for_found=56 },
+        .decode = subghz_decode_nidec_rke,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

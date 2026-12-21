@@ -837,7 +837,10 @@ Consequences for agents:
   guard so the last bit is delimited. Mercedes V1 normalizes 122-bit polarity,
   validates field/check bits, waits for a non-chip to prove exact length, and
   rejects constant-run preambles. Four-copy TX restamps only the button and
-  preserves counter/hop state. See `tests/test_subghz_auto_burst.c`.
+  preserves counter/hop state. Tesla Charge sends five TE-aware copies of its
+  fixed 50-bit code. Nidec RKE accepts 56–64 mark-width bits with zero-padded
+  truncation and sanity-gates the ID/sequence/security/button fields; it has
+  no key encoder. See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

@@ -16,6 +16,8 @@
 #include "subghz_opel_v1.h"
 #include "subghz_gm.h"
 #include "subghz_mercedes_v1.h"
+#include "subghz_tesla_charge.h"
+#include "subghz_nidec_rke.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1347,6 +1349,82 @@ static void test_mercedes_v1_tx_rx_fields(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_mercedes_v1_required_pairs(&params, 1));
 }
 
+static void test_tesla_charge_five_copy_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Tesla Charge");
+    params.bit_count = 50;
+    params.key_value = 0x00036B5564C725E6ULL;
+    params.te = 400;
+    const uint32_t required = subghz_tesla_required_pairs(&params, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required, subghz_tesla_encode(&params, out, 512, 1));
+    SubGhzTeslaDecoder decoder;
+    subghz_tesla_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_tesla_feed(&decoder, true, out[i].high_us))
+            found++;
+        if (subghz_tesla_feed(&decoder, false, out[i].low_us))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(5, found);
+    params.bit_count = 49;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_tesla_required_pairs(&params, 1));
+}
+
+static void nidec_wire(uint64_t data, uint8_t bits)
+{
+    for (uint8_t i = 0; i < 28u; i++) {
+        emit(true, 250);
+        emit(false, 300);
+    }
+    for (uint8_t i = 0; i < 4u; i++) {
+        emit(true, 500);
+        emit(false, 300);
+    }
+    for (uint8_t i = 0; i < bits; i++) {
+        const bool payload = ((data >> (63u - i)) & 1u) != 0u;
+        emit(true, payload ? 500 : 250);
+        emit(false, 300);
+    }
+    emit(false, 1500);
+}
+
+static uint8_t feed_nidec(SubGhzNidecDecoder *decoder, SubGhzNidecSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzNidecSignal signal;
+        if (subghz_nidec_feed(decoder, pulses[i].level,
+                              pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_nidec_rke_reference_and_sanity(void)
+{
+    SubGhzNidecDecoder decoder;
+    subghz_nidec_init(&decoder);
+    nidec_wire(0x1234A1B2C353BEEFULL, 64);
+    SubGhzNidecSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_nidec(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0xA1B2C3, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(3, signal.button);
+    TEST_ASSERT_EQUAL_UINT16(0x1234, signal.counter);
+    TEST_ASSERT_EQUAL_HEX16(0xBEEF, signal.security);
+
+    pulse_count = 0;
+    subghz_nidec_init(&decoder);
+    nidec_wire(0x1234A1B2C350BEEFULL, 60);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_nidec(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1628,6 +1706,30 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(0, mercedes_result);
     TEST_ASSERT_EQUAL_HEX32(0x1A2B3C4D, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(MERCEDES_V1, 0));
+
+    SubGhzKeyParams tesla = {0};
+    strcpy(tesla.protocol, "Tesla Charge");
+    tesla.bit_count = 50;
+    tesla.key_value = 0x00036B5564C725E6ULL;
+    SubGhzRawPair tesla_out[512];
+    const uint32_t tesla_pairs = subghz_tesla_encode(&tesla, tesla_out, 512, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, tesla_pairs);
+    pulse_count = 0;
+    for (uint32_t i = 0; i < tesla_pairs; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = tesla_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = tesla_out[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_tesla_charge(TESLA_CHARGE, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x00036B5564C725E6ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+
+    pulse_count = 0;
+    nidec_wire(0x1234A1B2C353BEEFULL, 64);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_nidec_rke(NIDEC_RKE, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0xA1B2C3, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0xBEEF, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(2, subghz_capture_key2_len(NIDEC_RKE, 0));
 }
 
 int main(void)
@@ -1667,6 +1769,8 @@ int main(void)
     RUN_TEST(test_opel_v1_xtea_and_bad_tail);
     RUN_TEST(test_gm_replay_and_checksum);
     RUN_TEST(test_mercedes_v1_tx_rx_fields);
+    RUN_TEST(test_tesla_charge_five_copy_tx_rx);
+    RUN_TEST(test_nidec_rke_reference_and_sanity);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

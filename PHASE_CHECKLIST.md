@@ -165,3 +165,8 @@
 - **Description**: Add 122-bit polarity-normalizing RX, exact-length/field gates, button-only four-copy TX, persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Mercedes V1 codec`
+
+### Phase 5AA — Tesla Charge and Nidec RKE
+- **Description**: Add Tesla fixed-code five-copy RX/TX and Nidec sanity-gated FSK RX with truncation/persistence, with host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Tesla Charge and Nidec RKE codecs`

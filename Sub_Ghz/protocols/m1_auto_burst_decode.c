@@ -15,6 +15,8 @@
 #include "subghz_opel_v1.h"
 #include "subghz_gm.h"
 #include "subghz_mercedes_v1.h"
+#include "subghz_tesla_charge.h"
+#include "subghz_nidec_rke.h"
 
 #define RENAULT_ONE_BUTTON_TE 473u
 #define ISUZU_STATIC_TE 523u
@@ -43,6 +45,8 @@ static SubGhzMercedesDecoder mercedes_decoder;
 static SubGhzOpelV1Decoder opel_v1_decoder;
 static SubGhzGmDecoder gm_ppm_decoder;
 static SubGhzMercedesV1Decoder mercedes_v1_decoder;
+static SubGhzTeslaDecoder tesla_decoder;
+static SubGhzNidecDecoder nidec_decoder;
 static bool initialized;
 
 static void auto_burst_init(void)
@@ -70,6 +74,8 @@ static void auto_burst_init(void)
     subghz_opel_v1_init(&opel_v1_decoder);
     subghz_gm_init(&gm_ppm_decoder);
     subghz_mercedes_v1_init(&mercedes_v1_decoder);
+    subghz_tesla_init(&tesla_decoder);
+    subghz_nidec_init(&nidec_decoder);
     initialized = true;
 }
 
@@ -96,6 +102,8 @@ void subghz_auto_burst_reset(void)
     subghz_opel_v1_init(&opel_v1_decoder);
     subghz_gm_init(&gm_ppm_decoder);
     subghz_mercedes_v1_init(&mercedes_v1_decoder);
+    subghz_tesla_init(&tesla_decoder);
+    subghz_nidec_init(&nidec_decoder);
     initialized = true;
 }
 
@@ -476,6 +484,47 @@ uint8_t subghz_decode_mercedes_v1(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.n8_buttonid = signal.button;
         subghz_decenc_ctl.ndecodedbitlength = 122;
         subghz_decenc_ctl.ndecodeddelay = 50;
+        subghz_decenc_ctl.ndecodedprotocol = protocol;
+        return 0;
+    }
+    return 1;
+}
+
+uint8_t subghz_decode_tesla_charge(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        if (!subghz_tesla_feed(&tesla_decoder, (i & 1u) == 0u,
+                               subghz_decenc_ctl.pulse_times[i]))
+            continue;
+        subghz_decenc_ctl.n64_decodedvalue = 0x00036B5564C725E6ULL;
+        subghz_decenc_ctl.n32_key2 = 0;
+        subghz_decenc_ctl.n32_serialnumber = 0;
+        subghz_decenc_ctl.n32_rollingcode = 0;
+        subghz_decenc_ctl.n8_buttonid = 0;
+        subghz_decenc_ctl.ndecodedbitlength = 50;
+        subghz_decenc_ctl.ndecodeddelay = 400;
+        subghz_decenc_ctl.ndecodedprotocol = protocol;
+        return 0;
+    }
+    return 1;
+}
+
+uint8_t subghz_decode_nidec_rke(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzNidecSignal signal;
+        if (!subghz_nidec_feed(&nidec_decoder, (i & 1u) == 0u,
+                               subghz_decenc_ctl.pulse_times[i], &signal))
+            continue;
+        subghz_decenc_ctl.n64_decodedvalue = signal.data;
+        subghz_decenc_ctl.n32_key2 = signal.security;
+        subghz_decenc_ctl.n32_serialnumber = signal.serial;
+        subghz_decenc_ctl.n32_rollingcode = signal.counter;
+        subghz_decenc_ctl.n8_buttonid = signal.button;
+        subghz_decenc_ctl.ndecodedbitlength = signal.bit_count;
+        subghz_decenc_ctl.ndecodeddelay = 250;
         subghz_decenc_ctl.ndecodedprotocol = protocol;
         return 0;
     }
