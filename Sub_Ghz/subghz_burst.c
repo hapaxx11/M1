@@ -10,11 +10,14 @@ static uint32_t duration_diff(uint32_t a, uint32_t b)
     return a >= b ? a - b : b - a;
 }
 
-void subghz_burst_init(SubGhzBurstReader *reader, uint16_t te, uint16_t tolerance)
+void subghz_burst_init(SubGhzBurstReader *reader, uint16_t te, uint16_t tolerance,
+                       uint8_t *storage, uint16_t capacity)
 {
     memset(reader, 0, sizeof(*reader));
     reader->te = te;
     reader->tolerance = tolerance;
+    reader->halves = storage;
+    reader->capacity = capacity;
 }
 
 void subghz_burst_reset(SubGhzBurstReader *reader)
@@ -29,7 +32,7 @@ static bool burst_end(SubGhzBurstReader *reader, bool closing_valid, bool closin
 {
     if (reader->count == 0u)
         return false;
-    if (closing_valid && reader->count <= SUBGHZ_BURST_CAP)
+    if (closing_valid && reader->count <= reader->capacity)
         reader->halves[reader->count++] = closing;
     reader->ready = true;
     return true;
@@ -54,8 +57,8 @@ bool subghz_burst_feed(SubGhzBurstReader *reader, bool level, uint32_t duration)
     }
     if (reader->count == 0u)
         reader->halves[reader->count++] = reader->before_valid ? reader->before : !level;
-    if (reader->count + units > SUBGHZ_BURST_CAP) {
-        const uint16_t keep = SUBGHZ_BURST_CAP / 2u;
+    if (reader->count + units > reader->capacity) {
+        const uint16_t keep = reader->capacity / 2u;
         const uint16_t drop = reader->count - keep;
         memmove(reader->halves, reader->halves + drop, keep);
         reader->count = keep;
@@ -77,8 +80,8 @@ uint16_t subghz_burst_bit_count(const SubGhzBurstReader *reader, uint8_t phase)
     return reader->count > phase ? (reader->count - phase) / 2u : 0u;
 }
 
-bool subghz_burst_bit(const SubGhzBurstReader *reader, uint8_t phase,
-                      uint16_t index, bool *bit)
+bool subghz_burst_bit_inverted(const SubGhzBurstReader *reader, uint8_t phase,
+                               bool inverted, uint16_t index, bool *bit)
 {
     const uint16_t position = phase + 2u * index;
     if (position + 1u >= reader->count)
@@ -87,6 +90,12 @@ bool subghz_burst_bit(const SubGhzBurstReader *reader, uint8_t phase,
     const bool second = reader->halves[position + 1u] != 0u;
     if (first == second)
         return false;
-    *bit = first;
+    *bit = first != inverted;
     return true;
+}
+
+bool subghz_burst_bit(const SubGhzBurstReader *reader, uint8_t phase,
+                      uint16_t index, bool *bit)
+{
+    return subghz_burst_bit_inverted(reader, phase, false, index, bit);
 }

@@ -66,9 +66,9 @@ safely on the target.
 | `honda_v2_v3` | HondaV2&V3 | Gap |
 | `honda_v10` | Honda V10 | Gap |
 | `mitsubishi_v1` | Mitsubishi V1 | Gap |
-| `kia_mobis` | Kia Mobis | Gap |
-| `kia_denso` | Kia Denso | Gap |
-| `kia_forte` | Kia Forte | Gap |
+| `kia_mobis` | Kia Mobis | Ported: polarity-tolerant FSK Manchester RX, sync/counter/button recovery, Key_2 persistence; no upstream encoder |
+| `kia_denso` | Kia Denso | Ported: FSK Manchester RX, dual-copy/lead gates, 6-byte prefix persistence; no upstream encoder |
+| `kia_forte` | Kia Forte | Ported: FSK Manchester RX, framing/twin-copy timing gates, 3-byte prefix persistence; no upstream encoder |
 | `gm_rfa` | GM RFA | Gap |
 | `isuzu_rolling` | Isuzu Rolling | Gap |
 | `isuzu_static` | Isuzu Static | Ported: Manchester RX, exact-frame/twin-copy gates; no upstream encoder |

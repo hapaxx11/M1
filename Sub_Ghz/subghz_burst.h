@@ -15,15 +15,19 @@ typedef struct {
     bool before_valid;
     bool before;
     bool ready;
-    uint8_t halves[SUBGHZ_BURST_CAP + 1u];
+    uint16_t capacity;
+    uint8_t *halves;
 } SubGhzBurstReader;
 
-void subghz_burst_init(SubGhzBurstReader *reader, uint16_t te, uint16_t tolerance);
+void subghz_burst_init(SubGhzBurstReader *reader, uint16_t te, uint16_t tolerance,
+                       uint8_t *storage, uint16_t capacity);
 void subghz_burst_reset(SubGhzBurstReader *reader);
 bool subghz_burst_feed(SubGhzBurstReader *reader, bool level, uint32_t duration);
 bool subghz_burst_flush(SubGhzBurstReader *reader);
 uint16_t subghz_burst_bit_count(const SubGhzBurstReader *reader, uint8_t phase);
 bool subghz_burst_bit(const SubGhzBurstReader *reader, uint8_t phase,
                       uint16_t index, bool *bit);
+bool subghz_burst_bit_inverted(const SubGhzBurstReader *reader, uint8_t phase,
+                               bool inverted, uint16_t index, bool *bit);
 
 #endif

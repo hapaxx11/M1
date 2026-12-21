@@ -2132,6 +2132,9 @@ void test_multiword_capture_widths_roundtrip(void)
         {MICROCHIP_HCS361, "Microchip-HCS361", 1},
         {MICROCHIP_HCS362, "Microchip-HCS362", 1},
         {RENAULT_ONE_BUTTON, "Renault 1-Button", 1},
+        {KIA_MOBIS, "Kia Mobis", 1},
+        {KIA_DENSO, "Kia Denso", 6},
+        {KIA_FORTE, "Kia Forte", 3},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
@@ -2150,7 +2153,8 @@ void test_multiword_capture_widths_roundtrip(void)
         memset(&loaded, 0, sizeof(loaded));
         TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
         TEST_ASSERT_TRUE(loaded.has_key_2);
-        uint64_t mask = cases[i].width == 8 ? UINT64_MAX : 0xFFU;
+        uint64_t mask = cases[i].width == 8 ? UINT64_MAX
+            : (1ULL << (cases[i].width * 8u)) - 1u;
         TEST_ASSERT_EQUAL_HEX64(info.key2 & mask, loaded.key_2);
         TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
         remove(path);

@@ -1722,6 +1722,36 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_isuzu_static,
     },
+    [KIA_MOBIS] = {
+        .name   = "Kia Mobis",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=195, .te_long=390, .te_delta=60,
+                    .min_count_bit_for_found=72 },
+        .decode = subghz_decode_kia_mobis,
+    },
+    [KIA_DENSO] = {
+        .name   = "Kia Denso",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=175, .te_long=350, .te_delta=55,
+                    .min_count_bit_for_found=112 },
+        .decode = subghz_decode_kia_denso,
+    },
+    [KIA_FORTE] = {
+        .name   = "Kia Forte",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=490, .te_long=980, .te_delta=150,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_kia_forte,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

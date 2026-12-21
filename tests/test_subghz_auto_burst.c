@@ -173,6 +173,193 @@ static void test_isuzu_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_isuzu(&decoder, &signal));
 }
 
+static void bytes_bits(const uint8_t *bytes, uint8_t count, uint16_t te)
+{
+    for (uint8_t i = 0; i < count; i++)
+        bits64(bytes[i], 8, te);
+}
+
+static void kia_mobis_burst(const uint8_t frame[9], uint8_t ones)
+{
+    for (uint8_t i = 0; i < ones; i++)
+        manchester_bit(true, 195);
+    bits64(0x6AC2, 16, 195);
+    bytes_bits(frame, 9, 195);
+    emit(false, 100000);
+}
+
+static uint8_t feed_mobis(KiaMobisDecoder *decoder, SubGhzAutoBurstSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAutoBurstSignal signal;
+        if (kia_mobis_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_kia_mobis_sync_and_polarity(void)
+{
+    const uint8_t frame[9] = {0, 0, 0, 0x21, 0x35, 0xDA, 0x9B, 0x0A, 0x9D};
+    KiaMobisDecoder decoder;
+    kia_mobis_init(&decoder);
+    kia_mobis_burst(frame, 16);
+    SubGhzAutoBurstSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_mobis(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x00002135DA9B0A9DULL, signal.data);
+    TEST_ASSERT_EQUAL_UINT16(2, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+    TEST_ASSERT_EQUAL_UINT16(72, signal.bit_count);
+    for (uint16_t i = 0; i < pulse_count; i++)
+        pulses[i].level = !pulses[i].level;
+    kia_mobis_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_mobis(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x00002135DA9B0A9DULL, signal.data);
+}
+
+static void test_kia_mobis_rejections(void)
+{
+    const uint8_t frame[9] = {0, 0, 0, 0x21, 0x35, 0xDA, 0x9B, 0x0A, 0x9D};
+    KiaMobisDecoder decoder;
+    SubGhzAutoBurstSignal signal;
+    kia_mobis_init(&decoder);
+    kia_mobis_burst(frame, 5);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mobis(&decoder, &signal));
+}
+
+static void kia_denso_frame(const uint8_t frame[14])
+{
+    bytes_bits(frame, 14, 175);
+}
+
+static uint8_t feed_denso(KiaDensoDecoder *decoder, SubGhzAutoBurstSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAutoBurstSignal signal;
+        if (kia_denso_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_kia_denso_identical_copy_gate(void)
+{
+    const uint8_t frame[14] = {
+        0xFF, 0x93, 0x59, 0xAC, 0x9D, 0x77, 0x8F,
+        0x9A, 0x5C, 0x3E, 0x01, 0x72, 0xB4, 0xD6,
+    };
+    KiaDensoDecoder decoder;
+    SubGhzAutoBurstSignal signal;
+    kia_denso_init(&decoder);
+    kia_denso_frame(frame);
+    emit(false, 100000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_denso(&decoder, &signal));
+
+    pulse_count = 0;
+    kia_denso_init(&decoder);
+    kia_denso_frame(frame);
+    kia_denso_frame(frame);
+    emit(false, 100000);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_denso(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x09AC9D77, signal.serial);
+    TEST_ASSERT_EQUAL_HEX64(0xFF9359AC9D77ULL, signal.key2);
+    TEST_ASSERT_EQUAL_HEX64(0x8F9A5C3E0172B4D6ULL, signal.data);
+    TEST_ASSERT_EQUAL_UINT16(112, signal.bit_count);
+}
+
+static void test_kia_denso_five_copies_and_mismatch(void)
+{
+    uint8_t frame[14] = {
+        0xFF, 0x93, 0x59, 0xAC, 0x9D, 0x77, 0x8F,
+        0x9A, 0x5C, 0x3E, 0x01, 0x72, 0xB4, 0xD6,
+    };
+    KiaDensoDecoder decoder;
+    SubGhzAutoBurstSignal signal;
+    kia_denso_init(&decoder);
+    for (uint8_t i = 0; i < 5u; i++)
+        kia_denso_frame(frame);
+    emit(false, 100000);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_denso(&decoder, &signal));
+
+    pulse_count = 0;
+    kia_denso_init(&decoder);
+    kia_denso_frame(frame);
+    frame[12] ^= 1;
+    kia_denso_frame(frame);
+    emit(false, 100000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_denso(&decoder, &signal));
+}
+
+static void kia_forte_copy(const uint8_t frame[11], uint8_t zeros)
+{
+    for (uint8_t i = 0; i < zeros; i++)
+        manchester_bit(false, 490);
+    bytes_bits(frame, 11, 490);
+    emit(false, 3400);
+}
+
+static uint8_t feed_forte(KiaForteDecoder *decoder, SubGhzAutoBurstSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAutoBurstSignal signal;
+        if (kia_forte_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_kia_forte_repeat_gate_and_fields(void)
+{
+    const uint8_t frame[11] = {
+        0x01, 0x01, 0x99, 0x0E, 0xCD, 0x69, 0xB5, 0xE4, 0x6B, 0x08, 0xAD,
+    };
+    KiaForteDecoder decoder;
+    kia_forte_init(&decoder);
+    kia_forte_copy(frame, 59);
+    for (uint8_t i = 1; i < 4u; i++)
+        kia_forte_copy(frame, 0);
+    SubGhzAutoBurstSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(3, feed_forte(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x990ECD, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+    TEST_ASSERT_EQUAL_HEX64(0x010199, signal.key2);
+    TEST_ASSERT_EQUAL_HEX64(0x0ECD69B5E46B08ADULL, signal.data);
+    TEST_ASSERT_EQUAL_UINT16(88, signal.bit_count);
+}
+
+static void test_kia_forte_rejections(void)
+{
+    const uint8_t frame[11] = {
+        0x01, 0x01, 0x99, 0x0E, 0xCD, 0x69, 0xB5, 0xE4, 0x6B, 0x08, 0xAD,
+    };
+    KiaForteDecoder decoder;
+    SubGhzAutoBurstSignal signal;
+    kia_forte_init(&decoder);
+    kia_forte_copy(frame, 40);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_forte(&decoder, &signal));
+    pulse_count = 0;
+    kia_forte_copy(frame, 40);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_forte(&decoder, &signal));
+    pulse_count = 0;
+    kia_forte_copy(frame, 40);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_forte(&decoder, &signal));
+    pulse_count = 0;
+    uint8_t other[11];
+    memcpy(other, frame, sizeof(other));
+    other[6] ^= 0x10;
+    kia_forte_copy(other, 40);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_forte(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -195,6 +382,18 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x0A84DC, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(RENAULT_ONE_BUTTON, 0));
     TEST_ASSERT_EQUAL_UINT8(0, subghz_capture_key2_len(ISUZU_STATIC, 0));
+
+    pulse_count = 0;
+    const uint8_t mobis[9] = {0, 0, 0, 0x21, 0x35, 0xDA, 0x9B, 0x0A, 0x9D};
+    kia_mobis_burst(mobis, 16);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_kia_mobis(KIA_MOBIS, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x00002135DA9B0A9DULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT16(2, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(KIA_MOBIS, 0));
+    TEST_ASSERT_EQUAL_UINT8(6, subghz_capture_key2_len(KIA_DENSO, 0));
+    TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(KIA_FORTE, 0));
 }
 
 int main(void)
@@ -204,6 +403,12 @@ int main(void)
     RUN_TEST(test_renault_rejections_and_repeated_copies);
     RUN_TEST(test_isuzu_requires_matching_nearby_copy);
     RUN_TEST(test_isuzu_rejections);
+    RUN_TEST(test_kia_mobis_sync_and_polarity);
+    RUN_TEST(test_kia_mobis_rejections);
+    RUN_TEST(test_kia_denso_identical_copy_gate);
+    RUN_TEST(test_kia_denso_five_copies_and_mismatch);
+    RUN_TEST(test_kia_forte_repeat_gate_and_fields);
+    RUN_TEST(test_kia_forte_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -95,3 +95,8 @@
 - **Description**: Add a bounded Manchester burst reader, Renault 1-Button and Isuzu Static receive gates, capture persistence, and synthetic waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Renault 1-Button and Isuzu Static decoders`
+
+### Phase 5M — Kia burst codecs
+- **Description**: Add Kia Mobis, Denso, and Forte polarity-tolerant Manchester RX with exact sync/repeat gates, auxiliary persistence, and multi-copy waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Kia Mobis Denso and Forte decoders`

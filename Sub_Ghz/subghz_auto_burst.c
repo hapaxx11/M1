@@ -42,7 +42,8 @@ static uint16_t run_before(const SubGhzBurstReader *reader, uint8_t phase,
 
 void renault_one_button_init(RenaultOneButtonDecoder *decoder)
 {
-    subghz_burst_init(&decoder->reader, RENAULT_TE, RENAULT_TOL);
+    subghz_burst_init(&decoder->reader, RENAULT_TE, RENAULT_TOL,
+                      decoder->storage, SUBGHZ_BURST_CAP);
 }
 
 void renault_one_button_reset(RenaultOneButtonDecoder *decoder)
@@ -98,7 +99,8 @@ bool renault_one_button_flush(RenaultOneButtonDecoder *decoder,
 
 void isuzu_static_init(IsuzuStaticDecoder *decoder)
 {
-    subghz_burst_init(&decoder->reader, ISUZU_TE, ISUZU_TOL);
+    subghz_burst_init(&decoder->reader, ISUZU_TE, ISUZU_TOL,
+                      decoder->storage, SUBGHZ_BURST_CAP);
     decoder->clock = 0;
     decoder->last_valid = false;
 }
@@ -142,6 +144,235 @@ bool isuzu_static_feed(IsuzuStaticDecoder *decoder, bool level,
             signal->data = data;
             signal->bit_count = ISUZU_BITS;
             signal->button = (data >> 28) & 0x0Fu;
+        }
+    }
+    decoder->clock += duration;
+    return found;
+}
+
+#define KIA_MOBIS_TE 195u
+#define KIA_DENSO_TE 175u
+#define KIA_FORTE_TE 490u
+#define KIA_FORTE_COPY_US 300000u
+
+static bool read_bits_ex(const SubGhzBurstReader *reader, uint8_t phase,
+                         bool inverted, uint16_t start, uint8_t count,
+                         uint64_t *value)
+{
+    uint64_t out = 0;
+    for (uint8_t i = 0; i < count; i++) {
+        bool bit;
+        if (!subghz_burst_bit_inverted(reader, phase, inverted, start + i, &bit))
+            return false;
+        out = (out << 1) | bit;
+    }
+    *value = out;
+    return true;
+}
+
+static bool read_bytes(const SubGhzBurstReader *reader, uint8_t phase,
+                       bool inverted, uint16_t start, uint8_t *out,
+                       uint8_t bytes)
+{
+    for (uint8_t i = 0; i < bytes; i++) {
+        uint64_t value;
+        if (!read_bits_ex(reader, phase, inverted, start + 8u * i, 8, &value))
+            return false;
+        out[i] = value;
+    }
+    return true;
+}
+
+static bool match_value(const SubGhzBurstReader *reader, uint8_t phase,
+                        bool inverted, uint16_t start, uint64_t value,
+                        uint8_t count)
+{
+    for (uint8_t i = 0; i < count; i++) {
+        bool bit;
+        if (!subghz_burst_bit_inverted(reader, phase, inverted, start + i, &bit) ||
+            bit != (((value >> (count - 1u - i)) & 1u) != 0u))
+            return false;
+    }
+    return true;
+}
+
+static uint16_t run_before_ex(const SubGhzBurstReader *reader, uint8_t phase,
+                              bool inverted, uint16_t start, bool value)
+{
+    uint16_t count = 0;
+    while (start > count) {
+        bool bit;
+        if (!subghz_burst_bit_inverted(reader, phase, inverted,
+                                       start - count - 1u, &bit) || bit != value)
+            break;
+        count++;
+    }
+    return count;
+}
+
+void kia_mobis_init(KiaMobisDecoder *decoder)
+{
+    subghz_burst_init(&decoder->reader, KIA_MOBIS_TE, 60,
+                      decoder->storage, SUBGHZ_BURST_CAP);
+}
+
+static bool kia_mobis_read(KiaMobisDecoder *decoder,
+                           SubGhzAutoBurstSignal *signal)
+{
+    for (uint8_t phase = 0; phase < 2u; phase++) {
+        for (uint8_t inverted = 0; inverted < 2u; inverted++) {
+            const uint16_t bits = subghz_burst_bit_count(&decoder->reader, phase);
+            if (bits < 88u)
+                continue;
+            for (uint16_t at = bits - 88u;; at--) {
+                const uint16_t end = at + 88u;
+                const uint16_t spare = decoder->reader.count > phase + 2u * end
+                    ? decoder->reader.count - phase - 2u * end : 0u;
+                if (spare > 8u)
+                    break;
+                if (match_value(&decoder->reader, phase, inverted, at, 0x6AC2, 16) &&
+                    run_before_ex(&decoder->reader, phase, inverted, at, true) >= 6u) {
+                    uint64_t key2;
+                    if (!read_bits_ex(&decoder->reader, phase, inverted,
+                                      at + 16u, 8, &key2))
+                        return false;
+                    memset(signal, 0, sizeof(*signal));
+                    uint64_t field;
+                    read_bits_ex(&decoder->reader, phase, inverted,
+                                 at + 16u, 28, &field);
+                    signal->counter = field & 0xFFFFu;
+                    read_bits_ex(&decoder->reader, phase, inverted,
+                                 at + 24u, 64, &signal->data);
+                    read_bits_ex(&decoder->reader, phase, inverted,
+                                 at + 44u, 4, &field);
+                    signal->button = field;
+                    signal->key2 = key2;
+                    signal->bit_count = 72;
+                    return true;
+                }
+                if (at == 0u)
+                    break;
+            }
+        }
+    }
+    return false;
+}
+
+bool kia_mobis_feed(KiaMobisDecoder *decoder, bool level, uint32_t duration,
+                    SubGhzAutoBurstSignal *signal)
+{
+    return subghz_burst_feed(&decoder->reader, level, duration) &&
+           kia_mobis_read(decoder, signal);
+}
+
+void kia_denso_init(KiaDensoDecoder *decoder)
+{
+    subghz_burst_init(&decoder->reader, KIA_DENSO_TE, 55,
+                      decoder->storage, 1280);
+}
+
+static bool kia_denso_read(KiaDensoDecoder *decoder,
+                           SubGhzAutoBurstSignal *signal)
+{
+    for (uint8_t phase = 0; phase < 2u; phase++) {
+        for (uint8_t inverted = 0; inverted < 2u; inverted++) {
+            const uint16_t bits = subghz_burst_bit_count(&decoder->reader, phase);
+            if (bits < 224u)
+                continue;
+            for (uint16_t at = 0; at + 224u <= bits; at++) {
+                if (!match_value(&decoder->reader, phase, inverted, at,
+                                 0xFF935, 20) ||
+                    !match_value(&decoder->reader, phase, inverted,
+                                 at + 112u, 0xFF935, 20))
+                    continue;
+                uint8_t a[14];
+                uint8_t b[14];
+                if (!read_bytes(&decoder->reader, phase, inverted, at, a, 14) ||
+                    !read_bytes(&decoder->reader, phase, inverted, at + 112u, b, 14) ||
+                    memcmp(a, b, sizeof(a)) != 0)
+                    continue;
+                memset(signal, 0, sizeof(*signal));
+                uint64_t serial;
+                read_bits_ex(&decoder->reader, phase, inverted,
+                             at + 20u, 28, &serial);
+                signal->serial = serial;
+                read_bits_ex(&decoder->reader, phase, inverted,
+                             at, 48, &signal->key2);
+                read_bits_ex(&decoder->reader, phase, inverted,
+                             at + 48u, 64, &signal->data);
+                signal->bit_count = 112;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool kia_denso_feed(KiaDensoDecoder *decoder, bool level, uint32_t duration,
+                    SubGhzAutoBurstSignal *signal)
+{
+    return subghz_burst_feed(&decoder->reader, level, duration) &&
+           kia_denso_read(decoder, signal);
+}
+
+void kia_forte_init(KiaForteDecoder *decoder)
+{
+    subghz_burst_init(&decoder->reader, KIA_FORTE_TE, 150,
+                      decoder->storage, SUBGHZ_BURST_CAP);
+    decoder->clock = 0;
+    decoder->last_valid = false;
+}
+
+static bool kia_forte_read(KiaForteDecoder *decoder, uint8_t frame[11])
+{
+    for (uint8_t phase = 0; phase < 2u; phase++) {
+        for (uint8_t inverted = 0; inverted < 2u; inverted++) {
+            const uint16_t bits = subghz_burst_bit_count(&decoder->reader, phase);
+            uint16_t one = 0;
+            bool bit = false;
+            while (one < bits) {
+                if (!subghz_burst_bit_inverted(&decoder->reader, phase,
+                                               inverted, one, &bit) || bit)
+                    break;
+                one++;
+            }
+            if (one >= bits || one < 7u || !bit)
+                continue;
+            const uint16_t at = one - 7u;
+            const uint16_t end = at + 88u;
+            const uint16_t spare = decoder->reader.count > phase + 2u * end
+                ? decoder->reader.count - phase - 2u * end : 0u;
+            if (spare <= 8u && read_bytes(&decoder->reader, phase, inverted,
+                                          at, frame, 11))
+                return true;
+        }
+    }
+    return false;
+}
+
+bool kia_forte_feed(KiaForteDecoder *decoder, bool level, uint32_t duration,
+                    SubGhzAutoBurstSignal *signal)
+{
+    const bool ended = subghz_burst_feed(&decoder->reader, level, duration);
+    bool found = false;
+    uint8_t frame[11];
+    if (ended && kia_forte_read(decoder, frame)) {
+        found = decoder->last_valid &&
+                memcmp(decoder->last_frame, frame, sizeof(frame)) == 0 &&
+                decoder->clock - decoder->last_time < KIA_FORTE_COPY_US;
+        memcpy(decoder->last_frame, frame, sizeof(frame));
+        decoder->last_time = decoder->clock;
+        decoder->last_valid = true;
+        if (found) {
+            memset(signal, 0, sizeof(*signal));
+            signal->serial = ((uint32_t)frame[2] << 16) |
+                             ((uint32_t)frame[3] << 8) | frame[4];
+            signal->button = frame[1];
+            signal->key2 = ((uint64_t)frame[0] << 16) |
+                           ((uint64_t)frame[1] << 8) | frame[2];
+            for (uint8_t i = 3; i < 11u; i++)
+                signal->data = (signal->data << 8) | frame[i];
+            signal->bit_count = 88;
         }
     }
     decoder->clock += duration;

@@ -164,6 +164,15 @@ void test_timing_isuzu_static_key_rejected(void)
     params = make_params("Renault 1-Button", 0, 72, 0);
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
         subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Kia Mobis", 0, 72, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Kia Denso", 0, 112, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Kia Forte", 0, 88, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
 }
 
 void test_timing_unknown_with_te_fallback(void)
