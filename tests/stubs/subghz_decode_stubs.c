@@ -30,7 +30,7 @@ uint8_t subghz_decode_came(uint16_t a, uint16_t b) { (void)a; (void)b; return 1;
 uint8_t subghz_decode_came_atomo(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_came_twee(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_centurion(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
-uint8_t subghz_decode_chamberlain(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+uint8_t subghz_decode_security_plus_10(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_chamberlain_7bit(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_chamberlain_8bit(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_chamberlain_9bit(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
@@ -74,7 +74,6 @@ uint8_t subghz_decode_kinggates(uint16_t a, uint16_t b) { (void)a; (void)b; retu
 uint8_t subghz_decode_lacrosse_tx(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_lacrosse_tx141thbv2(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_legrand(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
-uint8_t subghz_decode_liftmaster(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_linear(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_linear_delta3(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_magellan(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }

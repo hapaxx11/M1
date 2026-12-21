@@ -1,7 +1,7 @@
 /* See COPYING.txt for license details. */
 
 /*
- * m1_chamberlain_decode.c
+ * m1_secplus_v1_decode.c
  *
  * Chamberlain / LiftMaster Security+ 1.0 decoder.
  *
@@ -179,7 +179,7 @@ static void reconstruct_payload(uint16_t p)
 
 /* ── Public entry point ─────────────────────────────────────────────────── */
 
-uint8_t subghz_decode_chamberlain(uint16_t p, uint16_t pulsecount)
+uint8_t subghz_decode_security_plus_10(uint16_t p, uint16_t pulsecount)
 {
     /*
      * Distinguish sub-packet 1 (npulsecount == 42) from sub-packet 2

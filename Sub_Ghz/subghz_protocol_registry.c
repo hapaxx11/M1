@@ -84,7 +84,7 @@ extern uint8_t subghz_decode_infactory(uint16_t, uint16_t);
 extern uint8_t subghz_decode_schrader(uint16_t, uint16_t);
 
 /* Community-contributed protocols */
-extern uint8_t subghz_decode_chamberlain(uint16_t, uint16_t);
+extern uint8_t subghz_decode_security_plus_10(uint16_t, uint16_t);
 extern uint8_t subghz_decode_clemsa(uint16_t, uint16_t);
 extern uint8_t subghz_decode_doitrand(uint16_t, uint16_t);
 extern uint8_t subghz_decode_bett(uint16_t, uint16_t);
@@ -101,7 +101,6 @@ extern uint8_t subghz_decode_mastercode(uint16_t, uint16_t);
 extern uint8_t subghz_decode_chamberlain_7bit(uint16_t, uint16_t);
 extern uint8_t subghz_decode_chamberlain_8bit(uint16_t, uint16_t);
 extern uint8_t subghz_decode_chamberlain_9bit(uint16_t, uint16_t);
-extern uint8_t subghz_decode_liftmaster(uint16_t, uint16_t);
 extern uint8_t subghz_decode_dooya(uint16_t, uint16_t);
 extern uint8_t subghz_decode_honeywell(uint16_t, uint16_t);
 extern uint8_t subghz_decode_intertechno(uint16_t, uint16_t);
@@ -476,13 +475,13 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
 
     /* ── Community-contributed protocols (indices 22..56) ─────────────── */
 
-    [CHAMBERLAIN] = {
-        .name   = "Cham_Code",
-        .type   = SubGhzProtocolTypeStatic,
-        .flags  = F_STATIC_MULTI,
+    [SECURITY_PLUS_10] = {
+        .name   = "Security+ 1.0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1500, .te_tolerance_pct=20, .min_count_bit_for_found=40 },
-        .decode = subghz_decode_chamberlain,
+        .decode = subghz_decode_security_plus_10,
     },
     [CLEMSA] = {
         .name   = "Clemsa",
@@ -614,14 +613,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=1000, .te_long=3000, .te_delta=200, .min_count_bit_for_found=9 },
         .decode = subghz_decode_chamberlain_9bit,
-    },
-    [LIFTMASTER_10BIT] = {
-        .name   = "Security+ 1.0",
-        .type   = SubGhzProtocolTypeDynamic,
-        .flags  = F_ROLLING_MULTI,
-        .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=1000, .te_long=3000, .te_tolerance_pct=25, .min_count_bit_for_found=10 },
-        .decode = subghz_decode_liftmaster,
     },
     [DOOYA] = {
         .name   = "Dooya",

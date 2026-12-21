@@ -1235,7 +1235,7 @@ add_executable(test_subghz_custom_waveforms
     ${M1_ROOT}/Sub_Ghz/protocols/m1_smc5326_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_power_smart_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_ido_decode.c
-    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_secplus_v1_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_infactory_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_bin_raw_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_dickert_mahs_decode.c

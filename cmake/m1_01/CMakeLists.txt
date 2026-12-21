@@ -438,7 +438,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_infactory_decode.c
     ../../Sub_Ghz/protocols/m1_schrader_decode.c
     ../../Sub_Ghz/protocols/m1_generic_decode.c
-    ../../Sub_Ghz/protocols/m1_chamberlain_decode.c
+    ../../Sub_Ghz/protocols/m1_secplus_v1_decode.c
     ../../Sub_Ghz/protocols/m1_clemsa_decode.c
     ../../Sub_Ghz/protocols/m1_doitrand_decode.c
     ../../Sub_Ghz/protocols/m1_bett_decode.c
@@ -455,7 +455,6 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_chamberlain_7bit_decode.c
     ../../Sub_Ghz/protocols/m1_chamberlain_8bit_decode.c
     ../../Sub_Ghz/protocols/m1_chamberlain_9bit_decode.c
-    ../../Sub_Ghz/protocols/m1_liftmaster_decode.c
     ../../Sub_Ghz/protocols/m1_dooya_decode.c
     ../../Sub_Ghz/protocols/m1_honeywell_decode.c
     ../../Sub_Ghz/protocols/m1_intertechno_decode.c

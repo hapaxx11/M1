@@ -121,6 +121,23 @@ void test_find_weather_protocol(void)
 	TEST_ASSERT_EQUAL(SubGhzProtocolTypeWeather, proto->type);
 }
 
+void test_security_plus_and_chamberlain_names_are_distinct(void)
+{
+	const int16_t security = subghz_protocol_find_by_name("Security+ 1.0");
+	TEST_ASSERT_EQUAL_INT16(SECURITY_PLUS_10, security);
+	TEST_ASSERT_EQUAL(SubGhzProtocolTypeDynamic,
+		subghz_protocol_get(security)->type);
+	TEST_ASSERT_EQUAL_PTR(subghz_decode_security_plus_10,
+		subghz_protocol_get(security)->decode);
+
+	const int16_t cham = subghz_protocol_find_by_name("Cham_Code");
+	TEST_ASSERT_EQUAL_INT16(CHAMBERLAIN_7BIT, cham);
+	TEST_ASSERT_EQUAL(SubGhzProtocolTypeStatic,
+		subghz_protocol_get(cham)->type);
+	TEST_ASSERT_EQUAL_PTR(subghz_decode_chamberlain_7bit,
+		subghz_protocol_get(cham)->decode);
+}
+
 /* ===================================================================
  * subghz_protocol_is_weather — weather-station classification
  *
@@ -289,7 +306,7 @@ void test_registry_consistency(void)
 }
 
 /* Verify no unintentional duplicate names in registry.
- * Known exceptions: Cham_Code has 4 bit-width variants (7/8/9/default),
+ * Known exceptions: Cham_Code has 3 DIP-width variants (7/8/9),
  * Scher-Khan has Magicar/Logicar, all sharing display names. */
 void test_registry_no_unintentional_duplicates(void)
 {
@@ -1012,6 +1029,7 @@ int main(void)
 	RUN_TEST(test_find_nice_flo);
 	RUN_TEST(test_find_holtek);
 	RUN_TEST(test_find_security_plus);
+	RUN_TEST(test_security_plus_and_chamberlain_names_are_distinct);
 	RUN_TEST(test_find_marantec_exact);
 	RUN_TEST(test_find_weather_protocol);
 	RUN_TEST(test_is_weather_matches_registry_type);

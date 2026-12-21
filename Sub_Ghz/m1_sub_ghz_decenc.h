@@ -192,7 +192,7 @@ enum {
 	INFACTORY,
 	SCHRADER_TPMS,
 	/* --- New protocols (added after original 23) --- */
-	CHAMBERLAIN,
+	SECURITY_PLUS_10,
 	CLEMSA,
 	DOITRAND,
 	BETT,
@@ -209,7 +209,6 @@ enum {
 	CHAMBERLAIN_7BIT,
 	CHAMBERLAIN_8BIT,
 	CHAMBERLAIN_9BIT,
-	LIFTMASTER_10BIT,
 	DOOYA,
 	HONEYWELL,
 	INTERTECHNO,
@@ -523,7 +522,7 @@ uint8_t subghz_decode_oregon_v1(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_oregon3(uint16_t p, uint16_t pulsecount);
 
 /* New protocol decoders */
-uint8_t subghz_decode_chamberlain(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_security_plus_10(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_clemsa(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_doitrand(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bett(uint16_t p, uint16_t pulsecount);
@@ -541,7 +540,6 @@ uint8_t subghz_decode_chamberlain_7bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_8bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_9bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_tristate(uint16_t p, uint16_t pulsecount);
-uint8_t subghz_decode_liftmaster(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

@@ -21,6 +21,11 @@
 - **Status**: ✅ Complete
 - **Commit**: `Add clock-tolerant Chamberlain tri-state codec`
 
+### Phase 3A — Registry identity correction
+- **Description**: Keep the real Security+ 1.0 decoder under its upstream name, remove the generic placeholder, and reserve Cham_Code for the actual DIP codec.
+- **Status**: ✅ Complete
+- **Commit**: `Correct Security+ and Chamberlain registry identities`
+
 ### Phase 4 — Verification and documentation
 - **Description**: Run targeted/full host tests and firmware build, inspect RAM headroom, update protocol documentation and the KAT tracker, and add a changelog fragment.
 - **Status**: 🔄 In progress

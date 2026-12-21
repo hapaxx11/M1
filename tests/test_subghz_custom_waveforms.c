@@ -14,7 +14,7 @@ uint8_t subghz_decode_starline(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_smc5326(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_power_smart(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_ido(uint16_t p, uint16_t pulsecount);
-uint8_t subghz_decode_chamberlain(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_security_plus_10(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_infactory(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bin_raw(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dickert_mahs(uint16_t p, uint16_t pulsecount);
@@ -89,8 +89,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = {.te_short = 450, .te_long = 1450, .te_delta = 150,
                    .min_count_bit_for_found = 48},
     },
-    [CHAMBERLAIN] = {
-        .name = "Cham_Code", .type = SubGhzProtocolTypeDynamic,
+    [SECURITY_PLUS_10] = {
+        .name = "Security+ 1.0", .type = SubGhzProtocolTypeDynamic,
         .timing = {.te_short = 500, .te_long = 1500, .te_delta = 100,
                    .min_count_bit_for_found = 40},
     },
@@ -499,13 +499,13 @@ void test_secplus_v1_two_packet_waveform(void)
     for (uint8_t i = 0; i < 20; i++)
         append_secplus_symbol(&idx, symbols[0][i]);
     subghz_decenc_ctl.pulse_times[idx++] = 59500;
-    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_chamberlain(CHAMBERLAIN, idx));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_security_plus_10(SECURITY_PLUS_10, idx));
 
     idx = 0;
     for (uint8_t i = 0; i < 20; i++)
         append_secplus_symbol(&idx, symbols[1][i]);
     subghz_decenc_ctl.pulse_times[idx++] = 58000;
-    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_chamberlain(CHAMBERLAIN, idx));
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_security_plus_10(SECURITY_PLUS_10, idx));
 
     uint32_t rolling = 0;
     uint32_t fixed = 0;

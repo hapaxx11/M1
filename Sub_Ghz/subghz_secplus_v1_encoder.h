@@ -6,14 +6,14 @@
  * Security+ 1.0 ternary OOK packet encoder.
  *
  * Security+ 1.0 uses a ternary (3-symbol) encoding with two sub-packets.
- * This is the inverse of the existing m1_chamberlain_decode.c decoder,
+ * This is the inverse of the existing m1_secplus_v1_decode.c decoder,
  * implementing the argilo/secplus algorithm for packet construction.
  *
  * References:
  *   argilo/secplus (MIT): https://github.com/argilo/secplus
  *   Flipper Zero secplus_v1.c (GPLv3):
  *     lib/subghz/protocols/secplus_v1.c
- *   M1 decoder: Sub_Ghz/protocols/m1_chamberlain_decode.c
+ *   M1 decoder: Sub_Ghz/protocols/m1_secplus_v1_decode.c
  *
  * M1 Project — Hapax fork
  */
@@ -86,7 +86,7 @@ typedef struct {
  * Flipper Zero firmware's secplus_v1.c.
  *
  * Both input values are represented as 20-trit base-3 integers, matching the
- * existing m1_chamberlain_decode.c decoder output.
+ * existing m1_secplus_v1_decode.c decoder output.
  *
  * NOTE: The M1 decoder exposes the rolling code after applying reverse32() to
  * the on-air ternary value.  To replay a saved packet whose n32_rollingcode
