@@ -155,3 +155,8 @@
 - **Description**: Add Mercedes command replay with Unlock follow-up and Opel XTEA-validated RX, with persistence and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Mercedes V0 and Opel V1 codecs`
+
+### Phase 5Y — GM PPM codec
+- **Description**: Add rolling 112-bit PPM RX, additive integrity gates, exact raw replay, auxiliary persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add GM PPM codec`

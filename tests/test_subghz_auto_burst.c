@@ -14,6 +14,7 @@
 #include "subghz_honda_v5.h"
 #include "subghz_mercedes_v0.h"
 #include "subghz_opel_v1.h"
+#include "subghz_gm.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1220,6 +1221,63 @@ static void test_opel_v1_xtea_and_bad_tail(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_opel_v1(&decoder, &signal));
 }
 
+static void gm_test_frame(uint8_t raw[14])
+{
+    memset(raw, 0, 14);
+    raw[0] = 0xFF;
+    raw[1] = 0x12;
+    raw[2] = 0xE2;
+    raw[3] = 0x12;
+    raw[4] = 0x34;
+    raw[5] = 0x56;
+    raw[6] = 0x78;
+    raw[7] = 0x01;
+    raw[8] = 0x23;
+    raw[9] = 0x45;
+    raw[10] = 0x9A;
+    raw[11] = 0xBC;
+    raw[12] = 0xDE;
+    uint8_t sum = 0;
+    for (uint8_t i = 1; i < 13u; i++)
+        sum += raw[i];
+    raw[13] = 0u - sum;
+}
+
+static void test_gm_replay_and_checksum(void)
+{
+    uint8_t raw[14];
+    gm_test_frame(raw);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "GM");
+    params.bit_count = 112;
+    for (uint8_t i = 0; i < 8u; i++)
+        params.key_value = (params.key_value << 8) | raw[i];
+    for (uint8_t i = 8; i < 14u; i++)
+        params.key2 = (params.key2 << 8) | raw[i];
+    params.key2_present = true;
+    TEST_ASSERT_EQUAL_UINT32(113, subghz_gm_required_pairs(&params, 1));
+    SubGhzRawPair out[113];
+    TEST_ASSERT_EQUAL_UINT32(113, subghz_gm_encode(&params, out, 113, 1));
+    SubGhzGmDecoder decoder;
+    subghz_gm_init(&decoder);
+    uint8_t found = 0;
+    SubGhzGmSignal signal;
+    for (uint8_t i = 0; i < 113u; i++) {
+        if (subghz_gm_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_gm_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1, found);
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, signal.serial);
+    TEST_ASSERT_EQUAL_UINT16(0x2345, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.key2);
+    params.key2 ^= 1;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_gm_required_pairs(&params, 1));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1445,6 +1503,27 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x4F2679, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(6, subghz_capture_key2_len(MERCEDES_V0, 0));
     TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(OPEL_V1, 0));
+
+    uint8_t gm_raw[14];
+    gm_test_frame(gm_raw);
+    SubGhzKeyParams gm = {0};
+    strcpy(gm.protocol, "GM");
+    gm.bit_count = 112;
+    for (uint8_t i = 0; i < 8u; i++)
+        gm.key_value = (gm.key_value << 8) | gm_raw[i];
+    for (uint8_t i = 8; i < 14u; i++)
+        gm.key2 = (gm.key2 << 8) | gm_raw[i];
+    gm.key2_present = true;
+    SubGhzRawPair gm_out[113];
+    TEST_ASSERT_EQUAL_UINT32(113, subghz_gm_encode(&gm, gm_out, 113, 1));
+    pulse_count = 0;
+    for (uint8_t i = 0; i < 113u; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = gm_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = gm_out[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_gm(GM, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(6, subghz_capture_key2_len(GM, 0));
 }
 
 int main(void)
@@ -1482,6 +1561,7 @@ int main(void)
     RUN_TEST(test_honda_v5_alternate);
     RUN_TEST(test_mercedes_v0_replay_and_unlock_followup);
     RUN_TEST(test_opel_v1_xtea_and_bad_tail);
+    RUN_TEST(test_gm_replay_and_checksum);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

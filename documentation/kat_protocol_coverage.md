@@ -46,7 +46,7 @@ safely on the target.
 | `mercedes_v1` | Mercedes V1 | Gap |
 | `opel_v1` | Opel V1 | Ported: sliding 93-bit Manchester RX, XTEA/tail validation, field and frame persistence; no upstream encoder |
 | `renault_v1_arf` | Renault V1 (ARF) | Gap |
-| `gm` | GM | Gap |
+| `gm` | GM | Ported: rolling 112-bit PPM RX, both additive checks, exact raw replay, 6-byte tail persistence |
 | `datsun_lada` | Datsun Lada | Gap |
 | `vag_polo` | VAG Polo | Gap |
 | `chevrolet_v0` | Chevrolet V0 | Ported: skew-corrected whole-burst Manchester RX, preamble/tail/anti-preamble gates, seed persistence; no KAT key encoder |

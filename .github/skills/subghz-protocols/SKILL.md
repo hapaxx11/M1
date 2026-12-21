@@ -832,7 +832,9 @@ Consequences for agents:
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.
-  See `tests/test_subghz_auto_burst.c`.
+  GM keeps a rolling 112-bit PPM window and validates both additive checks;
+  replay preserves all 14 bytes and inserts a closing HIGH before the 12 ms
+  guard so the last bit is delimited. See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

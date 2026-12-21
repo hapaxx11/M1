@@ -1896,6 +1896,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=93 },
         .decode = subghz_decode_opel_v1,
     },
+    [GM] = {
+        .name   = "GM",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=300, .te_long=500, .te_delta=120,
+                    .min_count_bit_for_found=112 },
+        .decode = subghz_decode_gm,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -593,6 +593,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_honda_v5.c
     ../../Sub_Ghz/subghz_mercedes_v0.c
     ../../Sub_Ghz/subghz_opel_v1.c
+    ../../Sub_Ghz/subghz_gm.c
     ../../Sub_Ghz/subghz_hcs.c
     ../../Sub_Ghz/protocols/m1_hcs361_decode.c
     ../../Sub_Ghz/protocols/m1_hcs362_decode.c
