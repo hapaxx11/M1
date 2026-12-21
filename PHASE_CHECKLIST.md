@@ -235,3 +235,8 @@
 - **Description**: Add sliding 96-bit Manchester RX with structural gates, Continental suppression, Flags/Status/Tail/Data persistence, and host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Honda V10 decoder`
+
+### Phase 5AO — Mitsubishi V1
+- **Description**: Add generalized 96-bit FSK/AM RX, four-copy same-frame TX, 42-bit Hop and FoxFW metadata persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Mitsubishi V1 codec`

@@ -2080,6 +2080,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=96 },
         .decode = subghz_decode_honda_v10,
     },
+    [MITSUBISHI_V1] = {
+        .name   = "Mitsubishi V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=400, .te_delta=100,
+                    .min_count_bit_for_found=96 },
+        .decode = subghz_decode_mitsubishi_v1,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -405,6 +405,9 @@ Legacy 64-bit files without Raw remain accepted with their limited fields.
 Honda V10 persists `Flags`, `Status`, `Tail`, and twelve-byte `Data`; loading
 re-applies the live flags/button/serial gate and reconstructs the inverted
 counter. There is no KAT key encoder.
+Mitsubishi V1 writes FoxFW `Fix`, `Btn`, `Cnt`, `HopHi`, `HopLo`, and twelve-byte
+`Data`; six-byte native `Key_2` retains all 42 hop bits. Missing hop words load
+as zero, matching KAT/FoxFW, and same-frame TX does not advance encrypted state.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

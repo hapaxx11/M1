@@ -887,6 +887,10 @@ Consequences for agents:
   Honda V10 uses a sliding 96-bit Manchester scan with flags/button/serial
   gates, inverted-counter recovery, and checksum-backed Continental suppression.
   `Flags`, `Status`, `Tail`, and twelve-byte `Data` persist; no key encoder.
+  Mitsubishi V1 accepts any `0001`-prefixed fob ID with fix `0xE0` and a closing
+  one after at least seven equal preamble bits. Its bounded 200-bit buffer drops
+  old noise at gaps. Four-copy TX repeats the captured frame unchanged; six-byte
+  `Key_2`, `HopHi`/`HopLo`, and twelve-byte `Data` retain all 42 encrypted hop bits.
   See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
@@ -903,7 +907,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  186 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  187 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

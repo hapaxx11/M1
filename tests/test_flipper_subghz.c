@@ -2148,6 +2148,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {MERCEDES_V1, "Mercedes V1", 8},
         {NIDEC_RKE, "Nidec RKE", 2},
         {RENAULT_V2, "Renault V2", 3},
+        {MITSUBISHI_V1, "Mitsubishi V1", 6},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
@@ -2167,12 +2168,61 @@ void test_multiword_capture_widths_roundtrip(void)
         TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
         TEST_ASSERT_TRUE(loaded.has_key_2);
         uint64_t mask = cases[i].protocol == RENAULT_V2 ? 0x3FFFFu
+            : cases[i].protocol == MITSUBISHI_V1 ? 0x3FFFFFFFFFFULL
             : cases[i].width == 8 ? UINT64_MAX
             : (1ULL << (cases[i].width * 8u)) - 1u;
         TEST_ASSERT_EQUAL_HEX64(info.key2 & mask, loaded.key_2);
         TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
         remove(path);
     }
+}
+
+void test_mitsubishi_v1_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Mitsubishi V1", .bit_count = 96,
+        .key = 0x1260F206E02E46F6ULL, .key_2 = 0x2F6CABD5F47ULL,
+        .key_2_len = 6, .serial = 0x1260F206, .button = 2,
+        .counter = 0x391, .te = 200,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_mitsubishi_v1.sgh" : "/tmp/test_mitsubishi_v1.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[1000];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 308343302"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 2"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 913"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Fix: 224"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "HopHi: 758"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "HopLo: 3401408327"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Data: 12 60 F2 06 E0 2E 46 F6 CA BD 5F 47"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Mitsubishi V1", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(96, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+    const char *path = "/tmp/test_mitsubishi_v1_bare.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPreset2FSKDev476Async\n"
+        "Protocol: Mitsubishi V1\nBit: 96\n"
+        "Key: 12 60 F2 06 E0 2E 46 F6\nFix: 224\nBtn: 2\nCnt: 913\n"
+        "Data: 12 60 F2 06 E0 2E 46 F6 CA BD 5F 47\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+    TEST_ASSERT_EQUAL_HEX64(0, loaded.key_2);
+    remove(path);
 }
 
 void test_honda_v10_file_roundtrip(void)
@@ -2870,6 +2920,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_mitsubishi_v1_file_roundtrip);
 	RUN_TEST(test_honda_v10_file_roundtrip);
 	RUN_TEST(test_continental_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
