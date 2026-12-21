@@ -906,6 +906,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Ford V3",         315000000UL, "Ford V3 US remote" },
 	{ "Ford V3",         434250000UL, "Ford V3 EU remote" },
 	{ "PSA",             315000000UL, "PSA NA remote" },
+	{ "Renault V2",      315000000UL, "Renault V2 NA remote" },
+	{ "Renault V2",      433920000UL, "Renault V2 EU remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

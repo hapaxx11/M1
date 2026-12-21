@@ -2410,6 +2410,12 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 				key2_wide = (key2_wide << 8) | key2_bytes[i];
 				key2_present = key2_count > 0u;
 		}
+		else if (strncmp(line_buf, "Data2:", 6) == 0 &&
+			         subghz_ascii_strcasecmp(key_protocol, "Renault V2") == 0)
+			{
+				key2_wide = strtoul(line_buf + 6, NULL, 10) & 0x3FFFFu;
+				key2_present = true;
+			}
 		else if (strncmp(line_buf, "Key_3:", 6) == 0)
 		{
 			uint8_t key3_bytes[4] = {0};

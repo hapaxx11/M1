@@ -373,6 +373,8 @@ rather than as Flipper-origin files.
 **ProtoPirate capture metadata:** preserve `Raw` (14 bytes for Fiat V2, 13 for
 Ford V3), `Key_2`, `Serial`, `Btn`, and `Cnt` through load/edit/save paths.
 Fiat V2 and Renault V1 replay exactly when no verified key is available.
+Renault V2 stores its 18-bit encrypted tail as decimal `Data2` for FoxFW/KAT
+compatibility; both `.sub` and native `.sgh` loaders also accept `Key_2`.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

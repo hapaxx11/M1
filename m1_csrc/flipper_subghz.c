@@ -305,6 +305,17 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data2") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Renault V2") == 0)
+		{
+			char *end;
+			const unsigned long tail = strtoul(ff_get_value(ctx), &end, 10);
+			if (end != ff_get_value(ctx) && *end == ' ')
+			{
+				out->key_2 = tail & 0x3FFFFu;
+				out->has_key_2 = true;
+			}
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0)
 	{
 		if (subghz_strcasecmp(out->protocol, "Nice FloR-S") == 0 && out->bit_count == 72u)
@@ -494,6 +505,17 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data2") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Renault V2") == 0)
+		{
+			char *end;
+			const unsigned long tail = strtoul(ff_get_value(ctx), &end, 10);
+			if (end != ff_get_value(ctx) && *end == ' ')
+			{
+				out->key_2 = tail & 0x3FFFFu;
+				out->has_key_2 = true;
+			}
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0)
 	{
@@ -1763,7 +1785,12 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
 		result = ff_write_kv_uint32(&ff, "Data", tail);
 	}
-else if (result && key_2_len > 0)
+else if (result && key_2_len > 0 && capture != NULL &&
+	         strcmp(capture->protocol, "Renault V2") == 0)
+	{
+		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0x3FFFFu);
+	}
+	else if (result && key_2_len > 0)
 	{
 		/* Upstream ProtoPirate spells the Renault V0 tail word "Key2". */
 		subghz_format_key_2(buf, sizeof(buf), key_2, key_2_len);
@@ -1912,7 +1939,12 @@ static bool subghz_save_flipper_key_capture(
 		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
 		result = ff_write_kv_uint32(&ff, "Data", tail);
 	}
-else if (result && capture->key_2_len > 0)
+else if (result && capture->key_2_len > 0 &&
+	         strcmp(capture->protocol, "Renault V2") == 0)
+	{
+		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0x3FFFFu);
+	}
+	else if (result && capture->key_2_len > 0)
 	{
 		/* Upstream ProtoPirate spells the Renault V0 tail word "Key2". */
 		subghz_format_key_2(key_str, sizeof(key_str), capture->key_2,

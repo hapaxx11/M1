@@ -18,6 +18,7 @@
 #include "subghz_mercedes_v1.h"
 #include "subghz_tesla_charge.h"
 #include "subghz_nidec_rke.h"
+#include "subghz_renault_v2.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1425,6 +1426,80 @@ static void test_nidec_rke_reference_and_sanity(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_nidec(&decoder, &signal));
 }
 
+static const uint16_t renault_v2_oracle[] = {
+    230, 230, 460, 460, 230, 230, 460, 230, 230, 460, 460, 460, 230, 230, 230, 230,
+    460, 230, 230, 230, 230, 460, 230, 230, 230, 230, 230, 230, 460, 460, 460, 460,
+    460, 230, 230, 460, 230, 230, 230, 230, 460, 460, 460, 230, 230, 460, 460, 460,
+    230, 230, 460, 230, 230, 230, 230, 230, 230, 460, 230, 230, 230, 230, 460, 460,
+    230, 230, 460, 460, 460, 230, 230, 460, 460, 460, 460, 230, 230, 460, 460, 460,
+    230, 230, 460, 230, 230, 460, 460, 460, 230, 230, 460, 460, 460, 230, 230, 230,
+    230, 230, 230, 460, 230, 230, 230, 230, 460, 460, 230, 230, 230, 230, 230, 230,
+    460, 230, 230, 230, 230, 460, 230, 230, 230, 230, 460, 230, 230, 230, 230, 230,
+    230, 460, 3000,
+};
+
+static void renault_v2_wire(bool bad_sync, bool tolerance)
+{
+    bool level = false;
+    for (uint16_t i = 0; i < sizeof(renault_v2_oracle) / sizeof(renault_v2_oracle[0]); i++) {
+        uint32_t duration = renault_v2_oracle[i];
+        if (bad_sync && (i == 32u || i == 33u))
+            duration = 230;
+        if (tolerance && duration == 230u)
+            duration = 170;
+        else if (tolerance && duration == 460u)
+            duration = 510;
+        pulses[pulse_count].level = level;
+        pulses[pulse_count++].duration = duration;
+        level = !level;
+    }
+}
+
+static void renault_v2_adapter_wire(void)
+{
+    pulses[0].level = true;
+    pulses[0].duration = 230;
+    pulse_count = 1;
+    renault_v2_wire(false, false);
+}
+
+static uint8_t feed_renault_v2(SubGhzRenaultV2Decoder *decoder,
+                               SubGhzRenaultV2Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzRenaultV2Signal signal;
+        if (subghz_renault_v2_feed(decoder, pulses[i].level,
+                                   pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_renault_v2_oracle_and_bad_sync(void)
+{
+    SubGhzRenaultV2Decoder decoder;
+    subghz_renault_v2_init(&decoder);
+    renault_v2_wire(false, false);
+    SubGhzRenaultV2Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_renault_v2(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x71EA74B0ED2965A1ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x378E1, signal.tail);
+
+    pulse_count = 0;
+    subghz_renault_v2_init(&decoder);
+    renault_v2_wire(false, true);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_renault_v2(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x71EA74B0ED2965A1ULL, signal.data);
+
+    pulse_count = 0;
+    subghz_renault_v2_init(&decoder);
+    renault_v2_wire(true, false);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_renault_v2(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1730,6 +1805,16 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0xA1B2C3, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX16(0xBEEF, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(2, subghz_capture_key2_len(NIDEC_RKE, 0));
+
+    pulse_count = 0;
+    renault_v2_adapter_wire();
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_renault_v2(RENAULT_V2, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x71EA74B0ED2965A1ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x378E1, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT16(82, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(RENAULT_V2, 0));
 }
 
 int main(void)
@@ -1771,6 +1856,7 @@ int main(void)
     RUN_TEST(test_mercedes_v1_tx_rx_fields);
     RUN_TEST(test_tesla_charge_five_copy_tx_rx);
     RUN_TEST(test_nidec_rke_reference_and_sanity);
+    RUN_TEST(test_renault_v2_oracle_and_bad_sync);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -170,3 +170,8 @@
 - **Description**: Add Tesla fixed-code five-copy RX/TX and Nidec sanity-gated FSK RX with truncation/persistence, with host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Tesla Charge and Nidec RKE codecs`
+
+### Phase 5AB — Renault V2
+- **Description**: Add the 82-bit sync-gated Manchester-like decoder, Data2/Key_2 persistence, and host waveform/interop tests without key-file TX.
+- **Status**: ✅ Complete
+- **Commit**: `Add Renault V2 decoder`

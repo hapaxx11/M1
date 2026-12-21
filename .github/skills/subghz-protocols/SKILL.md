@@ -840,7 +840,11 @@ Consequences for agents:
   preserves counter/hop state. Tesla Charge sends five TE-aware copies of its
   fixed 50-bit code. Nidec RKE accepts 56–64 mark-width bits with zero-padded
   truncation and sanity-gates the ID/sequence/security/button fields; it has
-  no key encoder. See `tests/test_subghz_auto_burst.c`.
+  no key encoder. Renault V2 collects up to 200 Manchester-like bits, accepts
+  82–86 bits from its first `0x71EA` sync, and persists the first 64 bits plus
+  the 18-bit tail through decimal `Data2` or `Key_2`. Its encrypted frame has
+  no clear serial/button/counter and no upstream key encoder. See
+  `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -856,7 +860,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  150 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  174 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

@@ -2147,6 +2147,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {GM, "GM", 6},
         {MERCEDES_V1, "Mercedes V1", 8},
         {NIDEC_RKE, "Nidec RKE", 2},
+        {RENAULT_V2, "Renault V2", 3},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
@@ -2165,10 +2166,38 @@ void test_multiword_capture_widths_roundtrip(void)
         memset(&loaded, 0, sizeof(loaded));
         TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
         TEST_ASSERT_TRUE(loaded.has_key_2);
-        uint64_t mask = cases[i].width == 8 ? UINT64_MAX
+        uint64_t mask = cases[i].protocol == RENAULT_V2 ? 0x3FFFFu
+            : cases[i].width == 8 ? UINT64_MAX
             : (1ULL << (cases[i].width * 8u)) - 1u;
         TEST_ASSERT_EQUAL_HEX64(info.key2 & mask, loaded.key_2);
         TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
+        remove(path);
+    }
+}
+
+void test_renault_v2_data2_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Renault V2", .bit_count = 82,
+        .key = 0x71EA74B0ED2965A1ULL, .key_2 = 0x378E1,
+        .key_2_len = 3, .te = 230,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_renault_v2.sgh" : "/tmp/test_renault_v2.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[512];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Data2: 227553"));
+        TEST_ASSERT_NULL(strstr(text, "Key_2:"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Renault V2", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(82, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_TRUE(loaded.has_key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.key_2, loaded.key_2);
         remove(path);
     }
 }
@@ -2437,6 +2466,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_renault_v2_data2_file_roundtrip);
 	RUN_TEST(test_nice_one_o_code_file_roundtrip);
 	RUN_TEST(test_nice_numeric_counter_mode_file_roundtrip);
 	RUN_TEST(test_porsche_counter_fields_roundtrip);

@@ -5888,6 +5888,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_tesla_charge.c
     ${M1_ROOT}/Sub_Ghz/subghz_nidec_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v2.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c

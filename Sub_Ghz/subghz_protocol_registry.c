@@ -1938,6 +1938,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=56 },
         .decode = subghz_decode_nidec_rke,
     },
+    [RENAULT_V2] = {
+        .name   = "Renault V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=230, .te_long=460, .te_delta=60,
+                    .min_count_bit_for_found=82 },
+        .decode = subghz_decode_renault_v2,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
