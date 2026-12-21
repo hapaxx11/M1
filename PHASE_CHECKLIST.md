@@ -180,3 +180,8 @@
 - **Description**: Add checksum-gated 64-bit RX, three-copy fixed-code TX with Serial/Btn rebuilding, persistence, and oracle waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Hyundai Kia RIO codec`
+
+### Phase 5AD — SantaFe 13-16
+- **Description**: Add CRC-gated 80-bit AM/FM RX, three-copy TX with Rolling/Serial/Cnt/Btn rebuilding, tail persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add SantaFe 13-16 codec`

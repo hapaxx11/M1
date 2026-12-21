@@ -1960,6 +1960,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_hyundai_kia_rio,
     },
+    [SANTA_FE] = {
+        .name   = "SantaFe 13-16",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=125, .te_long=375, .te_delta=100,
+                    .min_count_bit_for_found=80 },
+        .decode = subghz_decode_santa_fe,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

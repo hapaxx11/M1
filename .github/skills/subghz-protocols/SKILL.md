@@ -846,7 +846,10 @@ Consequences for agents:
   no clear serial/button/counter and no upstream key encoder. Hyundai/Kia RIO
   validates its 64-bit serial/mask/checksum frame and sends three copies; TX
   rebuilds the mask and checksum from Serial/Btn, with packed-key fallback.
-  Both formats persist Serial/Btn. See `tests/test_subghz_auto_burst.c`.
+  Both formats persist Serial/Btn. SantaFe 13-16 receives its 80-bit PWM frame
+  under AM/FM, validates CRC-8/`0x31`, and sends three copies with a rebuilt CRC.
+  `Rolling`, `Serial`, `Cnt`, and `Btn` override packed-key fields; `Key_2`
+  retains button/CRC. See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -862,7 +865,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  175 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  176 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

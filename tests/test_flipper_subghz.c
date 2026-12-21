@@ -2175,6 +2175,39 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_santa_fe_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "SantaFe 13-16", .bit_count = 80,
+        .key = 0x89ABCDEF12345642ULL, .key_2 = 0x02A3, .key_2_len = 2,
+        .serial = 0x123456, .button = 2, .counter = 66, .te = 125,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_santa_fe.sgh" : "/tmp/test_santa_fe.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[640];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Key_2: 02 A3"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 1193046"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 2"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 66"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Rolling: 2309737967"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("SantaFe 13-16", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(80, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_TRUE(loaded.has_key_2);
+        TEST_ASSERT_EQUAL_HEX16(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_UINT8(capture.counter, loaded.counter);
+        remove(path);
+    }
+}
+
 void test_hyundai_kia_rio_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -2493,6 +2526,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_santa_fe_file_roundtrip);
 	RUN_TEST(test_hyundai_kia_rio_file_roundtrip);
 	RUN_TEST(test_renault_v2_data2_file_roundtrip);
 	RUN_TEST(test_nice_one_o_code_file_roundtrip);

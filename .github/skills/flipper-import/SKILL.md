@@ -377,6 +377,8 @@ Renault V2 stores its 18-bit encrypted tail as decimal `Data2` for FoxFW/KAT
 compatibility; both `.sub` and native `.sgh` loaders also accept `Key_2`.
 Hyundai/Kia RIO persists decimal `Serial`/`Btn`; its encoder rebuilds the mask
 and checksum from explicit fields or derives them from the packed key.
+SantaFe 13-16 persists `Key_2` (button/CRC), `Serial`, `Btn`, `Cnt`, and decimal
+`Rolling`; TX honors those fields with the reference's truncation rules.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

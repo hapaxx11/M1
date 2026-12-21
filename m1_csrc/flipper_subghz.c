@@ -1801,13 +1801,16 @@ else if (result && key_2_len > 0 && capture != NULL &&
 		result = ff_write_kv_uint32(&ff, "BT", te);
 
 	if (result && capture && (is_vag || capture->serial != 0 ||
-	                          strcmp(capture->protocol, "Hyundai/Kia RIO") == 0))
+	                          strcmp(capture->protocol, "Hyundai/Kia RIO") == 0 ||
+                          strcmp(capture->protocol, "SantaFe 13-16") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
+		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
+			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
 		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
 		               strcmp(capture->protocol, "Porsche AG") == 0))
 			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);
@@ -1956,13 +1959,16 @@ else if (result && capture->key_2_len > 0 &&
 	if (result && capture->te > 0)
 		result = ff_write_kv_uint32(&ff, "TE", capture->te);
 	if (result && (capture->serial != 0 ||
-	                  strcmp(capture->protocol, "Hyundai/Kia RIO") == 0))
+	                  strcmp(capture->protocol, "Hyundai/Kia RIO") == 0 ||
+                          strcmp(capture->protocol, "SantaFe 13-16") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
+		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
+			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
 		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
 		               strcmp(capture->protocol, "Porsche AG") == 0))
 			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);

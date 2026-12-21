@@ -20,6 +20,7 @@
 #include "subghz_nidec_rke.h"
 #include "subghz_renault_v2.h"
 #include "subghz_hyundai_kia_rio.h"
+#include "subghz_santa_fe.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1614,6 +1615,116 @@ static void test_hyundai_kia_rio_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_rio(&decoder, &signal));
 }
 
+static void santa_fe_wire(uint64_t data, uint16_t tail, uint8_t bits, uint32_t sync)
+{
+    emit(true, 375);
+    emit(false, sync);
+    for (uint8_t i = 0; i < bits; i++) {
+        const bool bit = i < 64u ? ((data >> (63u - i)) & 1u) != 0u
+                                 : ((tail >> (79u - i)) & 1u) != 0u;
+        emit(true, bit ? 375 : 125);
+        emit(false, bit ? 125 : 375);
+    }
+    emit(false, 15000);
+}
+
+static uint8_t feed_santa_fe(SubGhzSantaFeDecoder *decoder,
+                             SubGhzSantaFeSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzSantaFeSignal signal;
+        if (subghz_santa_fe_feed(decoder, pulses[i].level,
+                                 pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_santa_fe_tx_rx_and_field_overrides(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "SantaFe 13-16");
+    params.bit_count = 80;
+    params.key_value = 0x89ABCDEF12345642ULL;
+    params.rolling = 0x89ABCDEF;
+    params.rolling_present = true;
+    params.serial = 0x123456;
+    params.serial_present = true;
+    params.cnt = 66;
+    params.cnt_present = true;
+    params.btn = 2;
+    params.btn_present = true;
+    TEST_ASSERT_EQUAL_UINT32(243, subghz_santa_fe_required_pairs(&params, 1));
+    SubGhzRawPair out[243];
+    TEST_ASSERT_EQUAL_UINT32(243, subghz_santa_fe_encode(&params, out, 243, 1));
+    TEST_ASSERT_EQUAL_UINT32(375, out[0].high_us);
+    TEST_ASSERT_EQUAL_UINT32(12000, out[0].low_us);
+    TEST_ASSERT_EQUAL_UINT32(15125, out[80].low_us);
+
+    SubGhzSantaFeDecoder decoder;
+    subghz_santa_fe_init(&decoder);
+    uint8_t found = 0;
+    SubGhzSantaFeSignal signal;
+    for (uint16_t i = 0; i < 243u; i++) {
+        if (subghz_santa_fe_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_santa_fe_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x123456, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(66, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x02A3, signal.tail);
+
+    params.rolling = 1;
+    params.serial = 0x7F123456;
+    params.cnt = 511;
+    params.btn = 500;
+    TEST_ASSERT_EQUAL_UINT32(243, subghz_santa_fe_encode(&params, out, 243, 1));
+    subghz_santa_fe_init(&decoder);
+    found = 0;
+    for (uint16_t i = 0; i < 243u; i++) {
+        if (subghz_santa_fe_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_santa_fe_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX64(0x00000001123456FFULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x123456, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0xFF, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(0xF4, signal.button);
+    params.bit_count = 79;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_santa_fe_required_pairs(&params, 1));
+}
+
+static void test_santa_fe_rejections(void)
+{
+    SubGhzSantaFeDecoder decoder;
+    SubGhzSantaFeSignal signal;
+    subghz_santa_fe_init(&decoder);
+    santa_fe_wire(0x89ABCDEF12345642ULL, 0x02A3, 80, 12000);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_santa_fe(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0x02A3, signal.tail);
+    pulse_count = 0;
+    subghz_santa_fe_init(&decoder);
+    santa_fe_wire(0x89ABCDEF12345642ULL, 0x02A2, 80, 12000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_santa_fe(&decoder, &signal));
+    pulse_count = 0;
+    subghz_santa_fe_init(&decoder);
+    santa_fe_wire(0x89ABCDEF12345642ULL, 0x02A3, 79, 12000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_santa_fe(&decoder, &signal));
+    pulse_count = 0;
+    subghz_santa_fe_init(&decoder);
+    santa_fe_wire(0x89ABCDEF12345642ULL, 0x02A3, 80, 9000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_santa_fe(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1947,6 +2058,31 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(rio.key_value, subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x1A2B3C4D, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n8_buttonid);
+
+    SubGhzKeyParams santa = {0};
+    strcpy(santa.protocol, "SantaFe 13-16");
+    santa.bit_count = 80;
+    santa.key_value = 0x89ABCDEF12345642ULL;
+    santa.rolling = 0x89ABCDEF;
+    santa.rolling_present = true;
+    santa.serial = 0x123456;
+    santa.serial_present = true;
+    santa.cnt = 66;
+    santa.cnt_present = true;
+    santa.btn = 2;
+    santa.btn_present = true;
+    SubGhzRawPair santa_out[243];
+    TEST_ASSERT_EQUAL_UINT32(243, subghz_santa_fe_encode(&santa, santa_out, 243, 1));
+    pulse_count = 0;
+    for (uint16_t i = 0; i < 243u; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = santa_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = santa_out[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_santa_fe(SANTA_FE, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(santa.key_value, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x123456, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x02A3, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(2, subghz_capture_key2_len(SANTA_FE, 0));
 }
 
 int main(void)
@@ -1991,6 +2127,8 @@ int main(void)
     RUN_TEST(test_renault_v2_oracle_and_bad_sync);
     RUN_TEST(test_hyundai_kia_rio_tx_rx_and_field_overrides);
     RUN_TEST(test_hyundai_kia_rio_rejections);
+    RUN_TEST(test_santa_fe_tx_rx_and_field_overrides);
+    RUN_TEST(test_santa_fe_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

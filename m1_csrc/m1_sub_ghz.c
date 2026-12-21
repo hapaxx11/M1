@@ -2100,6 +2100,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint32_t key_serial = 0;
 	bool key_serial_present = false;
 	uint32_t key_cnt = 0;
+	uint32_t key_rolling = 0;
+	bool key_rolling_present = false;
 	bool key_cnt_present = false;
 	uint32_t key_type = 0;
 	uint32_t key_keyidx = 0xFFu;
@@ -2386,7 +2388,12 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			key_cnt = (uint32_t)strtoul(line_buf + 8, NULL, 10);
 			key_cnt_present = true;
 		}
-		else if (strncmp(line_buf, "Type:", 5) == 0)
+		else if (strncmp(line_buf, "Rolling:", 8) == 0)
+			{
+				key_rolling = (uint32_t)strtoul(line_buf + 8, NULL, 10);
+				key_rolling_present = true;
+			}
+			else if (strncmp(line_buf, "Type:", 5) == 0)
 		{
 			/* ProtoPirate frame-type field (VAG TX). */
 			key_type = (uint32_t)strtoul(line_buf + 5, NULL, 10);
@@ -2582,6 +2589,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.btn_present = key_btn_present;
 		key_params.cnt       = key_cnt;
 		key_params.cnt_present = key_cnt_present;
+		key_params.rolling = key_rolling;
+		key_params.rolling_present = key_rolling_present;
 		key_params.counter_mode = subghz_ascii_strcasecmp(key_protocol, "Nice FloR-S") == 0
 		    ? (key_nice_counter_replay ? 0xFFu : key_nice_counter_mode)
 		    : (uint8_t)key_counter_mode;
