@@ -220,3 +220,8 @@
 - **Description**: Add 134–136-bit burst Manchester RX with CRC gates and 17-byte persistence, including FoxFW metadata and host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Honda V9 decoder`
+
+### Phase 5AL — HondaV2&V3
+- **Description**: Add runtime V2/V3 timing selection, Manchester burst RX, V2 button framing, V3 folded CRC, and host tests; no upstream key format.
+- **Status**: ✅ Complete
+- **Commit**: `Add Honda V2 V3 decoder`

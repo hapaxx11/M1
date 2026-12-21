@@ -2048,6 +2048,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=134 },
         .decode = subghz_decode_honda_v9,
     },
+    [HONDA_V2_V3] = {
+        .name   = "HondaV2&V3",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=96, .te_long=192, .te_delta=50,
+                    .min_count_bit_for_found=100 },
+        .decode = subghz_decode_honda_v2_v3,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

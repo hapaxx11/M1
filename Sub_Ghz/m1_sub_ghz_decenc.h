@@ -373,6 +373,7 @@ enum {
 	HONDA_V4,
 	HONDA_V7,
 	HONDA_V9,
+	HONDA_V2_V3,
 };
 
 /* Weather station decoded data */
@@ -664,6 +665,7 @@ uint8_t subghz_decode_honda_v6(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honda_v4(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honda_v7(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honda_v9(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v2_v3(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

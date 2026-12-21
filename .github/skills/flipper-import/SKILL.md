@@ -397,6 +397,8 @@ the full eleven-byte hexadecimal frame.
 Honda V9 uses 17-byte `Data`, `Fingerprint`, `CRC`, `TailHi`, and `TailLo`.
 The loader validates 134–136-bit frames and reconstructs Serial/Btn/Cnt from
 Key and the 64-bit tail; malformed or mismatched Data is rejected.
+HondaV2&V3 has no upstream key-file representation. Its receive-only V2/V3
+codecs are host-tested without adding a synthetic persistence or TX format.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the
