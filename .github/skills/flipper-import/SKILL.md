@@ -399,6 +399,9 @@ The loader validates 134–136-bit frames and reconstructs Serial/Btn/Cnt from
 Key and the 64-bit tail; malformed or mismatched Data is rejected.
 HondaV2&V3 has no upstream key-file representation. Its receive-only V2/V3
 codecs are host-tested without adding a synthetic persistence or TX format.
+Continental-KR5V2X writes FoxFW `Continental RKE` 64-bit keys plus all 14 bytes
+in `Raw`; loading validates the key match, sanity fields, and XOR checksum.
+Legacy 64-bit files without Raw remain accepted with their limited fields.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

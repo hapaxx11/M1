@@ -608,6 +608,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_honda_v7.c
     ../../Sub_Ghz/subghz_honda_v9.c
     ../../Sub_Ghz/subghz_honda_v2_v3.c
+    ../../Sub_Ghz/subghz_continental.c
     ../../Sub_Ghz/subghz_hcs.c
     ../../Sub_Ghz/protocols/m1_hcs361_decode.c
     ../../Sub_Ghz/protocols/m1_hcs362_decode.c

@@ -28,6 +28,7 @@
 #include "subghz_honda_v7.h"
 #include "subghz_honda_v9.h"
 #include "subghz_honda_v2_v3.h"
+#include "subghz_continental.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -2452,6 +2453,107 @@ static void test_honda_v2_v3_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v2_v3(&decoder, &signal));
 }
 
+static void continental_frame(uint32_t id, uint8_t button, uint32_t sequence,
+                              uint32_t encrypted, uint8_t raw[14])
+{
+    memset(raw, 0, 14);
+    raw[0] = id >> 24;
+    raw[1] = id >> 16;
+    raw[2] = id >> 8;
+    raw[3] = id;
+    raw[4] = 0x10;
+    raw[5] = button << 4;
+    raw[6] = sequence >> 16;
+    raw[7] = sequence >> 8;
+    raw[8] = sequence;
+    raw[9] = encrypted >> 24;
+    raw[10] = encrypted >> 16;
+    raw[11] = encrypted >> 8;
+    raw[12] = encrypted;
+    for (uint8_t i = 0; i < 13u; i++)
+        raw[13] ^= raw[i];
+}
+
+static void continental_wire(const uint8_t raw[14], uint32_t gap)
+{
+    for (uint8_t i = 0; i < 48u; i++)
+        manchester_bit(true, 100);
+    bits64(0xF0F06, 20, 100);
+    for (uint8_t i = 0; i < 14u; i++)
+        bits64(raw[i], 8, 100);
+    if (gap != 0u)
+        emit(false, gap);
+}
+
+static uint8_t feed_continental(SubGhzContinentalDecoder *decoder,
+                                SubGhzContinentalSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzContinentalSignal signal;
+        if (subghz_continental_feed(decoder, pulses[i].level,
+                                    pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_continental_reference_and_copies(void)
+{
+    uint8_t raw[14];
+    continental_frame(0x30010883, 1, 0x22BC, 0xDBC2FF92, raw);
+    SubGhzContinentalDecoder decoder;
+    subghz_continental_init(&decoder);
+    continental_wire(raw, 1416);
+    SubGhzContinentalSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_continental(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x30010883, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x22BC, signal.counter);
+    uint64_t data = 0;
+    uint64_t extra = 0;
+    for (uint8_t i = 0; i < 8u; i++)
+        data = (data << 8) | raw[i];
+    for (uint8_t i = 8; i < 14u; i++)
+        extra = (extra << 8) | raw[i];
+    TEST_ASSERT_EQUAL_HEX64(data, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(extra, signal.extra);
+    pulse_count = 0;
+    continental_wire(raw, 0);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_continental(&decoder, &signal));
+    TEST_ASSERT_TRUE(subghz_continental_flush(&decoder, &signal));
+}
+
+static void test_continental_rejections_and_button_zero(void)
+{
+    uint8_t raw[14];
+    continental_frame(0xF42E6789, 0, 1522, 0x9391771C, raw);
+    SubGhzContinentalDecoder decoder;
+    subghz_continental_init(&decoder);
+    continental_wire(raw, 1001);
+    SubGhzContinentalSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_continental(&decoder, &signal));
+    TEST_ASSERT_EQUAL_UINT8(0, signal.button);
+    raw[13] ^= 1;
+    pulse_count = 0;
+    subghz_continental_init(&decoder);
+    continental_wire(raw, 1001);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_continental(&decoder, &signal));
+    continental_frame(0, 1, 1522, 1, raw);
+    pulse_count = 0;
+    subghz_continental_init(&decoder);
+    continental_wire(raw, 1001);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_continental(&decoder, &signal));
+    continental_frame(0xF42E6789, 1, 1522, 1, raw);
+    pulse_count = 0;
+    for (uint16_t i = 0; i < 300u; i++)
+        half((i & 1u) == 0u, 160);
+    emit(false, 2000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_continental(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -2899,6 +3001,18 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x123456, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX64(0x1234562ADEADBEEFULL,
                             subghz_decenc_ctl.n64_decodedvalue);
+
+    uint8_t continental_raw[14];
+    continental_frame(0x30010883, 1, 0x22BC, 0xDBC2FF92, continental_raw);
+    pulse_count = 0;
+    continental_wire(continental_raw, 1416);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_continental(CONTINENTAL_KR5V2X, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x30010883, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x22BC, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(6, subghz_capture_key2_len(CONTINENTAL_KR5V2X, 0));
+    TEST_ASSERT_EQUAL_UINT8(14, subghz_capture_raw_len(CONTINENTAL_KR5V2X));
 }
 
 int main(void)
@@ -2959,6 +3073,8 @@ int main(void)
     RUN_TEST(test_honda_v9_rejections);
     RUN_TEST(test_honda_v2_v3_reference_frames);
     RUN_TEST(test_honda_v2_v3_rejections);
+    RUN_TEST(test_continental_reference_and_copies);
+    RUN_TEST(test_continental_rejections_and_button_zero);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

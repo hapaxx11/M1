@@ -2175,6 +2175,67 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_continental_file_roundtrip(void)
+{
+    const uint8_t raw[14] = {
+        0x12, 0x34, 0x56, 0x78, 0x10, 0x30, 0xAB, 0xCD,
+        0xEF, 0x9A, 0xBC, 0xDE, 0xF0, 0,
+    };
+    uint8_t check = 0;
+    for (uint8_t i = 0; i < 13u; i++)
+        check ^= raw[i];
+    uint8_t frame[14];
+    memcpy(frame, raw, 14);
+    frame[13] = check;
+    uint64_t key = 0;
+    uint64_t tail = 0;
+    for (uint8_t i = 0; i < 8u; i++)
+        key = (key << 8) | frame[i];
+    for (uint8_t i = 8; i < 14u; i++)
+        tail = (tail << 8) | frame[i];
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 313850000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Continental-KR5V2X", .bit_count = 112,
+        .key = key, .key_2 = tail, .key_2_len = 6, .raw_len = 14,
+        .serial = 0x12345678, .button = 3, .counter = 0xCDEF, .te = 100,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_continental.sgh" : "/tmp/test_continental.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[900];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Continental RKE"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Bits: 64" : "Bit: 64"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Raw: 12 34 56 78 10 30 AB CD EF 9A BC DE F0"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_UINT32(112, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(tail, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX16(capture.counter, loaded.counter);
+        remove(path);
+    }
+    const flipper_subghz_key_capture_t legacy = {
+        .frequency = 313850000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Continental RKE", .bit_count = 64, .key = key,
+        .serial = 0x12345678, .button = 3,
+    };
+    const char *path = "/tmp/test_continental_legacy.sub";
+    TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, false, &legacy));
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+    TEST_ASSERT_EQUAL_UINT32(64, loaded.bit_count);
+    TEST_ASSERT_EQUAL_HEX64(key, loaded.key);
+    TEST_ASSERT_EQUAL_HEX32(legacy.serial, loaded.serial);
+    TEST_ASSERT_EQUAL_UINT8(legacy.button, loaded.button);
+    remove(path);
+}
+
 void test_honda_v9_file_roundtrip(void)
 {
     const uint8_t bytes[17] = {
@@ -2774,6 +2835,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_continental_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);
 	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);

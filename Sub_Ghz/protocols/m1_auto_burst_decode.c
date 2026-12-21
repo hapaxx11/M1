@@ -27,6 +27,7 @@
 #include "subghz_honda_v7.h"
 #include "subghz_honda_v9.h"
 #include "subghz_honda_v2_v3.h"
+#include "subghz_continental.h"
 
 #define RENAULT_ONE_BUTTON_TE 473u
 #define ISUZU_STATIC_TE 523u
@@ -67,6 +68,7 @@ static SubGhzHondaV4Decoder honda_v4_decoder;
 static SubGhzHondaV7Decoder honda_v7_decoder;
 static SubGhzHondaV9Decoder honda_v9_decoder;
 static SubGhzHondaV2V3Decoder honda_v2_v3_decoder;
+static SubGhzContinentalDecoder continental_decoder;
 static bool initialized;
 
 static void auto_burst_init(void)
@@ -106,6 +108,7 @@ static void auto_burst_init(void)
     subghz_honda_v7_init(&honda_v7_decoder);
     subghz_honda_v9_init(&honda_v9_decoder);
     subghz_honda_v2_v3_init(&honda_v2_v3_decoder);
+    subghz_continental_init(&continental_decoder);
     initialized = true;
 }
 
@@ -144,6 +147,7 @@ void subghz_auto_burst_reset(void)
     subghz_honda_v7_init(&honda_v7_decoder);
     subghz_honda_v9_init(&honda_v9_decoder);
     subghz_honda_v2_v3_init(&honda_v2_v3_decoder);
+    subghz_continental_init(&continental_decoder);
     initialized = true;
 }
 
@@ -779,4 +783,36 @@ uint8_t subghz_decode_honda_v2_v3(uint16_t protocol, uint16_t pulse_count)
         return 0;
     }
     return 1;
+}
+
+uint8_t subghz_decode_continental(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzContinentalSignal signal;
+        if (!subghz_continental_feed(&continental_decoder, (i & 1u) == 0u,
+                                     subghz_decenc_ctl.pulse_times[i], &signal))
+            continue;
+        subghz_decenc_ctl.n64_decodedvalue = signal.data;
+        subghz_decenc_ctl.n32_key2 = signal.extra;
+        subghz_decenc_ctl.n32_serialnumber = signal.serial;
+        subghz_decenc_ctl.n32_rollingcode = signal.counter;
+        subghz_decenc_ctl.n8_buttonid = signal.button;
+        subghz_decenc_ctl.ndecodedbitlength = 112;
+        subghz_decenc_ctl.ndecodeddelay = 100;
+        subghz_decenc_ctl.ndecodedprotocol = protocol;
+        return 0;
+    }
+    SubGhzContinentalSignal signal;
+    if (!subghz_continental_flush(&continental_decoder, &signal))
+        return 1;
+    subghz_decenc_ctl.n64_decodedvalue = signal.data;
+    subghz_decenc_ctl.n32_key2 = signal.extra;
+    subghz_decenc_ctl.n32_serialnumber = signal.serial;
+    subghz_decenc_ctl.n32_rollingcode = signal.counter;
+    subghz_decenc_ctl.n8_buttonid = signal.button;
+    subghz_decenc_ctl.ndecodedbitlength = 112;
+    subghz_decenc_ctl.ndecodeddelay = 100;
+    subghz_decenc_ctl.ndecodedprotocol = protocol;
+    return 0;
 }

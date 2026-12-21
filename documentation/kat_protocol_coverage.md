@@ -117,7 +117,7 @@ safely on the target.
 | KAT module | Registered name | Status |
 |------------|-----------------|--------|
 | `honda_kr5v2x1x` | Honda-KR5V2X1X | Gap |
-| `continental_kr5v2x` | Continental-KR5V2X | Gap |
+| `continental_kr5v2x` | Continental-KR5V2X | Ported: 112-bit FSK Manchester RX, checksum/sanity gates, Raw persistence, FoxFW Continental RKE key compatibility; reusable Honda V10 scanner |
 | `mic6sc2` | MIC6SC2-CarRemote | Gap |
 | `opel_mokka` | Opel-Mokka | Gap |
 | `siemens_5wy72xx` | Siemens-5WY72XX | Gap |

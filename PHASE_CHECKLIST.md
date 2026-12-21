@@ -225,3 +225,8 @@
 - **Description**: Add runtime V2/V3 timing selection, Manchester burst RX, V2 button framing, V3 folded CRC, and host tests; no upstream key format.
 - **Status**: ✅ Complete
 - **Commit**: `Add Honda V2 V3 decoder`
+
+### Phase 5AM — Continental KR5V2X
+- **Description**: Add 112-bit FSK Manchester RX with checksum/sanity gates, Raw persistence, FoxFW key compatibility, and a reusable half-bit scanner for Honda V10.
+- **Status**: ✅ Complete
+- **Commit**: `Add Continental KR5V2X decoder`

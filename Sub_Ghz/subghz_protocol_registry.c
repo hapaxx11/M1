@@ -2058,6 +2058,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=100 },
         .decode = subghz_decode_honda_v2_v3,
     },
+    [CONTINENTAL_KR5V2X] = {
+        .name   = "Continental-KR5V2X",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=100, .te_long=200, .te_delta=25,
+                    .min_count_bit_for_found=112 },
+        .decode = subghz_decode_continental,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -2114,6 +2125,8 @@ int16_t subghz_protocol_find_by_name(const char *name)
         { "LaCrosse_TX141THBv2", "TX141THBv2" },
         { "Oregon v2", "Oregon2" },
         { "Honeywell Sec", "Honeywell" },
+        { "Continental RKE", "Continental-KR5V2X" },
+        { "Continental KR5V2X Car Remote", "Continental-KR5V2X" },
     };
     for (uint32_t a = 0; a < sizeof(aliases) / sizeof(aliases[0]); a++) {
         if (subghz_name_compare_normalized(aliases[a].alias, name) != 0)
