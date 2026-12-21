@@ -135,3 +135,8 @@
 - **Description**: Add 128-bit Manchester RX, structural gates, button-only three-copy TX, auxiliary persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add BMW 128-bit codec`
+
+### Phase 5U — Mazda Siemens
+- **Description**: Add pair-based Manchester RX, Siemens XOR/checksum recovery, four-copy next-counter TX, aliases, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Mazda Siemens codec`

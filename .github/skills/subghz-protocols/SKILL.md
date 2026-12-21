@@ -819,7 +819,10 @@ Consequences for agents:
   BMW validates its 128-bit sync/button/`0x89` structure and preserves the
   full 17-bit counter and 47-bit hop in `Key_2`; TX restamps only the button
   and emits three copies without advancing encrypted state.
-  See `tests/test_subghz_auto_burst.c`.
+  Mazda Siemens uses the pair-based receiver and KAT's corrected 79-bit
+  completion threshold, reverses the parity-dependent XOR/deinterleave layer,
+  and regenerates the checksum for next-counter/button TX. `MazdaSiemens`
+  aliases to the same custom encoder. See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

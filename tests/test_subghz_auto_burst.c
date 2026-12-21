@@ -8,6 +8,7 @@
 #include "subghz_opel_v0.h"
 #include "subghz_porsche_cayenne.h"
 #include "subghz_bmw.h"
+#include "subghz_mazda_siemens.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -923,6 +924,38 @@ static void test_bmw_tx_preserves_counter_and_hop(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_encode(&params, out, 1024, 1));
 }
 
+static void test_mazda_siemens_tx_rx_reference(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Mazda Siemens");
+    params.bit_count = 64;
+    params.key_value = 0x1234567820000539ULL;
+    params.cnt = 5;
+    params.cnt_present = true;
+    params.btn = 2;
+    const uint32_t required = subghz_mazda_siemens_required_pairs(&params, 4);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(1024, required);
+    SubGhzRawPair out[1024];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_mazda_siemens_encode(&params, out, 1024, 4));
+    SubGhzMazdaSiemensDecoder decoder;
+    subghz_mazda_siemens_init(&decoder);
+    uint8_t found = 0;
+    SubGhzMazdaSiemensSignal signal;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_mazda_siemens_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_mazda_siemens_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(4, found);
+    TEST_ASSERT_EQUAL_HEX64(0x123456782000063AULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x20, signal.button);
+    TEST_ASSERT_EQUAL_UINT16(6, signal.counter);
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1071,6 +1104,29 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x12345678, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX32(0x12345, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(BMW, 0));
+
+    SubGhzKeyParams mazda = {0};
+    strcpy(mazda.protocol, "Mazda Siemens");
+    mazda.bit_count = 64;
+    mazda.key_value = 0x1234567820000539ULL;
+    mazda.cnt = 5;
+    mazda.cnt_present = true;
+    mazda.btn = 2;
+    SubGhzRawPair mazda_out[512];
+    const uint32_t mazda_pairs = subghz_mazda_siemens_encode(&mazda, mazda_out, 512, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, mazda_pairs);
+    pulse_count = 0;
+    uint8_t mazda_gaps = 0;
+    for (uint32_t i = 0; i < mazda_pairs; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = mazda_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = mazda_out[i].low_us;
+        if (mazda_out[i].low_us >= 50000u && ++mazda_gaps == 2u)
+            break;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_mazda_siemens(MAZDA_SIEMENS, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x123456782000063AULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
 }
 
 int main(void)
@@ -1102,6 +1158,7 @@ int main(void)
     RUN_TEST(test_chevrolet_v0_rejections);
     RUN_TEST(test_porsche_cayenne_tx_rx_and_counter_recovery);
     RUN_TEST(test_bmw_tx_preserves_counter_and_hop);
+    RUN_TEST(test_mazda_siemens_tx_rx_reference);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
