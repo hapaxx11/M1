@@ -2026,6 +2026,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=51 },
         .decode = subghz_decode_honda_v4,
     },
+    [HONDA_V7] = {
+        .name   = "Honda V7",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=480, .te_delta=100,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_honda_v7,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

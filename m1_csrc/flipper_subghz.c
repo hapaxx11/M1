@@ -396,6 +396,18 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		{
 			out->counter = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Tail") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V7") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0xFFFFFFu;
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V7") == 0)
+		{
+			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_crc = true;
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "DataHi") == 0)
 		{
 			uint8_t bytes[8];
@@ -630,6 +642,18 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		{
 			out->counter = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Tail") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V7") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0xFFFFFFu;
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V7") == 0)
+		{
+			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_crc = true;
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "DataHi") == 0)
 		{
 			uint8_t bytes[8];
@@ -735,6 +759,9 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->is_m1_native = true;
 	}
 
+	if (result && strcmp(out->protocol, "Honda V7") == 0 &&
+	    (!out->has_key_2 || !out->has_crc || out->crc != (out->key_2 >> 16)))
+		result = false;
 	if (result && strcmp(out->protocol, "Honda V6") == 0)
 	{
 		uint64_t block;
@@ -1778,7 +1805,7 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 {
 	flipper_file_t ff;
 	bool result = true;
-	char buf[32];
+	char buf[40];
 	const bool is_vag = capture != NULL && protocol != NULL &&
 	                    strcmp(protocol, "VAG") == 0;
 	const bool is_kia_v6 = capture != NULL && protocol != NULL &&
@@ -1883,7 +1910,12 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
 		result = ff_write_kv_uint32(&ff, "Data", tail);
 	}
-else if (result && capture != NULL && strcmp(capture->protocol, "Honda V6") == 0)
+else if (result && capture != NULL && strcmp(capture->protocol, "Honda V7") == 0)
+	{
+		subghz_format_key_data(buf, sizeof(buf), capture->key, capture->key_2, 88u, false);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "Honda V6") == 0)
 	{
 		subghz_format_key_2(buf, sizeof(buf), capture->key_2, 8u);
 		result = ff_write_kv_str(&ff, "DataHi", buf);
@@ -1929,7 +1961,8 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Honda V6") == 0
                           strcmp(capture->protocol, "MARELLI") == 0 ||
                           strcmp(capture->protocol, "VAG Polo") == 0 ||
                           strcmp(capture->protocol, "Fiat Ducato V0") == 0 ||
-                          strcmp(capture->protocol, "Honda V6") == 0))
+                          strcmp(capture->protocol, "Honda V6") == 0 ||
+                          strcmp(capture->protocol, "Honda V7") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -1938,6 +1971,14 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Honda V6") == 0
 			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
 		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
 			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
+		if (result && strcmp(capture->protocol, "Honda V7") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Mode", (capture->key >> 4) & 0x0Fu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC", capture->key_2 >> 16);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Tail", capture->key_2 & 0xFFFFFFu);
+		}
 		if (result && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
 		{
 			result = ff_write_kv_uint32(&ff, "Hop", (uint32_t)(capture->key >> 32));
@@ -1992,7 +2033,7 @@ static bool subghz_save_flipper_key_capture(
 {
 	flipper_file_t ff;
 	bool result = true;
-	char key_str[32];
+	char key_str[40];
 	const bool is_ford_v1 = strcmp(capture->protocol, "Ford V1") == 0;
 	const bool is_ford_v2 = strcmp(capture->protocol, "Ford V2") == 0;
 	const bool is_kia_v0 = strcmp(capture->protocol, "Kia V0") == 0;
@@ -2082,7 +2123,12 @@ static bool subghz_save_flipper_key_capture(
 		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
 		result = ff_write_kv_uint32(&ff, "Data", tail);
 	}
-else if (result && strcmp(capture->protocol, "Honda V6") == 0)
+else if (result && strcmp(capture->protocol, "Honda V7") == 0)
+	{
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key, capture->key_2, 88u, false);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && strcmp(capture->protocol, "Honda V6") == 0)
 	{
 		subghz_format_key_2(key_str, sizeof(key_str), capture->key_2, 8u);
 		result = ff_write_kv_str(&ff, "DataHi", key_str);
@@ -2128,7 +2174,8 @@ else if (result && strcmp(capture->protocol, "Honda V6") == 0)
                           strcmp(capture->protocol, "MARELLI") == 0 ||
                           strcmp(capture->protocol, "VAG Polo") == 0 ||
                           strcmp(capture->protocol, "Fiat Ducato V0") == 0 ||
-                          strcmp(capture->protocol, "Honda V6") == 0))
+                          strcmp(capture->protocol, "Honda V6") == 0 ||
+                          strcmp(capture->protocol, "Honda V7") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -2137,6 +2184,14 @@ else if (result && strcmp(capture->protocol, "Honda V6") == 0)
 			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
 		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
 			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
+		if (result && strcmp(capture->protocol, "Honda V7") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Mode", (capture->key >> 4) & 0x0Fu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC", capture->key_2 >> 16);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Tail", capture->key_2 & 0xFFFFFFu);
+		}
 		if (result && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
 		{
 			result = ff_write_kv_uint32(&ff, "Hop", (uint32_t)(capture->key >> 32));

@@ -210,3 +210,8 @@
 - **Description**: Add 51-bit low-width PWM RX with preamble/inverse-byte gates, early completion, field persistence, and host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Honda V4 decoder`
+
+### Phase 5AJ — Honda V7
+- **Description**: Add 88-bit LSB-first PWM RX with byte reversal and integrity gates, Mode/CRC/Tail/Data persistence, and host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Honda V7 decoder`

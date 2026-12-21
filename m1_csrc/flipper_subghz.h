@@ -82,6 +82,8 @@ typedef struct {
 	 * "field absent" from a genuine zero value and is set only by the parser. */
 	uint64_t key_2;
 	bool     has_key_2;
+	uint32_t crc;                           /* Optional Honda V7 CRC field */
+	bool     has_crc;
 	/* Complete upstream Raw frame: key holds bytes 0..7 and key_2 the rest. */
 	uint8_t  raw_len;
 	uint8_t  variant;

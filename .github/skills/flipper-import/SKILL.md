@@ -391,6 +391,9 @@ loader reconstructs the 64-bit block, and saving packs it back with `Cnt` and
 `Variant`. Other variants and incomplete width lists are rejected.
 Honda V4 uses the standard 51-bit Key plus decimal Serial/Btn/Cnt layout; its
 receiver checks the inverse-button byte and accepts the reference's early end.
+Honda V7 persists `Mode`, `CRC`, `Tail`, and eleven-byte `Data`. Loading requires
+both CRC and Tail with CRC equal to the tail's high byte; the save buffers hold
+the full eleven-byte hexadecimal frame.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the
