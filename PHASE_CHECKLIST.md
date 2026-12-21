@@ -130,3 +130,8 @@
 - **Description**: Add PWM RX, full counter recovery, four-frame VAG TX, and Porsche AG/Counter persistence compatibility with host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Porsche Cayenne codec`
+
+### Phase 5T — BMW
+- **Description**: Add 128-bit Manchester RX, structural gates, button-only three-copy TX, auxiliary persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add BMW 128-bit codec`

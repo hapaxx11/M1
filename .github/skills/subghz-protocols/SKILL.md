@@ -816,6 +816,9 @@ Consequences for agents:
   receive-only for key files. Porsche Cayenne recovers the full 16-bit
   rotating-register counter and sends First/Cont/Final/Final frames; its
   adapter accepts `Porsche AG`, `Counter`, and `Cnt` file conventions.
+  BMW validates its 128-bit sync/button/`0x89` structure and preserves the
+  full 17-bit counter and 47-bit hop in `Key_2`; TX restamps only the button
+  and emits three copies without advancing encrypted state.
   See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to

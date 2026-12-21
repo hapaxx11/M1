@@ -40,7 +40,7 @@ safely on the target.
 | `mazda_siemens` | Mazda Siemens | Gap |
 | `mitsubishi_v0` | Mitsubishi V0 | Ported: 96-bit RX/raw five-copy TX, 4-byte tail persistence, and 61-bit Kia V0 TX delegation |
 | `porsche_cayenne` | Porsche Cayenne | Ported: PWM RX, full 16-bit counter recovery, four-frame VAG TX, Porsche AG/Counter compatibility |
-| `bmw` | BMW | Gap |
+| `bmw` | BMW | Ported: 128-bit Manchester RX, structural gates, button-only restamping, three-copy TX, Key_2 persistence |
 | `mazda_v2` | Mazda V2 | Gap |
 | `mercedes_v0` | Mercedes V0 | Gap |
 | `mercedes_v1` | Mercedes V1 | Gap |

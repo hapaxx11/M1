@@ -7,6 +7,7 @@
 #include "subghz_mitsubishi_v0.h"
 #include "subghz_opel_v0.h"
 #include "subghz_porsche_cayenne.h"
+#include "subghz_bmw.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -875,6 +876,53 @@ static void test_porsche_cayenne_tx_rx_and_counter_recovery(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_porsche_required_pairs(&params, 2));
 }
 
+static uint64_t bmw_low(uint32_t counter)
+{
+    return ((uint64_t)(counter >> 1) << 48) |
+           ((uint64_t)(counter & 1u) << 47) | 0x123456789ABULL;
+}
+
+static uint64_t bmw_high(uint8_t button)
+{
+    return ((uint64_t)0x599E << 48) | (0x12345678ULL << 16) |
+           ((uint64_t)(1u | ((button & 3u) << 3)) << 8) | 0x89u;
+}
+
+static void test_bmw_tx_preserves_counter_and_hop(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "BMW");
+    params.bit_count = 128;
+    params.key_value = bmw_high(2);
+    params.key2 = bmw_low(0x12345);
+    params.key2_present = true;
+    params.btn = 4;
+    const uint32_t required = subghz_bmw_required_pairs(&params, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(1024, required);
+    SubGhzRawPair out[1024];
+    TEST_ASSERT_EQUAL_UINT32(required, subghz_bmw_encode(&params, out, 1024, 1));
+    SubGhzBmwDecoder decoder;
+    subghz_bmw_init(&decoder);
+    uint8_t found = 0;
+    SubGhzBmwSignal signal;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_bmw_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_bmw_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(3, signal.button);
+    TEST_ASSERT_EQUAL_HEX32(0x12345, signal.counter);
+    TEST_ASSERT_EQUAL_HEX64(0x123456789ABULL,
+                            signal.key2 & 0x7FFFFFFFFFFFULL);
+    TEST_ASSERT_EQUAL_HEX64(bmw_high(3), signal.data);
+    params.key_value ^= 1;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_encode(&params, out, 1024, 1));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1001,6 +1049,28 @@ static void test_registry_adapters_and_capture_width(void)
         subghz_decode_porsche_cayenne(PORSCHE_CAYENNE, pulse_count));
     TEST_ASSERT_EQUAL_HEX32(0xABCDEF, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX32(6, subghz_decenc_ctl.n32_rollingcode);
+
+    SubGhzKeyParams bmw = {0};
+    strcpy(bmw.protocol, "BMW");
+    bmw.bit_count = 128;
+    bmw.key_value = bmw_high(2);
+    bmw.key2 = bmw_low(0x12345);
+    bmw.key2_present = true;
+    bmw.btn = 1;
+    SubGhzRawPair bmw_out[1024];
+    const uint32_t bmw_pairs = subghz_bmw_encode(&bmw, bmw_out, 1024, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, bmw_pairs);
+    pulse_count = 0;
+    for (uint32_t i = 0; i < bmw_pairs; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = bmw_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = bmw_out[i].low_us;
+        if (bmw_out[i].low_us >= 400u)
+            break;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_bmw(BMW, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(0x12345, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(BMW, 0));
 }
 
 int main(void)
@@ -1031,6 +1101,7 @@ int main(void)
     RUN_TEST(test_chevrolet_v0_fields_and_skew);
     RUN_TEST(test_chevrolet_v0_rejections);
     RUN_TEST(test_porsche_cayenne_tx_rx_and_counter_recovery);
+    RUN_TEST(test_bmw_tx_preserves_counter_and_hop);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

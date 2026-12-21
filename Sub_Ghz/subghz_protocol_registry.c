@@ -1834,6 +1834,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_porsche_cayenne,
     },
+    [BMW] = {
+        .name   = "BMW",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=62, .te_long=124, .te_delta=25,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_bmw,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -731,6 +731,9 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_EQUAL_UINT32(552, subghz_key_custom_required_pairs(&params, 1));
     strcpy(params.protocol, "Porsche AG");
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params = make_params("BMW", 0, 128, 62);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
 }
 
 /* ===================================================================

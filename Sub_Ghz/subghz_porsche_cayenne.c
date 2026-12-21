@@ -37,8 +37,8 @@ static void compute_frame(uint32_t serial, uint8_t button, uint16_t counter,
     for (uint16_t i = 0; i < 4u + lo; i++)
         rotate24(&h, &m, &l);
     const uint8_t a = h ^ b0;
-    const uint8_t b = (((uint8_t)(~lo << 2) & 0xFCu) ^ m) & 0xCCu;
-    const uint8_t b2part = (((uint8_t)(~hi << 2) & 0xFCu) ^ m) & 0x30u;
+    const uint8_t b = ((((uint8_t)~lo << 2) & 0xFCu) ^ m) & 0xCCu;
+    const uint8_t b2part = ((((uint8_t)~hi << 2) & 0xFCu) ^ m) & 0x30u;
     const uint8_t b3part = (((uint8_t)(~hi >> 6) & 0x03u) ^ m) & 0x03u;
     const uint8_t bmix = b | b2part | b3part;
     const uint8_t c = (((uint8_t)(~lo >> 2) & 0x3Fu) ^ l) & 0x33u;
