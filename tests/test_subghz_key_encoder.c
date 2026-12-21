@@ -724,6 +724,13 @@ void test_kat_protocol_custom_encoder_selection(void)
     strcpy(kia.protocol, "Kia V0");
     TEST_ASSERT_EQUAL_UINT32(subghz_proto_pirate_required_pairs(&kia, 3),
                              subghz_key_custom_required_pairs(&params, 3));
+    params = make_params("Porsche Cayenne", 0, 64, 1680);
+    params.cnt_present = true;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(552, subghz_key_custom_required_pairs(&params, 1));
+    strcpy(params.protocol, "Porsche AG");
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
 }
 
 /* ===================================================================

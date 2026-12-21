@@ -6,6 +6,7 @@
 #include "subghz_subaru_v2.h"
 #include "subghz_mitsubishi_v0.h"
 #include "subghz_opel_v0.h"
+#include "subghz_porsche_cayenne.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -836,6 +837,44 @@ static void test_chevrolet_v0_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_chevrolet(&decoder, &signal));
 }
 
+static void test_porsche_cayenne_tx_rx_and_counter_recovery(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Porsche Cayenne");
+    params.bit_count = 64;
+    params.serial = 0x123456;
+    params.serial_present = true;
+    params.cnt = 0x1234;
+    params.cnt_present = true;
+    params.btn = 4;
+    TEST_ASSERT_EQUAL_UINT32(552, subghz_porsche_required_pairs(&params, 1));
+    SubGhzRawPair out[552];
+    TEST_ASSERT_EQUAL_UINT32(552,
+        subghz_porsche_encode(&params, out, 552, 1));
+    SubGhzPorscheDecoder decoder;
+    subghz_porsche_init(&decoder);
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < 552u; i++) {
+        SubGhzPorscheSignal signal;
+        if (subghz_porsche_feed(&decoder, true, out[i].high_us, &signal)) {
+            TEST_ASSERT_EQUAL_HEX32(0x123456, signal.serial);
+            TEST_ASSERT_EQUAL_UINT8(4, signal.button);
+            TEST_ASSERT_EQUAL_UINT16(0x1235 + found, signal.counter);
+            TEST_ASSERT_TRUE(signal.counter_valid);
+            found++;
+        }
+        if (subghz_porsche_feed(&decoder, false, out[i].low_us, &signal)) {
+            TEST_ASSERT_EQUAL_HEX32(0x123456, signal.serial);
+            TEST_ASSERT_EQUAL_UINT8(4, signal.button);
+            TEST_ASSERT_EQUAL_UINT16(0x1235 + found, signal.counter);
+            TEST_ASSERT_TRUE(signal.counter_valid);
+            found++;
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT8(4, found);
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_porsche_required_pairs(&params, 2));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -940,6 +979,28 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0xB809C5, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX32(0x3A5C96A3, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(CHEVROLET_V0, 0));
+
+    SubGhzKeyParams porsche = {0};
+    strcpy(porsche.protocol, "Porsche Cayenne");
+    porsche.bit_count = 64;
+    porsche.serial = 0xABCDEF;
+    porsche.serial_present = true;
+    porsche.cnt = 5;
+    porsche.cnt_present = true;
+    porsche.btn = 1;
+    SubGhzRawPair porsche_out[552];
+    const uint32_t porsche_pairs =
+        subghz_porsche_encode(&porsche, porsche_out, 552, 1);
+    TEST_ASSERT_EQUAL_UINT32(552, porsche_pairs);
+    pulse_count = 0;
+    for (uint32_t i = 0; i < porsche_pairs; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = porsche_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = porsche_out[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_porsche_cayenne(PORSCHE_CAYENNE, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0xABCDEF, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(6, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -969,6 +1030,7 @@ int main(void)
     RUN_TEST(test_opel_v0_rejects_uniform);
     RUN_TEST(test_chevrolet_v0_fields_and_skew);
     RUN_TEST(test_chevrolet_v0_rejections);
+    RUN_TEST(test_porsche_cayenne_tx_rx_and_counter_recovery);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

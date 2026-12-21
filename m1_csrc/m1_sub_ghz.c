@@ -2379,6 +2379,11 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			key_cnt = (uint32_t)strtoul(line_buf + 4, NULL, 10);
 			key_cnt_present = true;
 		}
+		else if (strncmp(line_buf, "Counter:", 8) == 0)
+		{
+			key_cnt = (uint32_t)strtoul(line_buf + 8, NULL, 10);
+			key_cnt_present = true;
+		}
 		else if (strncmp(line_buf, "Type:", 5) == 0)
 		{
 			/* ProtoPirate frame-type field (VAG TX). */

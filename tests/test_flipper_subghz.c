@@ -2237,6 +2237,30 @@ void test_nice_numeric_counter_mode_file_roundtrip(void)
     }
 }
 
+void test_porsche_counter_fields_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Porsche Cayenne", .bit_count = 64,
+        .key = 0x0123456789ABCDEFULL, .serial = 0x123456,
+        .button = 4, .counter = 0x1234,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_porsche.sgh" : "/tmp/test_porsche.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[768];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 4660"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Counter: 4660"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_UINT32(capture.counter, loaded.counter);
+        remove(path);
+    }
+}
+
 static bool offline_multiword_result(const uint16_t *pulses, uint16_t count,
                                      SubGhzRawDecodeResult *out, void *ctx)
 {
@@ -2408,6 +2432,7 @@ int main(void)
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
 	RUN_TEST(test_nice_one_o_code_file_roundtrip);
 	RUN_TEST(test_nice_numeric_counter_mode_file_roundtrip);
+	RUN_TEST(test_porsche_counter_fields_roundtrip);
 	RUN_TEST(test_offline_decode_save_roundtrip_preserves_key2);
 
 	/* PSA brute-force recovered-capture write-back */

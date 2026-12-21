@@ -125,3 +125,8 @@
 - **Description**: Add Opel burst-width RX and Chevrolet skew-corrected whole-burst Manchester RX with framing gates, persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Opel V0 and Chevrolet V0 decoders`
+
+### Phase 5S — Porsche Cayenne
+- **Description**: Add PWM RX, full counter recovery, four-frame VAG TX, and Porsche AG/Counter persistence compatibility with host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Porsche Cayenne codec`

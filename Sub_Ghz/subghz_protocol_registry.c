@@ -1823,6 +1823,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=96 },
         .decode = subghz_decode_chevrolet_v0,
     },
+    [PORSCHE_CAYENNE] = {
+        .name   = "Porsche Cayenne",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_868 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=1680, .te_long=3370, .te_delta=500,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_porsche_cayenne,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

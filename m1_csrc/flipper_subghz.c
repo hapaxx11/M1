@@ -340,7 +340,8 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		{
 			out->button = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0)
+		else if ((subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0 ||
+		         subghz_strcasecmp(ff_get_key(ctx), "Counter") == 0))
 		{
 			out->counter = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
@@ -533,7 +534,8 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		{
 			out->button = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0)
+		else if ((subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0 ||
+		         subghz_strcasecmp(ff_get_key(ctx), "Counter") == 0))
 		{
 			out->counter = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
@@ -1778,6 +1780,9 @@ else if (result && key_2_len > 0)
 			result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
+		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
+		               strcmp(capture->protocol, "Porsche AG") == 0))
+			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);
 	}
 	if (result && is_vag)
 		result = ff_write_kv_uint32(&ff, "Type", capture->type);
@@ -1924,6 +1929,9 @@ else if (result && capture->key_2_len > 0)
 			result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
+		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
+		               strcmp(capture->protocol, "Porsche AG") == 0))
+			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);
 	}
 	/* Kia V0 sub-type (1=Kia 2=Suzuki 3=Honda 4=Mitsubishi) rides the
 	 * capture->type channel; persist it under the upstream "Type:" field. */

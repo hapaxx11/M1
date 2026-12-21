@@ -352,6 +352,7 @@ enum {
 	MITSUBISHI_V0,
 	OPEL_V0,
 	CHEVROLET_V0,
+	PORSCHE_CAYENNE,
 };
 
 /* Weather station decoded data */
@@ -614,6 +615,7 @@ uint8_t subghz_decode_isuzu_rolling(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_mitsubishi_v0(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_opel_v0(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chevrolet_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_porsche_cayenne(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

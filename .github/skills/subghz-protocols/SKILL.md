@@ -813,7 +813,10 @@ Consequences for agents:
   Opel V0 decodes 62–66-bit burst-width frames and left-aligns short frames;
   Chevrolet V0 uses skew-corrected whole bursts with `0xAAAAAAAB`, 96 data
   bits plus a 3-bit tail, and rejects nearly alternating preambles. Both are
-  receive-only for key files. See `tests/test_subghz_auto_burst.c`.
+  receive-only for key files. Porsche Cayenne recovers the full 16-bit
+  rotating-register counter and sends First/Cont/Final/Final frames; its
+  adapter accepts `Porsche AG`, `Counter`, and `Cnt` file conventions.
+  See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
