@@ -864,6 +864,11 @@ Consequences for agents:
   sync. It rejects degenerate serials but reports CRC mismatches with invalid
   status, matching KAT. `CRC`, `Hop`, and left-aligned nine-byte `Data` retain
   the complete frame; KAT has no key encoder.
+  Honda V6 decodes its encrypted 64-bit block only after two identical Miller
+  copies and supports 313.85/433.92 MHz FSK. TX sends one OEM-shaped frame
+  without advancing encrypted state. FoxFW variant-2 files pack transition
+  widths into `Key`/`DataHi`; save/load convert them to the captured block.
+  See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -879,7 +884,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  179 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  180 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

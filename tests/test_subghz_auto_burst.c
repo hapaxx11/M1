@@ -23,8 +23,10 @@
 #include "subghz_santa_fe.h"
 #include "subghz_vag_polo.h"
 #include "subghz_ducato_v0.h"
+#include "subghz_honda_v6.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
+#include <stdlib.h>
 
 #define MAX_PULSES 1280u
 
@@ -1897,6 +1899,100 @@ static void test_ducato_v0_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_ducato(&decoder, &signal));
 }
 
+static uint8_t honda_v6_feed_pairs(SubGhzHondaV6Decoder *decoder,
+                                   const SubGhzRawPair *out, uint32_t count,
+                                   uint64_t *last)
+{
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        uint64_t data;
+        if (subghz_honda_v6_feed(decoder, out[i].high_us, &data)) {
+            *last = data;
+            found++;
+        }
+        if (subghz_honda_v6_feed(decoder, out[i].low_us, &data)) {
+            *last = data;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_honda_v6_tx_rx_skew_and_damage(void)
+{
+    const uint64_t blocks[] = {0x49788F639E3A8795ULL, 0xF2C044AB25033F92ULL};
+    for (uint8_t b = 0; b < 2u; b++) {
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Honda V6");
+        params.bit_count = 64;
+        params.key_value = blocks[b];
+        const uint32_t required = subghz_honda_v6_required_pairs(&params, 1);
+        TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+        SubGhzRawPair *out = malloc(required * sizeof(*out));
+        TEST_ASSERT_NOT_NULL(out);
+        TEST_ASSERT_EQUAL_UINT32(required,
+            subghz_honda_v6_encode(&params, out, required, 1));
+        TEST_ASSERT_EQUAL_UINT32(9500, out[0].high_us);
+        TEST_ASSERT_EQUAL_UINT32(800, out[0].low_us);
+        SubGhzHondaV6Decoder decoder;
+        subghz_honda_v6_init(&decoder);
+        uint64_t data = 0;
+        TEST_ASSERT_EQUAL_UINT8(1, honda_v6_feed_pairs(&decoder, out, required, &data));
+        TEST_ASSERT_EQUAL_HEX64(blocks[b], data);
+        for (uint32_t i = 0; i < required; i++) {
+            out[i].high_us += 60;
+            out[i].low_us -= 60;
+        }
+        subghz_honda_v6_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(1, honda_v6_feed_pairs(&decoder, out, required, &data));
+        TEST_ASSERT_EQUAL_HEX64(blocks[b], data);
+        out[required / 2u + 20u].low_us = 2000;
+        subghz_honda_v6_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(0, honda_v6_feed_pairs(&decoder, out, required, &data));
+        free(out);
+    }
+}
+
+static void test_honda_v6_foxfw_key_conversion(void)
+{
+    const uint64_t blocks[] = {0x49788F639E3A8795ULL, 0xF2C044AB25033F92ULL};
+    for (uint8_t b = 0; b < 2u; b++) {
+        uint64_t key;
+        uint64_t data_hi;
+        uint32_t bits;
+        TEST_ASSERT_TRUE(subghz_honda_v6_pack_key(blocks[b], &key, &data_hi, &bits));
+        TEST_ASSERT_GREATER_THAN_UINT32(64, bits);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(120, bits);
+        uint64_t block;
+        TEST_ASSERT_TRUE(subghz_honda_v6_unpack_key(key, data_hi, bits, 2, &block));
+        TEST_ASSERT_EQUAL_HEX64(blocks[b], block);
+        TEST_ASSERT_FALSE(subghz_honda_v6_unpack_key(key, data_hi, bits, 0, &block));
+    }
+    uint64_t block;
+    TEST_ASSERT_TRUE(subghz_honda_v6_unpack_key(
+        0x62AA100019105088ULL, 0x4144011080000000ULL, 102, 2, &block));
+    TEST_ASSERT_EQUAL_HEX64(0xAAB0051CED847C77ULL, block);
+    TEST_ASSERT_FALSE(subghz_honda_v6_unpack_key(
+        0x62AA100019105088ULL, 0, 64, 2, &block));
+
+    SubGhzKeyParams packed = {0};
+    strcpy(packed.protocol, "Honda V6");
+    packed.bit_count = 102;
+    packed.key_value = 0x62AA100019105088ULL;
+    packed.key2 = 0x4144011080000000ULL;
+    packed.variant = 2;
+    const uint32_t count = subghz_honda_v6_required_pairs(&packed, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, count);
+    SubGhzRawPair *out = malloc(count * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    TEST_ASSERT_EQUAL_UINT32(count, subghz_honda_v6_encode(&packed, out, count, 1));
+    SubGhzHondaV6Decoder decoder;
+    subghz_honda_v6_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, honda_v6_feed_pairs(&decoder, out, count, &block));
+    TEST_ASSERT_EQUAL_HEX64(0xAAB0051CED847C77ULL, block);
+    free(out);
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -2277,6 +2373,24 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0xC0FF, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(DUCATO_V0, 0));
+
+    SubGhzKeyParams honda = {0};
+    strcpy(honda.protocol, "Honda V6");
+    honda.bit_count = 64;
+    honda.key_value = 0x49788F639E3A8795ULL;
+    const uint32_t honda_pairs = subghz_honda_v6_required_pairs(&honda, 1);
+    SubGhzRawPair *honda_out = malloc(honda_pairs * sizeof(*honda_out));
+    TEST_ASSERT_NOT_NULL(honda_out);
+    TEST_ASSERT_EQUAL_UINT32(honda_pairs,
+        subghz_honda_v6_encode(&honda, honda_out, honda_pairs, 1));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < honda_pairs; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = honda_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = honda_out[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_honda_v6(HONDA_V6, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(honda.key_value, subghz_decenc_ctl.n64_decodedvalue);
+    free(honda_out);
 }
 
 int main(void)
@@ -2327,6 +2441,8 @@ int main(void)
     RUN_TEST(test_vag_polo_rejections);
     RUN_TEST(test_ducato_v0_reference_and_crc_status);
     RUN_TEST(test_ducato_v0_rejections);
+    RUN_TEST(test_honda_v6_tx_rx_skew_and_damage);
+    RUN_TEST(test_honda_v6_foxfw_key_conversion);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

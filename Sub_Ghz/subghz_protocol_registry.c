@@ -2004,6 +2004,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=71 },
         .decode = subghz_decode_ducato_v0,
     },
+    [HONDA_V6] = {
+        .name   = "Honda V6",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=800, .te_long=1600, .te_delta=170,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_honda_v6,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

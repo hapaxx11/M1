@@ -47,6 +47,7 @@ typedef struct {
     bool     cnt_present;     /**< Distinguishes an explicit counter from packed Key */
     uint32_t rolling;         /**< SantaFe's opaque 32-bit rolling word */
     bool     rolling_present; /**< Distinguishes explicit Rolling from packed Key */
+    uint8_t  variant;         /**< Honda V6 FoxFW wire-format variant */
     uint8_t  counter_mode;    /**< Nice KAT mode 0/1/2+, or 0xFF for Static replay */
     uint16_t installer_code;  /**< Nice O-Code installer code */
     bool     installer_code_present;

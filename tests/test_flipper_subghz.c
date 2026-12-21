@@ -2175,6 +2175,45 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_honda_v6_foxfw_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Honda V6", .bit_count = 64,
+        .key = 0xAAB0051CED847C77ULL, .te = 800,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_honda_v6.sgh" : "/tmp/test_honda_v6.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[768];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Bits: 102" : "Bit: 102"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Payload: 0x62AA100019105088" :
+                                                   "Key: 62 AA 10 00 19 10 50 88"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "DataHi: 41 44 01 10 80 00 00 00"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 1655312384"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 51"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Variant: 2"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Honda V6", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(64, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_UINT8(2, loaded.variant);
+        remove(path);
+    }
+    const char *path = "/tmp/test_honda_v6_bad.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPreset2FSKDev476Async\nProtocol: Honda V6\nBit: 102\n"
+        "Key: 62 AA 10 00 19 10 50 88\nVariant: 0\n"
+        "DataHi: 41 44 01 10 80 00 00 00\n");
+    flipper_subghz_signal_t loaded;
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_ducato_v0_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -2623,6 +2662,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);
 	RUN_TEST(test_ducato_v0_file_roundtrip);
 	RUN_TEST(test_vag_polo_file_roundtrip);
 	RUN_TEST(test_marelli_file_roundtrip_and_derived_fields);

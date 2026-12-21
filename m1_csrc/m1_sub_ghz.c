@@ -2102,6 +2102,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint32_t key_cnt = 0;
 	uint32_t key_rolling = 0;
 	bool key_rolling_present = false;
+	uint8_t key_variant = 0;
 	bool key_cnt_present = false;
 	uint32_t key_type = 0;
 	uint32_t key_keyidx = 0xFFu;
@@ -2388,7 +2389,22 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			key_cnt = (uint32_t)strtoul(line_buf + 8, NULL, 10);
 			key_cnt_present = true;
 		}
-		else if (strncmp(line_buf, "Rolling:", 8) == 0)
+		else if (strncmp(line_buf, "DataHi:", 7) == 0)
+			{
+				uint8_t data_hi[8] = {0};
+				if (ff_parse_hex_bytes(line_buf + 7, data_hi, 8) == 8)
+				{
+					key2_wide = 0;
+					for (uint8_t i = 0; i < 8u; i++)
+						key2_wide = (key2_wide << 8) | data_hi[i];
+					key2_present = true;
+				}
+			}
+			else if (strncmp(line_buf, "Variant:", 8) == 0)
+			{
+				key_variant = (uint8_t)strtoul(line_buf + 8, NULL, 10);
+			}
+			else if (strncmp(line_buf, "Rolling:", 8) == 0)
 			{
 				key_rolling = (uint32_t)strtoul(line_buf + 8, NULL, 10);
 				key_rolling_present = true;
@@ -2597,6 +2613,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.cnt_present = key_cnt_present;
 		key_params.rolling = key_rolling;
 		key_params.rolling_present = key_rolling_present;
+		key_params.variant = key_variant;
 		key_params.counter_mode = subghz_ascii_strcasecmp(key_protocol, "Nice FloR-S") == 0
 		    ? (key_nice_counter_replay ? 0xFFu : key_nice_counter_mode)
 		    : (uint8_t)key_counter_mode;

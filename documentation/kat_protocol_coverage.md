@@ -59,7 +59,7 @@ safely on the target.
 | `ducato_v0` | Fiat Ducato V0 | Ported: 71-bit Manchester RX, preamble/serial gates, CRC-status reporting, CRC/Hop/Data persistence; no KAT key encoder |
 | `renault_v2` | Renault V2 | Ported: 82-bit Manchester-like RX, 0x71EA sync/length gates, Data2/Key_2 tail persistence; no upstream encoder |
 | `opel_v0` | Opel V0 | Ported: burst-width RX, 62–66-bit alignment and degenerate-frame gates; no working upstream key encoder |
-| `honda_v6` | Honda V6 | Gap |
+| `honda_v6` | Honda V6 | Ported: matched-copy Miller RX, same-block TX, FoxFW variant-2 Key/DataHi packing and persistence |
 | `honda_v4` | Honda V4 | Gap |
 | `honda_v7` | Honda V7 | Gap |
 | `honda_v9` | Honda V9 | Gap |

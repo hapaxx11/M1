@@ -200,3 +200,8 @@
 - **Description**: Add 71-bit preamble/sync-gated Manchester RX, CRC-status reporting, CRC/Hop/Data persistence, and waveform/file tests without key-file TX.
 - **Status**: ✅ Complete
 - **Commit**: `Add Fiat Ducato V0 decoder`
+
+### Phase 5AH — Honda V6
+- **Description**: Add matched-copy Miller RX, same-block TX, FoxFW variant-2 Key/DataHi packing, persistence, and waveform/damage/conversion tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Honda V6 Miller codec`

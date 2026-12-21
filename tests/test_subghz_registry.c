@@ -763,6 +763,7 @@ void test_dynamic_protocols_have_no_send_flag(void)
 		if (!proto) continue;
 		if (proto->type != SubGhzProtocolTypeDynamic) continue;
 		if (!proto->decode && (proto->flags & SubGhzProtocolFlag_Load)) continue;
+		if (strcmp(proto->name, "Honda V6") == 0) continue;
 
 		char msg[128];
 		snprintf(msg, sizeof(msg),
@@ -928,6 +929,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "VAG Polo",        433920000UL, "VW Polo EU remote" },
 	{ "Fiat Ducato V0",  315000000UL, "Ducato NA reference" },
 	{ "Fiat Ducato V0",  433920000UL, "Ducato EU remote" },
+	{ "Honda V6",        313850000UL, "Honda V6 NA remote" },
+	{ "Honda V6",        433920000UL, "Honda V6 EU remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

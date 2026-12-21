@@ -386,6 +386,9 @@ VAG Polo persists `Serial`, `Btn`, `ButtonRaw`, `Hdr`, and the complete
 ten-byte `Data` frame in both formats; key TX remains disabled upstream.
 Fiat Ducato V0 persists `CRC`, `Hop`, and nine-byte `Data` (the seven-bit CRC
 left-aligned); its CRC status does not suppress decoded captures.
+Honda V6 accepts FoxFW `Variant: 2` transition-width keys with `DataHi`; the
+loader reconstructs the 64-bit block, and saving packs it back with `Cnt` and
+`Variant`. Other variants and incomplete width lists are rejected.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the
