@@ -36,6 +36,7 @@
 #include "subghz_gm.h"
 #include "subghz_mercedes_v1.h"
 #include "subghz_tesla_charge.h"
+#include "subghz_hyundai_kia_rio.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -281,7 +282,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Mercedes V0") == 0 ||
         subghz_ascii_strcasecmp(protocol, "GM") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mercedes V1") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "Tesla Charge") == 0)
+        subghz_ascii_strcasecmp(protocol, "Tesla Charge") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Hyundai/Kia RIO") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -470,6 +472,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "Tesla Charge") == 0)
         return subghz_tesla_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Hyundai/Kia RIO") == 0)
+        return subghz_hyundai_kia_rio_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -508,7 +513,8 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                    subghz_ascii_strcasecmp(params->protocol, "Mercedes V0") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "GM") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Mercedes V1") == 0 ||
-                   subghz_ascii_strcasecmp(params->protocol, "Tesla Charge") == 0))
+                   subghz_ascii_strcasecmp(params->protocol, "Tesla Charge") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Hyundai/Kia RIO") == 0))
         return 1;
     return 3;
 }
@@ -598,6 +604,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "Tesla Charge") == 0)
         return subghz_tesla_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Hyundai/Kia RIO") == 0)
+        return subghz_hyundai_kia_rio_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

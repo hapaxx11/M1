@@ -42,6 +42,7 @@ typedef struct {
     uint32_t serial;          /**< Device serial number */
     bool     serial_present;  /**< Distinguishes an explicit Serial: from packed Key */
     uint32_t btn;             /**< Button code */
+    bool     btn_present;     /**< Distinguishes an explicit Btn from packed Key */
     uint32_t cnt;             /**< Rolling counter / tail / epoch */
     bool     cnt_present;     /**< Distinguishes an explicit counter from packed Key */
     uint8_t  counter_mode;    /**< Nice KAT mode 0/1/2+, or 0xFF for Static replay */

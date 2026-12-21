@@ -19,6 +19,7 @@
 #include "subghz_tesla_charge.h"
 #include "subghz_nidec_rke.h"
 #include "subghz_renault_v2.h"
+#include "subghz_hyundai_kia_rio.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1500,6 +1501,119 @@ static void test_renault_v2_oracle_and_bad_sync(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_renault_v2(&decoder, &signal));
 }
 
+static uint64_t rio_test_word(uint32_t serial, uint8_t button)
+{
+    const uint16_t mask = (uint16_t)button << 8;
+    const uint16_t check = (uint16_t)~((uint16_t)(serial ^ (serial >> 16)) ^ mask);
+    return ((uint64_t)serial << 32) | ((uint64_t)mask << 16) | check;
+}
+
+static void rio_wire(uint64_t data, uint8_t bits, uint32_t sync)
+{
+    emit(true, 312);
+    emit(false, sync);
+    for (uint8_t i = 0; i < bits; i++) {
+        const bool bit = ((data >> (63u - i)) & 1u) != 0u;
+        emit(true, bit ? 728 : 312);
+        emit(false, bit ? 312 : 728);
+    }
+    emit(false, 10000);
+}
+
+static uint8_t feed_rio(SubGhzHyundaiKiaRioDecoder *decoder,
+                        SubGhzHyundaiKiaRioSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzHyundaiKiaRioSignal signal;
+        if (subghz_hyundai_kia_rio_feed(decoder, pulses[i].level,
+                                        pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_hyundai_kia_rio_tx_rx_and_field_overrides(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Hyundai/Kia RIO");
+    params.bit_count = 64;
+    params.key_value = 0x1A2B3C4D0100D899ULL;
+    TEST_ASSERT_EQUAL_UINT32(195, subghz_hyundai_kia_rio_required_pairs(&params, 1));
+    SubGhzRawPair out[195];
+    TEST_ASSERT_EQUAL_UINT32(195,
+        subghz_hyundai_kia_rio_encode(&params, out, 195, 1));
+    TEST_ASSERT_EQUAL_UINT32(312, out[0].high_us);
+    TEST_ASSERT_EQUAL_UINT32(10400, out[0].low_us);
+    TEST_ASSERT_EQUAL_UINT32(10312, out[64].low_us);
+
+    SubGhzHyundaiKiaRioDecoder decoder;
+    subghz_hyundai_kia_rio_init(&decoder);
+    uint8_t found = 0;
+    SubGhzHyundaiKiaRioSignal signal;
+    for (uint16_t i = 0; i < 195u; i++) {
+        if (subghz_hyundai_kia_rio_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_hyundai_kia_rio_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x1A2B3C4D, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+
+    params.key_value = 0x1A2B3C4D0123D8BAULL;
+    TEST_ASSERT_EQUAL_UINT32(195,
+        subghz_hyundai_kia_rio_encode(&params, out, 195, 1));
+    params.serial = 0x12345678;
+    params.serial_present = true;
+    params.btn = 258;
+    params.btn_present = true;
+    TEST_ASSERT_EQUAL_UINT32(195,
+        subghz_hyundai_kia_rio_encode(&params, out, 195, 1));
+    subghz_hyundai_kia_rio_init(&decoder);
+    found = 0;
+    for (uint16_t i = 0; i < 195u; i++) {
+        if (subghz_hyundai_kia_rio_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_hyundai_kia_rio_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX64(0x123456780200B9B3ULL, signal.data);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    params.bit_count = 63;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_hyundai_kia_rio_required_pairs(&params, 1));
+}
+
+static void test_hyundai_kia_rio_rejections(void)
+{
+    SubGhzHyundaiKiaRioDecoder decoder;
+    SubGhzHyundaiKiaRioSignal signal;
+    const uint64_t data = rio_test_word(0xC0FFEE, 4);
+    subghz_hyundai_kia_rio_init(&decoder);
+    rio_wire(data, 64, 10400);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_rio(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0xC0FFEE040004D1ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xC0FFEE, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(4, signal.button);
+
+    pulse_count = 0;
+    subghz_hyundai_kia_rio_init(&decoder);
+    rio_wire(data ^ 1u, 64, 10400);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_rio(&decoder, &signal));
+    pulse_count = 0;
+    subghz_hyundai_kia_rio_init(&decoder);
+    rio_wire(data, 63, 10400);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_rio(&decoder, &signal));
+    pulse_count = 0;
+    subghz_hyundai_kia_rio_init(&decoder);
+    rio_wire(data, 64, 7000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_rio(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1815,6 +1929,24 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x378E1, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT16(82, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(RENAULT_V2, 0));
+
+    SubGhzKeyParams rio = {0};
+    strcpy(rio.protocol, "Hyundai/Kia RIO");
+    rio.bit_count = 64;
+    rio.key_value = 0x1A2B3C4D0100D899ULL;
+    SubGhzRawPair rio_out[195];
+    TEST_ASSERT_EQUAL_UINT32(195,
+        subghz_hyundai_kia_rio_encode(&rio, rio_out, 195, 1));
+    pulse_count = 0;
+    for (uint16_t i = 0; i < 195u; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = rio_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = rio_out[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_hyundai_kia_rio(HYUNDAI_KIA_RIO, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(rio.key_value, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x1A2B3C4D, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n8_buttonid);
 }
 
 int main(void)
@@ -1857,6 +1989,8 @@ int main(void)
     RUN_TEST(test_tesla_charge_five_copy_tx_rx);
     RUN_TEST(test_nidec_rke_reference_and_sanity);
     RUN_TEST(test_renault_v2_oracle_and_bad_sync);
+    RUN_TEST(test_hyundai_kia_rio_tx_rx_and_field_overrides);
+    RUN_TEST(test_hyundai_kia_rio_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

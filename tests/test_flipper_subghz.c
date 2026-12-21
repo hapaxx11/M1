@@ -2175,6 +2175,33 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_hyundai_kia_rio_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Hyundai/Kia RIO", .bit_count = 64,
+        .key = 0x1A2B3C4D0100D899ULL, .serial = 0x1A2B3C4D,
+        .button = 1, .te = 312,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_hyundai_kia_rio.sgh" : "/tmp/test_hyundai_kia_rio.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[512];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 439041101"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 1"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Hyundai/Kia RIO", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(64, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        remove(path);
+    }
+}
+
 void test_renault_v2_data2_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -2466,6 +2493,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_hyundai_kia_rio_file_roundtrip);
 	RUN_TEST(test_renault_v2_data2_file_roundtrip);
 	RUN_TEST(test_nice_one_o_code_file_roundtrip);
 	RUN_TEST(test_nice_numeric_counter_mode_file_roundtrip);

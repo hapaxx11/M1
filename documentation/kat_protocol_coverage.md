@@ -51,7 +51,7 @@ safely on the target.
 | `vag_polo` | VAG Polo | Gap |
 | `chevrolet_v0` | Chevrolet V0 | Ported: skew-corrected whole-burst Manchester RX, preamble/tail/anti-preamble gates, seed persistence; no KAT key encoder |
 | `tesla_charge` | Tesla Charge | Ported: fixed 50-bit Manchester RX and five-copy TE-aware TX |
-| `hyundai_kia_rio` | Hyundai/Kia RIO | Gap |
+| `hyundai_kia_rio` | Hyundai/Kia RIO | Ported: 64-bit checksum-gated RX, three-copy TX, Serial/Btn rebuilding and persistence |
 | `santa_fe` | SantaFe 13-16 | Gap |
 | `hitag2_rke` | Hitag2 | Gap |
 | `nidec_rke` | Nidec RKE | Ported: FSK mark-width RX, 56–64-bit padding, sanity gates, security persistence; no key encoder |

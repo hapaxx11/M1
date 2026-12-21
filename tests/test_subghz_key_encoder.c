@@ -768,6 +768,10 @@ void test_kat_protocol_custom_encoder_selection(void)
     params = make_params("Tesla Charge", 0, 50, 400);
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
     TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Hyundai/Kia RIO", 0, 64, 312);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(195, subghz_key_custom_required_pairs(&params, 1));
 }
 
 /* ===================================================================

@@ -175,3 +175,8 @@
 - **Description**: Add the 82-bit sync-gated Manchester-like decoder, Data2/Key_2 persistence, and host waveform/interop tests without key-file TX.
 - **Status**: ✅ Complete
 - **Commit**: `Add Renault V2 decoder`
+
+### Phase 5AC — Hyundai/Kia RIO
+- **Description**: Add checksum-gated 64-bit RX, three-copy fixed-code TX with Serial/Btn rebuilding, persistence, and oracle waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Hyundai Kia RIO codec`

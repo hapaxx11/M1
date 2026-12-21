@@ -2093,6 +2093,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	/* Optional ProtoPirate field lines (Kia V6 / VAG TX): button id and
 	 * Fx byte.  Zero when the file omits them. */
 	uint32_t key_btn = 0;
+	bool key_btn_present = false;
 	uint32_t key_fx = 0;
 	/* Optional ProtoPirate VAG TX fields: serial / rolling counter / frame
 	 * type / AUT64 key index / original Key2 tail. */
@@ -2361,6 +2362,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		{
 			/* ProtoPirate button field (Kia V6 / VAG TX). */
 			key_btn = (uint32_t)strtoul(line_buf + 4, NULL, 10);
+			key_btn_present = true;
 		}
 		else if (strncmp(line_buf, "Fx:", 3) == 0)
 		{
@@ -2577,6 +2579,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.serial    = key_serial;
 		key_params.serial_present = key_serial_present;
 		key_params.btn       = key_btn;
+		key_params.btn_present = key_btn_present;
 		key_params.cnt       = key_cnt;
 		key_params.cnt_present = key_cnt_present;
 		key_params.counter_mode = subghz_ascii_strcasecmp(key_protocol, "Nice FloR-S") == 0

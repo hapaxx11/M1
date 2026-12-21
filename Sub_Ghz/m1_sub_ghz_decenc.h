@@ -364,6 +364,7 @@ enum {
 	TESLA_CHARGE,
 	NIDEC_RKE,
 	RENAULT_V2,
+	HYUNDAI_KIA_RIO,
 };
 
 /* Weather station decoded data */
@@ -643,6 +644,7 @@ uint8_t subghz_decode_mercedes_v1(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_tesla_charge(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_nidec_rke(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_renault_v2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_hyundai_kia_rio(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

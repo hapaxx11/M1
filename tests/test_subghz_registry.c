@@ -908,6 +908,7 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "PSA",             315000000UL, "PSA NA remote" },
 	{ "Renault V2",      315000000UL, "Renault V2 NA remote" },
 	{ "Renault V2",      433920000UL, "Renault V2 EU remote" },
+	{ "Hyundai/Kia RIO", 433920000UL, "Hyundai/Kia RIO reference remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

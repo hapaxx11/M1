@@ -1800,7 +1800,8 @@ else if (result && key_2_len > 0 && capture != NULL &&
 	if (result && te > 0)
 		result = ff_write_kv_uint32(&ff, "BT", te);
 
-	if (result && capture && (is_vag || capture->serial != 0))
+	if (result && capture && (is_vag || capture->serial != 0 ||
+	                          strcmp(capture->protocol, "Hyundai/Kia RIO") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -1954,7 +1955,8 @@ else if (result && capture->key_2_len > 0 &&
 	}
 	if (result && capture->te > 0)
 		result = ff_write_kv_uint32(&ff, "TE", capture->te);
-	if (result && capture->serial != 0)
+	if (result && (capture->serial != 0 ||
+	                  strcmp(capture->protocol, "Hyundai/Kia RIO") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
