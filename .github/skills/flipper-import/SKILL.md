@@ -408,6 +408,9 @@ counter. There is no KAT key encoder.
 Mitsubishi V1 writes FoxFW `Fix`, `Btn`, `Cnt`, `HopHi`, `HopLo`, and twelve-byte
 `Data`; six-byte native `Key_2` retains all 42 hop bits. Missing hop words load
 as zero, matching KAT/FoxFW, and same-frame TX does not advance encrypted state.
+Mazda V2 uses a left-aligned 63-bit key and derives Serial/Btn/Cnt from it on load,
+ignoring extra writer fields. `Hdr` and `Disp` are saved; TX advances the index and
+rebuilds the hop using the two reference tables.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

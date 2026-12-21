@@ -377,6 +377,7 @@ enum {
 	CONTINENTAL_KR5V2X,
 	HONDA_V10,
 	MITSUBISHI_V1,
+	MAZDA_V2,
 };
 
 /* Weather station decoded data */
@@ -675,6 +676,7 @@ uint8_t subghz_decode_honda_v2_v3(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_continental(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honda_v10(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_mitsubishi_v1(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mazda_v2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

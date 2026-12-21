@@ -41,7 +41,7 @@ safely on the target.
 | `mitsubishi_v0` | Mitsubishi V0 | Ported: 96-bit RX/raw five-copy TX, 4-byte tail persistence, and 61-bit Kia V0 TX delegation |
 | `porsche_cayenne` | Porsche Cayenne | Ported: PWM RX, full 16-bit counter recovery, four-frame VAG TX, Porsche AG/Counter compatibility |
 | `bmw` | BMW | Ported: 128-bit Manchester RX, structural gates, button-only restamping, three-copy TX, Key_2 persistence |
-| `mazda_v2` | Mazda V2 | Gap |
+| `mazda_v2` | Mazda V2 | Ported: strict normal/inverted AM/FM RX, table-driven next-counter/button TX, three-copy waveform, Hdr/Disp persistence; 160 oracle vectors |
 | `mercedes_v0` | Mercedes V0 | Ported: 112-bit FM Manchester RX, command-only replay, Unlock follow-up, 48-bit tail persistence |
 | `mercedes_v1` | Mercedes V1 | Ported: 122-bit FM Manchester RX, polarity/field/exact-length gates, button-only four-copy TX, Key_2 persistence |
 | `opel_v1` | Opel V1 | Ported: sliding 93-bit Manchester RX, XTEA/tail validation, field and frame persistence; no upstream encoder |

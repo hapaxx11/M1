@@ -31,6 +31,7 @@
 #include "subghz_continental.h"
 #include "subghz_honda_v10.h"
 #include "subghz_mitsubishi_v1.h"
+#include "subghz_mazda_v2.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -2830,6 +2831,180 @@ static void test_mitsubishi_v1_same_frame_tx_rx(void)
         subghz_mitsubishi_v1_encode(&params, out, required - 1u, 1));
 }
 
+static void mazda_v2_test_bit(bool *high, bool bit)
+{
+    if (!*high) {
+        if (bit) {
+            emit(true, 1000);
+            *high = true;
+        } else {
+            emit(true, 500);
+            emit(false, 500);
+        }
+    } else if (!bit) {
+        emit(false, 1000);
+        *high = false;
+    } else {
+        emit(false, 500);
+        emit(true, 500);
+    }
+}
+
+static void mazda_v2_test_frame(uint64_t data, uint16_t preamble_pairs,
+                                uint8_t sync)
+{
+    pulse_count = 0;
+    emit(true, 3000);
+    for (uint16_t i = 0; i < preamble_pairs; i++) {
+        emit(false, 500);
+        if (i + 1u < preamble_pairs)
+            emit(true, 500);
+    }
+    uint8_t bytes[9] = {sync};
+    for (uint8_t i = 0; i < 8u; i++)
+        bytes[i + 1u] = data >> (56u - 8u * i);
+    bool high = false;
+    for (uint8_t i = 0; i < 71u; i++)
+        mazda_v2_test_bit(&high,
+            ((bytes[i >> 3] >> (7u - (i & 7u))) & 1u) != 0u);
+    emit(!high, 500);
+    emit(high, 500);
+    emit(true, 3000);
+}
+
+static uint8_t feed_mazda_v2(SubGhzMazdaV2Decoder *decoder, bool invert,
+                             SubGhzMazdaV2Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzMazdaV2Signal signal;
+        if (subghz_mazda_v2_feed(decoder, pulses[i].level ^ invert,
+                                 pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_mazda_v2_next_key_oracle(void)
+{
+    static const struct {
+        uint64_t key;
+        uint64_t output[4];
+    } vectors[] = {
+        {0x085CC1A519FA77AAULL, {0x085CC0B6020277AAULL, 0x045CC0B6020277AAULL, 0x085CC0B6020277AAULL, 0x105CC0B6020277AAULL}},
+        {0x105CC1A51BF277AAULL, {0x105CC2AEC3FA77AAULL, 0x045CC2AEC3FA77AAULL, 0x085CC2AEC3FA77AAULL, 0x105CC2AEC3FA77AAULL}},
+        {0x043301A5188277AAULL, {0x043301A5188A77AAULL, 0x043301A5188A77AAULL, 0x083301A5188A77AAULL, 0x103301A5188A77AAULL}},
+        {0x0821D1B458434D36ULL, {0x08212713A04BD908ULL, 0x04213E13A84993D0ULL, 0x08212713A04BD908ULL, 0x10212713A04BD908ULL}},
+        {0x0821B8E088833ED2ULL, {0x0821877CA088C596ULL, 0x04219E7CA88A8F4EULL, 0x0821877CA088C596ULL, 0x1021877CA088C596ULL}},
+        {0x0821D8DE08AA3CA2ULL, {0x082107F078B0E6F4ULL, 0x042107F070B244FCULL, 0x082107F078B0E6F4ULL, 0x102107F078B0E6F4ULL}},
+        {0x0821D1B459426E26ULL, {0x08212613A14A8CACULL, 0x04213E13B94B83D0ULL, 0x08212613A14A8CACULL, 0x10212613A14A8CACULL}},
+        {0x0821B8E089821DC2ULL, {0x0821867CA1899032ULL, 0x04219E7CB9889F4EULL, 0x0821867CA1899032ULL, 0x1021867CA1899032ULL}},
+        {0x0421C9B45041715AULL, {0x04213E13A84993D0ULL, 0x04213E13A84993D0ULL, 0x08212713A04BD908ULL, 0x10212713A04BD908ULL}},
+        {0x0421A0E0808102BEULL, {0x04219E7CA88A8F4EULL, 0x04219E7CA88A8F4EULL, 0x0821877CA088C596ULL, 0x1021877CA088C596ULL}},
+        {0x0421D8DE00A84A8AULL, {0x042107F070B244FCULL, 0x042107F070B244FCULL, 0x082107F078B0E6F4ULL, 0x102107F078B0E6F4ULL}},
+        {0x0421C9B44143615AULL, {0x04213E13B94B83D0ULL, 0x04213E13B94B83D0ULL, 0x08212613A14A8CACULL, 0x10212613A14A8CACULL}},
+        {0x0A403C126FFD9954ULL, {0x0A408173700462FCULL, 0x06408973580753F0ULL, 0x0A408173700462FCULL, 0x0E408173700462FCULL}},
+        {0x0E403C126F2D9954ULL, {0x0E404C7437347B2AULL, 0x06404C742F353E12ULL, 0x0A404C7437347B2AULL, 0x0E404C7437347B2AULL}},
+        {0x841B77AE0BF34DACULL, {0x841B06837BFBF624ULL, 0x841B06837BFBF624ULL, 0x881B068363FA673CULL, 0x901B068363FA673CULL}},
+        {0x0A07CE91E5906136ULL, {0x0A07BE4BD59B1A14ULL, 0x0607BD484D981438ULL, 0x0A07BE4BD59B1A14ULL, 0x0E07BE4BD59B1A14ULL}},
+        {0x08EB16E0A1C54AECULL, {0x08EB997B39CF0C84ULL, 0x04EB817B21CE03F8ULL, 0x08EB997B39CF0C84ULL, 0x10EB997B39CF0C84ULL}},
+        {0x10D2E144D6E8F2CEULL, {0x10D2A83476F3C9C6ULL, 0x04D2A83466F3C156ULL, 0x08D2A83476F3C9C6ULL, 0x10D2A83476F3C9C6ULL}},
+        {0x84AA4E85B0D6E28AULL, {0x84AA438C10DE91B4ULL, 0x84AA438C10DE91B4ULL, 0x88AA5A8D08DFDF4CULL, 0x90AA5A8D08DFDF4CULL}},
+        {0x06F474FFB8E8AB14ULL, {0x06F4A88F90F27F20ULL, 0x06F4A88F90F27F20ULL, 0x0AF4A88E98F0EA18ULL, 0x0EF4A88E98F0EA18ULL}},
+        {0x84BC79F8ADA711FCULL, {0x84BC4FB65DAD7EB4ULL, 0x84BC4FB65DAD7EB4ULL, 0x88BC4CB5F5AF652CULL, 0x90BC4CB5F5AF652CULL}},
+        {0x8A2199E83F5A101EULL, {0x8A2131225F616D16ULL, 0x862131213F62AE4AULL, 0x8A2131225F616D16ULL, 0x8E2131225F616D16ULL}},
+        {0x0E3CFC387DFAE6B8ULL, {0x0E3C9D586E007FC8ULL, 0x063C8D587E035C9CULL, 0x0A3C9D586E007FC8ULL, 0x0E3C9D586E007FC8ULL}},
+        {0x085639B16B714B4EULL, {0x0856A502DB7B21F2ULL, 0x0456A502C37AB0EAULL, 0x0856A502DB7B21F2ULL, 0x1056A502DB7B21F2ULL}},
+        {0x8A4B0EC76D00616CULL, {0x8A4B59520D08A166ULL, 0x864B5A51050887C2ULL, 0x8A4B59520D08A166ULL, 0x8E4B59520D08A166ULL}},
+        {0x841A50D59C0AA21AULL, {0x841AF65ED412CA30ULL, 0x841AF65ED412CA30ULL, 0x881AFE5EDC13DD98ULL, 0x901AFE5EDC13DD98ULL}},
+        {0x0A1ECD02ED7C0CBCULL, {0x0A1E9C1D6D875716ULL, 0x061E8C1EFD8670AAULL, 0x0A1E9C1D6D875716ULL, 0x0E1E9C1D6D875716ULL}},
+        {0x8A86B3D3CDBDF612ULL, {0x8A864F7BB5C791C0ULL, 0x86865F7865C6BBB0ULL, 0x8A864F7BB5C791C0ULL, 0x8E864F7BB5C791C0ULL}},
+        {0x0E81DA7F6993082CULL, {0x0E81A9A55199715AULL, 0x0681B1A549987E26ULL, 0x0A81A9A55199715AULL, 0x0E81A9A55199715AULL}},
+        {0x0E716E1E6CED8136ULL, {0x0E71A86F84F542BEULL, 0x0671A86E94F57D1EULL, 0x0A71A86F84F542BEULL, 0x0E71A86F84F542BEULL}},
+        {0x0A07B27A78869B5AULL, {0x0A078DE6508D601EULL, 0x060794E6588F2AC6ULL, 0x0A078DE6508D601EULL, 0x0E078DE6508D601EULL}},
+        {0x102B4C36D0DB7FECULL, {0x102B170468E0B5C6ULL, 0x042B170560E220FEULL, 0x082B170468E0B5C6ULL, 0x102B170468E0B5C6ULL}},
+        {0x08C78FB373FFBFF6ULL, {0x08C785D274053416ULL, 0x04C78DD27C0423BEULL, 0x08C785D274053416ULL, 0x10C785D274053416ULL}},
+        {0x04A69BA126CD29B2ULL, {0x04A63C18C6D4B318ULL, 0x04A63C18C6D4B318ULL, 0x08A62C18D6D7904CULL, 0x10A62C18D6D7904CULL}},
+        {0x101CE28856D20E5EULL, {0x101CEC80EED87B14ULL, 0x041CEC80EEDB4094ULL, 0x081CEC80EED87B14ULL, 0x101CEC80EED87B14ULL}},
+        {0x0AB911499417AAB8ULL, {0x0AB9A7AC1C1EAAFCULL, 0x06B9B7AC5C1E6354ULL, 0x0AB9A7AC1C1EAAFCULL, 0x0EB9A7AC1C1EAAFCULL}},
+        {0x10C88EAB2F9AD4BAULL, {0x10C8EF7A2FA2C102ULL, 0x04C8EF798FA1140AULL, 0x08C8EF7A2FA2C102ULL, 0x10C8EF7A2FA2C102ULL}},
+        {0x0E0F3414C47C9C0CULL, {0x0E0F8E0B3487C7A6ULL, 0x060F8C0BFC854AB2ULL, 0x0A0F8E0B3487C7A6ULL, 0x0E0F8E0B3487C7A6ULL}},
+        {0x0A674CF841EE8AB8ULL, {0x0A67A88899F76D9CULL, 0x0667A88891F5CF94ULL, 0x0A67A88899F76D9CULL, 0x0E67A88899F76D9CULL}},
+        {0x088EB22E1EA5A35EULL, {0x088E8760E6AECE42ULL, 0x048E8760E6ADF5C2ULL, 0x088E8760E6AECE42ULL, 0x108E8760E6AECE42ULL}},
+    };
+    static const uint8_t commands[4] = {8, 1, 2, 4};
+    for (uint8_t i = 0; i < 40u; i++) {
+        for (uint8_t j = 0; j < 4u; j++)
+            TEST_ASSERT_EQUAL_HEX64(vectors[i].output[j],
+                subghz_mazda_v2_next_key(vectors[i].key, commands[j]));
+    }
+}
+
+static void test_mazda_v2_reference_rx_and_rejections(void)
+{
+    const uint64_t key = 0x0821C13B8C1C4180ULL;
+    SubGhzMazdaV2Decoder decoder;
+    SubGhzMazdaV2Signal signal;
+    for (uint8_t invert = 0; invert < 2u; invert++) {
+        subghz_mazda_v2_init(&decoder);
+        mazda_v2_test_frame(key, 180, 0xEC);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_mazda_v2(&decoder, invert, &signal));
+        TEST_ASSERT_EQUAL_HEX64(key, signal.data);
+        TEST_ASSERT_EQUAL_UINT8(8, signal.button);
+        TEST_ASSERT_EQUAL_UINT8(0x83, signal.counter);
+    }
+    const uint8_t bad_sync[] = {0xED, 0xAC};
+    for (uint8_t i = 0; i < 2u; i++) {
+        subghz_mazda_v2_init(&decoder);
+        mazda_v2_test_frame(key, 180, bad_sync[i]);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v2(&decoder, false, &signal));
+    }
+    subghz_mazda_v2_init(&decoder);
+    mazda_v2_test_frame((key & 0x00FFFFFFFFFFFFFFULL) | 0x7F00000000000000ULL,
+                        180, 0xEC);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v2(&decoder, false, &signal));
+    subghz_mazda_v2_init(&decoder);
+    mazda_v2_test_frame(key, 100, 0xEC);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v2(&decoder, false, &signal));
+    subghz_mazda_v2_init(&decoder);
+    mazda_v2_test_frame(key, 101, 0xEC);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_mazda_v2(&decoder, false, &signal));
+}
+
+static void test_mazda_v2_tx_rx_and_fields(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Mazda V2");
+    params.bit_count = 63;
+    params.key_value = 0x0821C13B8C1C4180ULL;
+    params.btn = 8;
+    const uint32_t required = subghz_mazda_v2_required_pairs(&params, 1);
+    TEST_ASSERT_TRUE(required > 0u && required <= 1600u);
+    SubGhzRawPair out[1600];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_mazda_v2_encode(&params, out, 1600, 1));
+    const uint64_t next = 0x0821C03404244180ULL;
+    TEST_ASSERT_EQUAL_HEX64(next, subghz_mazda_v2_next_key(params.key_value, 8));
+    SubGhzMazdaV2Decoder decoder;
+    SubGhzMazdaV2Signal signal;
+    subghz_mazda_v2_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_mazda_v2_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_mazda_v2_feed(&decoder, false, out[i].low_us, &signal)) {
+            found++;
+            TEST_ASSERT_EQUAL_HEX64(next, signal.data);
+            TEST_ASSERT_EQUAL_UINT8(8, signal.button);
+            TEST_ASSERT_EQUAL_UINT8(0x84, signal.counter);
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_mazda_v2_required_pairs(&params, 2));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -3302,6 +3477,16 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX16(0x391, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_HEX64(mitsubishi_v1_hop, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(6, subghz_capture_key2_len(MITSUBISHI_V1, 0));
+
+    pulse_count = 0;
+    mazda_v2_test_frame(0x0821C13B8C1C4180ULL, 180, 0xEC);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_mazda_v2(MAZDA_V2, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x0821C13B8C1C4180ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(0x83, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -3369,6 +3554,9 @@ int main(void)
     RUN_TEST(test_mitsubishi_v1_reference_and_any_fob);
     RUN_TEST(test_mitsubishi_v1_rejections_and_noise_recovery);
     RUN_TEST(test_mitsubishi_v1_same_frame_tx_rx);
+    RUN_TEST(test_mazda_v2_next_key_oracle);
+    RUN_TEST(test_mazda_v2_reference_rx_and_rejections);
+    RUN_TEST(test_mazda_v2_tx_rx_and_fields);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -729,6 +729,7 @@ add_executable(test_flipper_subghz
     ${M1_ROOT}/Sub_Ghz/subghz_continental.c
     ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
     ${M1_ROOT}/Sub_Ghz/subghz_saved_match.c
     ${STUBS_DIR}/fatfs_dir_posix.c
 )
@@ -1130,6 +1131,7 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_continental.c
     ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
@@ -4851,6 +4853,7 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_continental.c
     ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
@@ -5936,6 +5939,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_continental.c
     ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c

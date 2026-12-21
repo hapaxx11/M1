@@ -240,3 +240,8 @@
 - **Description**: Add generalized 96-bit FSK/AM RX, four-copy same-frame TX, 42-bit Hop and FoxFW metadata persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Mitsubishi V1 codec`
+
+### Phase 5AP — Mazda V2
+- **Description**: Port KAT's Mazda V2 receive behavior and any applicable TX/persistence with oracle and damage tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Mazda V2 codec`

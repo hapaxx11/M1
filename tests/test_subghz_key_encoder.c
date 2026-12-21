@@ -817,6 +817,11 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
     TEST_ASSERT_EQUAL_UINT32(subghz_mitsubishi_v1_required_pairs(&params, 1),
                              subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Mazda V2", 0x0821C13B8C1C4180ULL, 63, 500);
+    params.btn = 8;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
 }
 
 /* ===================================================================

@@ -2177,6 +2177,47 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_mazda_v2_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Mazda V2", .bit_count = 63,
+        .key = 0x0821C13B8C1C4180ULL, .button = 8, .counter = 0x83, .te = 500,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_mazda_v2.sgh" : "/tmp/test_mazda_v2.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[800];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Mazda V2"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Bits: 63" : "Bit: 63"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Hdr: 33"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Disp: Mazda V2 - Unlock"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(0, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(8, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(0x83, loaded.counter);
+        TEST_ASSERT_FALSE(loaded.has_key_2);
+        remove(path);
+    }
+    const char *path = "/tmp/test_mazda_v2_fields.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: Mazda V2\nBit: 63\nKey: 08 21 C1 3B 8C 1C 41 80\n"
+        "Serial: 131\nBtn: 99\nCnt: 1\nKey_2: FF FF FF FF FF FF FF FF\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+    TEST_ASSERT_EQUAL_UINT8(8, loaded.button);
+    TEST_ASSERT_EQUAL_HEX32(0x83, loaded.counter);
+    TEST_ASSERT_FALSE(loaded.has_key_2);
+    remove(path);
+}
+
 void test_mitsubishi_v1_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -2920,6 +2961,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_mazda_v2_file_roundtrip);
 	RUN_TEST(test_mitsubishi_v1_file_roundtrip);
 	RUN_TEST(test_honda_v10_file_roundtrip);
 	RUN_TEST(test_continental_file_roundtrip);

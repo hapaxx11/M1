@@ -981,6 +981,14 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			}
 		}
 	}
+	if (result && strcmp(out->protocol, "Mazda V2") == 0)
+	{
+		out->serial = 0;
+		out->button = out->key >> 56;
+		out->counter = (out->key >> 19) & 0xFFu;
+		out->key_2 = 0;
+		out->has_key_2 = false;
+	}
 	if (result && strcmp(out->protocol, "Mitsubishi V1") == 0)
 	{
 		out->serial = out->key >> 32;
@@ -2215,7 +2223,8 @@ else if (result && capture != NULL && (strcmp(capture->protocol, "Honda V10") ==
                           strcmp(capture->protocol, "Honda V7") == 0 ||
                           strcmp(capture->protocol, "Honda V9") == 0 ||
                           strcmp(capture->protocol, "Honda V10") == 0 ||
-                          strcmp(capture->protocol, "Mitsubishi V1") == 0))
+                          strcmp(capture->protocol, "Mitsubishi V1") == 0 ||
+                          strcmp(capture->protocol, "Mazda V2") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -2239,6 +2248,16 @@ else if (result && capture != NULL && (strcmp(capture->protocol, "Honda V10") ==
 				result = ff_write_kv_uint32(&ff, "HopHi", (capture->key_2 >> 32) & 0x3FFu);
 			if (result)
 				result = ff_write_kv_uint32(&ff, "HopLo", (uint32_t)capture->key_2);
+		}
+		if (result && strcmp(capture->protocol, "Mazda V2") == 0)
+		{
+			const uint8_t button = capture->button & 0x7Fu;
+			const char *display = button == 4u || button == 6u ? "Mazda V2 - Lock" :
+			    button == 8u || button == 10u ? "Mazda V2 - Unlock" :
+			    button == 16u || button == 14u ? "Mazda V2 - Trunk" : "Mazda V2 - Unknown";
+			result = ff_write_kv_uint32(&ff, "Hdr", (capture->key >> 48) & 0xFFu);
+			if (result)
+				result = ff_write_kv_str(&ff, "Disp", display);
 		}
 		if (result && strcmp(capture->protocol, "Honda V9") == 0)
 		{
@@ -2471,7 +2490,8 @@ else if (result && (strcmp(capture->protocol, "Honda V10") == 0 ||
                           strcmp(capture->protocol, "Honda V7") == 0 ||
                           strcmp(capture->protocol, "Honda V9") == 0 ||
                           strcmp(capture->protocol, "Honda V10") == 0 ||
-                          strcmp(capture->protocol, "Mitsubishi V1") == 0))
+                          strcmp(capture->protocol, "Mitsubishi V1") == 0 ||
+                          strcmp(capture->protocol, "Mazda V2") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -2495,6 +2515,16 @@ else if (result && (strcmp(capture->protocol, "Honda V10") == 0 ||
 				result = ff_write_kv_uint32(&ff, "HopHi", (capture->key_2 >> 32) & 0x3FFu);
 			if (result)
 				result = ff_write_kv_uint32(&ff, "HopLo", (uint32_t)capture->key_2);
+		}
+		if (result && strcmp(capture->protocol, "Mazda V2") == 0)
+		{
+			const uint8_t button = capture->button & 0x7Fu;
+			const char *display = button == 4u || button == 6u ? "Mazda V2 - Lock" :
+			    button == 8u || button == 10u ? "Mazda V2 - Unlock" :
+			    button == 16u || button == 14u ? "Mazda V2 - Trunk" : "Mazda V2 - Unknown";
+			result = ff_write_kv_uint32(&ff, "Hdr", (capture->key >> 48) & 0xFFu);
+			if (result)
+				result = ff_write_kv_str(&ff, "Disp", display);
 		}
 		if (result && strcmp(capture->protocol, "Honda V9") == 0)
 		{

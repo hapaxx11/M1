@@ -891,7 +891,11 @@ Consequences for agents:
   one after at least seven equal preamble bits. Its bounded 200-bit buffer drops
   old noise at gaps. Four-copy TX repeats the captured frame unchanged; six-byte
   `Key_2`, `HopHi`/`HopLo`, and twelve-byte `Data` retain all 42 encrypted hop bits.
-  See `tests/test_subghz_auto_burst.c`.
+  Mazda V2 validates the complete normal/inverted sync behind at least 100 equal
+  preamble samples. Its table-driven TX advances the eight-bit index, restamps
+  native/alt Lock/Unlock/Trunk buttons, and sends three copies. The 63-bit key is
+  authoritative on load; `Hdr` and `Disp` are derived on save. All 160 KAT golden
+  next-key vectors and TX→RX are covered in `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -907,7 +911,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  187 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  188 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the
