@@ -5,6 +5,7 @@
 
 #include "subghz_elero.h"
 #include "subghz_blocks_math.h"
+#include "subghz_pcm.h"
 #include <string.h>
 
 #define ELERO_BIT_US      13u
@@ -110,46 +111,14 @@ bool elero_decode_pcm(const uint16_t *pulse_times, uint16_t pulse_count,
 
     for (uint16_t bit_us = ELERO_BIT_US - 1u; bit_us <= ELERO_BIT_US + 1u; bit_us++) {
         for (uint8_t phase = 0; phase < 2u; phase++) {
-            uint8_t frame[ELERO_MAX_FRAME_BYTES] = {0};
-            uint64_t window = 0;
-            uint16_t payload_bits = 0;
-            bool active = false;
-            for (uint16_t i = 0; i < pulse_count; i++) {
-                const uint16_t duration = pulse_times[i];
-                uint16_t units = (duration + bit_us / 2u) / bit_us;
-                const uint32_t expected = (uint32_t)units * bit_us;
-                if (duration >= ELERO_RESET_US || units == 0u ||
-                    DURATION_DIFF((uint32_t)duration, expected) >=
-                        (uint32_t)ELERO_DELTA_US * units) {
-                    window = 0;
-                    payload_bits = 0;
-                    active = false;
-                    continue;
-                }
-                const bool bit = ((i & 1u) == 0u) == (phase != 0u);
-                while (units-- > 0u) {
-                    if (!active) {
-                        window = ((window << 1) | (bit ? 1u : 0u)) & ELERO_SYNC_MASK;
-                        if ((uint32_t)window == ELERO_SYNC) {
-                            active = true;
-                            payload_bits = 0;
-                            memset(frame, 0, sizeof(frame));
-                        }
-                        continue;
-                    }
-                    if (bit)
-                        frame[payload_bits / 8u] |= 1u << (7u - payload_bits % 8u);
-                    payload_bits++;
-                    if ((payload_bits & 7u) == 0u &&
-                        payload_bits >= ELERO_MIN_BYTES * 8u &&
-                        elero_decode_frame(frame, payload_bits / 8u, signal))
-                        return true;
-                    if (payload_bits >= ELERO_MAX_FRAME_BYTES * 8u) {
-                        window = 0;
-                        payload_bits = 0;
-                        active = false;
-                    }
-                }
+            uint8_t frame[ELERO_MAX_FRAME_BYTES];
+            const uint16_t bits = subghz_pcm_extract(
+                pulse_times, pulse_count, bit_us, ELERO_DELTA_US,
+                ELERO_RESET_US, ELERO_SYNC, ELERO_SYNC_BITS, phase != 0u,
+                frame, ELERO_MAX_FRAME_BYTES * 8u);
+            for (uint8_t count = ELERO_MIN_BYTES; count <= bits / 8u; count++) {
+                if (elero_decode_frame(frame, count, signal))
+                    return true;
             }
         }
     }

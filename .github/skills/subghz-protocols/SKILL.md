@@ -762,6 +762,11 @@ Consequences for agents:
   High-rate live and offline capture uses a 5 µs cutoff only for profiles at or
   above 50 ksps; other profiles retain 50 µs. Elero is receive-only and has an
   exact 869.4 MHz preset. See `tests/test_subghz_elero.c`.
+- Somfy-IOHC shares Elero's `subghz_pcm.c` sync extractor and decodes 25/26/27
+  µs FSK UART 8N1 messages. It enforces the 0x57FD99 pattern, message-length
+  bounds, stop bits, and reflected KERMIT CRC residue before exposing source,
+  command, optional one-way counter, and first/last eight bytes. AES-MAC frames
+  remain receive-only. See `tests/test_subghz_somfy_iohc.c`.
 
 ## Automotive protocol implementation notes
 
@@ -779,7 +784,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  146 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  147 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

@@ -390,6 +390,7 @@ integration are local.
 - `Sub_Ghz/subghz_belkorn.c` / `subghz_belkorn.h`
 - `Sub_Ghz/subghz_urmet.c` / `subghz_urmet.h`
 - `Sub_Ghz/subghz_elero.c` / `subghz_elero.h`
+- `Sub_Ghz/subghz_somfy_iohc.c` / `subghz_somfy_iohc.h`
 - Their registry adapters under `Sub_Ghz/protocols/` and tests under `tests/`
 
 ### Reference Project

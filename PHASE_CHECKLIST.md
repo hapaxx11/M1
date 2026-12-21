@@ -68,5 +68,10 @@
 
 ### Phase 5G — Somfy IOHC codec
 - **Description**: Review and port Somfy-IOHC reception and any applicable transmission behavior, with integrity checks, persistence, filtering, and host waveform tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Somfy IOHC codec`
+
+### Phase 5H — RojaFlex FSK codec
+- **Description**: Implement RojaFlex remote, shutter, and bridge reception with CRC/Token-II validation, wide-field persistence, and host waveform tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add RojaFlex FSK codec`
