@@ -801,7 +801,10 @@ Consequences for agents:
   distortion and persists its 20-bit head/ID prefix. Subaru V1 validates its
   XOR+1 byte and transmits three Manchester copies with a 20-bit counter
   increment and native button mapping; one custom repetition includes all
-  three copies. See `tests/test_subghz_auto_burst.c`.
+  three copies. Subaru V2 uses a bounded 2,560-half-bit differential-
+  Manchester burst decoder, requiring twin sync runs 128 bits apart and
+  preserving both 64-bit frame words. KAT has no V2 key encoder.
+  See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

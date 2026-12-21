@@ -2136,6 +2136,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {KIA_DENSO, "Kia Denso", 6},
         {KIA_FORTE, "Kia Forte", 3},
         {GM_RFA, "GM RFA", 3},
+        {SUBARU_V2, "Subaru V2", 8},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {

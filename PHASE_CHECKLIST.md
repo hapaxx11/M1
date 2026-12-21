@@ -105,3 +105,8 @@
 - **Description**: Add skew-corrected GM RFA RX and Subaru V1 checksum RX/three-copy next-counter TX, with persistence and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add GM RFA and Subaru V1 codecs`
+
+### Phase 5O — Subaru V2
+- **Description**: Add bounded differential-Manchester RX with twin-sync framing, key-ID recovery, complete 128-bit persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Subaru V2 differential Manchester decoder`

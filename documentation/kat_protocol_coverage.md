@@ -34,7 +34,7 @@ safely on the target.
 |------------|-----------------|--------|
 | `honda_v5` | Honda V5 | Gap |
 | `subaru_v1` | Subaru V1 | Ported: Manchester RX, checksum, 20-bit next-counter/button TX, three native copies |
-| `subaru_v2` | Subaru V2 | Gap |
+| `subaru_v2` | Subaru V2 | Ported: differential-Manchester RX, twin-sync gate, full 128-bit Key/Key_2 persistence; no upstream encoder |
 | `fiat_marelli` | MARELLI | Gap |
 | `sheriff_cfm` | Sheriff CFM | Gap |
 | `mazda_siemens` | Mazda Siemens | Gap |

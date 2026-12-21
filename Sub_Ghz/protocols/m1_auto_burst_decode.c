@@ -3,6 +3,7 @@
 #include "m1_sub_ghz_decenc.h"
 #include "subghz_auto_burst.h"
 #include "subghz_subaru_v1.h"
+#include "subghz_subaru_v2.h"
 
 #define RENAULT_ONE_BUTTON_TE 473u
 #define ISUZU_STATIC_TE 523u
@@ -17,6 +18,7 @@ static KiaDensoDecoder denso_decoder;
 static KiaForteDecoder forte_decoder;
 static GmRfaDecoder gm_decoder;
 static SubGhzSubaruV1Decoder subaru_decoder;
+static SubGhzSubaruV2Decoder subaru_v2_decoder;
 static bool initialized;
 
 static void auto_burst_init(void)
@@ -30,6 +32,7 @@ static void auto_burst_init(void)
     kia_forte_init(&forte_decoder);
     gm_rfa_init(&gm_decoder);
     subghz_subaru_v1_init(&subaru_decoder);
+    subghz_subaru_v2_init(&subaru_v2_decoder);
     initialized = true;
 }
 
@@ -42,6 +45,7 @@ void subghz_auto_burst_reset(void)
     kia_forte_init(&forte_decoder);
     gm_rfa_init(&gm_decoder);
     subghz_subaru_v1_init(&subaru_decoder);
+    subghz_subaru_v2_init(&subaru_v2_decoder);
     initialized = true;
 }
 
@@ -146,6 +150,27 @@ uint8_t subghz_decode_subaru_v1(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.n8_buttonid = signal.button;
         subghz_decenc_ctl.ndecodedbitlength = 56;
         subghz_decenc_ctl.ndecodeddelay = 122;
+        subghz_decenc_ctl.ndecodedprotocol = protocol;
+        return 0;
+    }
+    return 1;
+}
+
+uint8_t subghz_decode_subaru_v2(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzSubaruV2Signal signal;
+        if (!subghz_subaru_v2_feed(&subaru_v2_decoder, (i & 1u) == 0u,
+                                   subghz_decenc_ctl.pulse_times[i], &signal))
+            continue;
+        subghz_decenc_ctl.n64_decodedvalue = signal.data;
+        subghz_decenc_ctl.n32_key2 = signal.key2;
+        subghz_decenc_ctl.n32_serialnumber = signal.serial;
+        subghz_decenc_ctl.n32_rollingcode = 0;
+        subghz_decenc_ctl.n8_buttonid = 0;
+        subghz_decenc_ctl.ndecodedbitlength = 128;
+        subghz_decenc_ctl.ndecodeddelay = 700;
         subghz_decenc_ctl.ndecodedprotocol = protocol;
         return 0;
     }

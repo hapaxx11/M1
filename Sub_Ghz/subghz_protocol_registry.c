@@ -1772,6 +1772,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=56 },
         .decode = subghz_decode_subaru_v1,
     },
+    [SUBARU_V2] = {
+        .name   = "Subaru V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=700, .te_long=1400, .te_delta=300,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_subaru_v2,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -3,10 +3,11 @@
 #include "unity.h"
 #include "subghz_auto_burst.h"
 #include "subghz_subaru_v1.h"
+#include "subghz_subaru_v2.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
-#define MAX_PULSES 1024u
+#define MAX_PULSES 1280u
 
 typedef struct {
     bool level;
@@ -478,6 +479,76 @@ static void test_subaru_v1_tx_rx_and_counter_wrap(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_subaru_v1_encode(&params, out, 1024, 1));
 }
 
+static void subaru_v2_burst(const uint8_t frame[16], uint8_t copies,
+                            uint8_t preamble_pairs)
+{
+    for (uint8_t i = 0; i < preamble_pairs; i++) {
+        half(true, 700);
+        half(false, 700);
+    }
+    bool plain = true;
+    for (uint8_t copy = 0; copy < copies; copy++) {
+        for (uint8_t i = 0; i < 128u; i++) {
+            const bool bit = ((frame[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            if (bit)
+                plain = !plain;
+            half(plain, 700);
+            half(!plain, 700);
+        }
+    }
+    emit(false, 20000);
+}
+
+static uint8_t feed_subaru_v2(SubGhzSubaruV2Decoder *decoder,
+                              SubGhzSubaruV2Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzSubaruV2Signal signal;
+        if (subghz_subaru_v2_feed(decoder, pulses[i].level,
+                                  pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_subaru_v2_fields_and_twin_sync(void)
+{
+    const uint8_t frame[16] = {
+        0xDA, 0xC3, 0x3C, 0xA5, 0x96, 0x69, 0xB4, 0x4B,
+        0x12, 0x34, 0x56, 0x78, 0xAB, 0xCD, 0xEF, 0x00,
+    };
+    SubGhzSubaruV2Decoder decoder;
+    subghz_subaru_v2_init(&decoder);
+    subaru_v2_burst(frame, 5, 40);
+    SubGhzSubaruV2Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_subaru_v2(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, signal.serial);
+    TEST_ASSERT_EQUAL_HEX64(0xDAC33CA59669B44BULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(0x12345678ABCDEF00ULL, signal.key2);
+}
+
+static void test_subaru_v2_rejections(void)
+{
+    const uint8_t frame[16] = {
+        0xDA, 0xC3, 0x3C, 0xA5, 0x96, 0x69, 0xB4, 0x4B,
+        0x12, 0x34, 0x56, 0x78, 0xAB, 0xCD, 0xEF, 0x00,
+    };
+    SubGhzSubaruV2Decoder decoder;
+    SubGhzSubaruV2Signal signal;
+    subghz_subaru_v2_init(&decoder);
+    subaru_v2_burst(frame, 1, 40);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_subaru_v2(&decoder, &signal));
+    pulse_count = 0;
+    subghz_subaru_v2_init(&decoder);
+    for (uint8_t i = 0; i < 60u; i++)
+        half((i & 1u) == 0u, 700);
+    emit(false, 20000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_subaru_v2(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -530,6 +601,18 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x5A3C91, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX32(0x12346, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(GM_RFA, 0));
+
+    const uint8_t v2_frame[16] = {
+        0xDA, 0xC3, 0x3C, 0xA5, 0x96, 0x69, 0xB4, 0x4B,
+        0x12, 0x34, 0x56, 0x78, 0xAB, 0xCD, 0xEF, 0x00,
+    };
+    pulse_count = 0;
+    subaru_v2_burst(v2_frame, 5, 40);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_subaru_v2(SUBARU_V2, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX64(0x12345678ABCDEF00ULL, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(SUBARU_V2, 0));
 }
 
 int main(void)
@@ -548,6 +631,8 @@ int main(void)
     RUN_TEST(test_gm_rfa_fields_and_skew);
     RUN_TEST(test_gm_rfa_rejections);
     RUN_TEST(test_subaru_v1_tx_rx_and_counter_wrap);
+    RUN_TEST(test_subaru_v2_fields_and_twin_sync);
+    RUN_TEST(test_subaru_v2_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
