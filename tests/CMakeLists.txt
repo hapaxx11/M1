@@ -1585,6 +1585,30 @@ endif()
 add_test(NAME subghz_rojaflex COMMAND test_subghz_rojaflex)
 
 # ------------------------------------------------------------------
+# Module under test: Microchip HCS361/HCS362 receivers
+# ------------------------------------------------------------------
+add_executable(test_subghz_hcs
+    test_subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_hcs361_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_hcs362_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_hcs PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_hcs PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_hcs PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_hcs COMMAND test_subghz_hcs)
+
+# ------------------------------------------------------------------
 # Module under test: JLR V2 open/encrypted decoder and open-key encoder
 # ------------------------------------------------------------------
 add_executable(test_subghz_jlr_v2

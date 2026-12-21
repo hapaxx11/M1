@@ -78,5 +78,10 @@
 
 ### Phase 5I — Microchip HCS361/HCS362 codecs
 - **Description**: Implement all six HCS361 OOK variants and both HCS362 PWM/Manchester variants with CRC/noise gates, capture persistence, and host waveform tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Microchip HCS361 and HCS362 codecs`
+
+### Phase 5J — Flash headroom recovery
+- **Description**: Recover enough firmware flash for the remaining KAT codec families without removing existing behavior, then verify the complete host suite and ARM memory summaries.
+- **Status**: 🔄 In progress
+- **Commit**: `Recover flash headroom for protocol coverage`

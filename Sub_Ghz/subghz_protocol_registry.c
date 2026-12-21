@@ -231,6 +231,8 @@ extern uint8_t subghz_decode_urmet(uint16_t, uint16_t);
 extern uint8_t subghz_decode_elero(uint16_t, uint16_t);
 extern uint8_t subghz_decode_somfy_iohc(uint16_t, uint16_t);
 extern uint8_t subghz_decode_rojaflex(uint16_t, uint16_t);
+extern uint8_t subghz_decode_hcs361(uint16_t, uint16_t);
+extern uint8_t subghz_decode_hcs362(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -1679,6 +1681,28 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=100, .te_long=100, .te_delta=25,
                     .min_count_bit_for_found=72 },
         .decode = subghz_decode_rojaflex,
+    },
+    [MICROCHIP_HCS361] = {
+        .name   = "Microchip-HCS361",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=400, .te_delta=140,
+                    .min_count_bit_for_found=67 },
+        .decode = subghz_decode_hcs361,
+    },
+    [MICROCHIP_HCS362] = {
+        .name   = "Microchip-HCS362",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=400, .te_delta=50,
+                    .min_count_bit_for_found=69 },
+        .decode = subghz_decode_hcs362,
     },
 };
 

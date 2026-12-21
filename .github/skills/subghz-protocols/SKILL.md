@@ -772,6 +772,12 @@ Consequences for agents:
   recovers up to 32 trailing carrier-off zero bits, and classifies Remote,
   Shutter, Bridge, and Other from the command and frame width. No upstream
   encoder exists. See `tests/test_subghz_rojaflex.c`.
+- Microchip-HCS361 handles all six Sync/No-Sync PWM and PIWM rates, while
+  Microchip-HCS362 handles PWM and merged-run Manchester coding. Both validate
+  their chip-specific CRC, reject near-constant KeeLoq hops and erased serials,
+  and persist the opaque first 64 bits plus VLOW/CRC/queue status. HCS361 also
+  accepts the documented battery-low CRC variant. The KAT reference has no
+  encoders for these chip-specific line codings. See `tests/test_subghz_hcs.c`.
 
 ## Automotive protocol implementation notes
 
@@ -789,7 +795,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  148 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  150 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

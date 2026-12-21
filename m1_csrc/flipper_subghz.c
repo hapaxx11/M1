@@ -48,6 +48,14 @@ static bool m1sgh_parse_raw(flipper_file_t *ctx, flipper_subghz_signal_t *out);
 static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out);
 static const char *stristr(const char *haystack, const char *needle);
 
+static bool subghz_allow_single_byte_key_2(const char *protocol)
+{
+	return protocol != NULL &&
+	       (subghz_strcasecmp(protocol, "Alutech AT-4N") == 0 ||
+	        subghz_strcasecmp(protocol, "Microchip-HCS361") == 0 ||
+	        subghz_strcasecmp(protocol, "Microchip-HCS362") == 0);
+}
+
 static bool subghz_parse_key_2(const char *value, uint64_t *key_2,
                                bool allow_single_byte)
 {
@@ -256,7 +264,7 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		{
 			/* Accept 1–8 bytes and retain the complete auxiliary word. */
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
-				                   subghz_strcasecmp(out->protocol, "Alutech AT-4N") == 0))
+				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0)
@@ -438,7 +446,7 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		         subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0)
 		{
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
-				                   subghz_strcasecmp(out->protocol, "Alutech AT-4N") == 0))
+				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)

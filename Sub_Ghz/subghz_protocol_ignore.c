@@ -49,6 +49,8 @@ static const subghz_group_map_t k_group_map[] = {
     { "KIA Seed",          GB(SubGhzIgnoreGroupVehicles) },
     { "Revers_RB2",        GB(SubGhzIgnoreGroupVehicles) },
     { "JLR V2",            GB(SubGhzIgnoreGroupVehicles) },
+    { "Microchip-HCS361",  GB(SubGhzIgnoreGroupVehicles) },
+    { "Microchip-HCS362",  GB(SubGhzIgnoreGroupVehicles) },
 
     /* ── Gates — garage / gate / barrier remotes ────────────────────────── */
     { "Princeton",         GB(SubGhzIgnoreGroupGates) },

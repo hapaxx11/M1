@@ -355,10 +355,10 @@ M1-specific wrappers/adapters derived from the Flipper HAL contract.
 
 Source: `lib/subghz/protocols/` in `flipperzero-firmware` (GPLv3)
 
-The 145 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
+The 147 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
 the same RF timing specifications as Flipper and other documented references (so `.sub` files
 remain compatible), but the M1 code is not a copy of Flipper source. The sole Flipper-direct
-exception is noted below. The registry has 148 named protocols; shared modules
+exception is noted below. The registry has 150 named protocols; shared modules
 and utility files are included in the file count.
 
 **Exception — ProtoPirate provenance:** the 23 ProtoPirate automotive decoders
@@ -395,6 +395,7 @@ two-capture HiTag2 recovery workflow and qDoctor kernel provenance.
 | `Sub_Ghz/protocols/m1_elero_decode.c` | KAT `src/protocols/elero.rs` | Independent Elero registry adapter |
 | `Sub_Ghz/protocols/m1_somfy_iohc_decode.c` | KAT `src/protocols/somfy_iohc.rs` | Independent Somfy-IOHC registry adapter |
 | `Sub_Ghz/protocols/m1_rojaflex_decode.c` | KAT `src/protocols/rojaflex.rs` | Independent RojaFlex registry adapter |
+| `Sub_Ghz/protocols/m1_hcs361_decode.c` / `m1_hcs362_decode.c` | KAT `microchip_hcs361.rs`, `microchip_hcs362.rs` | Independent Microchip HCS registry adapters |
 | All other `Sub_Ghz/protocols/m1_*_decode.c` | Various | **Independent ports** — same algorithm, original M1 implementation; no Flipper source copied |
 | `Sub_Ghz/protocols/m1_acurite_592txr_decode.c` | `lib/subghz/protocols/acurite_592txr.c` | **Independent port** — 56-bit PWM, sum checksum + parity |
 | `Sub_Ghz/protocols/m1_acurite_986_decode.c` | `lib/subghz/protocols/acurite_986.c` | **Independent port** — 40-bit PWM, CRC-8 poly 0x07, LSB bit reversal |
@@ -405,7 +406,7 @@ two-capture HiTag2 recovery workflow and qDoctor kernel provenance.
 | `Sub_Ghz/protocols/m1_allstar_firefly_decode.c` | `lib/subghz/protocols/allstar_firefly.c` (Momentum) | **Independent port** — 18-bit PWM, 318 MHz gate remote |
 | `Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c` | ProtoPirate / Flipper-ARF `scher_khan.c` | **Independent port** — 35–82-bit Magic Code and PRO1/PRO2 |
 
-**Subtotal:** 1 directly-copied file; 120 independent reference-spec ports + 23
+**Subtotal:** 1 directly-copied file; 122 independent reference-spec ports + 23
 ProtoPirate-derived ports (see above) (+ 1 bin_raw utility file)
 
 ---
@@ -446,10 +447,10 @@ documentation and `.sub`/`.rfid`/`.nfc`/`.ir` file samples.
 | Category | Files | Directly copied | Independent ports/writes |
 |----------|-------|-----------------|--------------------------|
 | LF-RFID protocols | 57 | 57 | 0 |
-| Sub-GHz decoders | 145 | 1 | 143 (+ 1 bin_raw) |
+| Sub-GHz decoders | 147 | 1 | 145 (+ 1 bin_raw) |
 | Furi HAL reference (docs) | 45 | 45 | — |
 | Flipper file parsers | 10 | 0 | 10 |
-| **Total** | **257** | **58 compiled + 45 docs** | **153** |
+| **Total** | **259** | **58 compiled + 45 docs** | **155** |
 
 The **directly-copied compiled files** total ~58, comfortably below the 80-file submodule
 threshold.  Continue monitoring this count as new LF-RFID protocols are ported.

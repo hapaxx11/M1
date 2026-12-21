@@ -338,6 +338,8 @@ enum {
 	ELERO,
 	SOMFY_IOHC,
 	ROJAFLEX,
+	MICROCHIP_HCS361,
+	MICROCHIP_HCS362,
 };
 
 /* Weather station decoded data */
@@ -440,7 +442,9 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 8u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;
-    if (protocol == (uint16_t)ALUTECH_AT4N)
+    if (protocol == (uint16_t)ALUTECH_AT4N ||
+        protocol == (uint16_t)MICROCHIP_HCS361 ||
+        protocol == (uint16_t)MICROCHIP_HCS362)
         return 1u;
     if (protocol == (uint16_t)JAROLIFT || protocol == (uint16_t)BENINCA_ARC ||
         protocol == (uint16_t)HORMANN_BISECUR || protocol == (uint16_t)SECURITY_PLUS_20)
@@ -573,6 +577,8 @@ uint8_t subghz_decode_urmet(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_elero(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_somfy_iohc(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_rojaflex(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_hcs361(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_hcs362(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

@@ -2129,6 +2129,8 @@ void test_multiword_capture_widths_roundtrip(void)
         {ELERO, "Elero", 8},
         {SOMFY_IOHC, "Somfy-IOHC", 8},
         {ROJAFLEX, "RojaFlex-Remote", 8},
+        {MICROCHIP_HCS361, "Microchip-HCS361", 1},
+        {MICROCHIP_HCS362, "Microchip-HCS362", 1},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
