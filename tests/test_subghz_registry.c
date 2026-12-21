@@ -953,6 +953,7 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Renault/xHorse V4", 315000000UL, "xHorse NA remote" },
 	{ "Renault/xHorse V4", 433920000UL, "xHorse EU remote" },
 	{ "Opel Rolling",    433889000UL, "Opel Rolling reference" },
+	{ "Volvo S40",       433920000UL, "Volvo S40 reference" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

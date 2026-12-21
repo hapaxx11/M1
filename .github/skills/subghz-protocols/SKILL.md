@@ -916,6 +916,10 @@ Consequences for agents:
   with nibble checks and skew tolerance. Press TX advances the 12-bit counter and
   per-press nibble, maps Lock/Unlock, and sends three copies. Held frames remain
   receive-only. Existing Opel V0/V1 decoders are independent.
+  Volvo S40 receives strict 64-bit AM frames with 16+ preamble pairs, 12–20 ms
+  start and >8 ms closing gaps. It recovers the down-counter and ID through the
+  sum-parity forward/backward transform, rejecting zero/erased IDs and 80-bit
+  Chrysler frames. KAT has no TX or key-file format, so none is synthesized.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -931,7 +935,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  192 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  193 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

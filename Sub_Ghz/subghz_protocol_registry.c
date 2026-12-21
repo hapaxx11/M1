@@ -2145,6 +2145,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=32 },
         .decode = subghz_decode_opel_rolling,
     },
+    [VOLVO_S40] = {
+        .name   = "Volvo S40",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=300, .te_long=3400, .te_delta=150,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_volvo_s40,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -382,6 +382,7 @@ enum {
 	DATSUN_LADA,
 	RENAULT_V4,
 	OPEL_ROLLING,
+	VOLVO_S40,
 };
 
 /* Weather station decoded data */
@@ -689,6 +690,7 @@ uint8_t subghz_decode_renault_v1_arf(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_datsun_lada(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_renault_v4(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_opel_rolling(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_volvo_s40(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

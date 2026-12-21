@@ -265,3 +265,8 @@
 - **Description**: Port KAT's Opel Rolling decoder, any applicable TX, persistence, and integrity tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Opel Rolling codec`
+
+### Phase 5AU — Volvo S40
+- **Description**: Port Volvo S40 receive and any applicable TX/persistence with KAT reference tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Volvo S40 codec`

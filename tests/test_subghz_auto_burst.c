@@ -36,6 +36,7 @@
 #include "subghz_datsun_lada.h"
 #include "subghz_renault_v4.h"
 #include "subghz_opel_rolling.h"
+#include "subghz_volvo_s40.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -3471,6 +3472,125 @@ static void test_opel_rolling_next_press_tx_rx(void)
     TEST_ASSERT_FALSE(valid);
 }
 
+static uint8_t volvo_reverse8(uint8_t value)
+{
+    value = (value >> 4) | (value << 4);
+    value = ((value & 0xCCu) >> 2) | ((value & 0x33u) << 2);
+    return ((value & 0xAAu) >> 1) | ((value & 0x55u) << 1);
+}
+
+static uint64_t volvo_mask(uint8_t n, const uint8_t plain[6])
+{
+    uint8_t sum = n;
+    uint8_t natural[7] = {n};
+    for (uint8_t i = 0; i < 6u; i++) {
+        sum += plain[i];
+        natural[i + 1u] = plain[i] ^ n;
+    }
+    uint8_t frame[8] = {volvo_reverse8(sum)};
+    for (uint8_t i = 0; i < 7u; i++) {
+        if (sum & 1u) {
+            frame[i + 1u] = natural[6u - i];
+        } else {
+            frame[i + 1u] = volvo_reverse8(natural[i]);
+        }
+    }
+    uint64_t data = 0;
+    for (uint8_t i = 0; i < 8u; i++)
+        data = (data << 8) | frame[i];
+    return data;
+}
+
+static void volvo_bits(uint64_t frame, uint8_t count)
+{
+    for (int8_t i = count - 1; i >= 0; i--) {
+        const bool one = ((frame >> i) & 1u) != 0u;
+        emit(true, one ? 600 : 300);
+        emit(false, one ? 3400 : 3700);
+    }
+}
+
+static void volvo_press(uint64_t frame, uint8_t pairs, uint32_t gap, uint8_t count)
+{
+    pulse_count = 0;
+    for (uint8_t i = 0; i < pairs; i++) {
+        emit(true, 300);
+        emit(false, 3700);
+    }
+    emit(true, 300);
+    emit(false, gap);
+    volvo_bits(frame, count);
+    emit(true, 300);
+    emit(false, 15900);
+    volvo_bits(frame, count);
+    emit(true, 300);
+    emit(false, 100000);
+}
+
+static uint8_t feed_volvo(SubGhzVolvoS40Decoder *decoder,
+                          SubGhzVolvoS40Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzVolvoS40Signal signal;
+        if (subghz_volvo_s40_feed(decoder, pulses[i].level,
+                                  pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_volvo_s40_reference_and_rule(void)
+{
+    const uint8_t plain[6] = {0x0A, 0x8E, 0xCB, 0xB8, 0x20, 0x8D};
+    TEST_ASSERT_EQUAL_HEX64(0x2D376746E42A3386ULL, volvo_mask(236, plain));
+    TEST_ASSERT_EQUAL_HEX64(0xCD66CB532065E1EBULL, volvo_mask(235, plain));
+    TEST_ASSERT_EQUAL_HEX64(0x4D570726844A53E6ULL, volvo_mask(234, plain));
+    TEST_ASSERT_EQUAL_HEX64(0x8D64C9512267E3E9ULL, volvo_mask(233, plain));
+    TEST_ASSERT_EQUAL_HEX64(0x0D174766C40A13A6ULL, volvo_mask(232, plain));
+    SubGhzVolvoS40Signal signal;
+    const uint64_t frames[] = {0x2D376746E42A3386ULL, 0xCD66CB532065E1EBULL};
+    for (uint8_t i = 0; i < 2u; i++) {
+        TEST_ASSERT_TRUE(subghz_volvo_s40_read_frame(frames[i], &signal));
+        TEST_ASSERT_EQUAL_HEX32(0x0A8ECBB8, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(236u - i, signal.counter);
+        TEST_ASSERT_EQUAL_HEX16(0x208D, signal.extra);
+        SubGhzVolvoS40Decoder decoder;
+        subghz_volvo_s40_init(&decoder);
+        volvo_press(frames[i], 24, 15900, 64);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_volvo(&decoder, &signal));
+        TEST_ASSERT_EQUAL_HEX64(frames[i], signal.data);
+    }
+}
+
+static void test_volvo_s40_gates(void)
+{
+    SubGhzVolvoS40Decoder decoder;
+    SubGhzVolvoS40Signal signal;
+    const uint8_t damaged[] = {0, 9, 31, 55, 56, 63};
+    for (uint8_t i = 0; i < 6u; i++) {
+        subghz_volvo_s40_init(&decoder);
+        volvo_press(0x2D376746E42A3386ULL ^ (1ULL << damaged[i]), 24, 15900, 64);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_volvo(&decoder, &signal));
+    }
+    subghz_volvo_s40_init(&decoder);
+    volvo_press(0x2D376746E42A3386ULL, 16, 15900, 64);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_volvo(&decoder, &signal));
+    subghz_volvo_s40_init(&decoder);
+    volvo_press(0x2D376746E42A3386ULL, 15, 15900, 64);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_volvo(&decoder, &signal));
+    subghz_volvo_s40_init(&decoder);
+    volvo_press(0x2D376746E42A3386ULL, 24, 11000, 64);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_volvo(&decoder, &signal));
+    subghz_volvo_s40_init(&decoder);
+    volvo_press(0x2D376746E42A3386ULL >> 1, 24, 15900, 63);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_volvo(&decoder, &signal));
+    const uint8_t zero_id[6] = {0, 0, 0, 0, 0x20, 0x8D};
+    TEST_ASSERT_FALSE(subghz_volvo_s40_read_frame(volvo_mask(7, zero_id), &signal));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -3996,6 +4116,13 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(0xA71597D768EF12BULL, subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x71597D, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX16(0x421, subghz_decenc_ctl.n32_rollingcode);
+
+    volvo_press(0x2D376746E42A3386ULL, 24, 15900, 64);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_volvo_s40(VOLVO_S40, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x2D376746E42A3386ULL, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x0A8ECBB8, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(236, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -4073,6 +4200,8 @@ int main(void)
     RUN_TEST(test_renault_v4_oracle_and_rejections);
     RUN_TEST(test_opel_rolling_reference_and_held);
     RUN_TEST(test_opel_rolling_next_press_tx_rx);
+    RUN_TEST(test_volvo_s40_reference_and_rule);
+    RUN_TEST(test_volvo_s40_gates);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
