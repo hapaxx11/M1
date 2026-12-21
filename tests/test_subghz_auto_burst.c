@@ -29,6 +29,7 @@
 #include "subghz_honda_v9.h"
 #include "subghz_honda_v2_v3.h"
 #include "subghz_continental.h"
+#include "subghz_honda_v10.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -2554,6 +2555,125 @@ static void test_continental_rejections_and_button_zero(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_continental(&decoder, &signal));
 }
 
+static void honda_v10_frame(uint32_t serial, uint8_t button, uint8_t flags,
+                            uint32_t counter, uint8_t status, uint32_t tail,
+                            uint8_t raw[12])
+{
+    raw[0] = serial >> 16;
+    raw[1] = serial >> 8;
+    raw[2] = serial;
+    raw[3] = (button << 4) | flags;
+    const uint32_t inverted = 0xFFFFFFu ^ counter;
+    raw[4] = inverted >> 16;
+    raw[5] = inverted >> 8;
+    raw[6] = inverted;
+    raw[7] = status;
+    for (uint8_t i = 0; i < 4u; i++)
+        raw[8u + i] = tail >> (24u - 8u * i);
+}
+
+static void honda_v10_wire(const uint8_t raw[12], uint8_t cycles,
+                           bool invert, uint8_t bits)
+{
+    const bool first_bit = ((raw[0] >> 7) & 1u) != 0u;
+    const bool first = (first_bit != invert) ? false : true;
+    const uint16_t length = 2u * cycles;
+    for (uint16_t i = 0; i < length; i++)
+        half(((length - 1u - i) & 1u) == 0u ? first : !first, 104);
+    for (uint8_t i = 0; i < bits; i++) {
+        const bool bit = ((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+        const bool one = bit != invert;
+        half(one ? false : true, 104);
+        half(one ? true : false, 104);
+    }
+    half(true, 104);
+    pulses[pulse_count].level = false;
+    pulses[pulse_count++].duration = 9000;
+}
+
+static uint8_t feed_honda_v10(SubGhzHondaV10Decoder *decoder,
+                              SubGhzHondaV10Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzHondaV10Signal signal;
+        if (subghz_honda_v10_feed(decoder, pulses[i].level,
+                                  pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_honda_v10_reference_and_short_frame(void)
+{
+    uint8_t raw[12];
+    honda_v10_frame(0xA1B2C3, 0x0F, 7, 0x012345, 0x42, 0x0BADF00D, raw);
+    const bool inverted[] = {false, true};
+    for (uint8_t i = 0; i < 2u; i++) {
+        SubGhzHondaV10Decoder decoder;
+        subghz_honda_v10_init(&decoder);
+        pulse_count = 0;
+        honda_v10_wire(raw, 30, inverted[i], 96);
+        SubGhzHondaV10Signal signal;
+        TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v10(&decoder, &signal));
+        TEST_ASSERT_EQUAL_HEX32(0xA1B2C3, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(0x0F, signal.button);
+        TEST_ASSERT_EQUAL_HEX16(0x2345, signal.counter);
+        TEST_ASSERT_EQUAL_HEX32(0x0BADF00D, signal.tail);
+    }
+    SubGhzHondaV10Decoder decoder;
+    subghz_honda_v10_init(&decoder);
+    pulse_count = 0;
+    honda_v10_wire(raw, 30, false, 90);
+    SubGhzHondaV10Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v10(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x0BADF000, signal.tail);
+}
+
+static void test_honda_v10_gating_and_continental_suppression(void)
+{
+    uint8_t raw[12];
+    SubGhzHondaV10Decoder decoder;
+    SubGhzHondaV10Signal signal;
+    honda_v10_frame(0xA1B2C3, 0x0F, 6, 1, 0, 0, raw);
+    subghz_honda_v10_init(&decoder);
+    honda_v10_wire(raw, 30, false, 96);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v10(&decoder, &signal));
+    honda_v10_frame(0xA1B2C3, 0x0D, 7, 1, 0, 0, raw);
+    pulse_count = 0;
+    subghz_honda_v10_init(&decoder);
+    honda_v10_wire(raw, 30, false, 96);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v10(&decoder, &signal));
+    honda_v10_frame(0, 0x0F, 7, 1, 0, 0, raw);
+    pulse_count = 0;
+    subghz_honda_v10_init(&decoder);
+    honda_v10_wire(raw, 30, false, 96);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v10(&decoder, &signal));
+    honda_v10_frame(0xA1B2C3, 0x0F, 7, 1, 0, 0, raw);
+    pulse_count = 0;
+    subghz_honda_v10_init(&decoder);
+    honda_v10_wire(raw, 30, false, 80);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v10(&decoder, &signal));
+
+    const uint8_t continental[14] = {
+        0x30, 0x01, 0x08, 0x83, 0x60, 0x10, 0x00,
+        0x22, 0xBC, 0xDB, 0xC2, 0xFF, 0x92, 0x20,
+    };
+    pulse_count = 0;
+    continental_wire(continental, 1001);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v10(&decoder, &signal));
+    uint8_t bad[14];
+    memcpy(bad, continental, 14);
+    bad[13] ^= 1;
+    pulse_count = 0;
+    subghz_honda_v10_init(&decoder);
+    continental_wire(bad, 1001);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v10(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x7BBE4F, signal.serial);
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -3013,6 +3133,18 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX16(0x22BC, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_UINT8(6, subghz_capture_key2_len(CONTINENTAL_KR5V2X, 0));
     TEST_ASSERT_EQUAL_UINT8(14, subghz_capture_raw_len(CONTINENTAL_KR5V2X));
+
+    uint8_t honda_v10_raw[12];
+    honda_v10_frame(0xA1B2C3, 0x0F, 7, 0x012345, 0x42, 0x0BADF00D,
+                    honda_v10_raw);
+    pulse_count = 0;
+    honda_v10_wire(honda_v10_raw, 30, false, 96);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_honda_v10(HONDA_V10, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0xA1B2C3, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x2345, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_HEX32(0x0BADF00D, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(HONDA_V10, 0));
 }
 
 int main(void)
@@ -3075,6 +3207,8 @@ int main(void)
     RUN_TEST(test_honda_v2_v3_rejections);
     RUN_TEST(test_continental_reference_and_copies);
     RUN_TEST(test_continental_rejections_and_button_zero);
+    RUN_TEST(test_honda_v10_reference_and_short_frame);
+    RUN_TEST(test_honda_v10_gating_and_continental_suppression);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -2175,6 +2175,41 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_honda_v10_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Honda V10", .bit_count = 96,
+        .key = 0xA1B2C3F7FEDCBA42ULL, .key_2 = 0x0BADF00D, .key_2_len = 4,
+        .serial = 0xA1B2C3, .button = 0x0F, .counter = 0x012345, .te = 104,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_honda_v10.sgh" : "/tmp/test_honda_v10.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[900];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 10597059"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 15"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 74565"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Flags: 7"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Status: 66"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Tail: 195948557"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Data: A1 B2 C3 F7 FE DC BA 42 0B AD F0 0D"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Honda V10", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(96, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+}
+
 void test_continental_file_roundtrip(void)
 {
     const uint8_t raw[14] = {
@@ -2835,6 +2870,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_honda_v10_file_roundtrip);
 	RUN_TEST(test_continental_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);

@@ -402,6 +402,9 @@ codecs are host-tested without adding a synthetic persistence or TX format.
 Continental-KR5V2X writes FoxFW `Continental RKE` 64-bit keys plus all 14 bytes
 in `Raw`; loading validates the key match, sanity fields, and XOR checksum.
 Legacy 64-bit files without Raw remain accepted with their limited fields.
+Honda V10 persists `Flags`, `Status`, `Tail`, and twelve-byte `Data`; loading
+re-applies the live flags/button/serial gate and reconstructs the inverted
+counter. There is no KAT key encoder.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

@@ -64,7 +64,7 @@ safely on the target.
 | `honda_v7` | Honda V7 | Ported: 88-bit LSB-first PWM RX, byte reversal and integrity gates, Mode/CRC/Tail/Data persistence; no KAT key encoder |
 | `honda_v9` | Honda V9 | Ported: 134–136-bit burst Manchester AM/FM RX, CRC gates, 17-byte Data and FoxFW metadata persistence; no KAT key encoder |
 | `honda_v2_v3` | HondaV2&V3 | Ported: runtime V2/V3 Manchester RX, V2 button/sync gates, fixed/hopping V3 folded CRC; no upstream key format |
-| `honda_v10` | Honda V10 | Gap |
+| `honda_v10` | Honda V10 | Ported: sliding 96-bit AM/FM Manchester RX, structural gates, Continental suppression, Flags/Status/Tail/Data persistence; no KAT key encoder |
 | `mitsubishi_v1` | Mitsubishi V1 | Gap |
 | `kia_mobis` | Kia Mobis | Ported: polarity-tolerant FSK Manchester RX, sync/counter/button recovery, Key_2 persistence; no upstream encoder |
 | `kia_denso` | Kia Denso | Ported: FSK Manchester RX, dual-copy/lead gates, 6-byte prefix persistence; no upstream encoder |

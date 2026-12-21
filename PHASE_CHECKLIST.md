@@ -230,3 +230,8 @@
 - **Description**: Add 112-bit FSK Manchester RX with checksum/sanity gates, Raw persistence, FoxFW key compatibility, and a reusable half-bit scanner for Honda V10.
 - **Status**: ✅ Complete
 - **Commit**: `Add Continental KR5V2X decoder`
+
+### Phase 5AN — Honda V10
+- **Description**: Add sliding 96-bit Manchester RX with structural gates, Continental suppression, Flags/Status/Tail/Data persistence, and host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Honda V10 decoder`

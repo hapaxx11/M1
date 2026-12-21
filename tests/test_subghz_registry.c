@@ -940,6 +940,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "HondaV2&V3",     433920000UL, "Honda V2/V3 FSK remote" },
 	{ "Continental-KR5V2X", 313850000UL, "Continental KR5V2X remote" },
 	{ "Continental-KR5V2X", 433920000UL, "Continental capture compatibility" },
+	{ "Honda V10",       315000000UL, "Honda V10 NA remote" },
+	{ "Honda V10",       433920000UL, "Honda V10 EU remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)
