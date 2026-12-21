@@ -1903,6 +1903,13 @@ class TestFirmwareFlashing(unittest.TestCase):
         self.assertEqual(2, assert_active.call_count)
         self.assertIn("Hapax firmware restored", detail)
 
+    def test_reboot_and_reconnect_establishes_a_clean_rpc_session(self):
+        client = mock.MagicMock()
+        with mock.patch.object(hil, "reconnect_after_bank_swap") as reconnect:
+            hil.reboot_and_reconnect(client)
+        client.request.assert_called_once_with(0x05, timeout=5)
+        reconnect.assert_called_once_with(client)
+
     def test_c3_case_restores_hapax_after_injected_c3_failure(self):
         c3 = self.image()
         struct.pack_into("<I", c3, driver.FW_CONFIG_OFFSET + 20, driver.FW_CRC2_MAGIC)
@@ -1913,19 +1920,23 @@ class TestFirmwareFlashing(unittest.TestCase):
             hapax_path = pathlib.Path(directory) / "hapax.bin"
             c3_path.write_bytes(c3)
             hapax_path.write_bytes(hapax)
+            client = mock.MagicMock()
             with (
                 mock.patch.dict(hil.os.environ, {
                     "M1_C3_FIRMWARE": str(c3_path),
                     "M1_HAPAX_FIRMWARE": str(hapax_path),
                 }),
                 mock.patch.object(hil, "flash_host", side_effect=[AssertionError("injected"), None]) as flash,
+                mock.patch.object(hil, "reboot_and_reconnect") as reboot,
                 mock.patch.object(hil, "reconnect_after_bank_swap"),
                 mock.patch.object(hil, "assert_active_firmware"),
             ):
                 with self.assertRaisesRegex(AssertionError, "injected"):
-                    hil.run_c3_firmware_flash(mock.MagicMock(), pathlib.Path("."))
+                    hil.run_c3_firmware_flash(client, pathlib.Path("."))
         self.assertEqual(2, flash.call_count)
         self.assertEqual(hapax_path, flash.call_args_list[-1].args[1])
+        reboot.assert_called_once_with(client)
+        client.info.assert_not_called()
 
     def test_c3_case_skips_when_fixtures_are_absent(self):
         with mock.patch.dict(hil.os.environ, {"M1_C3_FIRMWARE": "", "M1_HAPAX_FIRMWARE": ""}):

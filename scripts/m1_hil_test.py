@@ -372,6 +372,14 @@ def reconnect_after_bank_swap(client: M1Hil) -> None:
     client.sequence = fresh.sequence
 
 
+def reboot_and_reconnect(client: M1Hil) -> None:
+    try:
+        client.request(0x05, timeout=5)
+    except (OSError, RuntimeError, TimeoutError, ValueError):
+        pass
+    reconnect_after_bank_swap(client)
+
+
 def run_c3_firmware_flash(client: M1Hil, artifacts: Path) -> str:
     del artifacts
     c3_path = Path(os.environ.get("M1_C3_FIRMWARE", ""))
@@ -385,15 +393,20 @@ def run_c3_firmware_flash(client: M1Hil, artifacts: Path) -> str:
     firmware_crc_extension(c3_image)
     firmware_version(hapax_image)
 
+    c3_flash_succeeded = False
     try:
         flash_host(client, c3_path, verify_crc_extension=True)
+        c3_flash_succeeded = True
         reconnect_after_bank_swap(client)
         assert_active_firmware(client, c3_image)
     finally:
-        try:
-            client.info()
-        except (OSError, RuntimeError, TimeoutError, ValueError):
-            reconnect_after_bank_swap(client)
+        if not c3_flash_succeeded:
+            reboot_and_reconnect(client)
+        else:
+            try:
+                client.info()
+            except (OSError, RuntimeError, TimeoutError, ValueError):
+                reconnect_after_bank_swap(client)
         flash_host(client, hapax_path)
         reconnect_after_bank_swap(client)
         assert_active_firmware(client, hapax_image)
