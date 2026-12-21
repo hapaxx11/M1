@@ -76,7 +76,7 @@ safely on the target.
 | `opel_rolling` | Opel Rolling | Ported: 60-bit press and 32-bit held AM RX, integrity/skew gates, next-counter/button three-copy TX, key persistence |
 | `renault_one_button` | Renault 1-Button | Ported: Manchester RX, XOR/lead/header gates, Key_2 persistence; no upstream encoder |
 | `volvo_s40` | Volvo S40 | Ported: strict 64-bit AM RX, counter/sum parity transform, preamble/gap/ID gates; no upstream TX or key-file format |
-| `lexus_ux` | Lexus UX | Gap |
+| `lexus_ux` | Lexus UX | Ported: 256-bit differential-Manchester FSK burst RX, skew/polarity recovery, CRC-16 and structural gates, code/ID recovery; receive-only, no upstream key format |
 | `psa_two_button` | PSA 2-Button | Gap |
 | `vw_1` | VW-1 | Gap |
 | `ldv_v0` | LDV V0 | Gap |

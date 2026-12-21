@@ -270,3 +270,8 @@
 - **Description**: Port Volvo S40 receive and any applicable TX/persistence with KAT reference tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Volvo S40 codec`
+
+### Phase 5AV — Lexus UX
+- **Description**: Port Lexus UX receive and any applicable TX/persistence with oracle and damage tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Lexus UX codec`

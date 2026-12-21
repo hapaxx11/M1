@@ -233,6 +233,9 @@ void test_timing_isuzu_static_key_rejected(void)
     params = make_params("Volvo S40", 0, 64, 300);
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
         subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Lexus UX", 0, 256, 348);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
 }
 
 void test_timing_unknown_with_te_fallback(void)

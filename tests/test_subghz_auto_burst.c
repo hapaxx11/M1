@@ -37,11 +37,12 @@
 #include "subghz_renault_v4.h"
 #include "subghz_opel_rolling.h"
 #include "subghz_volvo_s40.h"
+#include "subghz_lexus_ux.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
 
-#define MAX_PULSES 1280u
+#define MAX_PULSES 4096u
 
 typedef struct {
     bool level;
@@ -3591,6 +3592,133 @@ static void test_volvo_s40_gates(void)
     TEST_ASSERT_FALSE(subghz_volvo_s40_read_frame(volvo_mask(7, zero_id), &signal));
 }
 
+static void lexus_test_frame(uint8_t frame[256], uint8_t button,
+                             uint64_t high, uint64_t low, uint32_t id)
+{
+    memset(frame, 0, 256);
+    const uint64_t head = 0x00C480808880ULL;
+    for (uint8_t i = 0; i < 48u; i++)
+        frame[i] = (head >> (47u - i)) & 1u;
+    for (uint16_t i = 8u; i < 256u; i += 8u)
+        frame[i] = 1;
+    for (uint8_t i = 0; i < 4u; i++)
+        frame[49u + i] = (button >> (3u - i)) & 1u;
+    uint8_t code_index = 0;
+    for (uint16_t i = 53u; i < 199u; i++) {
+        if ((i & 7u) == 0u)
+            continue;
+        frame[i] = code_index < 64u ? ((high >> (63u - code_index)) & 1u)
+            : ((low >> (127u - code_index)) & 1u);
+        code_index++;
+    }
+    const uint32_t framed_id = id | 0x80808080u;
+    for (uint8_t i = 0; i < 32u; i++)
+        frame[200u + i] = (framed_id >> (31u - i)) & 1u;
+    const uint8_t pre_crc[4] = {1, 0, 1, 0};
+    memcpy(frame + 232, pre_crc, 4);
+    uint16_t crc = 0;
+    for (uint16_t i = 10u; i < 236u; i++) {
+        const bool high_bit = (crc & 0x8000u) != 0u;
+        crc <<= 1;
+        if (high_bit != frame[i])
+            crc ^= 0x1021u;
+    }
+    uint8_t crc_index = 0;
+    for (uint16_t i = 236u; i < 254u; i++) {
+        if ((i & 7u) == 0u)
+            continue;
+        frame[i] = (crc >> (15u - crc_index)) & 1u;
+        crc_index++;
+    }
+    frame[254] = 1;
+    frame[255] = 1;
+}
+
+static void lexus_test_wire(const uint8_t frame[256], uint8_t copies)
+{
+    pulse_count = 0;
+    emit(false, 20000);
+    bool sent = false;
+    for (uint8_t copy = 0; copy < copies; copy++) {
+        for (uint16_t i = 0; i < 256u; i++) {
+            sent ^= frame[i] != 0u;
+            emit(sent, 348);
+            emit(!sent, 348);
+        }
+    }
+    emit(false, 20000);
+}
+
+static uint8_t feed_lexus(SubGhzLexusUxDecoder *decoder, bool invert, int skew,
+                          SubGhzLexusUxSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        int32_t duration = pulses[i].duration;
+        if (i > 0u && i + 1u < pulse_count)
+            duration += pulses[i].level ? -skew : skew;
+        SubGhzLexusUxSignal signal;
+        if (subghz_lexus_ux_feed(decoder, pulses[i].level ^ invert,
+                                 duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    if (found == 0u && subghz_lexus_ux_flush(decoder, last))
+        found++;
+    return found;
+}
+
+static void test_lexus_ux_reference_polarity_and_skew(void)
+{
+    uint8_t frame[256];
+    lexus_test_frame(frame, 2, 0xBD58A18FC3D03C6FULL, 0x9DCE65C443419258ULL,
+                     0xAFA69C8B);
+    const int skews[] = {0, 120, -120};
+    for (uint8_t i = 0; i < 3u; i++) {
+        SubGhzLexusUxDecoder decoder;
+        SubGhzLexusUxSignal signal;
+        subghz_lexus_ux_init(&decoder);
+        lexus_test_wire(frame, 4);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_lexus(&decoder, false, skews[i], &signal));
+        TEST_ASSERT_EQUAL_HEX32(0xAFA69C8B, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+        TEST_ASSERT_EQUAL_HEX64(0xBD58A18FC3D03C6FULL, signal.data);
+        TEST_ASSERT_EQUAL_HEX64(0x9DCE65C443419258ULL, signal.extra);
+    }
+    SubGhzLexusUxDecoder decoder;
+    SubGhzLexusUxSignal signal;
+    subghz_lexus_ux_init(&decoder);
+    lexus_test_wire(frame, 1);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_lexus(&decoder, true, 0, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0xBD58A18FC3D03C6FULL, signal.data);
+}
+
+static void test_lexus_ux_gate_damage(void)
+{
+    const uint8_t damaged[] = {3, 20, 64, 100, 205, 233, 240, 250, 254, 255};
+    for (uint8_t i = 0; i < sizeof(damaged); i++) {
+        uint8_t frame[256];
+        lexus_test_frame(frame, 4, 0xBD58A18FC3D0014CULL, ~0x9DCE65C443419258ULL,
+                         0xAFA69C8B);
+        frame[damaged[i]] ^= 1u;
+        SubGhzLexusUxDecoder decoder;
+        SubGhzLexusUxSignal signal;
+        subghz_lexus_ux_init(&decoder);
+        lexus_test_wire(frame, 1);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_lexus(&decoder, false, 0, &signal));
+    }
+    uint8_t frame[256];
+    lexus_test_frame(frame, 4, 0xBD58A18FC3D0014CULL, ~0x9DCE65C443419258ULL,
+                     0xAFA69C8B);
+    frame[0] ^= 1u;
+    SubGhzLexusUxDecoder decoder;
+    SubGhzLexusUxSignal signal;
+    subghz_lexus_ux_init(&decoder);
+    lexus_test_wire(frame, 1);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_lexus(&decoder, false, 0, &signal));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -4123,6 +4251,16 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(0x2D376746E42A3386ULL, subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x0A8ECBB8, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(236, subghz_decenc_ctl.n32_rollingcode);
+
+    uint8_t lexus_frame[256];
+    lexus_test_frame(lexus_frame, 2, 0xBD58A18FC3D03C6FULL,
+                     0x9DCE65C443419258ULL, 0xAFA69C8B);
+    lexus_test_wire(lexus_frame, 1);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_lexus_ux(LEXUS_UX, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0xBD58A18FC3D03C6FULL, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX64(0x9DCE65C443419258ULL, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_HEX32(0xAFA69C8B, subghz_decenc_ctl.n32_serialnumber);
 }
 
 int main(void)
@@ -4202,6 +4340,8 @@ int main(void)
     RUN_TEST(test_opel_rolling_next_press_tx_rx);
     RUN_TEST(test_volvo_s40_reference_and_rule);
     RUN_TEST(test_volvo_s40_gates);
+    RUN_TEST(test_lexus_ux_reference_polarity_and_skew);
+    RUN_TEST(test_lexus_ux_gate_damage);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
