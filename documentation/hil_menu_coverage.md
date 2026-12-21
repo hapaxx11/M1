@@ -57,13 +57,19 @@ in `tests/test_m1_hil_test.py` at the same time.
 | Infrared, GPIO/CAN, Games, BadUSB, and Apps | `misc-menu-audit` | — |
 | WiFi, Target, Net Scan, General, 802.15.4, and Peer Link | `wifi-menu-audit` | `wifi-airtime`, `wifi-peer-link`, `wifi-boot-autoconnect` |
 | Bluetooth, sniffers, spam, detectors, GATT, Bad-BT, and saved devices | `bluetooth-menu-audit` | `ble-signal-finder`, `ble-gatt-discovery`, `ble-airtag-monitor`, `ble-spam` |
-| Settings, LCD, Storage, Power, STM32/ESP32 update screens, Bluetooth Direct | `settings-menu-audit` | `settings-show-keys`, `settings-text-scroll` |
+| Settings, LCD, Storage, Power, STM32/ESP32 update screens, Bluetooth Direct | `settings-menu-audit` | `settings-show-keys`, `settings-text-scroll`; opt-in `c3-firmware-flash` for C3 installation, boot verification, and Hapax restoration |
 | Authorized transmit-only scenes across WiFi, Bluetooth, NFC, Infrared, and Sub-GHz | `tx-menu-audit` | — |
 
 `wifi-boot-autoconnect` verifies the setting's persistence and restoration. The
 connection outcome and its hourglass/WiFi/blank indicators on the main menu and
 splash/home screen require an enabled primary network and a reachable access
 point, so they are not covered by a self-contained HIL case.
+
+The opt-in `c3-firmware-flash` case requires `M1_C3_FIRMWARE` and
+`M1_HAPAX_FIRMWARE` to point to local CRC-augmented release images. It flashes C3
+through native USB RPC, requires matching verified CRC metadata before bank swap,
+checks the booted firmware version, and restores the Hapax image in a `finally`
+path. Missing fixtures produce `SKIP`.
 
 The opt-in `subghz-weather-station-rx` case runs only when explicitly selected and
 assumes one local weather transmitter is available unless a run is explicitly
@@ -80,7 +86,7 @@ exit, and re-entry only; it does not claim live TPMS RF decoding.
 
 Run `python scripts/m1_hil_test.py --list` for the registered case IDs and
 `python scripts/m1_hil_test.py --test <id>` to run one case. Do not invent test
-IDs in a PR or review. The active `ble-spam`, `subghz-weather-station-rx`,
+IDs in a PR or review. The active `ble-spam`, `subghz-weather-station-rx`, `c3-firmware-flash`,
 `tx-menu-audit`, and `subghz-flex4-tx-rx` cases are opt-in: they run only when
 selected explicitly and are excluded from default runs and unfiltered PR updates.
 

@@ -3,6 +3,7 @@
 
 import argparse
 import pathlib
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,7 @@ class TestRegistry(unittest.TestCase):
         self.assertNotIn("ble-spam", default_ids)
         self.assertNotIn("tx-menu-audit", default_ids)
         self.assertNotIn("subghz-flex4-tx-rx", default_ids)
+        self.assertNotIn("c3-firmware-flash", default_ids)
         self.assertEqual(len(hil.CASES) - len(hil.OPT_IN_CASE_IDS), len(default_ids))
         explicit_ids = {case.test_id for case in hil.select_cases(hil.CASES, ["ble-spam"])}
         self.assertEqual({"ble-spam"}, explicit_ids)
@@ -1827,6 +1829,119 @@ class TestStaging(unittest.TestCase):
             ):
                 driver.stage_esp32(args)
         self.assertEqual(events, ["eject", "mount"])
+
+
+class TestFirmwareFlashing(unittest.TestCase):
+    @staticmethod
+    def image(version=(0, 8, 0, 164)):
+        data = bytearray(0xFFC40)
+        struct.pack_into("<I", data, driver.FW_CONFIG_OFFSET, driver.FW_CONFIG_MAGIC[0])
+        struct.pack_into("<I", data, driver.FW_CONFIG_OFFSET + 16, driver.FW_CONFIG_MAGIC[1])
+        major, minor, build, rc = version
+        data[driver.FW_CONFIG_OFFSET + 4:driver.FW_CONFIG_OFFSET + 8] = bytes(
+            (rc, build, minor, major)
+        )
+        return data
+
+    def test_c3_and_hapax_crc_extensions_are_decoded(self):
+        c3 = self.image()
+        struct.pack_into("<I", c3, driver.FW_CONFIG_OFFSET + 20, driver.FW_CRC2_MAGIC)
+        struct.pack_into("<II", c3, driver.FW_CONFIG_OFFSET + 24, 0xFFC00, 0x12345678)
+        self.assertEqual((0xFFC00, 0x12345678), driver.firmware_crc_extension(c3))
+
+        hapax = self.image((0, 9, 9, 0))
+        struct.pack_into("<I", hapax, driver.FW_CONFIG_OFFSET + 24, driver.FW_CRC2_MAGIC)
+        struct.pack_into("<II", hapax, driver.FW_CONFIG_OFFSET + 28, 0xFFC00, 0x89ABCDEF)
+        self.assertEqual((0xFFC00, 0x89ABCDEF), driver.firmware_crc_extension(hapax))
+        self.assertEqual(b"\x00\x09\x09\x00", driver.firmware_version(hapax))
+
+    def test_inactive_c3_bank_must_report_matching_verified_crc(self):
+        image = self.image()
+        struct.pack_into("<I", image, driver.FW_CONFIG_OFFSET + 20, driver.FW_CRC2_MAGIC)
+        struct.pack_into("<II", image, driver.FW_CONFIG_OFFSET + 24, 0xFFC00, 0x12345678)
+        response = bytearray(2 + 2 * driver.FW_BANK_INFO_SIZE)
+        struct.pack_into("<H", response, 0, driver.FW_BANK1_ACTIVE)
+        inactive = 2 + driver.FW_BANK_INFO_SIZE
+        response[inactive + 4] = 1
+        struct.pack_into("<II", response, inactive + 5, 0x12345678, 0xFFC00)
+        client = mock.MagicMock()
+        client.request.return_value = bytes(response)
+
+        driver.verify_inactive_bank_crc(client, image)
+        response[inactive + 4] = 0
+        client.request.return_value = bytes(response)
+        with self.assertRaisesRegex(AssertionError, "inactive bank CRC"):
+            driver.verify_inactive_bank_crc(client, image)
+
+    def test_c3_case_verifies_boot_and_restores_hapax(self):
+        c3 = self.image()
+        struct.pack_into("<I", c3, driver.FW_CONFIG_OFFSET + 20, driver.FW_CRC2_MAGIC)
+        struct.pack_into("<II", c3, driver.FW_CONFIG_OFFSET + 24, 0xFFC00, 0x12345678)
+        hapax = self.image((0, 9, 9, 0))
+        with tempfile.TemporaryDirectory() as directory:
+            c3_path = pathlib.Path(directory) / "c3.bin"
+            hapax_path = pathlib.Path(directory) / "hapax.bin"
+            c3_path.write_bytes(c3)
+            hapax_path.write_bytes(hapax)
+            client = mock.MagicMock()
+            with (
+                mock.patch.dict(hil.os.environ, {
+                    "M1_C3_FIRMWARE": str(c3_path),
+                    "M1_HAPAX_FIRMWARE": str(hapax_path),
+                }),
+                mock.patch.object(hil, "flash_host") as flash,
+                mock.patch.object(hil, "reconnect_after_bank_swap") as reconnect,
+                mock.patch.object(hil, "assert_active_firmware") as assert_active,
+            ):
+                detail = hil.run_c3_firmware_flash(client, pathlib.Path("."))
+
+        self.assertEqual([
+            mock.call(client, c3_path, verify_crc_extension=True),
+            mock.call(client, hapax_path),
+        ], flash.call_args_list)
+        self.assertEqual(2, reconnect.call_count)
+        self.assertEqual(2, assert_active.call_count)
+        self.assertIn("Hapax firmware restored", detail)
+
+    def test_reboot_and_reconnect_establishes_a_clean_rpc_session(self):
+        client = mock.MagicMock()
+        with mock.patch.object(hil, "reconnect_after_bank_swap") as reconnect:
+            hil.reboot_and_reconnect(client)
+        client.request.assert_called_once_with(0x05, timeout=5)
+        reconnect.assert_called_once_with(client)
+
+    def test_c3_case_restores_hapax_after_injected_c3_failure(self):
+        c3 = self.image()
+        struct.pack_into("<I", c3, driver.FW_CONFIG_OFFSET + 20, driver.FW_CRC2_MAGIC)
+        struct.pack_into("<II", c3, driver.FW_CONFIG_OFFSET + 24, 0xFFC00, 0x12345678)
+        hapax = self.image((0, 9, 9, 0))
+        with tempfile.TemporaryDirectory() as directory:
+            c3_path = pathlib.Path(directory) / "c3.bin"
+            hapax_path = pathlib.Path(directory) / "hapax.bin"
+            c3_path.write_bytes(c3)
+            hapax_path.write_bytes(hapax)
+            client = mock.MagicMock()
+            with (
+                mock.patch.dict(hil.os.environ, {
+                    "M1_C3_FIRMWARE": str(c3_path),
+                    "M1_HAPAX_FIRMWARE": str(hapax_path),
+                }),
+                mock.patch.object(hil, "flash_host", side_effect=[AssertionError("injected"), None]) as flash,
+                mock.patch.object(hil, "reboot_and_reconnect") as reboot,
+                mock.patch.object(hil, "reconnect_after_bank_swap"),
+                mock.patch.object(hil, "assert_active_firmware"),
+            ):
+                with self.assertRaisesRegex(AssertionError, "injected"):
+                    hil.run_c3_firmware_flash(client, pathlib.Path("."))
+        self.assertEqual(2, flash.call_count)
+        self.assertEqual(hapax_path, flash.call_args_list[-1].args[1])
+        reboot.assert_called_once_with(client)
+        client.info.assert_not_called()
+
+    def test_c3_case_skips_when_fixtures_are_absent(self):
+        with mock.patch.dict(hil.os.environ, {"M1_C3_FIRMWARE": "", "M1_HAPAX_FIRMWARE": ""}):
+            with self.assertRaisesRegex(driver.HILSkip, "fixtures are required"):
+                hil.run_c3_firmware_flash(mock.MagicMock(), pathlib.Path("."))
 
 
 class TestPrReporting(unittest.TestCase):

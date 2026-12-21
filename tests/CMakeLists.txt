@@ -2973,6 +2973,22 @@ endif()
 add_test(NAME esp32_fw_update COMMAND test_esp32_fw_update)
 
 # ------------------------------------------------------------------
+# Module under test: STM32 firmware CRC header format selection
+# Pure logic — regression for C3 CRC2 images being treated as stock CRCs.
+# ------------------------------------------------------------------
+add_executable(test_fw_crc_format
+    test_fw_crc_format.c
+)
+target_include_directories(test_fw_crc_format PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_fw_crc_format PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_fw_crc_format PRIVATE sanitizers)
+endif()
+add_test(NAME fw_crc_format COMMAND test_fw_crc_format)
+
+# ------------------------------------------------------------------
 # Module under test: M1 self-flash ESP32 IRQ mask session state machine
 # Pure logic — regression ported from bedge117/M1 C3.164 (self-flash
 # data-phase reset from unmasking ESP IRQs between erase and first chunk).

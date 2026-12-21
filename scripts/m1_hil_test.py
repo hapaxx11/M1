@@ -19,7 +19,10 @@ import zlib
 
 import m1_resume
 import m1_ux_audit
-from m1_hil import BUTTONS, HILSkip, M1Hil, connect, write_png
+from m1_hil import (
+    BUTTONS, HILSkip, M1Hil, assert_active_firmware, connect, flash_host,
+    firmware_crc_extension, firmware_version, write_png,
+)
 from m1_bt_menu_audit import run as run_bt_menu_tree
 from m1_bt_menu_audit import _audit_path, _reboot_menu
 from m1_misc_menu_audit import run as run_misc_menu_tree
@@ -360,8 +363,59 @@ def run_tx_menu_audit(client: M1Hil, artifacts: Path) -> str:
     return run_tx_menu_tree(client)
 
 
+def reconnect_after_bank_swap(client: M1Hil) -> None:
+    port = client.port.port
+    baud = client.port.baudrate
+    client.close()
+    fresh = connect(port, baud, timeout=30)
+    client.port = fresh.port
+    client.sequence = fresh.sequence
+
+
+def reboot_and_reconnect(client: M1Hil) -> None:
+    try:
+        client.request(0x05, timeout=5)
+    except (OSError, RuntimeError, TimeoutError, ValueError):
+        pass
+    reconnect_after_bank_swap(client)
+
+
+def run_c3_firmware_flash(client: M1Hil, artifacts: Path) -> str:
+    del artifacts
+    c3_path = Path(os.environ.get("M1_C3_FIRMWARE", ""))
+    hapax_path = Path(os.environ.get("M1_HAPAX_FIRMWARE", ""))
+    if not c3_path.is_file() or not hapax_path.is_file():
+        raise HILSkip("C3 and Hapax firmware fixtures are required")
+
+    c3_image = c3_path.read_bytes()
+    hapax_image = hapax_path.read_bytes()
+    firmware_version(c3_image)
+    firmware_crc_extension(c3_image)
+    firmware_version(hapax_image)
+
+    c3_flash_succeeded = False
+    try:
+        flash_host(client, c3_path, verify_crc_extension=True)
+        c3_flash_succeeded = True
+        reconnect_after_bank_swap(client)
+        assert_active_firmware(client, c3_image)
+    finally:
+        if not c3_flash_succeeded:
+            reboot_and_reconnect(client)
+        else:
+            try:
+                client.info()
+            except (OSError, RuntimeError, TimeoutError, ValueError):
+                reconnect_after_bank_swap(client)
+        flash_host(client, hapax_path)
+        reconnect_after_bank_swap(client)
+        assert_active_firmware(client, hapax_image)
+    return "C3 CRC verification and boot passed; Hapax firmware restored"
+
+
 OPT_IN_CASE_IDS = frozenset({
     "ble-spam", "tx-menu-audit", "subghz-flex4-tx-rx", "subghz-weather-station-rx",
+    "c3-firmware-flash",
 })
 
 
@@ -936,6 +990,7 @@ CASES = (
     HilCase("rfid-read-stability", "RFID Read and Pet Scanner lifecycle", run_rfid_read_stability_case),
     HilCase("nfc-menu-audit", "Recursive NFC menu responsiveness", run_nfc_menu_audit),
     HilCase("settings-menu-audit", "Recursive Settings menu responsiveness", run_settings_menu_audit),
+    HilCase("c3-firmware-flash", "C3 firmware flash, boot, and Hapax restoration", run_c3_firmware_flash),
     HilCase("settings-show-keys", "Settings Show Keys lifecycle", run_settings_show_keys),
     HilCase("settings-text-scroll", "Settings Text Scroll lifecycle", run_settings_text_scroll),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
