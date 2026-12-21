@@ -43,7 +43,7 @@ safely on the target.
 | `bmw` | BMW | Ported: 128-bit Manchester RX, structural gates, button-only restamping, three-copy TX, Key_2 persistence |
 | `mazda_v2` | Mazda V2 | Gap |
 | `mercedes_v0` | Mercedes V0 | Ported: 112-bit FM Manchester RX, command-only replay, Unlock follow-up, 48-bit tail persistence |
-| `mercedes_v1` | Mercedes V1 | Gap |
+| `mercedes_v1` | Mercedes V1 | Ported: 122-bit FM Manchester RX, polarity/field/exact-length gates, button-only four-copy TX, Key_2 persistence |
 | `opel_v1` | Opel V1 | Ported: sliding 93-bit Manchester RX, XTEA/tail validation, field and frame persistence; no upstream encoder |
 | `renault_v1_arf` | Renault V1 (ARF) | Gap |
 | `gm` | GM | Ported: rolling 112-bit PPM RX, both additive checks, exact raw replay, 6-byte tail persistence |

@@ -15,6 +15,7 @@
 #include "subghz_mercedes_v0.h"
 #include "subghz_opel_v1.h"
 #include "subghz_gm.h"
+#include "subghz_mercedes_v1.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1278,6 +1279,74 @@ static void test_gm_replay_and_checksum(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_gm_required_pairs(&params, 1));
 }
 
+static void mercedes_v1_set(uint64_t *high, uint64_t *low, uint8_t index, bool bit)
+{
+    uint64_t *word = index < 64u ? high : low;
+    const uint8_t shift = index < 64u ? 63u - index : 127u - index;
+    if (bit)
+        *word |= 1ULL << shift;
+}
+
+static void mercedes_v1_test_frame(uint64_t *high, uint64_t *low)
+{
+    *high = 0;
+    *low = 0;
+    const uint8_t filler[] = {4, 6, 7, 10, 12, 15, 50, 53, 54, 56, 66};
+    for (uint8_t i = 0; i < sizeof(filler); i++)
+        mercedes_v1_set(high, low, filler[i], true);
+    mercedes_v1_set(high, low, 0, true);
+    mercedes_v1_set(high, low, 3, true);
+    mercedes_v1_set(high, low, 121, true);
+    const uint32_t serial = 0x1A2B3C4D;
+    for (uint8_t i = 0; i < 32u; i++)
+        mercedes_v1_set(high, low, 16u + i, ((serial >> (31u - i)) & 1u) != 0u);
+    const uint16_t counter = 0x2D7;
+    mercedes_v1_set(high, low, 48, (counter & 0x200u) != 0u);
+    mercedes_v1_set(high, low, 49, (counter & 0x100u) != 0u);
+    for (uint8_t i = 0; i < 8u; i++)
+        mercedes_v1_set(high, low, 57u + i, ((counter >> i) & 1u) != 0u);
+    const uint64_t hop = 0x2B5E9C14F3A6D1ULL;
+    for (uint8_t i = 0; i < 54u; i++)
+        mercedes_v1_set(high, low, 67u + i, ((hop >> (53u - i)) & 1u) != 0u);
+}
+
+static void test_mercedes_v1_tx_rx_fields(void)
+{
+    uint64_t high;
+    uint64_t low;
+    mercedes_v1_test_frame(&high, &low);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Mercedes V1");
+    params.bit_count = 122;
+    params.key_value = high;
+    params.key2 = low >> 6;
+    params.key2_present = true;
+    params.btn = 2;
+    const uint32_t required = subghz_mercedes_v1_required_pairs(&params, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(3000, required);
+    SubGhzRawPair out[3000];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_mercedes_v1_encode(&params, out, 3000, 1));
+    SubGhzMercedesV1Decoder decoder;
+    subghz_mercedes_v1_init(&decoder);
+    uint8_t found = 0;
+    SubGhzMercedesV1Signal signal;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_mercedes_v1_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_mercedes_v1_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(4, found);
+    TEST_ASSERT_EQUAL_HEX32(0x1A2B3C4D, signal.serial);
+    TEST_ASSERT_EQUAL_UINT16(0x2D7, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.key2);
+    params.key2 &= ~1ULL;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_mercedes_v1_required_pairs(&params, 1));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1524,6 +1593,41 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_gm(GM, pulse_count));
     TEST_ASSERT_EQUAL_HEX32(0x12345678, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(6, subghz_capture_key2_len(GM, 0));
+
+    uint64_t mercedes_high;
+    uint64_t mercedes_low;
+    mercedes_v1_test_frame(&mercedes_high, &mercedes_low);
+    SubGhzKeyParams mercedes_v1 = {0};
+    strcpy(mercedes_v1.protocol, "Mercedes V1");
+    mercedes_v1.bit_count = 122;
+    mercedes_v1.key_value = mercedes_high;
+    mercedes_v1.key2 = mercedes_low >> 6;
+    mercedes_v1.key2_present = true;
+    mercedes_v1.btn = 2;
+    SubGhzRawPair mercedes_v1_out[3000];
+    const uint32_t mercedes_v1_pairs =
+        subghz_mercedes_v1_encode(&mercedes_v1, mercedes_v1_out, 3000, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, mercedes_v1_pairs);
+    uint32_t mercedes_offset = 0;
+    uint8_t mercedes_result = 1;
+    while (mercedes_offset < mercedes_v1_pairs) {
+        pulse_count = 0;
+        uint32_t chunk = mercedes_v1_pairs - mercedes_offset;
+        if (chunk > 500u)
+            chunk = 500;
+        for (uint32_t i = 0; i < chunk; i++) {
+            const SubGhzRawPair p = mercedes_v1_out[mercedes_offset + i];
+            subghz_decenc_ctl.pulse_times[pulse_count++] = p.high_us;
+            subghz_decenc_ctl.pulse_times[pulse_count++] = p.low_us;
+        }
+        mercedes_offset += chunk;
+        mercedes_result = subghz_decode_mercedes_v1(MERCEDES_V1, pulse_count);
+        if (mercedes_result == 0u)
+            break;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, mercedes_result);
+    TEST_ASSERT_EQUAL_HEX32(0x1A2B3C4D, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(MERCEDES_V1, 0));
 }
 
 int main(void)
@@ -1562,6 +1666,7 @@ int main(void)
     RUN_TEST(test_mercedes_v0_replay_and_unlock_followup);
     RUN_TEST(test_opel_v1_xtea_and_bad_tail);
     RUN_TEST(test_gm_replay_and_checksum);
+    RUN_TEST(test_mercedes_v1_tx_rx_fields);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

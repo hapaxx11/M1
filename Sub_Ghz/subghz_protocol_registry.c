@@ -1907,6 +1907,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=112 },
         .decode = subghz_decode_gm,
     },
+    [MERCEDES_V1] = {
+        .name   = "Mercedes V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=50, .te_long=100, .te_delta=30,
+                    .min_count_bit_for_found=122 },
+        .decode = subghz_decode_mercedes_v1,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

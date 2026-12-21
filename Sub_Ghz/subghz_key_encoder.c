@@ -34,6 +34,7 @@
 #include "subghz_sheriff_cfm.h"
 #include "subghz_mercedes_v0.h"
 #include "subghz_gm.h"
+#include "subghz_mercedes_v1.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -277,7 +278,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "MazdaSiemens") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Sheriff CFM") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mercedes V0") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "GM") == 0)
+        subghz_ascii_strcasecmp(protocol, "GM") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Mercedes V1") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -460,6 +462,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "GM") == 0)
         return subghz_gm_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Mercedes V1") == 0)
+        return subghz_mercedes_v1_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -496,7 +501,8 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                    subghz_ascii_strcasecmp(params->protocol, "BMW") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Sheriff CFM") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Mercedes V0") == 0 ||
-                   subghz_ascii_strcasecmp(params->protocol, "GM") == 0))
+                   subghz_ascii_strcasecmp(params->protocol, "GM") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Mercedes V1") == 0))
         return 1;
     return 3;
 }
@@ -580,6 +586,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "GM") == 0)
         return subghz_gm_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Mercedes V1") == 0)
+        return subghz_mercedes_v1_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

@@ -756,6 +756,9 @@ void test_kat_protocol_custom_encoder_selection(void)
     params = make_params("GM", 0, 112, 300);
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
     TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Mercedes V1", 0, 122, 50);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
 }
 
 /* ===================================================================

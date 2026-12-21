@@ -160,3 +160,8 @@
 - **Description**: Add rolling 112-bit PPM RX, additive integrity gates, exact raw replay, auxiliary persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add GM PPM codec`
+
+### Phase 5Z — Mercedes V1
+- **Description**: Add 122-bit polarity-normalizing RX, exact-length/field gates, button-only four-copy TX, persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Mercedes V1 codec`
