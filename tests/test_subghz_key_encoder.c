@@ -776,6 +776,11 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
     TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
     TEST_ASSERT_EQUAL_UINT32(243, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("MARELLI", 0xFFFC5A3C96E10F2DULL, 88, 120);
+    params.key2 = 0x0081F0E1;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(519, subghz_key_custom_required_pairs(&params, 1));
 }
 
 /* ===================================================================

@@ -850,6 +850,11 @@ Consequences for agents:
   under AM/FM, validates CRC-8/`0x31`, and sends three copies with a rebuilt CRC.
   `Rolling`, `Serial`, `Cnt`, and `Btn` override packed-key fields; `Key_2`
   retains button/CRC. See `tests/test_subghz_auto_burst.c`.
+  MARELLI is deliberately file-only: KAT documents the legacy decoder's
+  two-bit-early misidentification of Fiat V1/Ford V3 frames. Saved keys replay
+  three Manchester copies with `Extra`/`TE`, reference long-frame zero filling,
+  and CRC regeneration. The registry has no live callback. See
+  `tests/test_subghz_marelli.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -865,7 +870,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  176 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  177 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

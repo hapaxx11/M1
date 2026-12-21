@@ -366,6 +366,7 @@ enum {
 	RENAULT_V2,
 	HYUNDAI_KIA_RIO,
 	SANTA_FE,
+	MARELLI,
 };
 
 /* Weather station decoded data */

@@ -1110,6 +1110,7 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_tesla_charge.c
     ${M1_ROOT}/Sub_Ghz/subghz_hyundai_kia_rio.c
+    ${M1_ROOT}/Sub_Ghz/subghz_marelli.c
     ${M1_ROOT}/Sub_Ghz/subghz_santa_fe.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
@@ -4820,6 +4821,7 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_tesla_charge.c
     ${M1_ROOT}/Sub_Ghz/subghz_hyundai_kia_rio.c
+    ${M1_ROOT}/Sub_Ghz/subghz_marelli.c
     ${M1_ROOT}/Sub_Ghz/subghz_santa_fe.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
@@ -5894,6 +5896,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_nidec_rke.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v2.c
     ${M1_ROOT}/Sub_Ghz/subghz_hyundai_kia_rio.c
+    ${M1_ROOT}/Sub_Ghz/subghz_marelli.c
     ${M1_ROOT}/Sub_Ghz/subghz_santa_fe.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
@@ -5906,3 +5909,16 @@ if(TARGET sanitizers)
     target_link_libraries(test_subghz_auto_burst PRIVATE sanitizers)
 endif()
 add_test(NAME subghz_auto_burst COMMAND test_subghz_auto_burst)
+
+# ---------- KAT MARELLI saved-key replay ----------
+add_executable(test_subghz_marelli
+    test_subghz_marelli.c
+    ${M1_ROOT}/Sub_Ghz/subghz_marelli.c
+)
+target_include_directories(test_subghz_marelli PRIVATE
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_subghz_marelli PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_marelli PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_marelli COMMAND test_subghz_marelli)

@@ -2425,7 +2425,13 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 				key2_wide = strtoul(line_buf + 6, NULL, 10) & 0x3FFFFu;
 				key2_present = true;
 			}
-		else if (strncmp(line_buf, "Key_3:", 6) == 0)
+		else if (strncmp(line_buf, "Extra:", 6) == 0 &&
+			         subghz_ascii_strcasecmp(key_protocol, "MARELLI") == 0)
+			{
+				key2_wide = strtoul(line_buf + 6, NULL, 10);
+				key2_present = true;
+			}
+			else if (strncmp(line_buf, "Key_3:", 6) == 0)
 		{
 			uint8_t key3_bytes[4] = {0};
 			if (ff_parse_hex_bytes(line_buf + 6, key3_bytes,

@@ -185,3 +185,8 @@
 - **Description**: Add CRC-gated 80-bit AM/FM RX, three-copy TX with Rolling/Serial/Cnt/Btn rebuilding, tail persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add SantaFe 13-16 codec`
+
+### Phase 5AE — MARELLI saved-key replay
+- **Description**: Add MARELLI key loading and three-copy Manchester replay with Extra/TE persistence and reference long-frame rebuilding, while retaining the intentional no-live-decode behavior.
+- **Status**: ✅ Complete
+- **Commit**: `Add MARELLI saved-key replay`

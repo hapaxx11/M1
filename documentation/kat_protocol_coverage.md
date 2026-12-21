@@ -35,7 +35,7 @@ safely on the target.
 | `honda_v5` | Honda V5 | Ported: 135/168-bit CRC-gated RX, AM/FM, ahead of Honda Static, Key_2 persistence; raw replay only upstream |
 | `subaru_v1` | Subaru V1 | Ported: Manchester RX, checksum, 20-bit next-counter/button TX, three native copies |
 | `subaru_v2` | Subaru V2 | Ported: differential-Manchester RX, twin-sync gate, full 128-bit Key/Key_2 persistence; no upstream encoder |
-| `fiat_marelli` | MARELLI | Gap |
+| `fiat_marelli` | MARELLI | Ported: saved-key Extra/TE loading and three-copy Manchester replay; intentionally no live decoder, matching KAT/FoxFW misframing evidence |
 | `sheriff_cfm` | Sheriff CFM | Ported: validated KeeLoq RX/rolling TX for both models, ahead of generic KeeLoq; uses existing SD/backing key store |
 | `mazda_siemens` | Mazda Siemens | Ported: pair-based RX, XOR/deinterleave/checksum recovery, next-counter/button TX, MazdaSiemens alias |
 | `mitsubishi_v0` | Mitsubishi V0 | Ported: 96-bit RX/raw five-copy TX, 4-byte tail persistence, and 61-bit Kia V0 TX delegation |

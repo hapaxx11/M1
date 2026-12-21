@@ -1971,6 +1971,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=80 },
         .decode = subghz_decode_santa_fe,
     },
+    [MARELLI] = {
+        .name   = "MARELLI",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=260, .te_long=520, .te_delta=80,
+                    .min_count_bit_for_found=80 },
+        .decode = NULL,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

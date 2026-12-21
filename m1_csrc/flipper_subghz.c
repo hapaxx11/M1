@@ -305,6 +305,12 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Extra") == 0 &&
+		         subghz_strcasecmp(out->protocol, "MARELLI") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_key_2 = true;
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Data2") == 0 &&
 		         subghz_strcasecmp(out->protocol, "Renault V2") == 0)
 		{
@@ -506,6 +512,12 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Extra") == 0 &&
+		         subghz_strcasecmp(out->protocol, "MARELLI") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_key_2 = true;
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Data2") == 0 &&
 		         subghz_strcasecmp(out->protocol, "Renault V2") == 0)
 		{
@@ -599,7 +611,7 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 	/* Read and check Filetype line */
 	if (!ff_read_line(&ff) || !ff_parse_kv(&ff))
 	{
-		ff_close(&ff);
+	ff_close(&ff);
 		return false;
 	}
 
@@ -655,6 +667,12 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->is_m1_native = true;
 	}
 
+	if (result && strcmp(out->protocol, "MARELLI") == 0)
+	{
+		out->serial = (uint32_t)(out->key >> 16);
+		out->button = (out->key >> 12) & 0x0Fu;
+		out->counter = (out->key >> 3) & 0x1Fu;
+	}
 	ff_close(&ff);
 	return result;
 }
@@ -1785,7 +1803,14 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
 		result = ff_write_kv_uint32(&ff, "Data", tail);
 	}
-else if (result && key_2_len > 0 && capture != NULL &&
+else if (result && capture != NULL && strcmp(capture->protocol, "MARELLI") == 0)
+	{
+		result = ff_write_kv_uint32(&ff, "Extra", (uint32_t)capture->key_2);
+		if (result)
+			result = ff_write_kv_uint32(&ff, "Extra_bits",
+			    capture->bit_count > 64u ? capture->bit_count - 64u : 0u);
+	}
+	else if (result && key_2_len > 0 && capture != NULL &&
 	         strcmp(capture->protocol, "Renault V2") == 0)
 	{
 		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0x3FFFFu);
@@ -1802,7 +1827,8 @@ else if (result && key_2_len > 0 && capture != NULL &&
 
 	if (result && capture && (is_vag || capture->serial != 0 ||
 	                          strcmp(capture->protocol, "Hyundai/Kia RIO") == 0 ||
-                          strcmp(capture->protocol, "SantaFe 13-16") == 0))
+                          strcmp(capture->protocol, "SantaFe 13-16") == 0 ||
+                          strcmp(capture->protocol, "MARELLI") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -1943,7 +1969,14 @@ static bool subghz_save_flipper_key_capture(
 		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
 		result = ff_write_kv_uint32(&ff, "Data", tail);
 	}
-else if (result && capture->key_2_len > 0 &&
+else if (result && strcmp(capture->protocol, "MARELLI") == 0)
+	{
+		result = ff_write_kv_uint32(&ff, "Extra", (uint32_t)capture->key_2);
+		if (result)
+			result = ff_write_kv_uint32(&ff, "Extra_bits",
+			    capture->bit_count > 64u ? capture->bit_count - 64u : 0u);
+	}
+	else if (result && capture->key_2_len > 0 &&
 	         strcmp(capture->protocol, "Renault V2") == 0)
 	{
 		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0x3FFFFu);
@@ -1960,7 +1993,8 @@ else if (result && capture->key_2_len > 0 &&
 		result = ff_write_kv_uint32(&ff, "TE", capture->te);
 	if (result && (capture->serial != 0 ||
 	                  strcmp(capture->protocol, "Hyundai/Kia RIO") == 0 ||
-                          strcmp(capture->protocol, "SantaFe 13-16") == 0))
+                          strcmp(capture->protocol, "SantaFe 13-16") == 0 ||
+                          strcmp(capture->protocol, "MARELLI") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)

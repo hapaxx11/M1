@@ -204,6 +204,18 @@ void test_is_tpms_false_for_out_of_range(void)
 	TEST_ASSERT_FALSE(subghz_protocol_is_tpms(0xFFFF));
 }
 
+void test_marelli_is_file_only(void)
+{
+	const int16_t idx = subghz_protocol_find_by_name("MARELLI");
+	TEST_ASSERT_EQUAL_INT16(MARELLI, idx);
+	const SubGhzProtocolDef *proto = subghz_protocol_get(idx);
+	TEST_ASSERT_NOT_NULL(proto);
+	TEST_ASSERT_FALSE(proto->flags & SubGhzProtocolFlag_Decodable);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
+	                      SubGhzProtocolFlag_Send, proto->flags);
+	TEST_ASSERT_NULL(proto->decode);
+}
+
 void test_find_not_found(void)
 {
 	TEST_ASSERT_EQUAL_INT16(-1, subghz_protocol_find_by_name("NonExistentProtocol"));
@@ -750,6 +762,7 @@ void test_dynamic_protocols_have_no_send_flag(void)
 		const SubGhzProtocolDef *proto = subghz_protocol_get(i);
 		if (!proto) continue;
 		if (proto->type != SubGhzProtocolTypeDynamic) continue;
+		if (!proto->decode && (proto->flags & SubGhzProtocolFlag_Load)) continue;
 
 		char msg[128];
 		snprintf(msg, sizeof(msg),
@@ -910,6 +923,7 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Renault V2",      433920000UL, "Renault V2 EU remote" },
 	{ "Hyundai/Kia RIO", 433920000UL, "Hyundai/Kia RIO reference remote" },
 	{ "SantaFe 13-16",   433920000UL, "SantaFe reference remote" },
+	{ "MARELLI",         433920000UL, "MARELLI saved-key replay" },
 };
 
 void test_known_protocol_freqs_have_presets(void)
@@ -1059,6 +1073,7 @@ int main(void)
 	RUN_TEST(test_is_weather_false_for_out_of_range);
 	RUN_TEST(test_is_tpms_matches_registry_type);
 	RUN_TEST(test_is_tpms_false_for_out_of_range);
+	RUN_TEST(test_marelli_is_file_only);
 	RUN_TEST(test_find_not_found);
 	RUN_TEST(test_find_null);
 	RUN_TEST(test_find_case_insensitive);
