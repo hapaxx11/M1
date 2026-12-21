@@ -2142,6 +2142,8 @@ void test_multiword_capture_widths_roundtrip(void)
         {CHEVROLET_V0, "Chevrolet V0", 4},
         {BMW, "BMW", 8},
         {HONDA_V5, "Honda V5", 8},
+        {MERCEDES_V0, "Mercedes V0", 6},
+        {OPEL_V1, "Opel V1", 4},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {

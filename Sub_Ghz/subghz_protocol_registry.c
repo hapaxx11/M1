@@ -1877,6 +1877,25 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_mazda_siemens,
     },
+    [MERCEDES_V0] = {
+        .name   = "Mercedes V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=150,
+                    .min_count_bit_for_found=112 },
+        .decode = subghz_decode_mercedes_v0,
+    },
+    [OPEL_V1] = {
+        .name   = "Opel V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=120, .te_long=240, .te_delta=70,
+                    .min_count_bit_for_found=93 },
+        .decode = subghz_decode_opel_v1,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

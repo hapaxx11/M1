@@ -192,6 +192,9 @@ void test_timing_isuzu_static_key_rejected(void)
     params = make_params("Honda V5", 0, 135, 0);
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
         subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Opel V1", 0, 93, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
 }
 
 void test_timing_unknown_with_te_fallback(void)
@@ -745,6 +748,9 @@ void test_kat_protocol_custom_encoder_selection(void)
     strcpy(params.protocol, "MazdaSiemens");
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
     params = make_params("Sheriff CFM", 0, 64, 400);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Mercedes V0", 0, 112, 500);
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
     TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
 }

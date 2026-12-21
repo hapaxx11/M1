@@ -829,6 +829,9 @@ Consequences for agents:
   Honda V5 precedes Honda Static and validates both the 135-bit standard
   CRC-8/`0x2F` and 168-bit reflected CRC-8/`0x4D` layouts on AM/FM. Both
   64-bit frame words persist. KAT has no key synthesizer; use raw replay.
+  Mercedes V0 replays 112 bits with command-only restamping and adds the
+  Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
+  validates standard XTEA with tail `0x05`; key TX remains disabled.
   See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to

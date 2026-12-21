@@ -150,3 +150,8 @@
 - **Description**: Add both CRC-gated Honda V5 variants with AM/FM RX, priority over Honda Static, persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Honda V5 decoder`
+
+### Phase 5X — Mercedes V0 and Opel V1
+- **Description**: Add Mercedes command replay with Unlock follow-up and Opel XTEA-validated RX, with persistence and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Mercedes V0 and Opel V1 codecs`
