@@ -912,6 +912,10 @@ Consequences for agents:
   bits after preamble/start, and requires XOR `0xFF`, an allowed button, and pad
   one. Identical frames are suppressed until reset. Decimal 24-bit `Data2` and
   eleven-byte `Data` preserve captures; KAT/FoxFW provide no key encoder.
+  Opel Rolling decodes 60-bit presses and 32-bit held frames from 150 µs units,
+  with nibble checks and skew tolerance. Press TX advances the 12-bit counter and
+  per-press nibble, maps Lock/Unlock, and sends three copies. Held frames remain
+  receive-only. Existing Opel V0/V1 decoders are independent.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -927,7 +931,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  191 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  192 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

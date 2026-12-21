@@ -2135,6 +2135,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=88 },
         .decode = subghz_decode_renault_v4,
     },
+    [OPEL_ROLLING] = {
+        .name   = "Opel Rolling",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=300, .te_long=450, .te_delta=60,
+                    .min_count_bit_for_found=32 },
+        .decode = subghz_decode_opel_rolling,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -420,6 +420,9 @@ first 64 wire bits. Cnt is derived from the recovered state when saving.
 Renault/xHorse V4 uses `Bit: 88`, decimal 24-bit `Data2`, and eleven-byte `Data`.
 Loading derives Serial/Btn/Cnt from Key and, matching FoxFW, does not rerun XOR.
 The protocol is receive-only.
+Opel Rolling stores its complete 60-bit frame plus Serial/Btn/Cnt in ordinary
+Flipper/native keys. The plain value is recoverable from that frame; held frames
+are receive-only.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

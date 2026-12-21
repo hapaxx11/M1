@@ -2177,6 +2177,30 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_opel_rolling_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433889000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Opel Rolling", .bit_count = 60,
+        .key = 0xA71597D768EF12BULL, .serial = 0x71597D,
+        .button = 0x0A, .counter = 0x421, .te = 150,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_opel_rolling.sgh" : "/tmp/test_opel_rolling.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Opel Rolling", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(60, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+}
+
 void test_renault_v4_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -3067,6 +3091,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_opel_rolling_file_roundtrip);
 	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);

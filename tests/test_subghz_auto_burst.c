@@ -35,6 +35,7 @@
 #include "subghz_renault_v1_arf.h"
 #include "subghz_datsun_lada.h"
 #include "subghz_renault_v4.h"
+#include "subghz_opel_rolling.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -3347,6 +3348,129 @@ static void test_renault_v4_oracle_and_rejections(void)
     }
 }
 
+static void opel_test_wire(uint64_t frame, uint8_t copies)
+{
+    pulse_count = 0;
+    for (uint8_t copy = 0; copy < copies; copy++) {
+        const uint8_t lead = copy == 0u ? 57u : 4u;
+        for (uint8_t i = 0; i < lead; i++) {
+            emit(true, 300);
+            emit(false, 300);
+        }
+        emit(true, 300);
+        emit(false, 600);
+        emit(true, 600);
+        for (int8_t i = 59; i >= 0; i--) {
+            const uint16_t half = ((frame >> i) & 1u) ? 450u : 300u;
+            emit(false, half);
+            emit(true, half);
+        }
+        emit(false, copy + 1u == copies ? 10000u : 1200u);
+    }
+}
+
+static void opel_held_wire(uint64_t frame, uint8_t copies)
+{
+    pulse_count = 0;
+    for (uint8_t copy = 0; copy < copies; copy++) {
+        for (uint8_t i = 0; i < 2u; i++) {
+            emit(true, 300);
+            emit(false, 300);
+        }
+        emit(true, 300);
+        emit(false, 600);
+        emit(true, 600);
+        for (int8_t i = 31; i >= 0; i--) {
+            const uint16_t half = ((frame >> i) & 1u) ? 450u : 300u;
+            emit(false, half);
+            emit(true, half);
+        }
+        emit(false, 11800);
+    }
+}
+
+static uint8_t feed_opel_pulses(SubGhzOpelRollingDecoder *decoder, bool skew,
+                                SubGhzOpelRollingSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        uint32_t duration = pulses[i].duration;
+        if (skew)
+            duration += pulses[i].level ? (uint32_t)-25 : 25u;
+        SubGhzOpelRollingSignal signal;
+        if (subghz_opel_rolling_feed(decoder, pulses[i].level, duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_opel_rolling_reference_and_held(void)
+{
+    SubGhzOpelRollingDecoder decoder;
+    SubGhzOpelRollingSignal signal;
+    subghz_opel_rolling_init(&decoder);
+    opel_test_wire(0xA71597D768EF12BULL, 3);
+    TEST_ASSERT_EQUAL_UINT8(3, feed_opel_pulses(&decoder, false, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0xA71597D768EF12BULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x71597D, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x0A, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x421, signal.counter);
+    subghz_opel_rolling_init(&decoder);
+    opel_test_wire(0xB71597D857F251BULL, 3);
+    TEST_ASSERT_EQUAL_UINT8(3, feed_opel_pulses(&decoder, true, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0x2F7, signal.counter);
+    subghz_opel_rolling_init(&decoder);
+    opel_held_wire(0x971597D6ULL, 5);
+    TEST_ASSERT_EQUAL_UINT8(5, feed_opel_pulses(&decoder, false, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x971597D6, signal.data);
+    TEST_ASSERT_EQUAL_UINT8(32, signal.bit_count);
+    TEST_ASSERT_EQUAL_UINT8(9, signal.button);
+    subghz_opel_rolling_init(&decoder);
+    opel_held_wire(0x971597D7ULL, 2);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_opel_pulses(&decoder, false, &signal));
+    for (uint8_t bit = 0; bit < 60u; bit++) {
+        bool valid;
+        (void)subghz_opel_rolling_next_key(0xA71597D768EF12BULL ^ (1ULL << bit), 1, &valid);
+        TEST_ASSERT_FALSE(valid);
+    }
+}
+
+static void test_opel_rolling_next_press_tx_rx(void)
+{
+    const uint8_t commands[] = {1, 2, 4, 8};
+    for (uint8_t i = 0; i < 4u; i++) {
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Opel Rolling");
+        params.bit_count = 60;
+        params.key_value = 0xA71597D768EF12BULL;
+        params.btn = commands[i];
+        TEST_ASSERT_EQUAL_UINT32(251, subghz_opel_rolling_required_pairs(&params, 1));
+        SubGhzRawPair out[251];
+        TEST_ASSERT_EQUAL_UINT32(251,
+            subghz_opel_rolling_encode(&params, out, 251, 1));
+        SubGhzOpelRollingDecoder decoder;
+        SubGhzOpelRollingSignal signal;
+        subghz_opel_rolling_init(&decoder);
+        uint8_t found = 0;
+        for (uint16_t j = 0; j < 251u; j++) {
+            if (subghz_opel_rolling_feed(&decoder, true, out[j].high_us, &signal))
+                found++;
+            if (subghz_opel_rolling_feed(&decoder, false, out[j].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(3, found);
+        TEST_ASSERT_EQUAL_UINT8(commands[i] == 1u ? 0x0Bu : 0x0Au, signal.button);
+        TEST_ASSERT_EQUAL_HEX16(0x422, signal.counter);
+        TEST_ASSERT_EQUAL_HEX32(0xACA422, signal.plain);
+    }
+    bool valid;
+    TEST_ASSERT_EQUAL_HEX64(0, subghz_opel_rolling_next_key(
+        0xA71597D768EF12BULL ^ 1u, 1, &valid));
+    TEST_ASSERT_FALSE(valid);
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -3865,6 +3989,13 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(0x12AB34CDE55CB279ULL, subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x37718B, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(RENAULT_V4, 0));
+
+    opel_test_wire(0xA71597D768EF12BULL, 1);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_opel_rolling(OPEL_ROLLING, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0xA71597D768EF12BULL, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x71597D, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x421, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -3940,6 +4071,8 @@ int main(void)
     RUN_TEST(test_datsun_lada_anchor_and_rolling_tx);
     RUN_TEST(test_datsun_lada_rejections_and_preamble_gate);
     RUN_TEST(test_renault_v4_oracle_and_rejections);
+    RUN_TEST(test_opel_rolling_reference_and_held);
+    RUN_TEST(test_opel_rolling_next_press_tx_rx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

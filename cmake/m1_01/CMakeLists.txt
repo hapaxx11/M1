@@ -615,6 +615,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_renault_v1_arf.c
     ../../Sub_Ghz/subghz_datsun_lada.c
     ../../Sub_Ghz/subghz_renault_v4.c
+    ../../Sub_Ghz/subghz_opel_rolling.c
     ../../Sub_Ghz/subghz_hcs.c
     ../../Sub_Ghz/protocols/m1_hcs361_decode.c
     ../../Sub_Ghz/protocols/m1_hcs362_decode.c

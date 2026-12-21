@@ -260,3 +260,8 @@
 - **Description**: Port Renault/xHorse V4 receive, applicable TX, and complete frame persistence with reference tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Renault xHorse V4 codec`
+
+### Phase 5AT — Opel Rolling
+- **Description**: Port KAT's Opel Rolling decoder, any applicable TX, persistence, and integrity tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Opel Rolling codec`

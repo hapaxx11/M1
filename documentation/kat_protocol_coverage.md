@@ -73,7 +73,7 @@ safely on the target.
 | `isuzu_rolling` | Isuzu Rolling | Ported: skew-corrected differential-Manchester RX, 105-cell/repeat gates, trailer persistence; no upstream encoder |
 | `isuzu_static` | Isuzu Static | Ported: Manchester RX, exact-frame/twin-copy gates; no upstream encoder |
 | `suzuki_ts002` | Suzuki TS002 | Gap |
-| `opel_rolling` | Opel Rolling | Gap |
+| `opel_rolling` | Opel Rolling | Ported: 60-bit press and 32-bit held AM RX, integrity/skew gates, next-counter/button three-copy TX, key persistence |
 | `renault_one_button` | Renault 1-Button | Ported: Manchester RX, XOR/lead/header gates, Key_2 persistence; no upstream encoder |
 | `volvo_s40` | Volvo S40 | Gap |
 | `lexus_ux` | Lexus UX | Gap |
