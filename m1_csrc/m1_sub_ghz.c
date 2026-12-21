@@ -6350,10 +6350,11 @@ void sub_ghz_signal_identifier(void)
                      * fingerprint scoring.  A successful decode yields 100%
                      * confidence and skips the heuristic scoring path entirely. */
                     SubGhzRawDecodeResult decode_res;
-                    if (subghz_decode_raw_offline(
+                    if (subghz_decode_raw_offline_ext(
                             timing_buf, timing_count,
                             pt->freq_hz, &decode_res, 1,
-                            subghz_registry_decode_try_fn, NULL) > 0)
+                            subghz_registry_decode_try_fn, NULL,
+                            subghz_modem_profile_min_pulse(subghz_active_modem_profile)) > 0)
                     {
                         const char *proto_name =
                             subghz_protocol_get_name(decode_res.protocol);
@@ -6890,10 +6891,11 @@ void sub_ghz_smart_signal_id(SubGhzGuidedPlan *guided_plan,
                     {
                         /* Attempt protocol decode before fingerprint scoring. */
                         SubGhzRawDecodeResult decode_res;
-                        if (subghz_decode_raw_offline(
+                        if (subghz_decode_raw_offline_ext(
                                 timing_buf, timing_count,
                                 pt->freq_hz, &decode_res, 1,
-                                subghz_registry_decode_try_fn, NULL) > 0)
+                                subghz_registry_decode_try_fn, NULL,
+                            subghz_modem_profile_min_pulse(subghz_active_modem_profile)) > 0)
                         {
                             const char *proto_name =
                                 subghz_protocol_get_name(decode_res.protocol);
@@ -7058,10 +7060,11 @@ void sub_ghz_smart_signal_id(SubGhzGuidedPlan *guided_plan,
                     {
                         /* Attempt protocol decode before fingerprint scoring. */
                         SubGhzRawDecodeResult decode_res;
-                        if (subghz_decode_raw_offline(
+                        if (subghz_decode_raw_offline_ext(
                                 timing_buf, timing_count,
                                 pt->freq_hz, &decode_res, 1,
-                                subghz_registry_decode_try_fn, NULL) > 0)
+                                subghz_registry_decode_try_fn, NULL,
+                            subghz_modem_profile_min_pulse(subghz_active_modem_profile)) > 0)
                         {
                             const char *proto_name =
                                 subghz_protocol_get_name(decode_res.protocol);

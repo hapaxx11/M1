@@ -404,9 +404,11 @@ static bool live_capture_decode(uint16_t pulse_count, void *ctx)
 
 uint8_t subghz_pulse_handler(uint16_t duration)
 {
-    uint8_t result = subghz_live_capture_feed(
+    uint8_t result = subghz_live_capture_feed_ext(
         duration, subghz_decenc_ctl.pulse_times, &subghz_decenc_ctl.npulsecount,
-        &pulse_handler_interpacket_gap, decode_weather_only, live_capture_decode, NULL);
+        &pulse_handler_interpacket_gap, decode_weather_only,
+        subghz_modem_profile_min_pulse(subghz_active_modem_profile),
+        live_capture_decode, NULL);
 
     if (subghz_decenc_ctl.npulsecount == PACKET_PULSE_COUNT_MIN / 2)
     {

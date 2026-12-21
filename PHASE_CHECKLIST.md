@@ -63,5 +63,10 @@
 
 ### Phase 5F — Elero FSK PCM codec
 - **Description**: Implement Elero's 13 µs FSK PCM receiver, PN9 de-whitening, CRC and command recovery, persistence, and host waveform tests; retain receive-only behavior.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Elero FSK PCM codec`
+
+### Phase 5G — Somfy IOHC codec
+- **Description**: Review and port Somfy-IOHC reception and any applicable transmission behavior, with integrity checks, persistence, filtering, and host waveform tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Somfy IOHC codec`

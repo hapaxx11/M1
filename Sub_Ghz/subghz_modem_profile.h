@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #define SUBGHZ_MOD_PRESET_FM476      3U
+#define SUBGHZ_MOD_PRESET_MSK100K    5U
 #define SUBGHZ_MOD_PRESET_FORD_FM24K 7U
 #define SUBGHZ_MOD_PRESET_HONDA_FM 8U
 #define SUBGHZ_MOD_PRESET_COUNT  9U
@@ -27,5 +28,10 @@ extern const SubGhzModemProfile subghz_modem_profiles[SUBGHZ_MOD_PRESET_COUNT];
 const SubGhzModemProfile *subghz_modem_profile_get(uint8_t index);
 int16_t subghz_modem_profile_find_flipper(const char *flipper_name);
 int16_t subghz_modem_profile_resolve(uint8_t requested_mod, int16_t profile_idx);
+
+static inline uint16_t subghz_modem_profile_min_pulse(const SubGhzModemProfile *profile)
+{
+    return profile && profile->data_rate_sps >= 50000u ? 5u : 50u;
+}
 
 #endif /* SUBGHZ_MODEM_PROFILE_H */

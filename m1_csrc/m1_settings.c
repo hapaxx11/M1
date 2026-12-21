@@ -692,7 +692,7 @@ void settings_save_to_sd(void)
     SETTINGS_WRITE("subghz_save_fmt=%d\n", subghz_get_save_fmt_ext());
 
     SETTINGS_WRITE("subghz_freq_idx=%d\n", subghz_get_freq_idx_ext());
-    SETTINGS_WRITE("subghz_freq_presets_v2=%d\n", 1);
+    SETTINGS_WRITE("subghz_freq_presets_v3=%d\n", 1);
 
     SETTINGS_WRITE("subghz_mod_idx=%d\n", subghz_get_mod_idx_ext());
 
@@ -932,17 +932,20 @@ void settings_load_from_sd(void)
             subghz_set_save_fmt_ext((uint8_t)val);
     }
 
-    /* Parse "subghz_freq_idx=NN". Files without the v2 marker predate the
-     * 434.25 MHz insertion at index 44 and need a one-time index migration. */
-    const bool freq_presets_v2 = strstr(buf, "subghz_freq_presets_v2=1") != NULL;
+    /* Migrate the saved index through each preset-table insertion once. */
+    uint8_t freq_presets_version = 0;
+    if (strstr(buf, "subghz_freq_presets_v3=1") != NULL)
+        freq_presets_version = 3;
+    else if (strstr(buf, "subghz_freq_presets_v2=1") != NULL)
+        freq_presets_version = 2;
     p = strstr(buf, "subghz_freq_idx=");
     if (p != NULL)
     {
         char *end;
         long lval = strtol(p + 16, &end, 10);
         if (end != p + 16 && (*end == '\n' || *end == '\r' || *end == '\0' || *end == ' '))
-            subghz_set_freq_idx_ext(subghz_freq_preset_migrate_index(
-                (uint8_t)lval, freq_presets_v2));
+            subghz_set_freq_idx_ext(subghz_freq_preset_migrate_index_version(
+                (uint8_t)lval, freq_presets_version));
     }
 
     /* Parse "subghz_mod_idx=X" (all compiled general presets) */

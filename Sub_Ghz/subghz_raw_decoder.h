@@ -116,6 +116,13 @@ uint8_t subghz_decode_raw_offline(const int16_t *raw_data,
                                    uint8_t max_results,
                                    SubGhzRawDecodeTryFn try_decode,
                                    void *user_ctx);
+uint8_t subghz_decode_raw_offline_ext(const int16_t *raw_data,
+                                      uint16_t raw_count,
+                                      uint32_t frequency,
+                                      SubGhzRawDecodeResult *results,
+                                      uint8_t max_results,
+                                      SubGhzRawDecodeTryFn try_decode,
+                                      void *user_ctx, uint16_t min_pulse);
 
 /*============================================================================*/
 /* Canonical ARM-side decode callback                                         */

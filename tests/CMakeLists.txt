@@ -1516,6 +1516,28 @@ endif()
 add_test(NAME subghz_urmet COMMAND test_subghz_urmet)
 
 # ------------------------------------------------------------------
+# Module under test: Elero FSK PCM receiver
+# ------------------------------------------------------------------
+add_executable(test_subghz_elero
+    test_subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_elero_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_elero PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_elero PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_elero PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_elero COMMAND test_subghz_elero)
+
+# ------------------------------------------------------------------
 # Module under test: JLR V2 open/encrypted decoder and open-key encoder
 # ------------------------------------------------------------------
 add_executable(test_subghz_jlr_v2

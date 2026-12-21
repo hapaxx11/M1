@@ -19,6 +19,7 @@
 #include "m1_subghz_scene.h"
 #include "m1_subghz_button_bar.h"
 #include "m1_sub_ghz_decenc.h"
+#include "subghz_protocol_registry.h"
 #include "flipper_subghz.h"
 
 extern const char *subghz_freq_labels[];
@@ -88,7 +89,10 @@ static void scene_on_enter(SubGhzApp *app)
     const uint64_t k2 = subghz_capture_key2_value(&e->info);
     flipper_subghz_key_capture_t capture = {
         .frequency = e->frequency,
-        .preset = "FuriHalSubGhzPresetOok650Async",
+        .preset = (subghz_active_modem_profile &&
+                   (subghz_protocol_get(e->info.protocol)->flags & SubGhzProtocolFlag_FM))
+                      ? subghz_active_modem_profile->flipper_name
+                      : "FuriHalSubGhzPresetOok650Async",
         .protocol = protocol_text[e->info.protocol],
         .bit_count = e->info.bit_len,
         .key = e->info.key,

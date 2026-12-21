@@ -251,14 +251,24 @@ void test_434_25mhz_present(void)
 
 void test_legacy_frequency_indices_migrate_once(void)
 {
-	TEST_ASSERT_EQUAL_UINT8(43, subghz_freq_preset_migrate_index(43, false));
-	TEST_ASSERT_EQUAL_UINT8(45, subghz_freq_preset_migrate_index(44, false));
+	TEST_ASSERT_EQUAL_UINT8(43, subghz_freq_preset_migrate_index_version(43, 0));
+	TEST_ASSERT_EQUAL_UINT8(45, subghz_freq_preset_migrate_index_version(44, 0));
+	TEST_ASSERT_EQUAL_UINT8(61, subghz_freq_preset_migrate_index_version(59, 0));
 	TEST_ASSERT_EQUAL_UINT8(SUBGHZ_FREQ_PRESET_CUSTOM,
-		subghz_freq_preset_migrate_index(63, false));
-	TEST_ASSERT_EQUAL_UINT8(44, subghz_freq_preset_migrate_index(44, true));
-	TEST_ASSERT_EQUAL_UINT8(63, subghz_freq_preset_migrate_index(63, true));
+		subghz_freq_preset_migrate_index_version(63, 0));
+	TEST_ASSERT_EQUAL_UINT8(44, subghz_freq_preset_migrate_index_version(44, 2));
+	TEST_ASSERT_EQUAL_UINT8(59, subghz_freq_preset_migrate_index_version(59, 2));
+	TEST_ASSERT_EQUAL_UINT8(61, subghz_freq_preset_migrate_index_version(60, 2));
 	TEST_ASSERT_EQUAL_UINT8(SUBGHZ_FREQ_PRESET_CUSTOM,
-		subghz_freq_preset_migrate_index(SUBGHZ_FREQ_PRESET_CUSTOM, true));
+		subghz_freq_preset_migrate_index_version(64, 2));
+	TEST_ASSERT_EQUAL_UINT8(60, subghz_freq_preset_migrate_index_version(60, 3));
+	TEST_ASSERT_EQUAL_UINT8(SUBGHZ_FREQ_PRESET_CUSTOM,
+		subghz_freq_preset_migrate_index_version(SUBGHZ_FREQ_PRESET_CUSTOM, 3));
+}
+
+void test_869_40mhz_present(void)
+{
+	TEST_ASSERT_EQUAL_INT(60, find_freq(869400000UL));
 }
 
 /* ================================================================
@@ -362,6 +372,7 @@ int main(void)
 	RUN_TEST(test_868_35mhz_present);
 	RUN_TEST(test_434_25mhz_present);
 	RUN_TEST(test_legacy_frequency_indices_migrate_once);
+	RUN_TEST(test_869_40mhz_present);
 	RUN_TEST(test_319_5mhz_position);
 
 	/* Per-region hopper table integrity */

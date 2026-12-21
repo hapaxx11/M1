@@ -852,6 +852,19 @@ void test_reopen_below_min_pulses_keeps_buffer(void)
 /* Main                                                                       */
 /*============================================================================*/
 
+void test_high_rate_extension_accepts_short_symbols(void)
+{
+    int16_t raw[50];
+    for (uint8_t i = 0; i < 48u; i++)
+        raw[i] = (i & 1u) ? -13 : 13;
+    raw[48] = 4000;
+    SubGhzRawDecodeResult results[2];
+    MockDecodeCtx ctx = make_mock(true, 1, 0x123, 40);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_raw_offline_ext(
+        raw, 49, 869400000, results, 2, mock_try_decode, &ctx, 5));
+    TEST_ASSERT_EQUAL_UINT16(49, ctx.last_pulse_count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -918,5 +931,6 @@ int main(void)
     RUN_TEST(test_reopen_preserves_duplicate_repeat_count);
     RUN_TEST(test_reopen_below_min_pulses_keeps_buffer);
 
+    RUN_TEST(test_high_rate_extension_accepts_short_symbols);
     return UNITY_END();
 }

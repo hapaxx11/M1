@@ -170,10 +170,13 @@ static void load_and_decode(const SubGhzApp *app)
     subghz_pulse_handler_reset();
     subghz_decenc_ctl.ndecodedrssi = 0;
 
-    decode_count = subghz_decode_raw_offline(
+    const SubGhzModemProfile *file_profile = subghz_modem_profile_get(
+        subghz_modem_profile_find_flipper(s_sig.preset));
+    decode_count = subghz_decode_raw_offline_ext(
         s_sig.raw_data, s_sig.raw_count, s_sig.frequency,
         decode_results, DECODE_RAW_MAX,
-        subghz_registry_decode_try_fn, NULL);
+        subghz_registry_decode_try_fn, NULL,
+        subghz_modem_profile_min_pulse(file_profile));
 
     /* Filter out low-confidence results — momentum parity.
      * Real remote transmissions repeat the same packet multiple times,

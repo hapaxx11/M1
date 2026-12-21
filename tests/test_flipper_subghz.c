@@ -2126,6 +2126,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {BENINCA_ARC, "Beninca ARC", 8},
         {HORMANN_BISECUR, "Hormann BiSecur", 8},
         {SECURITY_PLUS_20, "Security+ 2.0", 8},
+        {ELERO, "Elero", 8},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {

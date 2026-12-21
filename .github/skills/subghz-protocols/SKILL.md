@@ -755,6 +755,13 @@ Consequences for agents:
   merged HIGH runs on the SI4463 capture path. Key files preserve Raw/Gaps for
   five-frame TX reconstruction through the bounded scratch-sample extension;
   no permanent frame buffer is added. See `tests/test_subghz_urmet.c`.
+- Elero receives its variable-length 13 µs FSK PCM frames under MSK100K,
+  including either initial tone and 12/13/14 µs captures. The batch decoder
+  validates the 31-bit sync, IBM PN9 de-whitening, destination bounds and CRC,
+  then recovers source/counter/command plus the first/last eight frame bytes.
+  High-rate live and offline capture uses a 5 µs cutoff only for profiles at or
+  above 50 ksps; other profiles retain 50 µs. Elero is receive-only and has an
+  exact 869.4 MHz preset. See `tests/test_subghz_elero.c`.
 
 ## Automotive protocol implementation notes
 
@@ -772,13 +779,14 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  145 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  146 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the
   corresponding pair count. Keep the 51/57-bit encoder→decoder round trips.
-  Settings files marked `subghz_freq_presets_v2=1` use current indices; older
-  files migrate indices 44–63 once to account for the 434.25 MHz insertion.
+  Settings files marked `subghz_freq_presets_v3=1` use current indices. Older
+  files migrate once through the 434.25 MHz insertion (44–63) and the Elero
+  869.4 MHz insertion (60–64), preserving both legacy and v2 saved indices.
   HiTag2 key-store replacement also checks `f_error()` after reading so a
   truncated temporary file can never replace the original database.
 - Fiat V2 preserves all 14 bytes in `Raw` and replays the documented

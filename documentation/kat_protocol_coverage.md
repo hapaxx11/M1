@@ -8,8 +8,8 @@ and intentionally unregistered reference modules are excluded. The initial M1
 comparison found 87 direct normalized-name counterparts and the 85 gaps listed
 below. The PPA, JLR V2, and Chamberlain work on this branch is already included
 in the M1 side of that comparison. Freezer, Faac TM, Proteco, Doorbell32,
-KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, Cardin S508, BelKorn, and
-Urmet have since been ported, leaving 74 inventoried gaps open.
+KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, Cardin S508, BelKorn, Urmet,
+and Elero have since been ported, leaving 73 inventoried gaps open.
 
 A name match is a coverage lead, not a waiver of module review. Before closing
 each entry, inspect its KAT module for display variants, alternate wire layouts,
@@ -103,7 +103,7 @@ safely on the target.
 | `doorbell32` | Doorbell32 | Ported: RX/TX |
 | `keyfinder2` | KeyFinder2 | Ported: RX/TX |
 | `ht680` | HT680 | Ported: RX; no upstream encoder |
-| `elero` | Elero | Gap |
+| `elero` | Elero | Ported: RX; no upstream encoder |
 | `somfy_iohc` | Somfy-IOHC | Gap |
 | `rojaflex` | RojaFlex-Remote | Gap |
 | `microchip_hcs362` | Microchip-HCS362 | Gap |

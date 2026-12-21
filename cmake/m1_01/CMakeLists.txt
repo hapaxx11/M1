@@ -571,6 +571,8 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_belkorn_decode.c
     ../../Sub_Ghz/subghz_urmet.c
     ../../Sub_Ghz/protocols/m1_urmet_decode.c
+    ../../Sub_Ghz/subghz_elero.c
+    ../../Sub_Ghz/protocols/m1_elero_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c

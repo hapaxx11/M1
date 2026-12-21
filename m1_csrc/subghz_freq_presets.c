@@ -109,11 +109,18 @@ uint32_t subghz_freq_preset_band_center(uint32_t flag)
  * Frequency preset table
  * ───────────────────────────────────────────────────────────────────────────── */
 
+uint8_t subghz_freq_preset_migrate_index_version(uint8_t index, uint8_t version)
+{
+	if (version < 2U && index >= 44U && index <= 63U)
+		index++;
+	if (version < 3U && index >= 60U && index <= 64U)
+		index++;
+	return index;
+}
+
 uint8_t subghz_freq_preset_migrate_index(uint8_t index, bool current_format)
 {
-	if (!current_format && index >= 44U && index <= 63U)
-		return (uint8_t)(index + 1U);
-	return index;
+	return subghz_freq_preset_migrate_index_version(index, current_format ? 3U : 0U);
 }
 
 const SubGhzFreqPreset subghz_freq_presets[SUBGHZ_FREQ_PRESET_COUNT] = {
@@ -180,6 +187,7 @@ const SubGhzFreqPreset subghz_freq_presets[SUBGHZ_FREQ_PRESET_COUNT] = {
 	{ 868460000, "868.46"  },
 	{ 868800000, "868.80"  },
 	{ 868950000, "868.95"  },
+	{ 869400000, "869.40"  },   /* Elero bidirectional blinds/awning remotes */
 	{ 906400000, "906.40"  },
 	{ 915000000, "915.00"  },
 	{ 925000000, "925.00"  },

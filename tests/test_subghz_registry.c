@@ -878,6 +878,7 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Cardin S508",     868350000UL, "Cardin S508 rolling-code gate" },
 	{ "BelKorn",         433920000UL, "BelKorn rolling-code gate" },
 	{ "Urmet",           433920000UL, "Urmet PPM-USART remote" },
+	{ "Elero",           869400000UL, "Elero FSK PCM blind remote" },
 	{ "Cham_Tristate",   315000000UL, "Chamberlain NA tri-state remote" },
 	{ "Cham_Tristate",   390000000UL, "Chamberlain 390 MHz tri-state remote" },
 	{ "Cham_Tristate",   433920000UL, "Chamberlain EU tri-state remote" },

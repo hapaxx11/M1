@@ -107,6 +107,19 @@ uint8_t subghz_decode_raw_offline(const int16_t *raw_data,
                                    SubGhzRawDecodeTryFn try_decode,
                                    void *user_ctx)
 {
+    return subghz_decode_raw_offline_ext(raw_data, raw_count, frequency, results,
+                                         max_results, try_decode, user_ctx,
+                                         PACKET_PULSE_TIME_MIN);
+}
+
+uint8_t subghz_decode_raw_offline_ext(const int16_t *raw_data,
+                                      uint16_t raw_count,
+                                      uint32_t frequency,
+                                      SubGhzRawDecodeResult *results,
+                                      uint8_t max_results,
+                                      SubGhzRawDecodeTryFn try_decode,
+                                      void *user_ctx, uint16_t min_pulse)
+{
     if (!raw_data || raw_count == 0 || !results || max_results == 0 || !try_decode)
         return 0;
 
@@ -118,7 +131,7 @@ uint8_t subghz_decode_raw_offline(const int16_t *raw_data,
     {
         uint16_t dur = (uint16_t)abs((int)raw_data[i]);
 
-        if (dur < PACKET_PULSE_TIME_MIN)
+        if (dur < min_pulse)
         {
             /* Below minimum pulse — noise, reset accumulator */
             pulse_count = 0;

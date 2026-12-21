@@ -335,6 +335,7 @@ enum {
 	CARDIN_S508,
 	BELKORN,
 	URMET,
+	ELERO,
 };
 
 /* Weather station decoded data */
@@ -406,6 +407,7 @@ static inline bool subghz_psa_capture_needs_bruteforce(uint16_t protocol,
  *  - Ford V1: 8 bytes (full Key_2), stored in the key2 field.
  *  - Ford V2: 5 bytes (TailRaw), stored in the key2 field.
  *  - JLR V2: 6 bytes (type, flags, folded ID and CRC), stored in key2.
+ *  - Elero: 8 bytes (the final command/CRC portion), stored in key2.
  *  - Somfy Keytis: 3 bytes (Duration_Counter), stored in the key2 field.
  *  - Fiat V1: 8 bytes (m1_fiat_v1_pack_key2: 6-byte matched Hitag2 key,
  *    TE variant, tail bits, known-key-valid flag, frame XOR), stored in
@@ -431,7 +433,7 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
     if (protocol == (uint16_t)JLR_V2)
         return 6u;
     if (protocol == (uint16_t)CARDIN_S508 ||
-        protocol == (uint16_t)BELKORN)
+        protocol == (uint16_t)BELKORN || protocol == (uint16_t)ELERO)
         return 8u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;
@@ -565,6 +567,7 @@ uint8_t subghz_decode_telcoma_edge(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_cardin_s508(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_belkorn(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_urmet(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_elero(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

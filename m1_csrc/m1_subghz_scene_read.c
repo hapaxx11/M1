@@ -153,6 +153,9 @@ static void autosave_signal(const SubGHz_History_Entry_t *entry)
     if (entry->info.protocol == FORD_V3 &&
         subghz_scan_config.modulation == MODULATION_FSK)
         preset = "M1SubGhzPresetFordFM24KAsync";
+    else if (subghz_active_modem_profile &&
+             (subghz_protocol_get(entry->info.protocol)->flags & SubGhzProtocolFlag_FM))
+        preset = subghz_active_modem_profile->flipper_name;
     flipper_subghz_key_capture_t capture = {
         .frequency = entry->frequency,
         .preset = preset,
