@@ -861,6 +861,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Ford V0",         433920000UL, "Ford V0 EU remote" },
 	{ "Ford V1",         315000000UL, "Ford V1 NA remote" },
 	{ "Ford V1",         433920000UL, "Ford V1 EU remote" },
+	{ "JLR V2",          315000000UL, "JLR V2 NA remote" },
+	{ "JLR V2",          433920000UL, "JLR V2 EU remote" },
 	{ "Ford V2",         315000000UL, "Ford V2 NA remote" },
 	{ "Ford V2",         433920000UL, "Ford V2 EU remote" },
 	{ "Ford V2",         434250000UL, "Ford V2 EU 434.25 MHz remote" },

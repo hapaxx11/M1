@@ -17,6 +17,7 @@
 #include "subghz_protocol_registry.h"
 #include "subghz_proto_pirate.h"
 #include "subghz_ppa.h"
+#include "subghz_jlr_v2.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -207,7 +208,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
     if (!protocol) return false;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
-    if (subghz_ascii_strcasecmp(protocol, "PPA") == 0)
+    if (subghz_ascii_strcasecmp(protocol, "PPA") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "JLR V2") == 0)
         return true;
     if (subghz_proto_pirate_is_supported(protocol))
         return true;
@@ -317,6 +319,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "PPA") == 0)
         return subghz_ppa_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "JLR V2") == 0)
+        return subghz_jlr_v2_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -338,6 +343,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "PPA") == 0)
         return subghz_ppa_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "JLR V2") == 0)
+        return subghz_jlr_v2_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

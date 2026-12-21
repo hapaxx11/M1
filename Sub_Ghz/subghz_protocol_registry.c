@@ -216,6 +216,7 @@ extern uint8_t subghz_decode_ford_v3(uint16_t, uint16_t);
 extern uint8_t subghz_decode_vag(uint16_t, uint16_t);
 extern uint8_t subghz_decode_kia_v6(uint16_t, uint16_t);
 extern uint8_t subghz_decode_ppa(uint16_t, uint16_t);
+extern uint8_t subghz_decode_jlr_v2(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -1523,6 +1524,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=28 },
         .decode = subghz_decode_ppa,
     },
+    [JLR_V2] = {
+        .name   = "JLR V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=63, .te_long=127, .te_delta=30,
+                    .min_count_bit_for_found=144 },
+        .decode = subghz_decode_jlr_v2,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -1530,13 +1542,13 @@ const uint16_t subghz_protocol_registry_count =
 
 /*
  * Build-time check: ensure registry does not exceed legacy array capacity.
- * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 133.
+ * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 134.
  * If the registry grows beyond this, increase LEGACY_PROTOCOL_MAX or remove
  * legacy array support.
  */
 _Static_assert(
-    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 133,
-    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (133) — increase the limit");
+    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 134,
+    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (134) — increase the limit");
 
 /*============================================================================*/
 /* Registry Lookup Implementations                                             */

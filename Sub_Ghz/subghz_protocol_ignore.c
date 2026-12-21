@@ -48,6 +48,7 @@ static const subghz_group_map_t k_group_map[] = {
     { "Toyota",            GB(SubGhzIgnoreGroupVehicles) },
     { "KIA Seed",          GB(SubGhzIgnoreGroupVehicles) },
     { "Revers_RB2",        GB(SubGhzIgnoreGroupVehicles) },
+    { "JLR V2",            GB(SubGhzIgnoreGroupVehicles) },
 
     /* ── Gates — garage / gate / barrier remotes ────────────────────────── */
     { "Princeton",         GB(SubGhzIgnoreGroupGates) },

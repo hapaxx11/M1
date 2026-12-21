@@ -13,12 +13,12 @@
 
 ### Phase 2 — JLR V2 protocol
 - **Description**: Add open/encrypted 144-bit JLR V2 reception and open-key next-press Manchester TX with persistence and host tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add JLR V2 decode and cleartext TX support`
 
 ### Phase 3 — Chamberlain codecs
 - **Description**: Replace the placeholder DIP decoders with KAT's clock-tolerant codec, add tri-state reception/TX, and cover both with host tests.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Add clock-tolerant Chamberlain tri-state codec`
 
 ### Phase 4 — Verification and documentation

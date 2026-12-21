@@ -323,6 +323,7 @@ enum {
 	ALLSTAR_FIREFLY,
 	SCHER_KHAN_MAGIC_CODE,
 	PPA,
+	JLR_V2,
 };
 
 /* Weather station decoded data */
@@ -393,6 +394,7 @@ static inline bool subghz_psa_capture_needs_bruteforce(uint16_t protocol,
  *  - Chrysler V0: 2 bytes (the 16-bit second wire word), stored in key2.
  *  - Ford V1: 8 bytes (full Key_2), stored in the key2 field.
  *  - Ford V2: 5 bytes (TailRaw), stored in the key2 field.
+ *  - JLR V2: 6 bytes (type, flags, folded ID and CRC), stored in key2.
  *  - Somfy Keytis: 3 bytes (Duration_Counter), stored in the key2 field.
  *  - Fiat V1: 8 bytes (m1_fiat_v1_pack_key2: 6-byte matched Hitag2 key,
  *    TE variant, tail bits, known-key-valid flag, frame XOR), stored in
@@ -415,6 +417,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 8u;
     if (protocol == (uint16_t)FORD_V2)
         return 5u;
+    if (protocol == (uint16_t)JLR_V2)
+        return 6u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;
     if (protocol == (uint16_t)ALUTECH_AT4N)
@@ -551,6 +555,7 @@ uint8_t subghz_decode_gt_wt03(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_magicar(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_magic_code(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_ppa(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_jlr_v2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_logicar(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_toyota(uint16_t p, uint16_t pulsecount);
 
