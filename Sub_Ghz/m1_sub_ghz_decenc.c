@@ -23,6 +23,7 @@
 #include "subghz_home_fixed.h"
 #include "subghz_prastel.h"
 #include "subghz_edge_s508.h"
+#include "subghz_belkorn.h"
 #include "subghz_pulse_buffer.h"
 #include "subghz_live_capture.h"
 #include "m1_sub_ghz.h"
@@ -323,6 +324,7 @@ void subghz_pulse_handler_reset(void)
     subghz_home_fixed_reset();
     subghz_prastel_reset();
     subghz_edge_s508_reset();
+    subghz_belkorn_reset();
 }
 
 /*============================================================================*/

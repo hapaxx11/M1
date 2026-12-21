@@ -50,3 +50,8 @@
 - **Description**: Implement Telcoma/Cardin EDGE RX/TX and Cardin S508's 128-bit receive-only decoder with wide-field persistence and host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Telcoma EDGE and Cardin S508 codecs`
+
+### Phase 5D — BelKorn wide rolling codec
+- **Description**: Implement BelKorn 118-bit RX, origin recovery, next-counter/button TX, Data persistence, and exhaustive counter tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add BelKorn rolling-code codec`

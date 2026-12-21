@@ -9,7 +9,7 @@ comparison found 87 direct normalized-name counterparts and the 85 gaps listed
 below. The PPA, JLR V2, and Chamberlain work on this branch is already included
 in the M1 side of that comparison. Freezer, Faac TM, Proteco, Doorbell32,
 KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, and Cardin S508 have since been
-ported, leaving 76 inventoried gaps open.
+ported, with BelKorn completed next, leaving 75 inventoried gaps open.
 
 A name match is a coverage lead, not a waiver of module review. Before closing
 each entry, inspect its KAT module for display variants, alternate wire layouts,
@@ -99,7 +99,7 @@ safely on the target.
 | `freezer` | Freezer | Ported: RX/TX |
 | `faac_tm` | Faac TM | Ported: RX/TX |
 | `proteco` | Proteco | Ported: RX/TX |
-| `belkorn` | BelKorn | Gap |
+| `belkorn` | BelKorn | Ported: RX/next-counter TX |
 | `doorbell32` | Doorbell32 | Ported: RX/TX |
 | `keyfinder2` | KeyFinder2 | Ported: RX/TX |
 | `ht680` | HT680 | Ported: RX; no upstream encoder |

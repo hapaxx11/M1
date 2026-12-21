@@ -387,6 +387,7 @@ TIM1/DMA transmit integration are local.
 - `Sub_Ghz/subghz_home_fixed.c` / `subghz_home_fixed.h`
 - `Sub_Ghz/subghz_prastel.c` / `subghz_prastel.h`
 - `Sub_Ghz/subghz_edge_s508.c` / `subghz_edge_s508.h`
+- `Sub_Ghz/subghz_belkorn.c` / `subghz_belkorn.h`
 - Their registry adapters under `Sub_Ghz/protocols/` and tests under `tests/`
 
 ### Reference Project

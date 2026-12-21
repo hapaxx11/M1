@@ -1716,6 +1716,7 @@ static bool subghz_save_flipper_key_capture(
 	const bool is_scher = strcmp(capture->protocol, "Scher-Khan") == 0;
 	const bool is_renault_v0 = strcmp(capture->protocol, "Renault V0") == 0;
 	const bool is_cardin = strcmp(capture->protocol, "Cardin S508") == 0;
+	const bool is_belkorn = strcmp(capture->protocol, "BelKorn") == 0;
 
 	if (!ff_open_write(&ff, path))
 		return false;
@@ -1783,9 +1784,10 @@ static bool subghz_save_flipper_key_capture(
 			result = ff_write_kv_str(&ff, "TailRaw", key_str);
 		}
 	}
-	else if (result && is_cardin)
+	else if (result && (is_cardin || is_belkorn))
 	{
-		subghz_format_key_2(key_str, sizeof(key_str), capture->key, 8u);
+		subghz_format_key_2(key_str, sizeof(key_str),
+		                    is_cardin ? capture->key : capture->key_2, 8u);
 		result = ff_write_kv_str(&ff, "Data", key_str);
 	}
 	else if (result && capture->key_2_len > 0)

@@ -567,6 +567,8 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_prastel_decode.c
     ../../Sub_Ghz/subghz_edge_s508.c
     ../../Sub_Ghz/protocols/m1_edge_s508_decode.c
+    ../../Sub_Ghz/subghz_belkorn.c
+    ../../Sub_Ghz/protocols/m1_belkorn_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c

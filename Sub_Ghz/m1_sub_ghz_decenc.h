@@ -333,6 +333,7 @@ enum {
 	PRASTEL,
 	TELCOMA_EDGE,
 	CARDIN_S508,
+	BELKORN,
 };
 
 /* Weather station decoded data */
@@ -428,7 +429,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 5u;
     if (protocol == (uint16_t)JLR_V2)
         return 6u;
-    if (protocol == (uint16_t)CARDIN_S508)
+    if (protocol == (uint16_t)CARDIN_S508 ||
+        protocol == (uint16_t)BELKORN)
         return 8u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;
@@ -560,6 +562,7 @@ uint8_t subghz_decode_ht680(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_prastel(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_telcoma_edge(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_cardin_s508(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_belkorn(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

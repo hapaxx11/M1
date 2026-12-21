@@ -226,6 +226,7 @@ extern uint8_t subghz_decode_ht680(uint16_t, uint16_t);
 extern uint8_t subghz_decode_prastel(uint16_t, uint16_t);
 extern uint8_t subghz_decode_telcoma_edge(uint16_t, uint16_t);
 extern uint8_t subghz_decode_cardin_s508(uint16_t, uint16_t);
+extern uint8_t subghz_decode_belkorn(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -1626,6 +1627,15 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=100, .te_long=200, .te_delta=50,
                     .min_count_bit_for_found=128 },
         .decode = subghz_decode_cardin_s508,
+    },
+    [BELKORN] = {
+        .name   = "BelKorn",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=481, .te_long=962, .te_delta=180,
+                    .min_count_bit_for_found=118 },
+        .decode = subghz_decode_belkorn,
     },
 };
 

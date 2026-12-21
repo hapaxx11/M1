@@ -1546,6 +1546,39 @@ void test_cardin_s508_data_roundtrip(void)
 	remove(path);
 }
 
+void test_belkorn_data_roundtrip(void)
+{
+	const char *path = "/tmp/test_belkorn.sub";
+	const flipper_subghz_key_capture_t capture = {
+		.frequency = 433920000,
+		.preset = "FuriHalSubGhzPresetOok650Async",
+		.protocol = "BelKorn",
+		.bit_count = 118,
+		.key = 0x801123456789ABCDULL,
+		.key_2 = 0x00123456789ABCDEULL,
+		.key_2_len = 8,
+		.serial = 0x12345678,
+		.button = 4,
+		.counter = 0x1234,
+	};
+	TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, false, &capture));
+	char text[640];
+	read_tmp(path, text, sizeof(text));
+	TEST_ASSERT_NOT_NULL(strstr(text,
+	    "Key: 80 11 23 45 67 89 AB CD"));
+	TEST_ASSERT_NOT_NULL(strstr(text,
+	    "Data: 00 12 34 56 78 9A BC DE"));
+	flipper_subghz_signal_t sig;
+	memset(&sig, 0, sizeof(sig));
+	TEST_ASSERT_TRUE(flipper_subghz_load(path, &sig));
+	TEST_ASSERT_EQUAL_STRING("BelKorn", sig.protocol);
+	TEST_ASSERT_EQUAL_HEX64(capture.key, sig.key);
+	TEST_ASSERT_TRUE(sig.has_key_2);
+	TEST_ASSERT_EQUAL_HEX64(capture.key_2, sig.key_2);
+	TEST_ASSERT_EQUAL_UINT32(capture.counter, sig.counter);
+	remove(path);
+}
+
 /* ===================================================================
  * PSA brute-force recovered-capture write-back
  * =================================================================== */
@@ -2273,6 +2306,7 @@ int main(void)
 	RUN_TEST(test_save_key_plain_writes_no_key2_line);
 	RUN_TEST(test_save_m1native_key_with_key2_roundtrip);
 	RUN_TEST(test_cardin_s508_data_roundtrip);
+	RUN_TEST(test_belkorn_data_roundtrip);
 	RUN_TEST(test_save_vag_key_capture_preserves_native_fields);
 	RUN_TEST(test_save_key_capture_reports_close_failure);
 	RUN_TEST(test_save_kia_v6_key_capture_preserves_native_fields);

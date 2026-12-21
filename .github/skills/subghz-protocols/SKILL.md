@@ -746,6 +746,11 @@ Consequences for agents:
   preserving its opaque 128-bit payload. It is receive-only; `Data` persists the
   high 64 bits alongside the low 64-bit `Key`. See `subghz_edge_s508.c` and
   `tests/test_subghz_edge_s508.c`.
+- BelKorn receives the 118-bit alternating-level frame only with sync 0x801 and
+  a one-hot button. Its TX path solves the per-remote origin from either counter
+  format, advances the 16-bit press counter, and emits nine frames with the
+  documented timing. `Data` preserves the second 54-bit payload word. The suite
+  exhaustively checks all 65,536 counter values (`tests/test_subghz_belkorn.c`).
 
 ## Automotive protocol implementation notes
 
@@ -763,7 +768,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  143 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  144 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

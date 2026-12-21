@@ -2531,6 +2531,11 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			key_params.extra[15] = (uint8_t)key_type;
 		if (subghz_ascii_strcasecmp(key_protocol, "JLR V2") == 0)
 			key_params.extra[0] = (uint8_t)(key2_wide >> 40);
+		if (subghz_ascii_strcasecmp(key_protocol, "BelKorn") == 0)
+		{
+			for (uint8_t i = 0; i < 8u; i++)
+				key_params.extra[i] = (uint8_t)(key2_wide >> (56u - i * 8u));
+		}
 		if (raw_frame_len == sizeof(raw_frame))
 			memcpy(key_params.extra, raw_frame, sizeof(raw_frame));
 

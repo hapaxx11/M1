@@ -1095,6 +1095,7 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
     ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
     ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
@@ -1362,6 +1363,7 @@ add_executable(test_subghz_chamberlain_code
     ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
     ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
     ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_7bit_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_8bit_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_9bit_decode.c
@@ -1389,6 +1391,7 @@ add_executable(test_subghz_rogue_fixed
     ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
     ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
     ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_rogue_fixed_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c
 )
@@ -1449,6 +1452,7 @@ add_test(NAME subghz_prastel COMMAND test_subghz_prastel)
 add_executable(test_subghz_edge_s508
     test_subghz_edge_s508.c
     ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_edge_s508_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c
 )
@@ -1463,6 +1467,27 @@ if(TARGET sanitizers)
     target_link_libraries(test_subghz_edge_s508 PRIVATE sanitizers)
 endif()
 add_test(NAME subghz_edge_s508 COMMAND test_subghz_edge_s508)
+
+# ------------------------------------------------------------------
+# Module under test: BelKorn 118-bit rolling-code codec
+# ------------------------------------------------------------------
+add_executable(test_subghz_belkorn
+    test_subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_belkorn_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_belkorn PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_belkorn PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_belkorn PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_belkorn COMMAND test_subghz_belkorn)
 
 # ------------------------------------------------------------------
 # Module under test: JLR V2 open/encrypted decoder and open-key encoder
@@ -4614,6 +4639,7 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
     ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
     ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
