@@ -394,6 +394,9 @@ receiver checks the inverse-button byte and accepts the reference's early end.
 Honda V7 persists `Mode`, `CRC`, `Tail`, and eleven-byte `Data`. Loading requires
 both CRC and Tail with CRC equal to the tail's high byte; the save buffers hold
 the full eleven-byte hexadecimal frame.
+Honda V9 uses 17-byte `Data`, `Fingerprint`, `CRC`, `TailHi`, and `TailLo`.
+The loader validates 134–136-bit frames and reconstructs Serial/Btn/Cnt from
+Key and the 64-bit tail; malformed or mismatched Data is rejected.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

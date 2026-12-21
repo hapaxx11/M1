@@ -215,3 +215,8 @@
 - **Description**: Add 88-bit LSB-first PWM RX with byte reversal and integrity gates, Mode/CRC/Tail/Data persistence, and host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Honda V7 decoder`
+
+### Phase 5AK — Honda V9
+- **Description**: Add 134–136-bit burst Manchester RX with CRC gates and 17-byte persistence, including FoxFW metadata and host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Honda V9 decoder`

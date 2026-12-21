@@ -2175,6 +2175,61 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_honda_v9_file_roundtrip(void)
+{
+    const uint8_t bytes[17] = {
+        0xA1, 0x12, 0x34, 0x53, 0xDE, 0xAD, 0xBE, 0xEF,
+        0x44, 0x5A, 0x6B, 0x7C, 0x00, 0x07, 0x11, 0x22, 0,
+    };
+    uint8_t crc = 0;
+    for (uint8_t i = 0; i < 16u; i++) {
+        crc ^= bytes[i];
+        for (uint8_t bit = 0; bit < 8u; bit++)
+            crc = (crc & 0x80u) ? (uint8_t)((crc << 1) ^ 0x2Fu) : (uint8_t)(crc << 1);
+    }
+    crc ^= 0x0Cu;
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Honda V9", .bit_count = 136,
+        .key = 0xA1123453DEADBEEFULL, .key_2 = 0x445A6B7C00071122ULL,
+        .key_2_len = 8, .serial = 0x12345, .button = 0x44, .counter = 7, .te = 63,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_honda_v9.sgh" : "/tmp/test_honda_v9.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[1200];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 74565"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 68"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 7"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Fingerprint: 3735928559"));
+        char expected[240];
+        snprintf(expected, sizeof(expected), "CRC: %u", crc);
+        TEST_ASSERT_NOT_NULL(strstr(text, expected));
+        snprintf(expected, sizeof(expected), "TailHi: %lu",
+                 (unsigned long)(capture.key_2 >> 32));
+        TEST_ASSERT_NOT_NULL(strstr(text, expected));
+        snprintf(expected, sizeof(expected), "TailLo: %lu",
+                 (unsigned long)(uint32_t)capture.key_2);
+        TEST_ASSERT_NOT_NULL(strstr(text, expected));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Data: A1 12 34 53 DE AD BE EF 44 5A 6B 7C 00 07 11 22"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Honda V9", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(136, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(capture.key_2, loaded.key_2);
+        TEST_ASSERT_TRUE(loaded.has_key_2 && loaded.has_crc);
+        TEST_ASSERT_EQUAL_UINT8(crc, loaded.crc);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_UINT8(capture.counter, loaded.counter);
+        remove(path);
+    }
+}
+
 void test_honda_v7_file_roundtrip(void)
 {
     const uint8_t bytes[8] = {0x91, 0x23, 0x45, 0x67, 0xFE, 0xDC, 0xBA, 0x30};
@@ -2719,6 +2774,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);
 	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);
 	RUN_TEST(test_ducato_v0_file_roundtrip);

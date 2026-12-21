@@ -26,6 +26,7 @@
 #include "subghz_honda_v6.h"
 #include "subghz_honda_v4.h"
 #include "subghz_honda_v7.h"
+#include "subghz_honda_v9.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -2183,6 +2184,140 @@ static void test_honda_v7_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v7(&decoder, &signal));
 }
 
+static uint8_t honda_v9_crc_test(const uint8_t *data)
+{
+    uint8_t crc = 0;
+    for (uint8_t i = 0; i < 16u; i++) {
+        crc ^= data[i];
+        for (uint8_t bit = 0; bit < 8u; bit++)
+            crc = (crc & 0x80u) ? (uint8_t)((crc << 1) ^ 0x2Fu) : (uint8_t)(crc << 1);
+    }
+    return crc ^ 0x0Cu;
+}
+
+static void honda_v9_frame(uint8_t command, uint32_t serial,
+                           uint32_t fingerprint, uint16_t counter,
+                           uint8_t raw[17])
+{
+    memset(raw, 0, 17);
+    raw[0] = 0xA0u | ((serial >> 16) & 0x0Fu);
+    raw[1] = serial >> 12;
+    raw[2] = serial >> 4;
+    raw[3] = (serial << 4) | 3u;
+    for (uint8_t i = 0; i < 4u; i++)
+        raw[4u + i] = fingerprint >> (24u - 8u * i);
+    raw[8] = command;
+    raw[9] = 0x5A;
+    raw[10] = 0x6B;
+    raw[11] = 0x7C;
+    raw[12] = counter >> 8;
+    raw[13] = counter;
+    raw[14] = 0x11;
+    raw[15] = 0x22;
+    raw[16] = honda_v9_crc_test(raw);
+}
+
+static void honda_v9_wire(const uint8_t raw[17], uint8_t cycles,
+                          bool invert, uint8_t bits)
+{
+    const bool first_bit = ((raw[0] >> 7) & 1u) != 0u;
+    const bool first = (first_bit != invert) ? false : true;
+    const uint16_t length = 2u * cycles;
+    for (uint16_t i = 0; i < length; i++)
+        half(((length - 1u - i) & 1u) == 0u ? first : !first, 63);
+    for (uint8_t i = 0; i < bits; i++) {
+        const bool bit = ((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+        const bool one = bit != invert;
+        half(one ? false : true, 63);
+        half(one ? true : false, 63);
+    }
+    half(true, 63);
+    pulses[pulse_count].level = false;
+    pulses[pulse_count++].duration = 9000;
+}
+
+static uint8_t feed_honda_v9(SubGhzHondaV9Decoder *decoder,
+                             SubGhzHondaV9Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzHondaV9Signal signal;
+        if (subghz_honda_v9_feed(decoder, pulses[i].level,
+                                 pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_honda_v9_polarities_and_crc_lengths(void)
+{
+    uint8_t raw[17];
+    honda_v9_frame(0x42, 0x9ABCD, 0x12345678, 0x0BEE, raw);
+    const bool inverted[] = {false, true, false};
+    const uint8_t cycles[] = {55, 55, 30};
+    for (uint8_t i = 0; i < 3u; i++) {
+        SubGhzHondaV9Decoder decoder;
+        subghz_honda_v9_init(&decoder);
+        pulse_count = 0;
+        honda_v9_wire(raw, cycles[i], inverted[i], 136);
+        SubGhzHondaV9Signal signal;
+        TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v9(&decoder, &signal));
+        TEST_ASSERT_EQUAL_HEX32(0x9ABCD, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(0x42, signal.button);
+        TEST_ASSERT_EQUAL_HEX16(0x0BEE, signal.counter);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(136, signal.bit_count,
+            i == 0u ? "normal 55" : i == 1u ? "inverted 55" : "normal 30");
+        uint64_t data = 0;
+        uint64_t tail = 0;
+        for (uint8_t b = 0; b < 8u; b++) {
+            data = (data << 8) | raw[b];
+            tail = (tail << 8) | raw[b + 8u];
+        }
+        TEST_ASSERT_EQUAL_HEX64(data, signal.data);
+        TEST_ASSERT_EQUAL_HEX64(tail, signal.tail);
+    }
+    honda_v9_frame(0x44, 0x12345, 0xCAFEF00D, 7, raw);
+    const uint8_t lengths[] = {134, 135};
+    for (uint8_t i = 0; i < 2u; i++) {
+        SubGhzHondaV9Decoder decoder;
+        subghz_honda_v9_init(&decoder);
+        pulse_count = 0;
+        honda_v9_wire(raw, 55, false, lengths[i]);
+        SubGhzHondaV9Signal signal;
+        TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v9(&decoder, &signal));
+        TEST_ASSERT_EQUAL_UINT8(lengths[i], signal.bit_count);
+        TEST_ASSERT_EQUAL_UINT8(0x44, signal.button);
+    }
+}
+
+static void test_honda_v9_rejections(void)
+{
+    uint8_t raw[17];
+    honda_v9_frame(0x42, 0x9ABCD, 0x12345678, 0x0BEE, raw);
+    SubGhzHondaV9Decoder decoder;
+    SubGhzHondaV9Signal signal;
+    raw[16] ^= 0x80;
+    subghz_honda_v9_init(&decoder);
+    honda_v9_wire(raw, 55, false, 136);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v9(&decoder, &signal));
+    honda_v9_frame(0x42, 0x9ABCD, 0, 0x0BEE, raw);
+    pulse_count = 0;
+    subghz_honda_v9_init(&decoder);
+    honda_v9_wire(raw, 55, false, 136);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v9(&decoder, &signal));
+    honda_v9_frame(0x42, 0x9ABCD, 0x12345678, 0x0BEE, raw);
+    pulse_count = 0;
+    subghz_honda_v9_init(&decoder);
+    honda_v9_wire(raw, 55, false, 133);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v9(&decoder, &signal));
+    pulse_count = 0;
+    subghz_honda_v9_init(&decoder);
+    honda_v9_wire(raw, 5, false, 136);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v9(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -2605,6 +2740,17 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(((uint32_t)honda_v7_nat[8] << 16) | 0xA53C,
                             subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(HONDA_V7, 0));
+
+    uint8_t honda_v9_raw[17];
+    honda_v9_frame(0x42, 0x9ABCD, 0x12345678, 0x0BEE, honda_v9_raw);
+    pulse_count = 0;
+    honda_v9_wire(honda_v9_raw, 55, false, 136);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_honda_v9(HONDA_V9, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x9ABCD, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x0BEE, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT16(136, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(HONDA_V9, 0));
 }
 
 int main(void)
@@ -2661,6 +2807,8 @@ int main(void)
     RUN_TEST(test_honda_v4_rejections);
     RUN_TEST(test_honda_v7_reference_frame);
     RUN_TEST(test_honda_v7_rejections);
+    RUN_TEST(test_honda_v9_polarities_and_crc_lengths);
+    RUN_TEST(test_honda_v9_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

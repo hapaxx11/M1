@@ -874,7 +874,10 @@ Consequences for agents:
   Honda V7 receives 88 LSB-first PWM bits, reverses each byte, and gates on
   button/serial/XOR checksum. `Mode`, `CRC`, `Tail`, and eleven-byte `Data`
   preserve the frame; key TX remains disabled upstream.
-  See `tests/test_subghz_auto_burst.c`.
+  Honda V9 collects up to 512 half-bit samples and accepts 134–136-bit frames
+  in either polarity, validating the available CRC bits and serial/fingerprint.
+  Seventeen-byte `Data`, `Fingerprint`, `CRC`, `TailHi`, and `TailLo` preserve
+  the frame. KAT has no key encoder. See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -890,7 +893,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  182 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  183 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

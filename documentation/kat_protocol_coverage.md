@@ -62,7 +62,7 @@ safely on the target.
 | `honda_v6` | Honda V6 | Ported: matched-copy Miller RX, same-block TX, FoxFW variant-2 Key/DataHi packing and persistence |
 | `honda_v4` | Honda V4 | Ported: 51-bit low-width PWM RX, inverse-byte gate, 48-bit early completion, field persistence; no KAT key encoder |
 | `honda_v7` | Honda V7 | Ported: 88-bit LSB-first PWM RX, byte reversal and integrity gates, Mode/CRC/Tail/Data persistence; no KAT key encoder |
-| `honda_v9` | Honda V9 | Gap |
+| `honda_v9` | Honda V9 | Ported: 134–136-bit burst Manchester AM/FM RX, CRC gates, 17-byte Data and FoxFW metadata persistence; no KAT key encoder |
 | `honda_v2_v3` | HondaV2&V3 | Gap |
 | `honda_v10` | Honda V10 | Gap |
 | `mitsubishi_v1` | Mitsubishi V1 | Gap |
