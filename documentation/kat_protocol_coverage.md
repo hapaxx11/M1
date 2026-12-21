@@ -1,0 +1,134 @@
+# KAT protocol coverage
+
+## Scope and method
+
+This inventory tracks KAT at revision `a201c557` against the M1 registry. KAT's
+`ProtocolRegistry::decoders()` contains 172 registered decoders after comments
+and intentionally unregistered reference modules are excluded. The initial M1
+comparison found 87 direct normalized-name counterparts and the 85 gaps listed
+below. The PPA, JLR V2, and Chamberlain work on this branch is already included
+in the M1 side of that comparison.
+
+A name match is a coverage lead, not a waiver of module review. Before closing
+each entry, inspect its KAT module for display variants, alternate wire layouts,
+key-file fields, counter modes, and encoder behavior. This includes variants
+that share a registered decoder, such as Nice One, Kia V0's vehicle types,
+Scher-Khan responses, and JLR V2's encrypted form. KAT modules that upstream
+explicitly leaves unregistered are outside the 172-entry target and are reviewed
+separately for false-positive or algorithm evidence before any optional import.
+
+No hardware exception is assigned during inventory. Each final exception needs
+source-backed evidence about SI4463 modulation/timing support, capture or TX
+architecture, required key material, or an algorithm that cannot be implemented
+safely on the target.
+
+## Outstanding registry decoders
+
+### Automotive and alarm decoders
+
+| KAT module | Registered name | Status |
+|------------|-----------------|--------|
+| `honda_v5` | Honda V5 | Gap |
+| `subaru_v1` | Subaru V1 | Gap |
+| `subaru_v2` | Subaru V2 | Gap |
+| `fiat_marelli` | MARELLI | Gap |
+| `sheriff_cfm` | Sheriff CFM | Gap |
+| `mazda_siemens` | Mazda Siemens | Gap |
+| `mitsubishi_v0` | Mitsubishi V0 | Gap |
+| `porsche_cayenne` | Porsche Cayenne | Gap |
+| `bmw` | BMW | Gap |
+| `mazda_v2` | Mazda V2 | Gap |
+| `mercedes_v0` | Mercedes V0 | Gap |
+| `mercedes_v1` | Mercedes V1 | Gap |
+| `opel_v1` | Opel V1 | Gap |
+| `renault_v1_arf` | Renault V1 (ARF) | Gap |
+| `gm` | GM | Gap |
+| `datsun_lada` | Datsun Lada | Gap |
+| `vag_polo` | VAG Polo | Gap |
+| `chevrolet_v0` | Chevrolet V0 | Gap |
+| `tesla_charge` | Tesla Charge | Gap |
+| `hyundai_kia_rio` | Hyundai/Kia RIO | Gap |
+| `santa_fe` | SantaFe 13-16 | Gap |
+| `hitag2_rke` | Hitag2 | Gap |
+| `nidec_rke` | Nidec RKE | Gap |
+| `renault_v4` | Renault/xHorse V4 | Gap |
+| `ducato_v0` | Fiat Ducato V0 | Gap |
+| `renault_v2` | Renault V2 | Gap |
+| `opel_v0` | Opel V0 | Gap |
+| `honda_v6` | Honda V6 | Gap |
+| `honda_v4` | Honda V4 | Gap |
+| `honda_v7` | Honda V7 | Gap |
+| `honda_v9` | Honda V9 | Gap |
+| `honda_v2_v3` | HondaV2&V3 | Gap |
+| `honda_v10` | Honda V10 | Gap |
+| `mitsubishi_v1` | Mitsubishi V1 | Gap |
+| `kia_mobis` | Kia Mobis | Gap |
+| `kia_denso` | Kia Denso | Gap |
+| `kia_forte` | Kia Forte | Gap |
+| `gm_rfa` | GM RFA | Gap |
+| `isuzu_rolling` | Isuzu Rolling | Gap |
+| `isuzu_static` | Isuzu Static | Gap |
+| `suzuki_ts002` | Suzuki TS002 | Gap |
+| `opel_rolling` | Opel Rolling | Gap |
+| `renault_one_button` | Renault 1-Button | Gap |
+| `volvo_s40` | Volvo S40 | Gap |
+| `lexus_ux` | Lexus UX | Gap |
+| `psa_two_button` | PSA 2-Button | Gap |
+| `vw_1` | VW-1 | Gap |
+| `ldv_v0` | LDV V0 | Gap |
+| `lexus_v0` | Lexus V0 | Gap |
+| `mazda_v1` | Mazda V1 | Gap |
+| `bmw_fzv` | BMW FZV | Gap |
+| `nissan_v0` | Nissan V0 | Gap |
+| `toyota_foxfw` | Toyota (FoxFW) | Gap |
+| `bmw_v2` | BMW V2 | Gap |
+| `bmw_v3` | BMW/Mini V3 | Gap |
+| `audi_v3` | Audi V3 | Gap |
+| `bmw_cas3` | BMW CAS3 | Gap |
+
+### Gate, home, and sensor decoders
+
+| KAT module | Registered name | Status |
+|------------|-----------------|--------|
+| `urmet` | Urmet | Gap |
+| `telcoma_edge` | Telcoma/Cardin EDGE | Gap |
+| `cardin_s508` | Cardin S508 | Gap |
+| `prastel` | Prastel | Gap |
+| `freezer` | Freezer | Gap |
+| `faac_tm` | Faac TM | Gap |
+| `proteco` | Proteco | Gap |
+| `belkorn` | BelKorn | Gap |
+| `doorbell32` | Doorbell32 | Gap |
+| `keyfinder2` | KeyFinder2 | Gap |
+| `ht680` | HT680 | Gap |
+| `elero` | Elero | Gap |
+| `somfy_iohc` | Somfy-IOHC | Gap |
+| `rojaflex` | RojaFlex-Remote | Gap |
+| `microchip_hcs362` | Microchip-HCS362 | Gap |
+| `microchip_hcs361` | Microchip-HCS361 | Gap |
+| `cardin_s466` | Cardin-S466 | Gap |
+
+### rtl_433 receive-chain decoders
+
+| KAT module | Registered name | Status |
+|------------|-----------------|--------|
+| `honda_kr5v2x1x` | Honda-KR5V2X1X | Gap |
+| `continental_kr5v2x` | Continental-KR5V2X | Gap |
+| `mic6sc2` | MIC6SC2-CarRemote | Gap |
+| `opel_mokka` | Opel-Mokka | Gap |
+| `siemens_5wy72xx` | Siemens-5WY72XX | Gap |
+| `alps_fwb1u545` | Alps-FWB1U545 | Gap |
+| `code_alarm_frdpc2002` | CodeAlarm-FRDPC2002 | Gap |
+| `astrostart_2000` | Astrostart-2000 | Gap |
+| `chrysler_car_remote` | Chrysler-CarRemote | Gap |
+| `compustar_1wg3r` | Compustar-1WG3R | Gap |
+| `audiovox_pro_oe3b` | Audiovox-PROOE3B | Gap |
+
+## Completion audit
+
+The port is complete only when every row above has an integrated M1 decoder and
+applicable TX/persistence behavior, or a specific evidence-backed exception.
+The same audit applies to variants inside otherwise-matched modules. Final
+verification includes the affected waveform suites, the full host suite, a
+firmware link with RAM/flash summaries, and synchronization of the README,
+Sub-GHz and Flipper-import skills, fork tracker, and changelog fragments.
