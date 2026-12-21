@@ -1,0 +1,1 @@
+**Firmware Update: C3 image compatibility** — recognize and verify C3's CRC2 header layout so C3 firmware can be flashed and selected for boot; add opt-in HIL coverage that boots C3 and restores Hapax.

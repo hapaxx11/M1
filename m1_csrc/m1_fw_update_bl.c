@@ -502,53 +502,48 @@ bool bl_is_inactive_bank_valid(void)
 
 /*============================================================================*/
 /**
+  * @brief  Read the CRC header and select its Hapax, C3, or stock layout.
+  *         The four words overlap between formats, so selection is pure logic.
+  * @param  bank_base: Base address of the bank (0x08000000 or 0x08100000)
+  * @param  plan: Selected image size and stored CRC
+  * @retval true if all header words could be read safely
+  */
+/*============================================================================*/
+bool bl_get_bank_crc_plan(uint32_t bank_base, fw_crc_plan_t *plan)
+{
+    uint32_t header[4];
+    uint32_t header_addr = bank_base + (FW_CRC_ADDRESS - FW_START_ADDRESS);
+
+    for (uint32_t i = 0; i < 4; i++)
+    {
+        if (!bl_safe_flash_read_u32(header_addr + i * 4, &header[i]))
+            return false;
+    }
+
+    fw_crc_plan_from_header(plan, header);
+    return true;
+}
+
+
+/*============================================================================*/
+/**
   * @brief  Verify the CRC of firmware at the given bank base address.
-  *
-  *         Supports two formats:
-  *         1. Hapax CRC extension block (CRC2 magic at FW_CRC_EXT_BASE offset)
-  *            → CRC computed over fw_image_size bytes stored in the block.
-  *         2. Stock Monstatek format (no CRC2 magic found)
-  *            → CRC computed over bytes [0, FW_CRC_ADDRESS - FW_START_ADDRESS)
-  *              compared with the 4-byte value at FW_CRC_ADDRESS offset.
-  *
+  *         Supports Hapax and C3 CRC2 extensions plus the stock CRC fallback.
   * @param  bank_base: Base address of the bank (0x08000000 or 0x08100000)
   * @retval true if CRC matches, false otherwise
   */
 /*============================================================================*/
 bool bl_verify_bank_crc(uint32_t bank_base)
 {
-    /* Compute offset of CRC extension within a bank */
-    uint32_t crc_ext_offset = FW_CRC_EXT_BASE - FW_START_ADDRESS;  /* 0xFFC18 */
-    uint32_t crc_ext_addr   = bank_base + crc_ext_offset;
-
-    /* Read CRC extension fields using ECC-safe reads.
-     * The bank may have corrupted flash from an interrupted write. */
-    uint32_t magic, fw_image_size, stored_crc;
-    if (!bl_safe_flash_read_u32(crc_ext_addr + 0, &magic) ||
-        !bl_safe_flash_read_u32(crc_ext_addr + 4, &fw_image_size) ||
-        !bl_safe_flash_read_u32(crc_ext_addr + 8, &stored_crc))
+    fw_crc_plan_t plan;
+    if (!bl_get_bank_crc_plan(bank_base, &plan) ||
+        plan.stored_crc == FW_CRC_EXT_ERASED)
     {
-        return false;  /* ECC error reading CRC extension */
+        return false;
     }
 
-    /* Check if Hapax CRC extension is present */
-    if (magic != FW_CRC_EXT_MAGIC_VALUE)
-    {
-        /* Fallback: try stock Monstatek CRC format.
-         * Stock firmware places the CRC at FW_CRC_ADDRESS (= config + 20 = 0x080FFC14).
-         * The CRC covers bytes from bank base to FW_CRC_ADDRESS (0xFFC14 bytes). */
-        uint32_t stock_crc_offset = (uint32_t)(FW_CRC_ADDRESS) - FW_START_ADDRESS;
-        uint32_t stock_crc_addr   = bank_base + stock_crc_offset;
-
-        if (!bl_safe_flash_read_u32(stock_crc_addr, &stored_crc))
-            return false;
-
-        /* Erased flash (0xFFFFFFFF) means no CRC was ever written */
-        if (stored_crc == FW_CRC_EXT_ERASED)
-            return false;
-
-        fw_image_size = stock_crc_offset;  /* CRC covers bytes [0, 0xFFC14) */
-    }
+    uint32_t fw_image_size = plan.image_size;
+    uint32_t stored_crc = plan.stored_crc;
 
     /* Sanity check image size */
     if (fw_image_size == 0 || fw_image_size > M1_FLASH_BANK_SIZE ||
@@ -799,9 +794,8 @@ static uint8_t bl_flash_binary(uint8_t *payload, size_t size)
     init_done = false; // reset
 
     /* Verify the flashed firmware CRC.
-     * bl_verify_bank_crc() supports both formats:
-     *  - Hapax: CRC2 extension block at FW_CRC_EXT_BASE (0x080FFC18)
-     *  - Stock: plain CRC at FW_CRC_ADDRESS (0x080FFC14) */
+     * bl_verify_bank_crc() supports Hapax and C3 CRC2 extensions plus the
+     * stock plain-CRC fallback. */
     err = bl_verify_bank_crc(FW_START_ADDRESS + M1_FLASH_BANK_SIZE)
           ? BL_CODE_OK : BL_CODE_CHK_ERROR;
 

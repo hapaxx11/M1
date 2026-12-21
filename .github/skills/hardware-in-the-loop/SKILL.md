@@ -167,10 +167,13 @@ changes; host decoder/encoder suites own per-protocol correctness. Set
 `M1_SUBGHZ_FULL_ADD_MANUALLY=1` only when the full matrix is specifically
 requested or a shared protocol-specific editor change makes it relevant.
 
-The active `ble-spam`, `tx-menu-audit`, and `subghz-flex4-tx-rx` cases, plus the
+The active `ble-spam`, `tx-menu-audit`, `subghz-flex4-tx-rx`,
+`c3-firmware-flash`, and `subghz-weather-station-rx` cases, plus the
 external-fixture `subghz-weather-station-rx` case, run only when selected
 explicitly with `--test`; they are excluded from default runs and unfiltered PR
-updates. `subghz-flex4-tx-rx` performs authorized RF TX at both
+updates. `c3-firmware-flash` requires local C3 and Hapax CRC-augmented images in
+`M1_C3_FIRMWARE` and `M1_HAPAX_FIRMWARE`; it verifies C3's inactive-bank CRC,
+boots C3, and restores Hapax in a `finally` path. `subghz-flex4-tx-rx` performs authorized RF TX at both
 rates and then an on-target digital decode loopback; the Si4463 is half-duplex,
 so this is not self-RF reception or independent off-air validation. Recursive
 menu audits checkpoint each passed destination under `build/hil-results/`.

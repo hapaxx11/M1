@@ -1802,7 +1802,6 @@ static void rpc_handle_fw_info(const S_RPC_Frame *f)
     }
 
     uint32_t cfg_offset     = FW_CONFIG_RESERVED_ADDRESS - FW_START_ADDRESS;  /* 0xFFC00 */
-    uint32_t crc_ext_offset = FW_CRC_EXT_BASE - FW_START_ADDRESS;            /* 0xFFC18 */
 
     /* --- Physical Bank 1 info ---
      * Use ECC-safe reads so a corrupted inactive bank cannot trigger
@@ -1825,26 +1824,18 @@ static void rpc_handle_fw_info(const S_RPC_Frame *f)
                 info.bank1.fw_version_major = (uint8_t)((ver_word >> 24) & 0xFF);
             }
 
-            uint32_t crc_addr = phys_bank1_base + crc_ext_offset;
-            uint32_t crc_magic;
-            if (bl_safe_flash_read_u32(crc_addr + 0, &crc_magic) &&
-                crc_magic == FW_CRC_EXT_MAGIC_VALUE)
+            fw_crc_plan_t crc_plan;
+            if (bl_get_bank_crc_plan(phys_bank1_base, &crc_plan) &&
+                crc_plan.format != FW_CRC_FORMAT_STOCK)
             {
-                uint32_t img_size, crc_val;
-                if (bl_safe_flash_read_u32(crc_addr + 4, &img_size) &&
-                    bl_safe_flash_read_u32(crc_addr + 8, &crc_val))
-                {
-                    info.bank1.image_size = img_size;
-                    info.bank1.crc32      = crc_val;
-                    m1_wdt_reset();
-                    info.bank1.crc_valid  = bl_verify_bank_crc(phys_bank1_base) ? 1 : 0;
-                }
+                info.bank1.image_size = crc_plan.image_size;
+                info.bank1.crc32      = crc_plan.stored_crc;
+                m1_wdt_reset();
+                info.bank1.crc_valid  = bl_verify_bank_crc(phys_bank1_base) ? 1 : 0;
             }
             else
             {
-                /* Legacy firmware (stock Monstatek / SiN360) — no CRC2 extension.
-                 * We can't verify their CRC without knowing their image size,
-                 * so report as valid since the config struct magic IS present. */
+                /* Stock firmware has no CRC2 extension; config magic is present. */
                 info.bank1.crc_valid = 1;
             }
 
@@ -1887,24 +1878,18 @@ static void rpc_handle_fw_info(const S_RPC_Frame *f)
                 info.bank2.fw_version_major = (uint8_t)((ver_word >> 24) & 0xFF);
             }
 
-            uint32_t crc_addr = phys_bank2_base + crc_ext_offset;
-            uint32_t crc_magic;
-            if (bl_safe_flash_read_u32(crc_addr + 0, &crc_magic) &&
-                crc_magic == FW_CRC_EXT_MAGIC_VALUE)
+            fw_crc_plan_t crc_plan;
+            if (bl_get_bank_crc_plan(phys_bank2_base, &crc_plan) &&
+                crc_plan.format != FW_CRC_FORMAT_STOCK)
             {
-                uint32_t img_size, crc_val;
-                if (bl_safe_flash_read_u32(crc_addr + 4, &img_size) &&
-                    bl_safe_flash_read_u32(crc_addr + 8, &crc_val))
-                {
-                    info.bank2.image_size = img_size;
-                    info.bank2.crc32      = crc_val;
-                    m1_wdt_reset();
-                    info.bank2.crc_valid  = bl_verify_bank_crc(phys_bank2_base) ? 1 : 0;
-                }
+                info.bank2.image_size = crc_plan.image_size;
+                info.bank2.crc32      = crc_plan.stored_crc;
+                m1_wdt_reset();
+                info.bank2.crc_valid  = bl_verify_bank_crc(phys_bank2_base) ? 1 : 0;
             }
             else
             {
-                /* Legacy firmware — no CRC2 extension, assume valid */
+                /* Stock firmware has no CRC2 extension; config magic is present. */
                 info.bank2.crc_valid = 1;
             }
 
@@ -2127,19 +2112,14 @@ static void rpc_handle_fw_update_finish(const S_RPC_Frame *f)
     HAL_FLASH_Lock();
     s_fw_update.active = false;
 
-    /* Verify the written firmware using the CRC extension block embedded
-     * in the binary itself.  Only NACK if CRC extension IS present but
-     * the CRC doesn't match (indicates write corruption).
-     * Firmware without CRC extension (plain .bin) is allowed through
-     * for backward compatibility. */
+    /* Verify recognized CRC2 images, including C3's legacy header layout.
+     * Firmware without a CRC2 extension retains the existing compatibility path. */
     uint32_t inactive_base = FW_START_ADDRESS + M1_FLASH_BANK_SIZE;
-    uint32_t crc_ext_offset = FW_CRC_EXT_BASE - FW_START_ADDRESS;
-    const S_M1_FW_CRC_EXT_t *crc_ext =
-        (const S_M1_FW_CRC_EXT_t *)(inactive_base + crc_ext_offset);
+    fw_crc_plan_t crc_plan;
 
-    if (crc_ext->magic == FW_CRC_EXT_MAGIC_VALUE)
+    if (bl_get_bank_crc_plan(inactive_base, &crc_plan) &&
+        crc_plan.format != FW_CRC_FORMAT_STOCK)
     {
-        /* CRC extension present — verify it */
         m1_wdt_reset();
         if (!bl_verify_bank_crc(inactive_base))
         {
@@ -2153,7 +2133,7 @@ static void rpc_handle_fw_update_finish(const S_RPC_Frame *f)
     }
     else
     {
-        M1_LOG_I(M1_LOGDB_TAG, "FW update: no CRC extension, skipping verification\r\n");
+        M1_LOG_I(M1_LOGDB_TAG, "FW update: no CRC2 extension, skipping verification\r\n");
     }
 
     /* Session done — re-enable the ESP IRQ lines that were masked since
@@ -2176,16 +2156,13 @@ static void rpc_handle_fw_bank_swap(const S_RPC_Frame *f)
         return;
     }
 
-    /* Verify CRC of the inactive bank before allowing swap.
-     * Only refuse if CRC extension IS present but doesn't match.
-     * Banks without CRC extension (legacy firmware) are allowed through. */
+    /* Verify Hapax and C3 CRC2 images before allowing the swap. */
     {
         uint32_t inactive_base = FW_START_ADDRESS + M1_FLASH_BANK_SIZE;
-        uint32_t crc_ext_offset = FW_CRC_EXT_BASE - FW_START_ADDRESS;
-        const S_M1_FW_CRC_EXT_t *crc_ext =
-            (const S_M1_FW_CRC_EXT_t *)(inactive_base + crc_ext_offset);
+        fw_crc_plan_t crc_plan;
 
-        if (crc_ext->magic == FW_CRC_EXT_MAGIC_VALUE) {
+        if (bl_get_bank_crc_plan(inactive_base, &crc_plan) &&
+            crc_plan.format != FW_CRC_FORMAT_STOCK) {
             m1_wdt_reset();
             if (!bl_verify_bank_crc(inactive_base)) {
                 M1_LOG_E(M1_LOGDB_TAG, "Bank swap refused: inactive bank CRC mismatch\r\n");

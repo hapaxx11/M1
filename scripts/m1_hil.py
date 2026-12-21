@@ -22,6 +22,12 @@ SYNC = 0xAA
 ACK = 0x06
 NACK = 0x07
 BUTTONS = {"ok": 0, "up": 1, "left": 2, "right": 3, "down": 4, "back": 5}
+FW_CONFIG_OFFSET = 0xFFC00
+FW_CONFIG_MAGIC = (0x4D493235, 0x534A1F41)
+FW_CRC2_MAGIC = 0x43524332
+FW_BANK1_ACTIVE = 0x534A
+FW_BANK2_ACTIVE = 0x1F41
+FW_BANK_INFO_SIZE = 34
 
 
 class RpcNackError(RuntimeError):
@@ -187,11 +193,53 @@ def print_info(client: M1Hil) -> None:
     print(f"ESP32 ready={ready} version={version or 'unknown'}")
 
 
-def flash_host(client: M1Hil, image_path: Path) -> None:
+def firmware_crc_extension(image: bytes) -> tuple[int, int]:
+    if len(image) < FW_CONFIG_OFFSET + 36:
+        raise ValueError("firmware image is too short for its CRC header")
+    if struct.unpack_from("<I", image, FW_CONFIG_OFFSET + 24)[0] == FW_CRC2_MAGIC:
+        return struct.unpack_from("<II", image, FW_CONFIG_OFFSET + 28)
+    if struct.unpack_from("<I", image, FW_CONFIG_OFFSET + 20)[0] == FW_CRC2_MAGIC:
+        return struct.unpack_from("<II", image, FW_CONFIG_OFFSET + 24)
+    raise ValueError("firmware image has no CRC2 extension")
+
+
+def firmware_version(image: bytes) -> bytes:
+    if len(image) < FW_CONFIG_OFFSET + 20:
+        raise ValueError("firmware image is too short for its config header")
+    if struct.unpack_from("<I", image, FW_CONFIG_OFFSET)[0] != FW_CONFIG_MAGIC[0]:
+        raise ValueError("firmware image config magic is invalid")
+    if struct.unpack_from("<I", image, FW_CONFIG_OFFSET + 16)[0] != FW_CONFIG_MAGIC[1]:
+        raise ValueError("firmware image config magic is invalid")
+    rc, build, minor, major = image[FW_CONFIG_OFFSET + 4:FW_CONFIG_OFFSET + 8]
+    return bytes((major, minor, build, rc))
+
+
+def assert_active_firmware(client: M1Hil, image: bytes) -> None:
+    info = client.info()
+    if len(info) < 8 or info[4:8] != firmware_version(image):
+        raise AssertionError("booted firmware does not match the flashed image")
+
+
+def verify_inactive_bank_crc(client: M1Hil, image: bytes) -> None:
+    expected_size, expected_crc = firmware_crc_extension(image)
+    info = client.request(0x40, {0x41}, timeout=30)
+    if len(info) < 2 + 2 * FW_BANK_INFO_SIZE:
+        raise ValueError("firmware bank info response is too short")
+    active_bank = struct.unpack_from("<H", info)[0]
+    if active_bank not in (FW_BANK1_ACTIVE, FW_BANK2_ACTIVE):
+        raise ValueError("firmware bank info has an invalid active bank")
+    bank_offset = 2 + FW_BANK_INFO_SIZE if active_bank == FW_BANK1_ACTIVE else 2
+    crc_valid = info[bank_offset + 4]
+    stored_crc, image_size = struct.unpack_from("<II", info, bank_offset + 5)
+    if crc_valid != 1 or (image_size, stored_crc) != (expected_size, expected_crc):
+        raise AssertionError("inactive bank CRC metadata or verification failed")
+
+
+def flash_host(client: M1Hil, image_path: Path, verify_crc_extension: bool = False) -> None:
     image = image_path.read_bytes()
     if not image:
         raise ValueError("firmware image is empty")
-    print(f"Flashing {len(image)} bytes from {image_path}")
+    print(f"Flashing {len(image)}-byte firmware image")
     client.request(0x42, payload=struct.pack("<II", len(image), 0), timeout=90)
     print("Inactive bank erased")
     started = time.monotonic()
@@ -207,6 +255,8 @@ def flash_host(client: M1Hil, image_path: Path) -> None:
             "flash data timed out; reboot the M1 and rerun flash-host from a clean RPC session"
         ) from error
     client.request(0x44, timeout=90)
+    if verify_crc_extension:
+        verify_inactive_bank_crc(client, image)
     print(f"Flash and embedded CRC verification passed in {time.monotonic() - started:.1f}s")
     client.request(0x45, timeout=15)
     print("Bank swap accepted; M1 is rebooting")
