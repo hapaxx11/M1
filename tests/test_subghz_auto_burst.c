@@ -40,6 +40,7 @@
 #include "subghz_lexus_ux.h"
 #include "subghz_psa_two_button.h"
 #include "subghz_vw1.h"
+#include "subghz_ldv_v0.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -3923,6 +3924,98 @@ static void test_vw1_custom_tx_rx(void)
     }
 }
 
+static void ldv_test_frame(uint8_t raw[16], uint32_t serial, uint8_t button,
+                           uint8_t button_copy, uint16_t counter, uint64_t hop,
+                           uint8_t separator)
+{
+    raw[0] = serial >> 24;
+    raw[1] = serial >> 16;
+    raw[2] = serial >> 8;
+    raw[3] = serial;
+    raw[4] = 0x5A;
+    raw[5] = 0xC3;
+    raw[6] = 0x80u | (button << 3) | 7u;
+    raw[7] = separator;
+    raw[8] = 0xFF;
+    const uint16_t field = (counter << 5) | (button_copy << 3);
+    raw[9] = field >> 8;
+    raw[10] = field;
+    for (uint8_t i = 0; i < 5u; i++)
+        raw[11u + i] = hop >> (32u - 8u * i);
+}
+
+static void ldv_test_wire(const uint8_t raw[16], uint16_t te, uint8_t bytes,
+                          uint16_t preamble)
+{
+    pulse_count = 0;
+    emit(true, te);
+    for (uint16_t i = 0; i < preamble; i++)
+        manchester_bit(true, te);
+    manchester_bit(false, te);
+    for (uint8_t i = 0; i < bytes; i++) {
+        for (int8_t bit = 7; bit >= 0; bit--)
+            manchester_bit(((raw[i] >> bit) & 1u) != 0u, te);
+    }
+    emit(false, 5000);
+}
+
+static uint8_t feed_ldv(SubGhzLdvV0Decoder *decoder, SubGhzLdvV0Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzLdvV0Signal signal;
+        if (subghz_ldv_v0_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_ldv_v0_reference_and_timing(void)
+{
+    uint8_t raw[16];
+    ldv_test_frame(raw, 0x01020304, 2, 2, 0x155, 0x123456789A, 0xFF);
+    SubGhzLdvV0Decoder decoder;
+    SubGhzLdvV0Signal signal;
+    subghz_ldv_v0_init(&decoder);
+    ldv_test_wire(raw, 250, 16, 60);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_ldv(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x01020304, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x155, signal.counter);
+    TEST_ASSERT_EQUAL_HEX32(0x123456789A, signal.extra & 0xFFFFFFFFFFULL);
+    ldv_test_frame(raw, 0x01020304, 1, 1, 0x7FF, 1, 0xFF);
+    subghz_ldv_v0_init(&decoder);
+    ldv_test_wire(raw, 300, 16, 60);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_ldv(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0x7FF, signal.counter);
+    subghz_ldv_v0_init(&decoder);
+    ldv_test_wire(raw, 330, 16, 60);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ldv(&decoder, &signal));
+}
+
+static void test_ldv_v0_rejections(void)
+{
+    uint8_t raw[16];
+    SubGhzLdvV0Decoder decoder;
+    SubGhzLdvV0Signal signal;
+    ldv_test_frame(raw, 0x01020304, 2, 2, 0x155, 1, 0xFE);
+    subghz_ldv_v0_init(&decoder);
+    ldv_test_wire(raw, 250, 16, 60);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ldv(&decoder, &signal));
+    ldv_test_frame(raw, 0x01020304, 2, 1, 0x155, 1, 0xFF);
+    subghz_ldv_v0_init(&decoder);
+    ldv_test_wire(raw, 250, 16, 60);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ldv(&decoder, &signal));
+    subghz_ldv_v0_init(&decoder);
+    ldv_test_wire(raw, 250, 16, 40);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ldv(&decoder, &signal));
+    subghz_ldv_v0_init(&decoder);
+    ldv_test_wire(raw, 250, 15, 60);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_ldv(&decoder, &signal));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -4479,6 +4572,15 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(0x025AE2FE837CEF6CULL, subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x2AA93AC5, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX32(0x5AE2FE, subghz_decenc_ctl.n32_key2);
+
+    uint8_t ldv_raw[16];
+    ldv_test_frame(ldv_raw, 0x01020304, 2, 2, 0x155, 0x123456789A, 0xFF);
+    ldv_test_wire(ldv_raw, 250, 16, 60);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_ldv_v0(LDV_V0, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x01020304, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(2, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_HEX16(0x155, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -4564,6 +4666,8 @@ int main(void)
     RUN_TEST(test_psa_two_button_raw_replay_and_gates);
     RUN_TEST(test_vw1_reference_and_next_state);
     RUN_TEST(test_vw1_custom_tx_rx);
+    RUN_TEST(test_ldv_v0_reference_and_timing);
+    RUN_TEST(test_ldv_v0_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

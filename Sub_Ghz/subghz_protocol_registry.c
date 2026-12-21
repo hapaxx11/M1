@@ -2185,6 +2185,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=60 },
         .decode = subghz_decode_vw1,
     },
+    [LDV_V0] = {
+        .name   = "LDV V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=120,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_ldv_v0,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

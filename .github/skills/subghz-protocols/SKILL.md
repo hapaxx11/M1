@@ -932,6 +932,10 @@ Consequences for agents:
   recovers the UID and 24-bit LFSR state, advances 23 ticks per TX, maps Lock/
   Unlock, and emits three copies. The complete frame persists in ordinary keys;
   no linear counter is inferred.
+  LDV V0 receives the complete 128-bit Manchester frame with a 48-bit preamble,
+  131–369/381–619 µs timing, fixed-field checks, and a duplicated-button gate.
+  It recovers the LDV serial, two-bit button, 11-bit counter, and 40-bit hop.
+  FoxFW supplies no encoder or key-file codec.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -947,7 +951,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  196 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  197 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

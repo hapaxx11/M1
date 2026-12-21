@@ -79,7 +79,7 @@ safely on the target.
 | `lexus_ux` | Lexus UX | Ported: 256-bit differential-Manchester FSK burst RX, skew/polarity recovery, CRC-16 and structural gates, code/ID recovery; receive-only, no upstream key format |
 | `psa_two_button` | PSA 2-Button | Ported: 76-bit skew-tolerant AM RX, built-in cipher table/checks, next-counter TX and raw replay fallback; no Flipper key format |
 | `vw_1` | VW-1 | Ported: strict 60-bit LSB-first AM PWM RX, UID/LFSR recovery, next-state/button three-copy TX, ordinary key persistence |
-| `ldv_v0` | LDV V0 | Gap |
+| `ldv_v0` | LDV V0 | Ported: 128-bit AM Manchester RX, wide timing tolerance, fixed-field/button-copy gates, serial/counter/hop recovery; receive-only, no upstream key format |
 | `lexus_v0` | Lexus V0 | Gap |
 | `mazda_v1` | Mazda V1 | Gap |
 | `bmw_fzv` | BMW FZV | Gap |

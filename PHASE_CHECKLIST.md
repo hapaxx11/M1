@@ -285,3 +285,8 @@
 - **Description**: Port VW-1 receive and applicable TX/persistence with KAT oracle and damage tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add VW-1 codec`
+
+### Phase 5AY — LDV V0
+- **Description**: Port LDV V0 receive and applicable TX/persistence with reference and damage tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add LDV V0 codec`
