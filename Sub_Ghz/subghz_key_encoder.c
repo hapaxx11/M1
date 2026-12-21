@@ -27,6 +27,7 @@
 #include "subghz_urmet.h"
 #include "subghz_nice_variants.h"
 #include "subghz_subaru_v1.h"
+#include "subghz_mitsubishi_v0.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -261,7 +262,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "BelKorn") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Urmet") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Nice FloR-S") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "Subaru V1") == 0)
+        subghz_ascii_strcasecmp(protocol, "Subaru V1") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Mitsubishi V0") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -415,6 +417,15 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "Subaru V1") == 0)
         return subghz_subaru_v1_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Mitsubishi V0") == 0) {
+        if (params->bit_count == 61u) {
+            SubGhzKeyParams kia = *params;
+            strcpy(kia.protocol, "Kia V0");
+            return subghz_proto_pirate_encode(&kia, out, max_pairs, repetitions);
+        }
+        return subghz_mitsubishi_v0_encode(params, out, max_pairs, repetitions);
+    }
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -440,7 +451,9 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
     if (params && subghz_ascii_strcasecmp(params->protocol, "Urmet") == 0)
         return 5;
     if (params && (subghz_ascii_strcasecmp(params->protocol, "Nice FloR-S") == 0 ||
-                   subghz_ascii_strcasecmp(params->protocol, "Subaru V1") == 0))
+                   subghz_ascii_strcasecmp(params->protocol, "Subaru V1") == 0 ||
+                   (subghz_ascii_strcasecmp(params->protocol, "Mitsubishi V0") == 0 &&
+                    params->bit_count == 96u)))
         return 1;
     return 3;
 }
@@ -495,6 +508,15 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "Subaru V1") == 0)
         return subghz_subaru_v1_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Mitsubishi V0") == 0) {
+        if (params->bit_count == 61u) {
+            SubGhzKeyParams kia = *params;
+            strcpy(kia.protocol, "Kia V0");
+            return subghz_proto_pirate_required_pairs(&kia, repetitions);
+        }
+        return subghz_mitsubishi_v0_required_pairs(params, repetitions);
+    }
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

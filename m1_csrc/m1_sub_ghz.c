@@ -2124,6 +2124,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint8_t key_nice_one_crc = 0;
 	uint8_t key_nice_counter_mode = 0;
 	bool key_nice_counter_replay = false;
+	bool key2_present = false;
 
 	/* Latch the button-override slot at entry and clear the static slot
 	 * immediately so every return path leaves it disabled (set + prepare
@@ -2402,6 +2403,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			key2_wide = 0;
 			for (uint8_t i = 0; i < key2_count; i++)
 				key2_wide = (key2_wide << 8) | key2_bytes[i];
+				key2_present = key2_count > 0u;
 		}
 		else if (strncmp(line_buf, "Key_3:", 6) == 0)
 		{
@@ -2572,6 +2574,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.installer_code = key_installer_code;
 		key_params.installer_code_present = key_installer_code_present;
 		key_params.nice_one_crc = key_nice_one_crc;
+		key_params.key2 = key2_wide;
+		key_params.key2_present = key2_present;
 		key_params.extra[0]  = (uint8_t)(key_fx & 0xFFu);
 		/* VAG: serial (BE), frame type, AUT64 key index, original Key2. */
 		key_params.extra[8]  = (uint8_t)(key_serial >> 24);

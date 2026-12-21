@@ -4,6 +4,7 @@
 #include "subghz_auto_burst.h"
 #include "subghz_subaru_v1.h"
 #include "subghz_subaru_v2.h"
+#include "subghz_mitsubishi_v0.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -624,6 +625,88 @@ static void test_isuzu_rolling_skew_and_mismatch(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_isuzu_rolling(&decoder, &signal));
 }
 
+static void mitsubishi_frame_bits(const uint8_t raw[12])
+{
+    for (uint8_t i = 0; i < 12u; i++) {
+        for (uint8_t bit = 0; bit < 8u; bit++) {
+            const bool one = ((raw[i] >> (7u - bit)) & 1u) != 0u;
+            emit(true, one ? 250 : 500);
+            emit(false, one ? 500 : 250);
+        }
+    }
+}
+
+static uint8_t feed_mitsubishi(SubGhzMitsubishiV0Decoder *decoder,
+                               SubGhzMitsubishiV0Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzMitsubishiV0Signal signal;
+        if (subghz_mitsubishi_v0_feed(decoder, pulses[i].level,
+                                      pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_mitsubishi_v0_reference_frame(void)
+{
+    const uint8_t raw[12] = {
+        0x26, 0x18, 0x75, 0x2E, 0x41, 0x85, 0x52, 0x0E,
+        0x03, 0xD7, 0xD7, 0x7C,
+    };
+    SubGhzMitsubishiV0Decoder decoder;
+    subghz_mitsubishi_v0_init(&decoder);
+    mitsubishi_frame_bits(raw);
+    SubGhzMitsubishiV0Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_mitsubishi(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x1D234E15, signal.serial);
+    TEST_ASSERT_EQUAL_UINT16(0x7A7A, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(0xAD, signal.button);
+    TEST_ASSERT_EQUAL_HEX64(0x2618752E4185520EULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x03D7D77C, signal.key2);
+}
+
+static void test_mitsubishi_v0_uniform_rejection(void)
+{
+    SubGhzMitsubishiV0Decoder decoder;
+    SubGhzMitsubishiV0Signal signal;
+    subghz_mitsubishi_v0_init(&decoder);
+    const uint8_t raw[12] = {0};
+    mitsubishi_frame_bits(raw);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mitsubishi(&decoder, &signal));
+}
+
+static void test_mitsubishi_v0_raw_replay(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Mitsubishi V0");
+    params.bit_count = 96;
+    params.key_value = 0x2618752E4185520EULL;
+    params.key2 = 0x03D7D77C;
+    params.key2_present = true;
+    TEST_ASSERT_EQUAL_UINT32(1455, subghz_mitsubishi_v0_required_pairs(&params, 1));
+    SubGhzRawPair out[1455];
+    TEST_ASSERT_EQUAL_UINT32(1455,
+        subghz_mitsubishi_v0_encode(&params, out, 1455, 1));
+    SubGhzMitsubishiV0Decoder decoder;
+    subghz_mitsubishi_v0_init(&decoder);
+    uint8_t found = 0;
+    SubGhzMitsubishiV0Signal signal;
+    for (uint16_t i = 0; i < 1455u; i++) {
+        if (subghz_mitsubishi_v0_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_mitsubishi_v0_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(5, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_mitsubishi_v0_required_pairs(&params, 2));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -698,6 +781,19 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x4A0D2EC, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX64(1, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(ISUZU_ROLLING, 0));
+
+    const uint8_t mitsubishi_raw[12] = {
+        0x26, 0x18, 0x75, 0x2E, 0x41, 0x85, 0x52, 0x0E,
+        0x03, 0xD7, 0xD7, 0x7C,
+    };
+    pulse_count = 0;
+    mitsubishi_frame_bits(mitsubishi_raw);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_mitsubishi_v0(MITSUBISHI_V0, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x1D234E15, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX64(0x03D7D77C, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(MITSUBISHI_V0, 0));
 }
 
 int main(void)
@@ -720,6 +816,9 @@ int main(void)
     RUN_TEST(test_subaru_v2_rejections);
     RUN_TEST(test_isuzu_rolling_fields_and_copies);
     RUN_TEST(test_isuzu_rolling_skew_and_mismatch);
+    RUN_TEST(test_mitsubishi_v0_reference_frame);
+    RUN_TEST(test_mitsubishi_v0_uniform_rejection);
+    RUN_TEST(test_mitsubishi_v0_raw_replay);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -2138,6 +2138,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {GM_RFA, "GM RFA", 3},
         {SUBARU_V2, "Subaru V2", 8},
         {ISUZU_ROLLING, "Isuzu Rolling", 1},
+        {MITSUBISHI_V0, "Mitsubishi V0", 4},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {

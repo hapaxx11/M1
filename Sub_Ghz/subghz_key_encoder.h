@@ -48,6 +48,8 @@ typedef struct {
     uint16_t installer_code;  /**< Nice O-Code installer code */
     bool     installer_code_present;
     uint8_t  nice_one_crc;    /**< Nice One's trailing CRC byte */
+    uint64_t key2;            /**< Auxiliary key word for wide-frame replay */
+    bool     key2_present;
     uint8_t  extra[16];       /**< Opaque protocol payload bytes (raw packet, key, etc.) */
     uint8_t  hitag2_key[6];   /**< Verified per-UID key in the protocol's cipher order */
     uint32_t hitag2_epoch;    /**< Counter epoch verified against the captured hop */

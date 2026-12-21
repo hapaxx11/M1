@@ -115,3 +115,8 @@
 - **Description**: Add skew-corrected differential-Manchester RX with 105-cell and matching-copy gates, trailer persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Isuzu Rolling decoder`
+
+### Phase 5Q — Mitsubishi V0
+- **Description**: Add the 96-bit PWM decoder, raw five-copy replay, auxiliary persistence, and 61-bit Kia V0 delegation with host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Mitsubishi V0 codec`

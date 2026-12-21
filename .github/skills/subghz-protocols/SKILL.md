@@ -807,6 +807,9 @@ Consequences for agents:
   Isuzu Rolling uses skew-corrected differential cells, exact 105-cell
   framing, and a matching nearby copy before emission; its 9-bit trailer is
   saved as one `Key_2` byte. KAT provides no key encoder.
+  Mitsubishi V0 decodes the 96-bit PWM variant, rejects uniform preambles,
+  preserves the four tail bytes, and replays five raw copies. Its 61-bit
+  namesake delegates to Kia V0 with `Type` preserved.
   See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to

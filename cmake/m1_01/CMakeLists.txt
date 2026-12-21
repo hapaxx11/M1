@@ -584,6 +584,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_auto_burst_decode.c
     ../../Sub_Ghz/subghz_subaru_v1.c
     ../../Sub_Ghz/subghz_subaru_v2.c
+    ../../Sub_Ghz/subghz_mitsubishi_v0.c
     ../../Sub_Ghz/subghz_hcs.c
     ../../Sub_Ghz/protocols/m1_hcs361_decode.c
     ../../Sub_Ghz/protocols/m1_hcs362_decode.c

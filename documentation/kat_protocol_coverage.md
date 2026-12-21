@@ -38,7 +38,7 @@ safely on the target.
 | `fiat_marelli` | MARELLI | Gap |
 | `sheriff_cfm` | Sheriff CFM | Gap |
 | `mazda_siemens` | Mazda Siemens | Gap |
-| `mitsubishi_v0` | Mitsubishi V0 | Gap |
+| `mitsubishi_v0` | Mitsubishi V0 | Ported: 96-bit RX/raw five-copy TX, 4-byte tail persistence, and 61-bit Kia V0 TX delegation |
 | `porsche_cayenne` | Porsche Cayenne | Gap |
 | `bmw` | BMW | Gap |
 | `mazda_v2` | Mazda V2 | Gap |
