@@ -88,6 +88,11 @@ typedef struct {
 	/* Optional PSA frame type, as written by ProtoPirate and in recovered files. */
 	uint32_t protocol_type;
 	bool     has_protocol_type;
+	uint16_t installer_code;            /* Optional Nice O-Code IC field */
+	bool     has_installer_code;
+	/* Nice numeric CounterMode values use counter_mode directly; Static uses
+	 * counter_mode == STATIC plus this flag to distinguish KAT numeric mode 1. */
+	bool     nice_counter_replay;
 	/* Set to true when the file was loaded from an M1 native .sgh format
 	 * (not a Flipper .sub file).  Used to select the direct replay path
 	 * which feeds the original file into the streaming engine without any
@@ -280,6 +285,10 @@ typedef struct {
     uint8_t fx;
     uint8_t raw_len;
     uint8_t variant;
+    uint16_t installer_code;
+    bool     has_installer_code;
+    uint8_t  counter_mode;
+    bool     nice_counter_replay;
 } flipper_subghz_key_capture_t;
 
 bool flipper_subghz_save_key_capture(const char *path, bool m1_native,

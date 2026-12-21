@@ -667,6 +667,14 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_EQUAL_UINT8(6, subghz_key_custom_default_repetitions(&params));
     params = make_params("Urmet", 0, 144, 500);
     TEST_ASSERT_EQUAL_UINT8(5, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Nice FloR-S", 0x1724A7D9A522FULL, 52, 500);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(864, subghz_key_custom_required_pairs(&params, 1));
+    params.bit_count = 72;
+    TEST_ASSERT_EQUAL_UINT32(1184, subghz_key_custom_required_pairs(&params, 1));
+    params.bit_count = 51;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
 }
 
 /* ===================================================================

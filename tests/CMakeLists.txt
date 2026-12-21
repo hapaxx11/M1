@@ -1097,6 +1097,9 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
     ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
     ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_variants.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
@@ -3704,6 +3707,29 @@ endif()
 add_test(NAME subghz_nice_flor_s COMMAND test_subghz_nice_flor_s)
 
 # ------------------------------------------------------------------
+# Module under test: Nice One and O-Code variants
+# ------------------------------------------------------------------
+add_executable(test_subghz_nice_variants
+    test_subghz_nice_variants.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_variants.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_nice_flor_s_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_nice_variants PRIVATE
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+    ${M1_ROOT}/m1_csrc
+    ${STUBS_DIR}
+)
+target_link_libraries(test_subghz_nice_variants PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_nice_variants PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_nice_variants COMMAND test_subghz_nice_variants)
+
+# ------------------------------------------------------------------
 # Module under test: subghz_came_atomo (P4 — CAME Atomo LFSR cipher).
 # Pure-logic cipher; zero hardware dependencies; no external table.
 # ------------------------------------------------------------------
@@ -4763,6 +4789,9 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
     ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
     ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_variants.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c

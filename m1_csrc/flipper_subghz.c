@@ -43,6 +43,30 @@
 
 static int subghz_strcasecmp(const char *a, const char *b);
 static bool subghz_parse_raw(flipper_file_t *ctx, flipper_subghz_signal_t *out);
+static void subghz_parse_counter_mode(const char *value,
+                                      flipper_subghz_signal_t *out)
+{
+	const bool nice = subghz_strcasecmp(out->protocol, "Nice FloR-S") == 0;
+	out->nice_counter_replay = false;
+	if (subghz_strcasecmp(value, "Static") == 0)
+	{
+		out->counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_STATIC;
+		out->nice_counter_replay = nice;
+	}
+	else if (nice)
+	{
+		char *end;
+		const unsigned long mode = strtoul(value, &end, 10);
+		out->counter_mode = end != value && *end == '\0' && mode <= 0xFFu
+		                        ? (uint8_t)mode
+		                        : FLIPPER_SUBGHZ_COUNTER_MODE_INCREMENT;
+	}
+	else
+	{
+		out->counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_INCREMENT;
+	}
+}
+
 static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out);
 static bool m1sgh_parse_raw(flipper_file_t *ctx, flipper_subghz_signal_t *out);
 static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out);
@@ -213,6 +237,17 @@ static bool subghz_parse_raw_frame(const char *value, flipper_subghz_signal_t *o
 /**
  * @brief  Parse a key/parsed Sub-GHz file body after header validation
  */
+static bool subghz_parse_installer_code(const char *value,
+                                        flipper_subghz_signal_t *out)
+{
+	uint8_t bytes[2];
+	if (!value || !out || ff_parse_hex_bytes(value, bytes, 2) != 2)
+		return false;
+	out->installer_code = ((uint16_t)bytes[0] << 8) | bytes[1];
+	out->has_installer_code = true;
+	return true;
+}
+
 static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 {
 	out->type = FLIPPER_SUBGHZ_TYPE_PARSED;
@@ -269,8 +304,23 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0)
 	{
-		if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2, false))
+		if (subghz_strcasecmp(out->protocol, "Nice FloR-S") == 0 && out->bit_count == 72u)
+		{
+			char *end;
+			const uint32_t tail = strtoul(ff_get_value(ctx), &end, 0) & 0xFFFFFu;
+			if (end != ff_get_value(ctx))
+			{
+				out->key = ((out->key & 0xFFFFFFFFFFFFFULL) << 12) | ((tail >> 8) & 0xFFFu);
+				out->key_2 = tail & 0xFFu;
+				out->has_key_2 = true;
+			}
+		}
+		else if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2, false))
 			out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "IC") == 0)
+	{
+		(void)subghz_parse_installer_code(ff_get_value(ctx), out);
 	}
 	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
 		{
@@ -315,17 +365,9 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "CounterMode") == 0)
 		{
-			/* Optional KeeLoq-family replay policy override.
-			 * "Static" → STATIC replay (re-emit captured hop verbatim).
-			 * Anything else (including missing field, empty string, or
-			 * an unknown value such as "Bogus") falls through to the
-			 * INCREMENT default that was already set by memset() at the
-			 * caller — matching the historical behaviour for every
-			 * existing .sub file. */
-			if (subghz_strcasecmp(ff_get_value(ctx), "Static") == 0)
-				out->counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_STATIC;
-			else
-				out->counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_INCREMENT;
+			/* KeeLoq uses Increment/Static. Nice also accepts KAT's numeric
+			 * counter transitions; Static remains exact-counter replay. */
+			(void)subghz_parse_counter_mode(ff_get_value(ctx), out);
 		}
 	}
 
@@ -449,7 +491,31 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0)
+	{
+		if (subghz_strcasecmp(out->protocol, "Nice FloR-S") == 0 && out->bit_count == 72u)
+		{
+			char *end;
+			const uint32_t tail = strtoul(ff_get_value(ctx), &end, 0) & 0xFFFFFu;
+			if (end != ff_get_value(ctx))
+			{
+				out->key = ((out->key & 0xFFFFFFFFFFFFFULL) << 12) | ((tail >> 8) & 0xFFFu);
+				out->key_2 = tail & 0xFFu;
+				out->has_key_2 = true;
+			}
+		}
+		else if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2, false))
+			out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "CounterMode") == 0)
+	{
+		(void)subghz_parse_counter_mode(ff_get_value(ctx), out);
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "IC") == 0)
+	{
+		(void)subghz_parse_installer_code(ff_get_value(ctx), out);
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
 		{
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
 			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u : 0u;
@@ -1559,6 +1625,25 @@ static uint32_t subghz_ford_v2_tail31(uint64_t tail_raw)
  * @param  te        Timing element (0 to omit)
  * @return true on success
  */
+static bool subghz_write_nice_metadata(flipper_file_t *ff,
+                                       const flipper_subghz_key_capture_t *capture)
+{
+	if (!capture || !capture->protocol ||
+	    strcmp(capture->protocol, "Nice FloR-S") != 0)
+		return true;
+	if (capture->has_installer_code)
+	{
+		char ic[6];
+		snprintf(ic, sizeof(ic), "%04X", capture->installer_code);
+		if (!ff_write_kv_str(ff, "IC", ic))
+			return false;
+	}
+if (capture->nice_counter_replay)
+		return ff_write_kv_str(ff, "CounterMode", "Static");
+	return capture->counter_mode == 0u ||
+	       ff_write_kv_uint32(ff, "CounterMode", capture->counter_mode);
+}
+
 static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
                                       const char *preset, const char *protocol,
                                       uint32_t bit_count, uint64_t key,
@@ -1618,7 +1703,10 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 
 	if (result)
 	{
-		snprintf(buf, sizeof(buf), "0x%016llX", (unsigned long long)key);
+		const bool is_nice_one = protocol != NULL &&
+	                             strcmp(protocol, "Nice FloR-S") == 0 && bit_count == 72u;
+		const uint64_t disk_key = is_nice_one ? key >> 12 : key;
+		snprintf(buf, sizeof(buf), "0x%016llX", (unsigned long long)disk_key);
 		result = ff_write_kv_str(&ff, "Payload", buf);
 	}
 
@@ -1664,7 +1752,13 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 			result = ff_write_kv_str(&ff, "TailRaw", buf);
 		}
 	}
-	else if (result && key_2_len > 0)
+	else if (result && capture != NULL &&
+	         strcmp(capture->protocol, "Nice FloR-S") == 0 && capture->bit_count == 72u)
+	{
+		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
+		result = ff_write_kv_uint32(&ff, "Data", tail);
+	}
+else if (result && key_2_len > 0)
 	{
 		/* Upstream ProtoPirate spells the Renault V0 tail word "Key2". */
 		subghz_format_key_2(buf, sizeof(buf), key_2, key_2_len);
@@ -1690,6 +1784,9 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 		result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 	if (result && is_kia_v6)
 		result = ff_write_kv_uint32(&ff, "Fx", capture->fx);
+
+	if (result)
+		result = subghz_write_nice_metadata(&ff, capture);
 
 	result = ff_close(&ff) && result;
 	return result;
@@ -1740,7 +1837,10 @@ static bool subghz_save_flipper_key_capture(
 		result = ff_write_kv_str(&ff, "Protocol", capture->protocol);
 	if (result)
 		result = ff_write_kv_uint32(&ff, "Bit", capture->bit_count);
-	const uint64_t disk_key = is_cardin ? capture->key_2 : capture->key;
+	const bool is_nice_one = strcmp(capture->protocol, "Nice FloR-S") == 0 &&
+	                          capture->bit_count == 72u;
+	const uint64_t disk_key = is_cardin ? capture->key_2 :
+	                          is_nice_one ? capture->key >> 12 : capture->key;
 	if (result)
 	{
 		snprintf(key_str, sizeof(key_str),
@@ -1798,7 +1898,13 @@ static bool subghz_save_flipper_key_capture(
 		                    is_cardin ? capture->key : capture->key_2, 8u);
 		result = ff_write_kv_str(&ff, "Data", key_str);
 	}
-	else if (result && capture->key_2_len > 0)
+	else if (result && capture != NULL &&
+	         strcmp(capture->protocol, "Nice FloR-S") == 0 && capture->bit_count == 72u)
+	{
+		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
+		result = ff_write_kv_uint32(&ff, "Data", tail);
+	}
+else if (result && capture->key_2_len > 0)
 	{
 		/* Upstream ProtoPirate spells the Renault V0 tail word "Key2". */
 		subghz_format_key_2(key_str, sizeof(key_str), capture->key_2,
@@ -1820,6 +1926,9 @@ static bool subghz_save_flipper_key_capture(
 	 * capture->type channel; persist it under the upstream "Type:" field. */
 	if (result && (is_kia_v0 || is_scher) && capture->type != 0)
 		result = ff_write_kv_uint32(&ff, "Type", capture->type);
+
+	if (result)
+		result = subghz_write_nice_metadata(&ff, capture);
 
 	result = ff_close(&ff) && result;
 	return result;

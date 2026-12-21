@@ -2156,6 +2156,77 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_nice_one_o_code_file_roundtrip(void)
+{
+    const uint64_t frame = 0x1724A7D9A522FULL;
+    const uint32_t tail = 0x899D6u;
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Nice FloR-S", .bit_count = 72,
+        .key = (frame << 12) | (tail >> 8), .key_2 = tail & 0xFFu,
+        .key_2_len = 1, .te = 500, .serial = 0x0123456,
+        .button = 2, .counter = 0x1234, .installer_code = 0x5A3C,
+        .has_installer_code = true, .counter_mode = 1,
+        .nice_counter_replay = true,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_nice_one.sgh" : "/tmp/test_nice_one.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[768];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Data:"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "IC: 5A3C"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "CounterMode: Static"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_UINT32(72, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(capture.key_2, loaded.key_2);
+        TEST_ASSERT_TRUE(loaded.has_key_2);
+        TEST_ASSERT_TRUE(loaded.has_installer_code);
+        TEST_ASSERT_EQUAL_UINT16(0x5A3C, loaded.installer_code);
+        TEST_ASSERT_EQUAL(FLIPPER_SUBGHZ_COUNTER_MODE_STATIC, loaded.counter_mode);
+        TEST_ASSERT_TRUE(loaded.nice_counter_replay);
+        remove(path);
+    }
+}
+
+void test_nice_numeric_counter_mode_file_roundtrip(void)
+{
+    const uint64_t frame = 0x1724A7D9A522FULL;
+    const uint32_t tail = 0x899D6u;
+    for (uint8_t mode = 1; mode <= 2u; mode++) {
+        const flipper_subghz_key_capture_t capture = {
+            .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+            .protocol = "Nice FloR-S", .bit_count = 72,
+            .key = (frame << 12) | (tail >> 8), .key_2 = tail & 0xFFu,
+            .key_2_len = 1, .te = 500, .serial = 0x0123456,
+            .button = 2, .counter = 0x1234, .installer_code = 0x5A3C,
+            .has_installer_code = true, .counter_mode = mode,
+        };
+        for (uint8_t native = 0; native < 2u; native++) {
+            const char *path = native ? "/tmp/test_nice_numeric.sgh" : "/tmp/test_nice_numeric.sub";
+            TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+            char text[768];
+            read_tmp(path, text, sizeof(text));
+            char expected[32];
+            snprintf(expected, sizeof(expected), "CounterMode: %u", mode);
+            TEST_ASSERT_NOT_NULL(strstr(text, expected));
+            TEST_ASSERT_NULL(strstr(text, "CounterMode: Static"));
+            flipper_subghz_signal_t loaded;
+            memset(&loaded, 0, sizeof(loaded));
+            TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+            TEST_ASSERT_EQUAL_UINT8(mode, loaded.counter_mode);
+            TEST_ASSERT_FALSE(loaded.nice_counter_replay);
+            TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+            TEST_ASSERT_EQUAL_HEX64(capture.key_2, loaded.key_2);
+            TEST_ASSERT_EQUAL_UINT16(capture.installer_code, loaded.installer_code);
+            remove(path);
+        }
+    }
+}
+
 static bool offline_multiword_result(const uint16_t *pulses, uint16_t count,
                                      SubGhzRawDecodeResult *out, void *ctx)
 {
@@ -2325,6 +2396,8 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_nice_one_o_code_file_roundtrip);
+	RUN_TEST(test_nice_numeric_counter_mode_file_roundtrip);
 	RUN_TEST(test_offline_decode_save_roundtrip_preserves_key2);
 
 	/* PSA brute-force recovered-capture write-back */

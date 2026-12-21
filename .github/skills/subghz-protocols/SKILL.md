@@ -778,6 +778,14 @@ Consequences for agents:
   and persist the opaque first 64 bits plus VLOW/CRC/queue status. HCS361 also
   accepts the documented battery-low CRC variant. The KAT reference has no
   encoders for these chip-specific line codings. See `tests/test_subghz_hcs.c`.
+- Nice FloR-S now accepts 52- and 72-bit frames. Nice One validates and regenerates
+  its CRC/tail, while O-Code preserves the installer code and applies per-parcel
+  masks and counter permutation. The custom encoder sends all 16 parcels once;
+  `Key`+decimal `Data` and `IC`/`CounterMode` round-trip in both file formats.
+  Numeric modes implement KAT's increment, `0xFFFE`↔`1`, and nonzero↔zero
+  transitions; the existing `Static` keyword retains exact-counter replay.
+  The built-in rainbow-table requirement is unchanged. See
+  `tests/test_subghz_nice_variants.c`.
 
 ## Automotive protocol implementation notes
 

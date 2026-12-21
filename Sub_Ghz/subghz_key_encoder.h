@@ -44,6 +44,10 @@ typedef struct {
     uint32_t btn;             /**< Button code */
     uint32_t cnt;             /**< Rolling counter / tail / epoch */
     bool     cnt_present;     /**< Distinguishes an explicit counter from packed Key */
+    uint8_t  counter_mode;    /**< Nice KAT mode 0/1/2+, or 0xFF for Static replay */
+    uint16_t installer_code;  /**< Nice O-Code installer code */
+    bool     installer_code_present;
+    uint8_t  nice_one_crc;    /**< Nice One's trailing CRC byte */
     uint8_t  extra[16];       /**< Opaque protocol payload bytes (raw packet, key, etc.) */
     uint8_t  hitag2_key[6];   /**< Verified per-UID key in the protocol's cipher order */
     uint32_t hitag2_epoch;    /**< Counter epoch verified against the captured hop */

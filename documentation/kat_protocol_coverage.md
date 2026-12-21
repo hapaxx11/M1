@@ -132,7 +132,7 @@ safely on the target.
 
 | KAT module | M1 status | Remaining behavior |
 |------------|-----------|--------------------|
-| `nice_flor_s` | 52-bit generic PWM exists | Nice One 72-bit tail RX/TX and O-Code IC-mask/key handling remain open |
+| `nice_flor_s` | Complete | 52/72-bit RX/TX, Nice One CRC/tails, O-Code IC masks/counter permutation, and both file formats covered |
 
 ## Completion audit
 

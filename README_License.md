@@ -393,6 +393,7 @@ integration are local.
 - `Sub_Ghz/subghz_somfy_iohc.c` / `subghz_somfy_iohc.h`
 - `Sub_Ghz/subghz_rojaflex.c` / `subghz_rojaflex.h`
 - `Sub_Ghz/subghz_hcs.c` / `subghz_hcs.h`
+- `Sub_Ghz/subghz_nice_variants.c` / `subghz_nice_variants.h`
 - Their registry adapters under `Sub_Ghz/protocols/` and tests under `tests/`
 
 ### Reference Project

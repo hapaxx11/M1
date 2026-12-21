@@ -2119,6 +2119,11 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	 * field (matches the parse behaviour in flipper_subghz_load). */
 	flipper_subghz_counter_mode_t key_counter_mode =
 	    FLIPPER_SUBGHZ_COUNTER_MODE_INCREMENT;
+	uint16_t key_installer_code = 0;
+	bool key_installer_code_present = false;
+	uint8_t key_nice_one_crc = 0;
+	uint8_t key_nice_counter_mode = 0;
+	bool key_nice_counter_replay = false;
 
 	/* Latch the button-override slot at entry and clear the static slot
 	 * immediately so every return path leaves it disabled (set + prepare
@@ -2315,12 +2320,8 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		}
 		else if (strncmp(line_buf, "CounterMode:", 12) == 0)
 		{
-			/* Optional KeeLoq-family CounterMode field.
-			 * Recognises "Static" exactly (case-sensitive, matching the
-			 * Flipper file format).  Missing line, empty value, "Increment",
-			 * and any unknown value all yield INCREMENT, so every existing
-			 * .sub file replays unchanged.  Mirrors the parse rules in
-			 * flipper_subghz_load() for cross-tool consistency. */
+			/* KeeLoq uses Increment/Static. Nice also accepts KAT's numeric
+			 * counter transitions; Static remains exact-counter replay. */
 			const char *p = line_buf + 12;
 			while (*p == ' ' || *p == '\t') p++;
 			/* Strip trailing whitespace before comparison. */
@@ -2335,9 +2336,20 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			{
 				tmp[--i] = '\0';
 			}
+			const bool is_nice = subghz_ascii_strcasecmp(key_protocol, "Nice FloR-S") == 0;
+			key_nice_counter_replay = false;
 			if (strcmp(tmp, "Static") == 0)
 			{
 				key_counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_STATIC;
+				key_nice_counter_replay = is_nice;
+			}
+			else if (is_nice)
+			{
+				char *end;
+				const unsigned long mode = strtoul(tmp, &end, 10);
+				key_nice_counter_mode = end != tmp && *end == '\0' && mode <= 0xFFu
+				                            ? (uint8_t)mode : 0u;
+				key_counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_INCREMENT;
 			}
 			else
 			{
@@ -2409,15 +2421,38 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 					tail_raw = (tail_raw << 8) | tail_bytes[i];
 			}
 		}
+		else if (strncmp(line_buf, "IC:", 3) == 0)
+		{
+			uint8_t installer_bytes[2] = {0};
+			if (ff_parse_hex_bytes(line_buf + 3, installer_bytes, 2) == 2)
+			{
+				key_installer_code = ((uint16_t)installer_bytes[0] << 8) |
+				                     installer_bytes[1];
+				key_installer_code_present = true;
+			}
+		}
 		else if (strncmp(line_buf, "Data:", 5) == 0)
 		{
-			uint8_t data_bytes[8] = {0};
-			if (ff_parse_hex_bytes(line_buf + 5, data_bytes,
-			                       sizeof(data_bytes)) == sizeof(data_bytes))
+			if (subghz_ascii_strcasecmp(key_protocol, "Nice FloR-S") == 0 &&
+			    key_bit_count == 72u)
 			{
-				key2_wide = 0;
-				for (uint8_t i = 0; i < sizeof(data_bytes); i++)
-					key2_wide = (key2_wide << 8) | data_bytes[i];
+				const uint32_t tail = (uint32_t)strtoul(line_buf + 5, NULL, 0) &
+				                      0xFFFFFu;
+				key_nice_one_crc = tail & 0xFFu;
+				key2_wide = key_nice_one_crc;
+				key_value = ((key_value & 0xFFFFFFFFFFFFFULL) << 12) |
+				            ((tail >> 8) & 0xFFFu);
+			}
+			else
+			{
+				uint8_t data_bytes[8] = {0};
+				if (ff_parse_hex_bytes(line_buf + 5, data_bytes,
+				                       sizeof(data_bytes)) == sizeof(data_bytes))
+				{
+					key2_wide = 0;
+					for (uint8_t i = 0; i < sizeof(data_bytes); i++)
+						key2_wide = (key2_wide << 8) | data_bytes[i];
+				}
 			}
 		}
 		else if (strncmp(line_buf, "Gaps:", 5) == 0)
@@ -2531,6 +2566,12 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.btn       = key_btn;
 		key_params.cnt       = key_cnt;
 		key_params.cnt_present = key_cnt_present;
+		key_params.counter_mode = subghz_ascii_strcasecmp(key_protocol, "Nice FloR-S") == 0
+		    ? (key_nice_counter_replay ? 0xFFu : key_nice_counter_mode)
+		    : (uint8_t)key_counter_mode;
+		key_params.installer_code = key_installer_code;
+		key_params.installer_code_present = key_installer_code_present;
+		key_params.nice_one_crc = key_nice_one_crc;
 		key_params.extra[0]  = (uint8_t)(key_fx & 0xFFu);
 		/* VAG: serial (BE), frame type, AUT64 key index, original Key2. */
 		key_params.extra[8]  = (uint8_t)(key_serial >> 24);
