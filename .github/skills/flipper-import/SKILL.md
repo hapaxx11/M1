@@ -417,6 +417,9 @@ it from the existing HiTag2 layout; replay is exact and ignores requested button
 Datsun Lada requires 88 bits plus an XOR-valid eleven-byte `Raw` frame. Raw is
 authoritative over extra fields and uses `r[0]` through `r[10]`; Key stores the
 first 64 wire bits. Cnt is derived from the recovered state when saving.
+Renault/xHorse V4 uses `Bit: 88`, decimal 24-bit `Data2`, and eleven-byte `Data`.
+Loading derives Serial/Btn/Cnt from Key and, matching FoxFW, does not rerun XOR.
+The protocol is receive-only.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

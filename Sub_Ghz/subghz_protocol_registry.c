@@ -2124,6 +2124,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=88 },
         .decode = subghz_decode_datsun_lada,
     },
+    [RENAULT_V4] = {
+        .name   = "Renault/xHorse V4",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=125, .te_long=250, .te_delta=70,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_renault_v4,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

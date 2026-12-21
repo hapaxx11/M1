@@ -255,3 +255,8 @@
 - **Description**: Port KAT's Datsun Lada codec with applicable replay, persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Datsun Lada codec`
+
+### Phase 5AS — Renault/xHorse V4
+- **Description**: Port Renault/xHorse V4 receive, applicable TX, and complete frame persistence with reference tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Renault xHorse V4 codec`

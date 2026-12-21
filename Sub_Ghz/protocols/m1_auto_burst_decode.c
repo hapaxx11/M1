@@ -33,6 +33,7 @@
 #include "subghz_mazda_v2.h"
 #include "subghz_renault_v1_arf.h"
 #include "subghz_datsun_lada.h"
+#include "subghz_renault_v4.h"
 
 #define RENAULT_ONE_BUTTON_TE 473u
 #define ISUZU_STATIC_TE 523u
@@ -79,6 +80,7 @@ static SubGhzMitsubishiV1Decoder mitsubishi_v1_decoder;
 static SubGhzMazdaV2Decoder mazda_v2_decoder;
 static SubGhzRenaultV1ArfDecoder renault_v1_arf_decoder;
 static SubGhzDatsunLadaDecoder datsun_lada_decoder;
+static SubGhzRenaultV4Decoder renault_v4_decoder;
 static bool initialized;
 
 static void auto_burst_init(void)
@@ -124,6 +126,7 @@ static void auto_burst_init(void)
     subghz_mazda_v2_init(&mazda_v2_decoder);
     subghz_renault_v1_arf_init(&renault_v1_arf_decoder);
     subghz_datsun_lada_init(&datsun_lada_decoder);
+    subghz_renault_v4_init(&renault_v4_decoder);
     initialized = true;
 }
 
@@ -168,6 +171,7 @@ void subghz_auto_burst_reset(void)
     subghz_mazda_v2_init(&mazda_v2_decoder);
     subghz_renault_v1_arf_reset(&renault_v1_arf_decoder);
     subghz_datsun_lada_init(&datsun_lada_decoder);
+    subghz_renault_v4_init(&renault_v4_decoder);
     initialized = true;
 }
 
@@ -936,6 +940,27 @@ uint8_t subghz_decode_datsun_lada(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.n8_buttonid = signal.button;
         subghz_decenc_ctl.ndecodedbitlength = 88;
         subghz_decenc_ctl.ndecodeddelay = 250;
+        subghz_decenc_ctl.ndecodedprotocol = protocol;
+        return 0;
+    }
+    return 1;
+}
+
+uint8_t subghz_decode_renault_v4(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzRenaultV4Signal signal;
+        if (!subghz_renault_v4_feed(&renault_v4_decoder, (i & 1u) == 0u,
+                                    subghz_decenc_ctl.pulse_times[i], &signal))
+            continue;
+        subghz_decenc_ctl.n64_decodedvalue = signal.data;
+        subghz_decenc_ctl.n32_key2 = signal.tail;
+        subghz_decenc_ctl.n32_serialnumber = signal.serial;
+        subghz_decenc_ctl.n32_rollingcode = signal.counter;
+        subghz_decenc_ctl.n8_buttonid = signal.button;
+        subghz_decenc_ctl.ndecodedbitlength = 88;
+        subghz_decenc_ctl.ndecodeddelay = 125;
         subghz_decenc_ctl.ndecodedprotocol = protocol;
         return 0;
     }

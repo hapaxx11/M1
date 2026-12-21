@@ -2177,6 +2177,38 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_renault_v4_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Renault/xHorse V4", .bit_count = 88,
+        .key = 0x12AB34CDE55CB279ULL, .key_2 = 0x37718B, .key_2_len = 3,
+        .serial = 0x12AB34CD, .button = 0x0E, .counter = 0x57, .te = 125,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_renault_v4.sgh" : "/tmp/test_renault_v4.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[900];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Renault/xHorse V4"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 313210061"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 14"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 87"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Data2: 3633547"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Data: 12 AB 34 CD E5 5C B2 79 37 71 8B"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+}
+
 void test_datsun_lada_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -3035,6 +3067,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
 	RUN_TEST(test_mazda_v2_file_roundtrip);

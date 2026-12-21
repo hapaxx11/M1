@@ -2449,9 +2449,12 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 				key2_present = key2_count > 0u;
 		}
 		else if (strncmp(line_buf, "Data2:", 6) == 0 &&
-			         subghz_ascii_strcasecmp(key_protocol, "Renault V2") == 0)
+		         (subghz_ascii_strcasecmp(key_protocol, "Renault V2") == 0 ||
+		          subghz_ascii_strcasecmp(key_protocol, "Renault/xHorse V4") == 0))
 			{
-				key2_wide = strtoul(line_buf + 6, NULL, 10) & 0x3FFFFu;
+				key2_wide = strtoul(line_buf + 6, NULL, 10) &
+				    (subghz_ascii_strcasecmp(key_protocol, "Renault/xHorse V4") == 0
+				        ? 0xFFFFFFu : 0x3FFFFu);
 				key2_present = true;
 			}
 		else if (strncmp(line_buf, "Extra:", 6) == 0 &&

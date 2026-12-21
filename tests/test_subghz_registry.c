@@ -950,6 +950,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Renault V1 (ARF)", 433920000UL, "Renault ARF EU remote" },
 	{ "Renault V1 (ARF)", 868350000UL, "Renault ARF 868 remote" },
 	{ "Datsun Lada",     433920000UL, "Datsun Lada remote" },
+	{ "Renault/xHorse V4", 315000000UL, "xHorse NA remote" },
+	{ "Renault/xHorse V4", 433920000UL, "xHorse EU remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

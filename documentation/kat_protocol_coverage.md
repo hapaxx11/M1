@@ -55,7 +55,7 @@ safely on the target.
 | `santa_fe` | SantaFe 13-16 | Ported: 80-bit CRC-gated AM/FM RX, three-copy TX, Rolling/Serial/Cnt/Btn rebuilding, Key_2 tail persistence |
 | `hitag2_rke` | Hitag2 | Gap |
 | `nidec_rke` | Nidec RKE | Ported: FSK mark-width RX, 56–64-bit padding, sanity gates, security persistence; no key encoder |
-| `renault_v4` | Renault/xHorse V4 | Gap |
+| `renault_v4` | Renault/xHorse V4 | Ported: custom 88–92-bit AM Manchester RX, XOR/button/pad gates, duplicate suppression, Data2/Data persistence; receive-only upstream |
 | `ducato_v0` | Fiat Ducato V0 | Ported: 71-bit Manchester RX, preamble/serial gates, CRC-status reporting, CRC/Hop/Data persistence; no KAT key encoder |
 | `renault_v2` | Renault V2 | Ported: 82-bit Manchester-like RX, 0x71EA sync/length gates, Data2/Key_2 tail persistence; no upstream encoder |
 | `opel_v0` | Opel V0 | Ported: burst-width RX, 62–66-bit alignment and degenerate-frame gates; no working upstream key encoder |

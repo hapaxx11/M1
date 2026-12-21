@@ -388,13 +388,16 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 			out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Data2") == 0 &&
-		         subghz_strcasecmp(out->protocol, "Renault V2") == 0)
+		         (subghz_strcasecmp(out->protocol, "Renault V2") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0))
 		{
 			char *end;
 			const unsigned long tail = strtoul(ff_get_value(ctx), &end, 10);
 			if (end != ff_get_value(ctx) && *end == ' ')
 			{
-				out->key_2 = tail & 0x3FFFFu;
+				out->key_2 = tail &
+			    (subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0
+			        ? 0xFFFFFFu : 0x3FFFFu);
 				out->has_key_2 = true;
 			}
 		}
@@ -734,13 +737,16 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 			out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Data2") == 0 &&
-		         subghz_strcasecmp(out->protocol, "Renault V2") == 0)
+		         (subghz_strcasecmp(out->protocol, "Renault V2") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0))
 		{
 			char *end;
 			const unsigned long tail = strtoul(ff_get_value(ctx), &end, 10);
 			if (end != ff_get_value(ctx) && *end == ' ')
 			{
-				out->key_2 = tail & 0x3FFFFu;
+				out->key_2 = tail &
+			    (subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0
+			        ? 0xFFFFFFu : 0x3FFFFu);
 				out->has_key_2 = true;
 			}
 		}
@@ -1048,6 +1054,12 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->button = signal.button;
 			out->counter = signal.counter;
 		}
+	}
+	if (result && strcmp(out->protocol, "Renault/xHorse V4") == 0)
+	{
+		out->serial = out->key >> 32;
+		out->button = (out->key >> 28) & 0x0Fu;
+		out->counter = (((out->key >> 24) & 3u) << 6) | ((out->key >> 18) & 0x3Fu);
 	}
 	if (result && out->bit_count == 82u &&
 	    (strcmp(out->protocol, "Renault V1") == 0 ||
@@ -2266,10 +2278,14 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 		                            capture->key_2, capture->bit_count);
 		result = ff_write_kv_str(&ff, "Data", buf);
 	}
-	else if (result && capture != NULL && strcmp(capture->protocol, "Honda V7") == 0)
+	else if (result && capture != NULL &&
+	         (strcmp(capture->protocol, "Honda V7") == 0 ||
+	          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
 		subghz_format_key_data(buf, sizeof(buf), capture->key, capture->key_2, 88u, false);
 		result = ff_write_kv_str(&ff, "Data", buf);
+		if (result && strcmp(capture->protocol, "Renault/xHorse V4") == 0)
+			result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0xFFFFFFu);
 	}
 	else if (result && capture != NULL && strcmp(capture->protocol, "Honda V6") == 0)
 	{
@@ -2297,9 +2313,11 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 			    capture->bit_count > 64u ? capture->bit_count - 64u : 0u);
 	}
 	else if (result && key_2_len > 0 && capture != NULL &&
-	         strcmp(capture->protocol, "Renault V2") == 0)
+	         (strcmp(capture->protocol, "Renault V2") == 0 ||
+	          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
-		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0x3FFFFu);
+		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
+	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
 	}
 	else if (result && key_2_len > 0)
 	{
@@ -2323,7 +2341,8 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
                           strcmp(capture->protocol, "Honda V10") == 0 ||
                           strcmp(capture->protocol, "Mitsubishi V1") == 0 ||
                           strcmp(capture->protocol, "Mazda V2") == 0 ||
-                          strcmp(capture->protocol, "Renault V1 (ARF)") == 0))
+                          strcmp(capture->protocol, "Renault V1 (ARF)") == 0 ||
+                          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
@@ -2555,10 +2574,13 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 		                            capture->key_2, capture->bit_count);
 		result = ff_write_kv_str(&ff, "Data", key_str);
 	}
-	else if (result && strcmp(capture->protocol, "Honda V7") == 0)
+	else if (result && (strcmp(capture->protocol, "Honda V7") == 0 ||
+	                   strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
 		subghz_format_key_data(key_str, sizeof(key_str), capture->key, capture->key_2, 88u, false);
 		result = ff_write_kv_str(&ff, "Data", key_str);
+		if (result && strcmp(capture->protocol, "Renault/xHorse V4") == 0)
+			result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0xFFFFFFu);
 	}
 	else if (result && strcmp(capture->protocol, "Honda V6") == 0)
 	{
@@ -2586,9 +2608,11 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 			    capture->bit_count > 64u ? capture->bit_count - 64u : 0u);
 	}
 	else if (result && capture->key_2_len > 0 &&
-	         strcmp(capture->protocol, "Renault V2") == 0)
+	         (strcmp(capture->protocol, "Renault V2") == 0 ||
+	          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
-		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0x3FFFFu);
+		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
+	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
 	}
 	else if (result && capture->key_2_len > 0)
 	{
@@ -2612,7 +2636,8 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
                           strcmp(capture->protocol, "Honda V10") == 0 ||
                           strcmp(capture->protocol, "Mitsubishi V1") == 0 ||
                           strcmp(capture->protocol, "Mazda V2") == 0 ||
-                          strcmp(capture->protocol, "Renault V1 (ARF)") == 0))
+                          strcmp(capture->protocol, "Renault V1 (ARF)") == 0 ||
+                          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)

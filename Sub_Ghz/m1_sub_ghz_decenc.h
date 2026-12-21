@@ -380,6 +380,7 @@ enum {
 	MAZDA_V2,
 	RENAULT_V1_ARF,
 	DATSUN_LADA,
+	RENAULT_V4,
 };
 
 /* Weather station decoded data */
@@ -467,7 +468,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 2u;
     if (protocol == (uint16_t)RENAULT_V0)
         return 3u;
-    if (protocol == (uint16_t)RENAULT_V1 || protocol == (uint16_t)RENAULT_V2)
+    if (protocol == (uint16_t)RENAULT_V1 || protocol == (uint16_t)RENAULT_V2 ||
+        protocol == (uint16_t)RENAULT_V4)
         return 3u;
     if (protocol == (uint16_t)RENAULT_ONE_BUTTON ||
         protocol == (uint16_t)KIA_MOBIS || protocol == (uint16_t)ISUZU_ROLLING ||
@@ -684,6 +686,7 @@ uint8_t subghz_decode_mitsubishi_v1(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_mazda_v2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_renault_v1_arf(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_datsun_lada(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_renault_v4(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

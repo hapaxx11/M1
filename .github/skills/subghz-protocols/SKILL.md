@@ -908,6 +908,10 @@ Consequences for agents:
   requires a learnable anchor, advances the 14-bit counter, maps four buttons,
   and emits two main frames plus counter tails. Complete eleven-byte `Raw` frames
   use reference byte order; malformed or unverifiable files cannot transmit.
+  Renault/xHorse V4 uses its own four-state Manchester receiver, accepts 88–92
+  bits after preamble/start, and requires XOR `0xFF`, an allowed button, and pad
+  one. Identical frames are suppressed until reset. Decimal 24-bit `Data2` and
+  eleven-byte `Data` preserve captures; KAT/FoxFW provide no key encoder.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -923,7 +927,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  190 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  191 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the
