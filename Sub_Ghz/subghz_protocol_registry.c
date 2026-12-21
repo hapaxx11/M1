@@ -1752,6 +1752,26 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=88 },
         .decode = subghz_decode_kia_forte,
     },
+    [GM_RFA] = {
+        .name   = "GM RFA",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=118, .te_long=236, .te_delta=59,
+                    .min_count_bit_for_found=84 },
+        .decode = subghz_decode_gm_rfa,
+    },
+    [SUBARU_V1] = {
+        .name   = "Subaru V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=122, .te_long=244, .te_delta=60,
+                    .min_count_bit_for_found=56 },
+        .decode = subghz_decode_subaru_v1,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

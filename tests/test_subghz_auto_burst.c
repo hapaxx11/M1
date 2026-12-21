@@ -2,6 +2,7 @@
 
 #include "unity.h"
 #include "subghz_auto_burst.h"
+#include "subghz_subaru_v1.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -360,6 +361,123 @@ static void test_kia_forte_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_forte(&decoder, &signal));
 }
 
+static void gm_burst(uint16_t serial, uint64_t code, uint8_t zeros)
+{
+    for (uint8_t i = 0; i < zeros; i++)
+        manchester_bit(false, 118);
+    bits64(0xD, 4, 118);
+    bits64(serial, 16, 118);
+    bits64(code, 64, 118);
+    emit(false, 68000);
+}
+
+static uint8_t feed_gm(GmRfaDecoder *decoder, SubGhzAutoBurstSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAutoBurstSignal signal;
+        if (gm_rfa_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_gm_rfa_fields_and_skew(void)
+{
+    GmRfaDecoder decoder;
+    gm_rfa_init(&decoder);
+    gm_burst(0xFA04, 0x0123456789ABCDEFULL, 51);
+    SubGhzAutoBurstSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_gm(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0xFA04, signal.serial);
+    TEST_ASSERT_EQUAL_HEX64(0x0123456789ABCDEFULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(0xDFA04, signal.key2);
+    TEST_ASSERT_EQUAL_UINT16(84, signal.bit_count);
+
+    pulse_count = 0;
+    gm_burst(0x0178, 0xB6CCAF769454A44BULL, 51);
+    for (uint16_t i = 0; i + 1u < pulse_count; i++)
+        pulses[i].duration = pulses[i].level ? pulses[i].duration + 45u
+                                             : pulses[i].duration - 45u;
+    gm_rfa_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_gm(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0xB6CCAF769454A44BULL, signal.data);
+}
+
+static void test_gm_rfa_rejections(void)
+{
+    GmRfaDecoder decoder;
+    SubGhzAutoBurstSignal signal;
+    gm_rfa_init(&decoder);
+    gm_burst(0x0178, 7, 19);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_gm(&decoder, &signal));
+}
+
+static uint64_t subaru_data(uint32_t counter)
+{
+    uint8_t bytes[7] = {0x5A, 0x3C, 0x91, 0x11, counter >> 8, counter, 0};
+    bytes[3] |= (counter >> 16) & 0x0Fu;
+    uint8_t check = 1;
+    for (uint8_t i = 0; i < 6u; i++)
+        check ^= bytes[i];
+    bytes[6] = check;
+    uint64_t data = 0;
+    for (uint8_t i = 0; i < 7u; i++)
+        data = (data << 8) | bytes[i];
+    return data;
+}
+
+static void test_subaru_v1_tx_rx_and_counter_wrap(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Subaru V1");
+    params.bit_count = 56;
+    params.key_value = subaru_data(0xFFFFE);
+    params.btn = 4;
+    SubGhzRawPair out[1024];
+    const uint32_t required = subghz_subaru_v1_required_pairs(&params, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(1024, required);
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_subaru_v1_encode(&params, out, 1024, 1));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_subaru_v1_required_pairs(&params, 2));
+
+    SubGhzSubaruV1Decoder decoder;
+    subghz_subaru_v1_init(&decoder);
+    uint8_t found = 0;
+    SubGhzSubaruV1Signal signal;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_subaru_v1_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_subaru_v1_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX32(0x5A3C91, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x0B, signal.button);
+    TEST_ASSERT_EQUAL_HEX32(0xFFFFF, signal.counter);
+
+    params.key_value = subaru_data(0xFFFFF);
+    params.btn = 2;
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_subaru_v1_encode(&params, out, 1024, 1));
+    subghz_subaru_v1_init(&decoder);
+    found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_subaru_v1_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_subaru_v1_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX32(0, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    params.key_value ^= 1;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_subaru_v1_encode(&params, out, 1024, 1));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -394,6 +512,24 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(KIA_MOBIS, 0));
     TEST_ASSERT_EQUAL_UINT8(6, subghz_capture_key2_len(KIA_DENSO, 0));
     TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(KIA_FORTE, 0));
+
+    SubGhzKeyParams subaru = {0};
+    strcpy(subaru.protocol, "Subaru V1");
+    subaru.bit_count = 56;
+    subaru.key_value = subaru_data(0x12345);
+    subaru.btn = 2;
+    SubGhzRawPair encoded[1024];
+    const uint32_t pairs = subghz_subaru_v1_encode(&subaru, encoded, 1024, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, pairs);
+    pulse_count = 0;
+    for (uint32_t i = 0; i < pairs; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = encoded[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = encoded[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_subaru_v1(SUBARU_V1, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x5A3C91, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(0x12346, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(GM_RFA, 0));
 }
 
 int main(void)
@@ -409,6 +545,9 @@ int main(void)
     RUN_TEST(test_kia_denso_five_copies_and_mismatch);
     RUN_TEST(test_kia_forte_repeat_gate_and_fields);
     RUN_TEST(test_kia_forte_rejections);
+    RUN_TEST(test_gm_rfa_fields_and_skew);
+    RUN_TEST(test_gm_rfa_rejections);
+    RUN_TEST(test_subaru_v1_tx_rx_and_counter_wrap);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

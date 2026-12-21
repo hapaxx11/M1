@@ -100,3 +100,8 @@
 - **Description**: Add Kia Mobis, Denso, and Forte polarity-tolerant Manchester RX with exact sync/repeat gates, auxiliary persistence, and multi-copy waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Kia Mobis Denso and Forte decoders`
+
+### Phase 5N — GM RFA and Subaru V1
+- **Description**: Add skew-corrected GM RFA RX and Subaru V1 checksum RX/three-copy next-counter TX, with persistence and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add GM RFA and Subaru V1 codecs`

@@ -173,6 +173,9 @@ void test_timing_isuzu_static_key_rejected(void)
     params = make_params("Kia Forte", 0, 88, 0);
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
         subghz_key_resolve_timing(&params, &timing));
+    params = make_params("GM RFA", 0, 84, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
 }
 
 void test_timing_unknown_with_te_fallback(void)
@@ -695,6 +698,9 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_EQUAL_UINT32(1184, subghz_key_custom_required_pairs(&params, 1));
     params.bit_count = 51;
     TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Subaru V1", 0, 56, 122);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
 }
 
 /* ===================================================================

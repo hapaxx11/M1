@@ -797,7 +797,11 @@ Consequences for agents:
   Denso requires two identical 112-bit frames and uses 1,280 half bits of
   bounded storage; Forte requires a matching nearby 88-bit frame. Their
   1/6/3-byte prefixes persist as `Key_2`. KAT provides no key encoders.
-  See `tests/test_subghz_auto_burst.c`.
+  GM RFA uses the reader's skew-correcting mode for asymmetric AM pulse
+  distortion and persists its 20-bit head/ID prefix. Subaru V1 validates its
+  XOR+1 byte and transmits three Manchester copies with a 20-bit counter
+  increment and native button mapping; one custom repetition includes all
+  three copies. See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

@@ -33,7 +33,7 @@ safely on the target.
 | KAT module | Registered name | Status |
 |------------|-----------------|--------|
 | `honda_v5` | Honda V5 | Gap |
-| `subaru_v1` | Subaru V1 | Gap |
+| `subaru_v1` | Subaru V1 | Ported: Manchester RX, checksum, 20-bit next-counter/button TX, three native copies |
 | `subaru_v2` | Subaru V2 | Gap |
 | `fiat_marelli` | MARELLI | Gap |
 | `sheriff_cfm` | Sheriff CFM | Gap |
@@ -69,7 +69,7 @@ safely on the target.
 | `kia_mobis` | Kia Mobis | Ported: polarity-tolerant FSK Manchester RX, sync/counter/button recovery, Key_2 persistence; no upstream encoder |
 | `kia_denso` | Kia Denso | Ported: FSK Manchester RX, dual-copy/lead gates, 6-byte prefix persistence; no upstream encoder |
 | `kia_forte` | Kia Forte | Ported: FSK Manchester RX, framing/twin-copy timing gates, 3-byte prefix persistence; no upstream encoder |
-| `gm_rfa` | GM RFA | Gap |
+| `gm_rfa` | GM RFA | Ported: skew-corrected Manchester RX, lead/header gates, 3-byte prefix persistence; no upstream encoder |
 | `isuzu_rolling` | Isuzu Rolling | Gap |
 | `isuzu_static` | Isuzu Static | Ported: Manchester RX, exact-frame/twin-copy gates; no upstream encoder |
 | `suzuki_ts002` | Suzuki TS002 | Gap |

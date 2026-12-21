@@ -378,3 +378,50 @@ bool kia_forte_feed(KiaForteDecoder *decoder, bool level, uint32_t duration,
     decoder->clock += duration;
     return found;
 }
+
+void gm_rfa_init(GmRfaDecoder *decoder)
+{
+    subghz_burst_init_skewed(&decoder->reader, 118, 2,
+                             decoder->storage, 1024,
+                             decoder->pulses, 512);
+}
+
+static bool gm_rfa_read(GmRfaDecoder *decoder, SubGhzAutoBurstSignal *signal)
+{
+    for (uint8_t phase = 0; phase < 2u; phase++) {
+        const uint16_t bits = subghz_burst_bit_count(&decoder->reader, phase);
+        if (bits < 104u)
+            continue;
+        for (uint16_t end = bits;; end--) {
+            const uint16_t spare = decoder->reader.count > phase + 2u * end
+                ? decoder->reader.count - phase - 2u * end : 0u;
+            if (spare > 2u)
+                break;
+            const uint16_t at = end - 84u;
+            if (match_value(&decoder->reader, phase, false, at, 0xD, 4) &&
+                run_before(&decoder->reader, phase, at, false) >= 20u) {
+                memset(signal, 0, sizeof(*signal));
+                uint64_t serial;
+                if (!read_bits_ex(&decoder->reader, phase, false,
+                                  at + 4u, 16, &serial))
+                    continue;
+                signal->serial = serial;
+                read_bits_ex(&decoder->reader, phase, false, at, 20, &signal->key2);
+                read_bits_ex(&decoder->reader, phase, false,
+                             at + 20u, 64, &signal->data);
+                signal->bit_count = 84;
+                return true;
+            }
+            if (end == 104u)
+                break;
+        }
+    }
+    return false;
+}
+
+bool gm_rfa_feed(GmRfaDecoder *decoder, bool level, uint32_t duration,
+                 SubGhzAutoBurstSignal *signal)
+{
+    return subghz_burst_feed(&decoder->reader, level, duration) &&
+           gm_rfa_read(decoder, signal);
+}
