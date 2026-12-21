@@ -24,6 +24,7 @@
 #include "subghz_vag_polo.h"
 #include "subghz_ducato_v0.h"
 #include "subghz_honda_v6.h"
+#include "subghz_honda_v4.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -1993,6 +1994,83 @@ static void test_honda_v6_foxfw_key_conversion(void)
     free(out);
 }
 
+static uint64_t honda_v4_word(uint32_t serial, uint8_t button, uint16_t counter)
+{
+    return ((uint64_t)serial << 32) | ((uint64_t)button << 24) |
+           ((uint64_t)(0xFFu - button) << 16) | counter;
+}
+
+static void honda_v4_wire(uint64_t data, uint8_t bits, uint8_t preamble)
+{
+    for (uint8_t i = 0; i < preamble; i++) {
+        emit(false, 1500);
+        emit(true, 1500);
+    }
+    for (uint8_t i = 0; i < bits; i++) {
+        emit(false, ((data >> (bits - 1u - i)) & 1u) ? 1100 : 750);
+        emit(true, 750);
+    }
+    emit(false, 9000);
+}
+
+static uint8_t feed_honda_v4(SubGhzHondaV4Decoder *decoder,
+                             SubGhzHondaV4Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzHondaV4Signal signal;
+        if (subghz_honda_v4_feed(decoder, pulses[i].level,
+                                 pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_honda_v4_reference_and_early_completion(void)
+{
+    const uint64_t data = honda_v4_word(0x12345, 0x5C, 0x12A5);
+    SubGhzHondaV4Decoder decoder;
+    subghz_honda_v4_init(&decoder);
+    honda_v4_wire(data, 51, 4);
+    SubGhzHondaV4Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v4(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x000123455CA312A5ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x12345, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x5C, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x12A5, signal.counter);
+
+    pulse_count = 0;
+    subghz_honda_v4_init(&decoder);
+    honda_v4_wire(data & 0xFFFFFFFFFFFFULL, 48, 4);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v4(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(data & 0xFFFFFFFFFFFFULL, signal.data);
+}
+
+static void test_honda_v4_rejections(void)
+{
+    const uint64_t data = honda_v4_word(0x12345, 0x5C, 0x12A5);
+    SubGhzHondaV4Decoder decoder;
+    SubGhzHondaV4Signal signal;
+    subghz_honda_v4_init(&decoder);
+    honda_v4_wire(data ^ (1u << 20), 51, 4);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v4(&decoder, &signal));
+    pulse_count = 0;
+    subghz_honda_v4_init(&decoder);
+    honda_v4_wire(data, 51, 2);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v4(&decoder, &signal));
+    pulse_count = 0;
+    subghz_honda_v4_init(&decoder);
+    honda_v4_wire(data, 44, 4);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v4(&decoder, &signal));
+    pulse_count = 0;
+    subghz_honda_v4_init(&decoder);
+    honda_v4_wire(data, 51, 4);
+    pulses[6].duration = 2000;
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v4(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -2391,6 +2469,18 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_honda_v6(HONDA_V6, pulse_count));
     TEST_ASSERT_EQUAL_HEX64(honda.key_value, subghz_decenc_ctl.n64_decodedvalue);
     free(honda_out);
+
+    pulse_count = 0;
+    pulses[0].level = true;
+    pulses[0].duration = 1500;
+    pulse_count = 1;
+    honda_v4_wire(honda_v4_word(0x12345, 0x5C, 0x12A5), 51, 4);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_honda_v4(HONDA_V4, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x000123455CA312A5ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x12345, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x12A5, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -2443,6 +2533,8 @@ int main(void)
     RUN_TEST(test_ducato_v0_rejections);
     RUN_TEST(test_honda_v6_tx_rx_skew_and_damage);
     RUN_TEST(test_honda_v6_foxfw_key_conversion);
+    RUN_TEST(test_honda_v4_reference_and_early_completion);
+    RUN_TEST(test_honda_v4_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

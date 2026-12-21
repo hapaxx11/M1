@@ -60,7 +60,7 @@ safely on the target.
 | `renault_v2` | Renault V2 | Ported: 82-bit Manchester-like RX, 0x71EA sync/length gates, Data2/Key_2 tail persistence; no upstream encoder |
 | `opel_v0` | Opel V0 | Ported: burst-width RX, 62–66-bit alignment and degenerate-frame gates; no working upstream key encoder |
 | `honda_v6` | Honda V6 | Ported: matched-copy Miller RX, same-block TX, FoxFW variant-2 Key/DataHi packing and persistence |
-| `honda_v4` | Honda V4 | Gap |
+| `honda_v4` | Honda V4 | Ported: 51-bit low-width PWM RX, inverse-byte gate, 48-bit early completion, field persistence; no KAT key encoder |
 | `honda_v7` | Honda V7 | Gap |
 | `honda_v9` | Honda V9 | Gap |
 | `honda_v2_v3` | HondaV2&V3 | Gap |

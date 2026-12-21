@@ -205,3 +205,8 @@
 - **Description**: Add matched-copy Miller RX, same-block TX, FoxFW variant-2 Key/DataHi packing, persistence, and waveform/damage/conversion tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Honda V6 Miller codec`
+
+### Phase 5AI — Honda V4
+- **Description**: Add 51-bit low-width PWM RX with preamble/inverse-byte gates, early completion, field persistence, and host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Honda V4 decoder`

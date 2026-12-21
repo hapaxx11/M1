@@ -389,6 +389,8 @@ left-aligned); its CRC status does not suppress decoded captures.
 Honda V6 accepts FoxFW `Variant: 2` transition-width keys with `DataHi`; the
 loader reconstructs the 64-bit block, and saving packs it back with `Cnt` and
 `Variant`. Other variants and incomplete width lists are rejected.
+Honda V4 uses the standard 51-bit Key plus decimal Serial/Btn/Cnt layout; its
+receiver checks the inverse-button byte and accepts the reference's early end.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

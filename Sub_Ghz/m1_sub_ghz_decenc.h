@@ -370,6 +370,7 @@ enum {
 	VAG_POLO,
 	DUCATO_V0,
 	HONDA_V6,
+	HONDA_V4,
 };
 
 /* Weather station decoded data */
@@ -656,6 +657,7 @@ uint8_t subghz_decode_santa_fe(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_vag_polo(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_ducato_v0(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honda_v6(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v4(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

@@ -2015,6 +2015,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_honda_v6,
     },
+    [HONDA_V4] = {
+        .name   = "Honda V4",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=750, .te_long=1100, .te_delta=200,
+                    .min_count_bit_for_found=51 },
+        .decode = subghz_decode_honda_v4,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
