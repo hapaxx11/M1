@@ -822,7 +822,11 @@ Consequences for agents:
   Mazda Siemens uses the pair-based receiver and KAT's corrected 79-bit
   completion threshold, reverses the parity-dependent XOR/deinterleave layer,
   and regenerates the checksum for next-counter/button TX. `MazdaSiemens`
-  aliases to the same custom encoder. See `tests/test_subghz_auto_burst.c`.
+  aliases to the same custom encoder. Sheriff CFM validates both model-specific
+  KeeLoq transforms using the existing lazy-loaded key store, then transmits
+  three next-counter copies. Its registry descriptor precedes generic KeeLoq;
+  missing key entries disable only the affected model.
+  See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

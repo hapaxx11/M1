@@ -40,6 +40,7 @@ uint8_t subghz_decode_chevrolet_v0(uint16_t a, uint16_t b) { (void)a; (void)b; r
 uint8_t subghz_decode_porsche_cayenne(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_bmw(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_mazda_siemens(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+uint8_t subghz_decode_sheriff_cfm(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_592txr(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_606tx(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }

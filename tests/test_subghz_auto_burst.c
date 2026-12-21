@@ -9,6 +9,8 @@
 #include "subghz_porsche_cayenne.h"
 #include "subghz_bmw.h"
 #include "subghz_mazda_siemens.h"
+#include "subghz_sheriff_cfm.h"
+#include "subghz_keeloq.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -956,6 +958,62 @@ static void test_mazda_siemens_tx_rx_reference(void)
     TEST_ASSERT_EQUAL_UINT16(6, signal.counter);
 }
 
+static uint64_t sheriff_test_frame(uint8_t model, uint8_t button,
+                                   uint32_t serial, uint16_t counter)
+{
+    const uint64_t key = model == 0u ? 0x0123456789ABCDEFULL
+                                     : 0x1032547698BADCFEULL;
+    const uint32_t plain = ((uint32_t)button << 24) |
+                           ((serial & 0x3FFu) << 16) | counter;
+    const uint32_t encrypted = keeloq_encrypt(plain, key);
+    TEST_ASSERT_EQUAL_HEX32(plain, keeloq_decrypt(encrypted, key));
+    uint8_t hop[4] = {encrypted, encrypted >> 8, encrypted >> 16, encrypted >> 24};
+    if (model == 0u) {
+        hop[0] = (hop[0] << 4) | (hop[0] >> 4);
+        hop[2] = (hop[2] << 4) | (hop[2] >> 4);
+    } else {
+        hop[1] = (hop[1] >> 2) | (hop[1] << 6);
+        hop[1] = (hop[1] << 4) | (hop[1] >> 4);
+        hop[0] = (hop[0] << 1) | (hop[0] >> 7);
+        hop[0] = ~hop[0];
+        const uint8_t swap = hop[1];
+        hop[1] = hop[2];
+        hop[2] = swap;
+    }
+    const uint32_t transformed = (uint32_t)hop[0] | ((uint32_t)hop[1] << 8) |
+                                 ((uint32_t)hop[2] << 16) | ((uint32_t)hop[3] << 24);
+    return ((uint64_t)serial << 32) | transformed;
+}
+
+static void test_sheriff_cfm_models_and_tx(void)
+{
+    for (uint8_t model = 0; model < 2u; model++) {
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Sheriff CFM");
+        params.bit_count = 64;
+        params.key_value = sheriff_test_frame(model, 0x10, 0x12345078, 100 + model);
+        params.btn = 2;
+        TEST_ASSERT_EQUAL_UINT32(231, subghz_sheriff_required_pairs(&params, 1));
+        SubGhzRawPair out[231];
+        TEST_ASSERT_EQUAL_UINT32(231, subghz_sheriff_encode(&params, out, 231, 1));
+        SubGhzSheriffDecoder decoder;
+        subghz_sheriff_init(&decoder);
+        uint8_t found = 0;
+        SubGhzSheriffSignal signal;
+        for (uint16_t i = 0; i < 231u; i++) {
+            if (subghz_sheriff_feed(&decoder, true, out[i].high_us, &signal))
+                found++;
+            if (subghz_sheriff_feed(&decoder, false, out[i].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(3, found);
+        TEST_ASSERT_EQUAL_HEX32(0x12345078, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(0x20, signal.button);
+        TEST_ASSERT_EQUAL_UINT16(101 + model, signal.counter);
+        TEST_ASSERT_EQUAL_UINT8(model, signal.model);
+    }
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1127,6 +1185,23 @@ static void test_registry_adapters_and_capture_width(void)
         subghz_decode_mazda_siemens(MAZDA_SIEMENS, pulse_count));
     TEST_ASSERT_EQUAL_HEX64(0x123456782000063AULL,
                             subghz_decenc_ctl.n64_decodedvalue);
+
+    SubGhzKeyParams sheriff = {0};
+    strcpy(sheriff.protocol, "Sheriff CFM");
+    sheriff.bit_count = 64;
+    sheriff.key_value = sheriff_test_frame(0, 0x10, 0x12345078, 100);
+    sheriff.btn = 1;
+    SubGhzRawPair sheriff_out[231];
+    const uint32_t sheriff_pairs = subghz_sheriff_encode(&sheriff, sheriff_out, 231, 1);
+    TEST_ASSERT_EQUAL_UINT32(231, sheriff_pairs);
+    pulse_count = 0;
+    for (uint8_t i = 0; i < 77u; i++) {
+        subghz_decenc_ctl.pulse_times[pulse_count++] = sheriff_out[i].high_us;
+        subghz_decenc_ctl.pulse_times[pulse_count++] = sheriff_out[i].low_us;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_sheriff_cfm(SHERIFF_CFM, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x12345078, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(101, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -1159,6 +1234,7 @@ int main(void)
     RUN_TEST(test_porsche_cayenne_tx_rx_and_counter_recovery);
     RUN_TEST(test_bmw_tx_preserves_counter_and_hop);
     RUN_TEST(test_mazda_siemens_tx_rx_reference);
+    RUN_TEST(test_sheriff_cfm_models_and_tx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

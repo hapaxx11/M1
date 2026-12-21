@@ -31,6 +31,7 @@
 #include "subghz_porsche_cayenne.h"
 #include "subghz_bmw.h"
 #include "subghz_mazda_siemens.h"
+#include "subghz_sheriff_cfm.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -271,7 +272,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Porsche AG") == 0 ||
         subghz_ascii_strcasecmp(protocol, "BMW") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mazda Siemens") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "MazdaSiemens") == 0)
+        subghz_ascii_strcasecmp(protocol, "MazdaSiemens") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Sheriff CFM") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -445,6 +447,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
         subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0)
         return subghz_mazda_siemens_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Sheriff CFM") == 0)
+        return subghz_sheriff_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -478,7 +483,8 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                     params->bit_count == 96u) ||
                    subghz_ascii_strcasecmp(params->protocol, "Porsche Cayenne") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Porsche AG") == 0 ||
-                   subghz_ascii_strcasecmp(params->protocol, "BMW") == 0))
+                   subghz_ascii_strcasecmp(params->protocol, "BMW") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Sheriff CFM") == 0))
         return 1;
     return 3;
 }
@@ -553,6 +559,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "Mazda Siemens") == 0 ||
         subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0)
         return subghz_mazda_siemens_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Sheriff CFM") == 0)
+        return subghz_sheriff_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

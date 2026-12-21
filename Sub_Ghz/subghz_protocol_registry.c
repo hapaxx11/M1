@@ -357,6 +357,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=340, .te_long=1020, .te_tolerance_pct=25, .min_count_bit_for_found=12 },
         .decode = subghz_decode_holtek,
     },
+    [SHERIFF_CFM] = {
+        .name   = "Sheriff CFM",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=400, .te_long=800, .te_delta=140,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_sheriff_cfm,
+    },
     [KEELOQ] = {
         .name   = "KeeLoq",
         .type   = SubGhzProtocolTypeDynamic,

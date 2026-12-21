@@ -589,6 +589,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_porsche_cayenne.c
     ../../Sub_Ghz/subghz_bmw.c
     ../../Sub_Ghz/subghz_mazda_siemens.c
+    ../../Sub_Ghz/subghz_sheriff_cfm.c
     ../../Sub_Ghz/subghz_hcs.c
     ../../Sub_Ghz/protocols/m1_hcs361_decode.c
     ../../Sub_Ghz/protocols/m1_hcs362_decode.c

@@ -36,7 +36,7 @@ safely on the target.
 | `subaru_v1` | Subaru V1 | Ported: Manchester RX, checksum, 20-bit next-counter/button TX, three native copies |
 | `subaru_v2` | Subaru V2 | Ported: differential-Manchester RX, twin-sync gate, full 128-bit Key/Key_2 persistence; no upstream encoder |
 | `fiat_marelli` | MARELLI | Gap |
-| `sheriff_cfm` | Sheriff CFM | Gap |
+| `sheriff_cfm` | Sheriff CFM | Ported: validated KeeLoq RX/rolling TX for both models, ahead of generic KeeLoq; uses existing SD/backing key store |
 | `mazda_siemens` | Mazda Siemens | Ported: pair-based RX, XOR/deinterleave/checksum recovery, next-counter/button TX, MazdaSiemens alias |
 | `mitsubishi_v0` | Mitsubishi V0 | Ported: 96-bit RX/raw five-copy TX, 4-byte tail persistence, and 61-bit Kia V0 TX delegation |
 | `porsche_cayenne` | Porsche Cayenne | Ported: PWM RX, full 16-bit counter recovery, four-frame VAG TX, Porsche AG/Counter compatibility |

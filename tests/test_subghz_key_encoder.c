@@ -741,6 +741,9 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 4));
     strcpy(params.protocol, "MazdaSiemens");
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params = make_params("Sheriff CFM", 0, 64, 400);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
 }
 
 /* ===================================================================

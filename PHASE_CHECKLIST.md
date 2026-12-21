@@ -140,3 +140,8 @@
 - **Description**: Add pair-based Manchester RX, Siemens XOR/checksum recovery, four-copy next-counter TX, aliases, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Mazda Siemens codec`
+
+### Phase 5V — Sheriff CFM
+- **Description**: Add model-specific validated KeeLoq RX/rolling TX using the existing key store, priority over generic KeeLoq, and synthetic-key host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Sheriff CFM codec`
