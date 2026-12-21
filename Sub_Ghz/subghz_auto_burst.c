@@ -529,3 +529,71 @@ bool isuzu_rolling_feed(IsuzuRollingDecoder *decoder, bool level,
     decoder->clock += duration;
     return found;
 }
+
+void chevrolet_v0_init(ChevroletV0Decoder *decoder)
+{
+    subghz_burst_init_skewed(&decoder->reader, 120, 2,
+                             decoder->storage, 1024,
+                             decoder->pulses, 1024);
+}
+
+static bool chevrolet_alternates(uint64_t data, uint32_t seed)
+{
+    uint8_t alike = 0;
+    bool previous = (data >> 63) != 0u;
+    for (uint8_t i = 1; i < 96u; i++) {
+        const bool current = i < 64u ? ((data >> (63u - i)) & 1u) != 0u
+                                     : ((seed >> (95u - i)) & 1u) != 0u;
+        if (current == previous)
+            alike++;
+        previous = current;
+    }
+    return alike < 16u;
+}
+
+static bool chevrolet_read(ChevroletV0Decoder *decoder,
+                           SubGhzAutoBurstSignal *signal)
+{
+    for (uint8_t phase = 0; phase < 2u; phase++) {
+        const uint16_t bits = subghz_burst_bit_count(&decoder->reader, phase);
+        if (bits < 131u)
+            continue;
+        for (uint16_t end = bits;; end--) {
+            const uint16_t spare = decoder->reader.count > phase + 2u * end
+                ? decoder->reader.count - phase - 2u * end : 0u;
+            if (spare > 2u)
+                break;
+            const uint16_t at = end - 99u;
+            if (!match_value(&decoder->reader, phase, true,
+                             at - 32u, 0xAAAAAAABUL, 32))
+                goto next;
+            uint64_t data;
+            uint64_t seed;
+            uint64_t tail;
+            if (!read_bits_ex(&decoder->reader, phase, true, at, 64, &data) ||
+                !read_bits_ex(&decoder->reader, phase, true, at + 64u, 32, &seed) ||
+                !read_bits_ex(&decoder->reader, phase, true, at + 96u, 3, &tail))
+                return false;
+            if (data == 0u || data == UINT64_MAX || chevrolet_alternates(data, seed))
+                return false;
+            memset(signal, 0, sizeof(*signal));
+            signal->data = data;
+            signal->key2 = seed;
+            signal->serial = (data >> 40) & 0xFFFFFFu;
+            signal->button = (data >> 36) & 0x0Fu;
+            signal->bit_count = 96;
+            return true;
+        next:
+            if (end == 131u)
+                break;
+        }
+    }
+    return false;
+}
+
+bool chevrolet_v0_feed(ChevroletV0Decoder *decoder, bool level,
+                       uint32_t duration, SubGhzAutoBurstSignal *signal)
+{
+    return subghz_burst_feed(&decoder->reader, level, duration) &&
+           chevrolet_read(decoder, signal);
+}

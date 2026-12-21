@@ -120,3 +120,8 @@
 - **Description**: Add the 96-bit PWM decoder, raw five-copy replay, auxiliary persistence, and 61-bit Kia V0 delegation with host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Mitsubishi V0 codec`
+
+### Phase 5R — Opel V0 and Chevrolet V0
+- **Description**: Add Opel burst-width RX and Chevrolet skew-corrected whole-burst Manchester RX with framing gates, persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Opel V0 and Chevrolet V0 decoders`

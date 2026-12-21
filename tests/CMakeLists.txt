@@ -5854,6 +5854,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_subaru_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_subaru_v2.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_v0.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c
 )

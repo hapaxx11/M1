@@ -5,6 +5,7 @@
 #include "subghz_subaru_v1.h"
 #include "subghz_subaru_v2.h"
 #include "subghz_mitsubishi_v0.h"
+#include "subghz_opel_v0.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -707,6 +708,134 @@ static void test_mitsubishi_v0_raw_replay(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_mitsubishi_v0_required_pairs(&params, 2));
 }
 
+static void opel_frame(uint64_t data, uint8_t count)
+{
+    for (uint8_t i = 0; i < 20u; i++) {
+        emit(true, 2500);
+        emit(false, 5400);
+    }
+    for (uint8_t i = 0; i < count; i++) {
+        const bool bit = ((data >> (count - 1u - i)) & 1u) != 0u;
+        emit(true, bit ? 3500 : 2500);
+        emit(false, i + 1u == count ? 25000 : 5400);
+    }
+}
+
+static uint8_t feed_opel(SubGhzOpelV0Decoder *decoder, SubGhzOpelV0Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzOpelV0Signal signal;
+        if (subghz_opel_v0_feed(decoder, pulses[i].level,
+                                pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_opel_v0_width_frames(void)
+{
+    SubGhzOpelV0Decoder decoder;
+    subghz_opel_v0_init(&decoder);
+    opel_frame(0x333885FA2FEA99A9ULL, 64);
+    SubGhzOpelV0Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_opel(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x333885FA2FEA99A9ULL, signal.data);
+    TEST_ASSERT_EQUAL_UINT16(64, signal.bit_count);
+    TEST_ASSERT_FALSE(signal.extra_present);
+
+    pulse_count = 0;
+    subghz_opel_v0_init(&decoder);
+    opel_frame(0x123456789ABCDEF0ULL, 62);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_opel(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x123456789ABCDEF0ULL << 2, signal.data);
+    TEST_ASSERT_EQUAL_UINT16(62, signal.bit_count);
+}
+
+static void test_opel_v0_rejects_uniform(void)
+{
+    SubGhzOpelV0Decoder decoder;
+    SubGhzOpelV0Signal signal;
+    subghz_opel_v0_init(&decoder);
+    opel_frame(0, 64);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_opel(&decoder, &signal));
+}
+
+static void chevrolet_decoded_bit(bool bit)
+{
+    half(!bit, 120);
+    half(bit, 120);
+}
+
+static void chevrolet_burst(uint64_t data, uint32_t seed, bool preamble)
+{
+    emit(true, 5000);
+    if (preamble) {
+        for (uint8_t i = 0; i < 32u; i++)
+            chevrolet_decoded_bit(((0xAAAAAAABUL >> (31u - i)) & 1u) != 0u);
+    }
+    for (uint8_t i = 0; i < 64u; i++)
+        chevrolet_decoded_bit(((data >> (63u - i)) & 1u) != 0u);
+    for (uint8_t i = 0; i < 32u; i++)
+        chevrolet_decoded_bit(((seed >> (31u - i)) & 1u) != 0u);
+    chevrolet_decoded_bit(false);
+    chevrolet_decoded_bit(true);
+    chevrolet_decoded_bit(false);
+    emit(false, 5000);
+}
+
+static uint8_t feed_chevrolet(ChevroletV0Decoder *decoder,
+                              SubGhzAutoBurstSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAutoBurstSignal signal;
+        if (chevrolet_v0_feed(decoder, pulses[i].level,
+                              pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_chevrolet_v0_fields_and_skew(void)
+{
+    ChevroletV0Decoder decoder;
+    chevrolet_v0_init(&decoder);
+    chevrolet_burst(0xB809C5B4779E46A9ULL, 0x3A5C96A3, true);
+    SubGhzAutoBurstSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_chevrolet(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0xB809C5B4779E46A9ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xB809C5, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x0B, signal.button);
+    TEST_ASSERT_EQUAL_HEX32(0x3A5C96A3, signal.key2);
+    TEST_ASSERT_EQUAL_UINT16(96, signal.bit_count);
+
+    pulse_count = 0;
+    chevrolet_burst(0xB809C5B4779E46A9ULL, 0x3A5C96A3, true);
+    for (uint16_t i = 0; i + 1u < pulse_count; i++)
+        pulses[i].duration = pulses[i].level ? pulses[i].duration + 35u
+                                             : pulses[i].duration - 35u;
+    chevrolet_v0_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_chevrolet(&decoder, &signal));
+}
+
+static void test_chevrolet_v0_rejections(void)
+{
+    ChevroletV0Decoder decoder;
+    SubGhzAutoBurstSignal signal;
+    chevrolet_v0_init(&decoder);
+    chevrolet_burst(0xB809C5B4779E46A9ULL, 0x3A5C96A3, false);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_chevrolet(&decoder, &signal));
+    pulse_count = 0;
+    chevrolet_v0_init(&decoder);
+    chevrolet_burst(0xAAAAAAAAAAAAAAAAULL, 0xAAAAAAAA, true);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_chevrolet(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -794,6 +923,23 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x1D234E15, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX64(0x03D7D77C, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(MITSUBISHI_V0, 0));
+
+    pulse_count = 0;
+    opel_frame(0x333885FA2FEA99A9ULL, 64);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_opel_v0(OPEL_V0, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x333885FA2FEA99A9ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_capture_key2_len(OPEL_V0, 0));
+
+    pulse_count = 0;
+    chevrolet_burst(0xB809C5B4779E46A9ULL, 0x3A5C96A3, true);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_chevrolet_v0(CHEVROLET_V0, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0xB809C5, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(0x3A5C96A3, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(CHEVROLET_V0, 0));
 }
 
 int main(void)
@@ -819,6 +965,10 @@ int main(void)
     RUN_TEST(test_mitsubishi_v0_reference_frame);
     RUN_TEST(test_mitsubishi_v0_uniform_rejection);
     RUN_TEST(test_mitsubishi_v0_raw_replay);
+    RUN_TEST(test_opel_v0_width_frames);
+    RUN_TEST(test_opel_v0_rejects_uniform);
+    RUN_TEST(test_chevrolet_v0_fields_and_skew);
+    RUN_TEST(test_chevrolet_v0_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

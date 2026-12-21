@@ -5,6 +5,7 @@
 #include "subghz_subaru_v1.h"
 #include "subghz_subaru_v2.h"
 #include "subghz_mitsubishi_v0.h"
+#include "subghz_opel_v0.h"
 
 #define RENAULT_ONE_BUTTON_TE 473u
 #define ISUZU_STATIC_TE 523u
@@ -22,6 +23,8 @@ static SubGhzSubaruV1Decoder subaru_decoder;
 static SubGhzSubaruV2Decoder subaru_v2_decoder;
 static IsuzuRollingDecoder isuzu_rolling_decoder;
 static SubGhzMitsubishiV0Decoder mitsubishi_decoder;
+static SubGhzOpelV0Decoder opel_decoder;
+static ChevroletV0Decoder chevrolet_decoder;
 static bool initialized;
 
 static void auto_burst_init(void)
@@ -38,6 +41,8 @@ static void auto_burst_init(void)
     subghz_subaru_v2_init(&subaru_v2_decoder);
     isuzu_rolling_init(&isuzu_rolling_decoder);
     subghz_mitsubishi_v0_init(&mitsubishi_decoder);
+    subghz_opel_v0_init(&opel_decoder);
+    chevrolet_v0_init(&chevrolet_decoder);
     initialized = true;
 }
 
@@ -53,6 +58,8 @@ void subghz_auto_burst_reset(void)
     subghz_subaru_v2_init(&subaru_v2_decoder);
     isuzu_rolling_init(&isuzu_rolling_decoder);
     subghz_mitsubishi_v0_init(&mitsubishi_decoder);
+    subghz_opel_v0_init(&opel_decoder);
+    chevrolet_v0_init(&chevrolet_decoder);
     initialized = true;
 }
 
@@ -213,6 +220,39 @@ uint8_t subghz_decode_mitsubishi_v0(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.ndecodeddelay = 250;
         subghz_decenc_ctl.ndecodedprotocol = protocol;
         return 0;
+    }
+    return 1;
+}
+
+uint8_t subghz_decode_opel_v0(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzOpelV0Signal signal;
+        if (!subghz_opel_v0_feed(&opel_decoder, (i & 1u) == 0u,
+                                 subghz_decenc_ctl.pulse_times[i], &signal))
+            continue;
+        subghz_decenc_ctl.n64_decodedvalue = signal.data;
+        subghz_decenc_ctl.n32_key2 = signal.extra;
+        subghz_decenc_ctl.n32_serialnumber = 0;
+        subghz_decenc_ctl.n32_rollingcode = 0;
+        subghz_decenc_ctl.n8_buttonid = 0;
+        subghz_decenc_ctl.ndecodedbitlength = signal.bit_count;
+        subghz_decenc_ctl.ndecodeddelay = 830;
+        subghz_decenc_ctl.ndecodedprotocol = protocol;
+        return 0;
+    }
+    return 1;
+}
+
+uint8_t subghz_decode_chevrolet_v0(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAutoBurstSignal signal;
+        if (chevrolet_v0_feed(&chevrolet_decoder, (i & 1u) == 0u,
+                              subghz_decenc_ctl.pulse_times[i], &signal))
+            return publish(protocol, &signal, 120);
     }
     return 1;
 }

@@ -66,6 +66,12 @@ typedef struct {
     SubGhzBurstPulse pulses[1024];
 } IsuzuRollingDecoder;
 
+typedef struct {
+    SubGhzBurstReader reader;
+    uint8_t storage[1025];
+    SubGhzBurstPulse pulses[1024];
+} ChevroletV0Decoder;
+
 void renault_one_button_init(RenaultOneButtonDecoder *decoder);
 void renault_one_button_reset(RenaultOneButtonDecoder *decoder);
 bool renault_one_button_feed(RenaultOneButtonDecoder *decoder, bool level,
@@ -93,6 +99,9 @@ bool gm_rfa_feed(GmRfaDecoder *decoder, bool level, uint32_t duration,
 void isuzu_rolling_init(IsuzuRollingDecoder *decoder);
 bool isuzu_rolling_feed(IsuzuRollingDecoder *decoder, bool level,
                         uint32_t duration, SubGhzAutoBurstSignal *signal);
+void chevrolet_v0_init(ChevroletV0Decoder *decoder);
+bool chevrolet_v0_feed(ChevroletV0Decoder *decoder, bool level,
+                       uint32_t duration, SubGhzAutoBurstSignal *signal);
 void subghz_auto_burst_reset(void);
 
 #endif

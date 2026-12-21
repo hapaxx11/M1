@@ -1803,6 +1803,26 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=96 },
         .decode = subghz_decode_mitsubishi_v0,
     },
+    [OPEL_V0] = {
+        .name   = "Opel V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=830, .te_long=5400, .te_delta=300,
+                    .min_count_bit_for_found=62 },
+        .decode = subghz_decode_opel_v0,
+    },
+    [CHEVROLET_V0] = {
+        .name   = "Chevrolet V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=120, .te_long=240, .te_delta=71,
+                    .min_count_bit_for_found=96 },
+        .decode = subghz_decode_chevrolet_v0,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

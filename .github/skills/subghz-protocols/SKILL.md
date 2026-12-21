@@ -810,7 +810,10 @@ Consequences for agents:
   Mitsubishi V0 decodes the 96-bit PWM variant, rejects uniform preambles,
   preserves the four tail bytes, and replays five raw copies. Its 61-bit
   namesake delegates to Kia V0 with `Type` preserved.
-  See `tests/test_subghz_auto_burst.c`.
+  Opel V0 decodes 62–66-bit burst-width frames and left-aligns short frames;
+  Chevrolet V0 uses skew-corrected whole bursts with `0xAAAAAAAB`, 96 data
+  bits plus a 3-bit tail, and rejects nearly alternating preambles. Both are
+  receive-only for key files. See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

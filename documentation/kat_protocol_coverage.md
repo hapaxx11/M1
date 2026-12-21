@@ -49,7 +49,7 @@ safely on the target.
 | `gm` | GM | Gap |
 | `datsun_lada` | Datsun Lada | Gap |
 | `vag_polo` | VAG Polo | Gap |
-| `chevrolet_v0` | Chevrolet V0 | Gap |
+| `chevrolet_v0` | Chevrolet V0 | Ported: skew-corrected whole-burst Manchester RX, preamble/tail/anti-preamble gates, seed persistence; no KAT key encoder |
 | `tesla_charge` | Tesla Charge | Gap |
 | `hyundai_kia_rio` | Hyundai/Kia RIO | Gap |
 | `santa_fe` | SantaFe 13-16 | Gap |
@@ -58,7 +58,7 @@ safely on the target.
 | `renault_v4` | Renault/xHorse V4 | Gap |
 | `ducato_v0` | Fiat Ducato V0 | Gap |
 | `renault_v2` | Renault V2 | Gap |
-| `opel_v0` | Opel V0 | Gap |
+| `opel_v0` | Opel V0 | Ported: burst-width RX, 62–66-bit alignment and degenerate-frame gates; no working upstream key encoder |
 | `honda_v6` | Honda V6 | Gap |
 | `honda_v4` | Honda V4 | Gap |
 | `honda_v7` | Honda V7 | Gap |
