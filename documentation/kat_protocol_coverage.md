@@ -10,7 +10,8 @@ below. The PPA, JLR V2, and Chamberlain work on this branch is already included
 in the M1 side of that comparison. Freezer, Faac TM, Proteco, Doorbell32,
 KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, Cardin S508, BelKorn, Urmet,
 Elero, Somfy-IOHC, RojaFlex, Microchip-HCS361, and Microchip-HCS362 have since
-been ported, leaving 69 inventoried gaps open.
+been ported. Cardin-S466 is closed by its documented 27.195 MHz hardware
+exception, leaving 68 inventoried ports open.
 
 A name match is a coverage lead, not a waiver of module review. Before closing
 each entry, inspect its KAT module for display variants, alternate wire layouts,
@@ -109,7 +110,7 @@ safely on the target.
 | `rojaflex` | RojaFlex-Remote | Ported: remote/shutter/bridge/other RX; no upstream encoder |
 | `microchip_hcs362` | Microchip-HCS362 | Ported: PWM/MC RX; no upstream encoder |
 | `microchip_hcs361` | Microchip-HCS361 | Ported: all six PWM/PIWM variants; no upstream encoder |
-| `cardin_s466` | Cardin-S466 | Gap |
+| `cardin_s466` | Cardin-S466 | Hardware exception: KAT `cardin_s466.rs` specifies 27.195 MHz; SI4463 support starts at 300 MHz (`subghz_freq_presets.h`), so M1 cannot receive the real remote |
 
 ### rtl_433 receive-chain decoders
 
@@ -126,6 +127,12 @@ safely on the target.
 | `chrysler_car_remote` | Chrysler-CarRemote | Gap |
 | `compustar_1wg3r` | Compustar-1WG3R | Gap |
 | `audiovox_pro_oe3b` | Audiovox-PROOE3B | Gap |
+
+## Matched-module variant audit
+
+| KAT module | M1 status | Remaining behavior |
+|------------|-----------|--------------------|
+| `nice_flor_s` | 52-bit generic PWM exists | Nice One 72-bit tail RX/TX and O-Code IC-mask/key handling remain open |
 
 ## Completion audit
 

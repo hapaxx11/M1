@@ -4499,6 +4499,9 @@ target_include_directories(test_memmgr PRIVATE
     ${M1_ROOT}/Core/Inc
     stubs
 )
+target_compile_definitions(test_memmgr PRIVATE
+    M1_MEMMGR_SOURCE_PATH="${M1_ROOT}/Core/Src/memmgr.c"
+)
 target_link_libraries(test_memmgr PRIVATE unity)
 if(TARGET sanitizers)
     target_link_libraries(test_memmgr PRIVATE sanitizers)

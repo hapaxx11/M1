@@ -27,6 +27,11 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
+Release firmware builds use `-Os` and GCC link-time optimization. The eight
+heap-wrapper definitions in `Core/Src/memmgr.c` must retain their
+`used, externally_visible` attributes so LTO cannot discard them before the
+linker's `--wrap` redirection runs; `test_memmgr` guards that invariant.
+
 The CMake `POST_BUILD` step automatically runs `tools/append_crc32.py` to inject CRC
 and Hapax metadata into the binary.  For non-CMake builds (STM32CubeIDE), run manually:
 

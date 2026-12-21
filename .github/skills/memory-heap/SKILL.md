@@ -105,7 +105,7 @@ via linker `--wrap` flags (see `cmake/gcc-arm-none-eabi.cmake` and
 
 | # | Component | Location | How to verify |
 |---|-----------|----------|---------------|
-| 1 | `__wrap_*` shim (malloc/free/calloc/realloc + `_r` variants) | `Core/Src/memmgr.c`, `Core/Inc/memmgr.h` | File present and compiled |
+| 1 | `__wrap_*` shim (malloc/free/calloc/realloc + `_r` variants) | `Core/Src/memmgr.c`, `Core/Inc/memmgr.h` | File present and compiled; all eight definitions keep `used, externally_visible` for LTO |
 | 2 | Linker `--wrap` flags (all 8) | `cmake/gcc-arm-none-eabi.cmake` | `--wrap=malloc,free,calloc,realloc` **and** `--wrap=_malloc_r,_free_r,_calloc_r,_realloc_r` |
 | 3 | `memmgr.c` linked into firmware | `cmake/m1_01/CMakeLists.txt` | `../../Core/Src/memmgr.c` present in `target_sources` |
 | 4 | `sysmem.c` (newlib `_sbrk` heap) **excluded** | `cmake/m1_01/CMakeLists.txt` | `sysmem.c` is **NOT** referenced anywhere under `cmake/` |

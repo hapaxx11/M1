@@ -83,5 +83,10 @@
 
 ### Phase 5J — Flash headroom recovery
 - **Description**: Recover enough firmware flash for the remaining KAT codec families without removing existing behavior, then verify the complete host suite and ARM memory summaries.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Recover flash headroom for protocol coverage`
+
+### Phase 5K — Nice One and O-Code variants
+- **Description**: Extend Nice FloR-S with Nice One 72-bit CRC/tail handling and O-Code installer-mask/counter behavior, applicable TX, persistence, and waveform tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Nice One and O-Code variants`

@@ -20,6 +20,8 @@
 #include "unity.h"
 #include "memmgr.h"
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 void setUp(void)  { }
 void tearDown(void) { }
@@ -162,6 +164,29 @@ void test_wrap_realloc_r_preserves_content(void)
     __wrap__free_r(NULL, q);
 }
 
+void test_heap_wrappers_remain_visible_to_lto(void)
+{
+    FILE *file = fopen(M1_MEMMGR_SOURCE_PATH, "rb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_INT(0, fseek(file, 0, SEEK_END));
+    const long size = ftell(file);
+    TEST_ASSERT_TRUE(size > 0);
+    TEST_ASSERT_EQUAL_INT(0, fseek(file, 0, SEEK_SET));
+    char *text = malloc((size_t)size + 1u);
+    TEST_ASSERT_NOT_NULL(text);
+    TEST_ASSERT_EQUAL_size_t((size_t)size, fread(text, 1, (size_t)size, file));
+    fclose(file);
+    text[size] = '\0';
+    const char *cursor = text;
+    uint8_t count = 0;
+    while ((cursor = strstr(cursor, "used, externally_visible")) != NULL) {
+        count++;
+        cursor++;
+    }
+    free(text);
+    TEST_ASSERT_EQUAL_UINT8(8, count);
+}
+
 /* ------------------------------------------------------------------ */
 /*  Runner                                                            */
 /* ------------------------------------------------------------------ */
@@ -181,5 +206,6 @@ int main(void)
     RUN_TEST(test_wrap_malloc_r_returns_nonnull);
     RUN_TEST(test_wrap_calloc_r_zeroes_memory);
     RUN_TEST(test_wrap_realloc_r_preserves_content);
+    RUN_TEST(test_heap_wrappers_remain_visible_to_lto);
     return UNITY_END();
 }
