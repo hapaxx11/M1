@@ -215,6 +215,7 @@ extern uint8_t subghz_decode_psa(uint16_t, uint16_t);
 extern uint8_t subghz_decode_ford_v3(uint16_t, uint16_t);
 extern uint8_t subghz_decode_vag(uint16_t, uint16_t);
 extern uint8_t subghz_decode_kia_v6(uint16_t, uint16_t);
+extern uint8_t subghz_decode_ppa(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -1513,6 +1514,15 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=35 },
         .decode = subghz_decode_scher_khan_magic_code,
     },
+    [PPA] = {
+        .name   = "PPA",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=220,
+                    .min_count_bit_for_found=28 },
+        .decode = subghz_decode_ppa,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -1520,13 +1530,13 @@ const uint16_t subghz_protocol_registry_count =
 
 /*
  * Build-time check: ensure registry does not exceed legacy array capacity.
- * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 132.
+ * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 133.
  * If the registry grows beyond this, increase LEGACY_PROTOCOL_MAX or remove
  * legacy array support.
  */
 _Static_assert(
-    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 132,
-    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (132) — increase the limit");
+    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 133,
+    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (133) — increase the limit");
 
 /*============================================================================*/
 /* Registry Lookup Implementations                                             */

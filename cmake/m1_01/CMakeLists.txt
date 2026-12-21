@@ -554,6 +554,8 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_kia_v6_decode.c
     ../../Sub_Ghz/protocols/m1_allstar_firefly_decode.c
     ../../Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
+    ../../Sub_Ghz/subghz_ppa.c
+    ../../Sub_Ghz/protocols/m1_ppa_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c

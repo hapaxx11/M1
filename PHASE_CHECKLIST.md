@@ -1,0 +1,27 @@
+# Phase Checklist — KAT protocol parity
+
+## PR Metadata
+- **PR Title**: Add KAT-derived PPA, JLR V2, and Chamberlain tri-state codecs
+- **PR Description**: Adapt KAT's capture-validated PPA and JLR V2 protocols and its Chamberlain tri-state extension to the M1 registry, with host-tested decode/encode paths and no changes to existing protocol ordering.
+
+## Phases
+
+### Phase 1 — PPA protocol
+- **Description**: Add the stateful 28/56-bit PPA receiver, static/next-counter TX encoder, registry integration, and host waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add PPA static and rolling-code support`
+
+### Phase 2 — JLR V2 protocol
+- **Description**: Add open/encrypted 144-bit JLR V2 reception and open-key next-press Manchester TX with persistence and host tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add JLR V2 decode and cleartext TX support`
+
+### Phase 3 — Chamberlain codecs
+- **Description**: Replace the placeholder DIP decoders with KAT's clock-tolerant codec, add tri-state reception/TX, and cover both with host tests.
+- **Status**: 🔲 Not started
+- **Commit**: `Add clock-tolerant Chamberlain tri-state codec`
+
+### Phase 4 — Verification and documentation
+- **Description**: Run targeted/full host tests and firmware build, inspect RAM headroom, update protocol documentation and the KAT tracker, and add a changelog fragment.
+- **Status**: 🔲 Not started
+- **Commit**: `Document KAT protocol parity`

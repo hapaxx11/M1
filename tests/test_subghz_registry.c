@@ -848,6 +848,7 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Linear",          300000000UL, "Linear 300 MHz" },
 	/* Nord ICE EU gate/garage */
 	{ "Nord ICE",        433920000UL, "EU gate/garage remote" },
+	{ "PPA",             433920000UL, "PPA gate/garage remote" },
 	/* ProtoPirate Honda automotive remotes */
 	{ "Honda Static",    315000000UL, "Honda NA remote" },
 	{ "Honda Static",    433920000UL, "Honda EU remote" },

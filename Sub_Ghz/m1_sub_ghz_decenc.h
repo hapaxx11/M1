@@ -322,6 +322,7 @@ enum {
 	KIA_V6,       /* 144-bit Manchester AES-128 frame */
 	ALLSTAR_FIREFLY,
 	SCHER_KHAN_MAGIC_CODE,
+	PPA,
 };
 
 /* Weather station decoded data */
@@ -549,6 +550,7 @@ uint8_t subghz_decode_thermopro_tx2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_gt_wt03(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_magicar(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_magic_code(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_ppa(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_logicar(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_toyota(uint16_t p, uint16_t pulsecount);
 
