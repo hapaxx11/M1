@@ -1101,6 +1101,8 @@ add_test(NAME subghz_history COMMAND test_subghz_history)
 add_executable(test_subghz_key_encoder
     test_subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
+    ${M1_ROOT}/Sub_Ghz/subghz_burst.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_ppa.c
     ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
@@ -4828,6 +4830,8 @@ add_test(NAME proto_pirate_timing COMMAND test_proto_pirate_timing)
 add_executable(test_subghz_proto_pirate
     test_subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
+    ${M1_ROOT}/Sub_Ghz/subghz_burst.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_ppa.c
     ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
@@ -5961,6 +5965,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
     ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
     ${M1_ROOT}/Sub_Ghz/subghz_lexus_ux.c
+    ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c

@@ -955,6 +955,7 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Opel Rolling",    433889000UL, "Opel Rolling reference" },
 	{ "Volvo S40",       433920000UL, "Volvo S40 reference" },
 	{ "Lexus UX",        433657070UL, "Lexus UX reference" },
+	{ "PSA 2-Button",    433889000UL, "PSA two-button reference" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

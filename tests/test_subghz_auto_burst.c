@@ -38,6 +38,7 @@
 #include "subghz_opel_rolling.h"
 #include "subghz_volvo_s40.h"
 #include "subghz_lexus_ux.h"
+#include "subghz_psa_two_button.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -3719,6 +3720,121 @@ static void test_lexus_ux_gate_damage(void)
     TEST_ASSERT_EQUAL_UINT8(1, feed_lexus(&decoder, false, 0, &signal));
 }
 
+static void psa_two_test_wire(uint32_t extra, uint64_t code, uint8_t bits,
+                              uint32_t end)
+{
+    pulse_count = 0;
+    emit(true, 78000);
+    emit(false, 6900);
+    emit(true, 207);
+    for (uint8_t i = 0; i < bits; i++) {
+        const bool bit = i < 12u ? ((extra >> (11u - i)) & 1u) != 0u
+                                 : ((code >> (75u - i)) & 1u) != 0u;
+        emit(bit, 207);
+        emit(!bit, 207);
+    }
+    emit(true, end);
+    emit(false, 100000);
+}
+
+static uint8_t feed_psa_two_pulses(SubGhzPsaTwoButtonDecoder *decoder, int skew,
+                                   SubGhzPsaTwoButtonSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        uint32_t duration = pulses[i].duration;
+        if (skew && i > 0u && i + 2u < pulse_count)
+            duration += pulses[i].level ? (uint32_t)-skew : (uint32_t)skew;
+        SubGhzPsaTwoButtonSignal signal;
+        if (subghz_psa_two_button_feed(decoder, pulses[i].level, duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static uint8_t feed_psa_two_pairs(SubGhzPsaTwoButtonDecoder *decoder,
+                                  const SubGhzRawPair *out, uint32_t count,
+                                  SubGhzPsaTwoButtonSignal *last)
+{
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        SubGhzPsaTwoButtonSignal signal;
+        if (subghz_psa_two_button_feed(decoder, true, out[i].high_us, &signal)) {
+            *last = signal;
+            found++;
+        }
+        if (subghz_psa_two_button_feed(decoder, false, out[i].low_us, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_psa_two_button_reference_and_replay(void)
+{
+    const uint64_t code = 0xB328FDAEA2033C71ULL;
+    SubGhzPsaTwoButtonDecoder decoder;
+    SubGhzPsaTwoButtonSignal signal;
+    subghz_psa_two_button_init(&decoder);
+    psa_two_test_wire(0xCEC, code, 76, 2500);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_psa_two_pulses(&decoder, 70, &signal));
+    TEST_ASSERT_EQUAL_HEX64(code, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xCEC, signal.extra);
+    TEST_ASSERT_EQUAL_UINT8(0x0C, signal.button);
+    TEST_ASSERT_TRUE(signal.verified);
+    TEST_ASSERT_EQUAL_HEX16(0xB316, signal.counter);
+
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "PSA 2-Button");
+    params.bit_count = 76;
+    params.key_value = code;
+    params.key2 = 0xCEC;
+    params.key2_present = true;
+    const uint32_t required = subghz_psa_two_button_required_pairs(&params, 1);
+    TEST_ASSERT_TRUE(required > 0u && required < 1000u);
+    SubGhzRawPair *out = malloc(required * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_psa_two_button_encode(&params, out, required, 1));
+    subghz_psa_two_button_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(3, feed_psa_two_pairs(&decoder, out, required, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0xB317, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(0x0C, signal.button);
+    free(out);
+}
+
+static void test_psa_two_button_raw_replay_and_gates(void)
+{
+    const uint64_t code = 0xB328FDAEA2033C70ULL;
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "PSA 2-Button");
+    params.bit_count = 76;
+    params.key_value = code;
+    params.key2 = 0xCE3;
+    params.key2_present = true;
+    const uint32_t required = subghz_psa_two_button_required_pairs(&params, 1);
+    SubGhzRawPair *out = malloc(required * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_psa_two_button_encode(&params, out, required, 1));
+    SubGhzPsaTwoButtonDecoder decoder;
+    SubGhzPsaTwoButtonSignal signal;
+    subghz_psa_two_button_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(3, feed_psa_two_pairs(&decoder, out, required, &signal));
+    TEST_ASSERT_EQUAL_HEX64(code, signal.data);
+    TEST_ASSERT_EQUAL_UINT8(3, signal.button);
+    free(out);
+    subghz_psa_two_button_init(&decoder);
+    psa_two_test_wire(0xCEC, 0xB328FDAEA2033C71ULL, 76, 1500);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_psa_two_pulses(&decoder, 0, &signal));
+    subghz_psa_two_button_init(&decoder);
+    psa_two_test_wire(0xCEC, 0xB328FDAEA2033C71ULL, 75, 2500);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_psa_two_pulses(&decoder, 0, &signal));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -4261,6 +4377,13 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(0xBD58A18FC3D03C6FULL, subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX64(0x9DCE65C443419258ULL, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_HEX32(0xAFA69C8B, subghz_decenc_ctl.n32_serialnumber);
+
+    psa_two_test_wire(0xCEC, 0xB328FDAEA2033C71ULL, 76, 2500);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_psa_two_button(PSA_TWO_BUTTON, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0xB328FDAEA2033C71ULL, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0xCEC, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(0x0C, subghz_decenc_ctl.n8_buttonid);
 }
 
 int main(void)
@@ -4342,6 +4465,8 @@ int main(void)
     RUN_TEST(test_volvo_s40_gates);
     RUN_TEST(test_lexus_ux_reference_polarity_and_skew);
     RUN_TEST(test_lexus_ux_gate_damage);
+    RUN_TEST(test_psa_two_button_reference_and_replay);
+    RUN_TEST(test_psa_two_button_raw_replay_and_gates);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

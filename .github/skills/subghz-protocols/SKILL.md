@@ -924,6 +924,10 @@ Consequences for agents:
   Manchester FSK at 348 µs half bits. It handles either polarity, checks the
   header, byte markers, closing bits, and CRC-16, and recovers code/ID/button.
   Buffers are bounded at 2,560 samples and 2,048 pulses. No TX/key format exists.
+  PSA 2-Button reads 76-bit skew-tolerant AM Manchester bursts. Its built-in
+  table deciphers and validates the counter; TX generates counter + 1 when that
+  succeeds and replays the captured code otherwise. Three press copies retain
+  the header/button. KAT has no Flipper key layout, so none is synthesized.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -939,7 +943,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  194 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  195 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

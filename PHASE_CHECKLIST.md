@@ -275,3 +275,8 @@
 - **Description**: Port Lexus UX receive and any applicable TX/persistence with oracle and damage tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Lexus UX codec`
+
+### Phase 5AW — PSA 2-Button
+- **Description**: Port KAT's PSA two-button codec with integrity, replay, persistence, and waveform tests as applicable.
+- **Status**: ✅ Complete
+- **Commit**: `Add PSA 2-Button codec`

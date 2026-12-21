@@ -384,6 +384,7 @@ enum {
 	OPEL_ROLLING,
 	VOLVO_S40,
 	LEXUS_UX,
+	PSA_TWO_BUTTON,
 };
 
 /* Weather station decoded data */
@@ -693,6 +694,7 @@ uint8_t subghz_decode_renault_v4(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_opel_rolling(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_volvo_s40(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_lexus_ux(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_psa_two_button(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

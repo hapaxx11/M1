@@ -2165,6 +2165,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=256 },
         .decode = subghz_decode_lexus_ux,
     },
+    [PSA_TWO_BUTTON] = {
+        .name   = "PSA 2-Button",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=207, .te_long=414, .te_delta=103,
+                    .min_count_bit_for_found=76 },
+        .decode = subghz_decode_psa_two_button,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
