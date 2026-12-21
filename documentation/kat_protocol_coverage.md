@@ -48,7 +48,7 @@ safely on the target.
 | `renault_v1_arf` | Renault V1 (ARF) | Gap |
 | `gm` | GM | Ported: rolling 112-bit PPM RX, both additive checks, exact raw replay, 6-byte tail persistence |
 | `datsun_lada` | Datsun Lada | Gap |
-| `vag_polo` | VAG Polo | Gap |
+| `vag_polo` | VAG Polo | Ported: 80-bit Polo/Atlas Manchester RX, sync/button gates, Hdr/ButtonRaw/Data persistence; no KAT key encoder |
 | `chevrolet_v0` | Chevrolet V0 | Ported: skew-corrected whole-burst Manchester RX, preamble/tail/anti-preamble gates, seed persistence; no KAT key encoder |
 | `tesla_charge` | Tesla Charge | Ported: fixed 50-bit Manchester RX and five-copy TE-aware TX |
 | `hyundai_kia_rio` | Hyundai/Kia RIO | Ported: 64-bit checksum-gated RX, three-copy TX, Serial/Btn rebuilding and persistence |

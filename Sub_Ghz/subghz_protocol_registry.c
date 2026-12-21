@@ -1982,6 +1982,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=80 },
         .decode = NULL,
     },
+    [VAG_POLO] = {
+        .name   = "VAG Polo",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=300, .te_long=590, .te_delta=130,
+                    .min_count_bit_for_found=80 },
+        .decode = subghz_decode_vag_polo,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

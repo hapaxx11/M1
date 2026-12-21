@@ -21,6 +21,7 @@
 #include "subghz_renault_v2.h"
 #include "subghz_hyundai_kia_rio.h"
 #include "subghz_santa_fe.h"
+#include "subghz_vag_polo.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1725,6 +1726,91 @@ static void test_santa_fe_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_santa_fe(&decoder, &signal));
 }
 
+static void vag_polo_wire(uint8_t ones, uint16_t sync, const uint8_t payload[10])
+{
+    for (uint8_t i = 0; i < ones; i++)
+        manchester_bit(true, 300);
+    bits64(sync, 16, 300);
+    for (uint8_t i = 0; i < 10u; i++)
+        bits64(payload[i], 8, 300);
+    emit(false, 5000);
+}
+
+static uint8_t feed_vag_polo(SubGhzVagPoloDecoder *decoder,
+                             SubGhzVagPoloSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzVagPoloSignal signal;
+        if (subghz_vag_polo_feed(decoder, pulses[i].level,
+                                 pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_vag_polo_reference_and_atlas_buttons(void)
+{
+    const uint8_t payload[10] = {0xBD, 0x48, 0x89, 0xD7, 0x8A,
+                                 0xC0, 0x0E, 0xB2, 0xC2, 0x31};
+    SubGhzVagPoloDecoder decoder;
+    subghz_vag_polo_init(&decoder);
+    vag_polo_wire(40, 0x3F91, payload);
+    SubGhzVagPoloSignal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_vag_polo(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x89D78AC00EB2C231ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x4889D78A, signal.serial);
+    TEST_ASSERT_EQUAL_HEX16(0xBD48, signal.header);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+
+    const uint8_t buttons[] = {0xBD, 0x7F, 0xDD, 0xF5};
+    const uint8_t expected[] = {2, 1, 3, 4};
+    for (uint8_t i = 0; i < 4u; i++) {
+        uint8_t atlas[10];
+        memcpy(atlas, payload, sizeof(atlas));
+        atlas[0] = buttons[i];
+        pulse_count = 0;
+        subghz_vag_polo_init(&decoder);
+        vag_polo_wire(40, 0x3FCD, atlas);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_vag_polo(&decoder, &signal));
+        TEST_ASSERT_EQUAL_UINT8(expected[i], signal.button);
+        TEST_ASSERT_EQUAL_HEX16((uint16_t)buttons[i] << 8 | 0x48, signal.header);
+    }
+}
+
+static void test_vag_polo_rejections(void)
+{
+    uint8_t payload[10] = {0xBD, 0x48, 0x89, 0xD7, 0x8A,
+                           0xC0, 0x0E, 0xB2, 0xC2, 0x31};
+    SubGhzVagPoloDecoder decoder;
+    SubGhzVagPoloSignal signal;
+    subghz_vag_polo_init(&decoder);
+    vag_polo_wire(20, 0x3F91, payload);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_vag_polo(&decoder, &signal));
+    payload[0] = 0x5D;
+    pulse_count = 0;
+    subghz_vag_polo_init(&decoder);
+    vag_polo_wire(40, 0x3F91, payload);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_vag_polo(&decoder, &signal));
+    payload[0] = 0xDD;
+    pulse_count = 0;
+    subghz_vag_polo_init(&decoder);
+    vag_polo_wire(40, 0x3F91, payload);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_vag_polo(&decoder, &signal));
+    payload[0] = 0xBD;
+    pulse_count = 0;
+    subghz_vag_polo_init(&decoder);
+    vag_polo_wire(40, 0x3FCC, payload);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_vag_polo(&decoder, &signal));
+    pulse_count = 0;
+    subghz_vag_polo_init(&decoder);
+    vag_polo_wire(40, 0x3F91, payload);
+    pulses[pulse_count / 2u].duration = 1000;
+    TEST_ASSERT_EQUAL_UINT8(0, feed_vag_polo(&decoder, &signal));
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -2083,6 +2169,18 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x123456, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX16(0x02A3, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(2, subghz_capture_key2_len(SANTA_FE, 0));
+
+    const uint8_t polo[10] = {0xBD, 0x48, 0x89, 0xD7, 0x8A,
+                              0xC0, 0x0E, 0xB2, 0xC2, 0x31};
+    pulse_count = 0;
+    vag_polo_wire(40, 0x3F91, polo);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_vag_polo(VAG_POLO, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x89D78AC00EB2C231ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x4889D78A, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0xBD48, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(2, subghz_capture_key2_len(VAG_POLO, 0));
 }
 
 int main(void)
@@ -2129,6 +2227,8 @@ int main(void)
     RUN_TEST(test_hyundai_kia_rio_rejections);
     RUN_TEST(test_santa_fe_tx_rx_and_field_overrides);
     RUN_TEST(test_santa_fe_rejections);
+    RUN_TEST(test_vag_polo_reference_and_atlas_buttons);
+    RUN_TEST(test_vag_polo_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

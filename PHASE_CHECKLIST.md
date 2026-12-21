@@ -190,3 +190,8 @@
 - **Description**: Add MARELLI key loading and three-copy Manchester replay with Extra/TE persistence and reference long-frame rebuilding, while retaining the intentional no-live-decode behavior.
 - **Status**: ✅ Complete
 - **Commit**: `Add MARELLI saved-key replay`
+
+### Phase 5AF — VAG Polo
+- **Description**: Add 80-bit Polo/Atlas Manchester RX, structural/button gates, Hdr/ButtonRaw/Data persistence, and waveform/file tests without key-file TX.
+- **Status**: ✅ Complete
+- **Commit**: `Add VAG Polo and Atlas decoder`

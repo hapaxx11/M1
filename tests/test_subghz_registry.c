@@ -924,6 +924,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Hyundai/Kia RIO", 433920000UL, "Hyundai/Kia RIO reference remote" },
 	{ "SantaFe 13-16",   433920000UL, "SantaFe reference remote" },
 	{ "MARELLI",         433920000UL, "MARELLI saved-key replay" },
+	{ "VAG Polo",        315000000UL, "VW Atlas NA remote" },
+	{ "VAG Polo",        433920000UL, "VW Polo EU remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

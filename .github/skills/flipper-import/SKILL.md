@@ -382,6 +382,8 @@ SantaFe 13-16 persists `Key_2` (button/CRC), `Serial`, `Btn`, `Cnt`, and decimal
 MARELLI uses decimal `Extra`, derived `Extra_bits`, and `TE` for replay-only
 saved keys. The loader derives Serial/Btn/Cnt from Key; no live decoder is
 registered because the reference implementation misframes other protocols.
+VAG Polo persists `Serial`, `Btn`, `ButtonRaw`, `Hdr`, and the complete
+ten-byte `Data` frame in both formats; key TX remains disabled upstream.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the
