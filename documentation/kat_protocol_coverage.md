@@ -71,10 +71,10 @@ safely on the target.
 | `kia_forte` | Kia Forte | Gap |
 | `gm_rfa` | GM RFA | Gap |
 | `isuzu_rolling` | Isuzu Rolling | Gap |
-| `isuzu_static` | Isuzu Static | Gap |
+| `isuzu_static` | Isuzu Static | Ported: Manchester RX, exact-frame/twin-copy gates; no upstream encoder |
 | `suzuki_ts002` | Suzuki TS002 | Gap |
 | `opel_rolling` | Opel Rolling | Gap |
-| `renault_one_button` | Renault 1-Button | Gap |
+| `renault_one_button` | Renault 1-Button | Ported: Manchester RX, XOR/lead/header gates, Key_2 persistence; no upstream encoder |
 | `volvo_s40` | Volvo S40 | Gap |
 | `lexus_ux` | Lexus UX | Gap |
 | `psa_two_button` | PSA 2-Button | Gap |

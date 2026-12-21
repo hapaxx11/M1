@@ -579,6 +579,9 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_rojaflex.c
     ../../Sub_Ghz/protocols/m1_rojaflex_decode.c
     ../../Sub_Ghz/subghz_nice_variants.c
+    ../../Sub_Ghz/subghz_burst.c
+    ../../Sub_Ghz/subghz_auto_burst.c
+    ../../Sub_Ghz/protocols/m1_auto_burst_decode.c
     ../../Sub_Ghz/subghz_hcs.c
     ../../Sub_Ghz/protocols/m1_hcs361_decode.c
     ../../Sub_Ghz/protocols/m1_hcs362_decode.c

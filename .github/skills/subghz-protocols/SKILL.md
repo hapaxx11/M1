@@ -789,6 +789,12 @@ Consequences for agents:
 
 ## Automotive protocol implementation notes
 
+- Renault 1-Button and Isuzu Static use the bounded whole-burst Manchester
+  reader in `subghz_burst.c`. Renault enforces its XOR/header/lead gates and
+  persists the check byte as one-byte `Key_2`; Isuzu requires an identical
+  nearby copy and exact 64+2-bit framing. KAT provides no key encoder for
+  either. See `tests/test_subghz_auto_burst.c`.
+
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
   preset count to 64 plus Custom at index 64.

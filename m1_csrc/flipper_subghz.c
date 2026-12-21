@@ -77,7 +77,8 @@ static bool subghz_allow_single_byte_key_2(const char *protocol)
 	return protocol != NULL &&
 	       (subghz_strcasecmp(protocol, "Alutech AT-4N") == 0 ||
 	        subghz_strcasecmp(protocol, "Microchip-HCS361") == 0 ||
-	        subghz_strcasecmp(protocol, "Microchip-HCS362") == 0);
+	        subghz_strcasecmp(protocol, "Microchip-HCS362") == 0 ||
+	        subghz_strcasecmp(protocol, "Renault 1-Button") == 0);
 }
 
 static bool subghz_parse_key_2(const char *value, uint64_t *key_2,

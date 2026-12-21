@@ -2131,6 +2131,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {ROJAFLEX, "RojaFlex-Remote", 8},
         {MICROCHIP_HCS361, "Microchip-HCS361", 1},
         {MICROCHIP_HCS362, "Microchip-HCS362", 1},
+        {RENAULT_ONE_BUTTON, "Renault 1-Button", 1},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {

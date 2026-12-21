@@ -35,6 +35,8 @@ uint8_t subghz_key_resolve_timing(const SubGhzKeyParams *params, SubGhzKeyTiming
 {
     if (!params || !timing)
         return SUBGHZ_KEY_ERR_UNSUPPORTED;
+    if (subghz_ascii_strcasecmp(params->protocol, "Isuzu Static") == 0)
+        return SUBGHZ_KEY_ERR_UNSUPPORTED;
 
     int16_t reg_idx = subghz_protocol_find_by_name(params->protocol);
 

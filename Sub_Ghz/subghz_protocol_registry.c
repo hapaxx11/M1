@@ -1704,6 +1704,24 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=69 },
         .decode = subghz_decode_hcs362,
     },
+    [RENAULT_ONE_BUTTON] = {
+        .name   = "Renault 1-Button",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=473, .te_long=946, .te_delta=120,
+                    .min_count_bit_for_found=72 },
+        .decode = subghz_decode_renault_one_button,
+    },
+    [ISUZU_STATIC] = {
+        .name   = "Isuzu Static",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=523, .te_long=1046, .te_delta=120,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_isuzu_static,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

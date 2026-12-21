@@ -340,6 +340,8 @@ enum {
 	ROJAFLEX,
 	MICROCHIP_HCS361,
 	MICROCHIP_HCS362,
+	RENAULT_ONE_BUTTON,
+	ISUZU_STATIC,
 };
 
 /* Weather station decoded data */
@@ -426,6 +428,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 3u;
     if (protocol == (uint16_t)RENAULT_V1)
         return 3u;
+    if (protocol == (uint16_t)RENAULT_ONE_BUTTON)
+        return 1u;
     if (protocol == (uint16_t)CHRYSLER_V0)
         return 2u;
     if (protocol == (uint16_t)FIAT_V1)
@@ -580,6 +584,8 @@ uint8_t subghz_decode_somfy_iohc(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_rojaflex(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_hcs361(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_hcs362(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_renault_one_button(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_isuzu_static(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

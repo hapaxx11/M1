@@ -5838,3 +5838,20 @@ if(TARGET sanitizers)
     target_link_libraries(test_hitag2_key_store PRIVATE sanitizers)
 endif()
 add_test(NAME hitag2_key_store COMMAND test_hitag2_key_store)
+
+
+# ---------- KAT whole-burst Manchester automotive decoders ----------
+add_executable(test_subghz_auto_burst
+    test_subghz_auto_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_auto_burst.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_auto_burst PRIVATE
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz ${M1_ROOT}/Sub_Ghz/protocols)
+target_link_libraries(test_subghz_auto_burst PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_auto_burst PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_auto_burst COMMAND test_subghz_auto_burst)

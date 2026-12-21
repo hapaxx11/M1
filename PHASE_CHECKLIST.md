@@ -90,3 +90,8 @@
 - **Description**: Extend Nice FloR-S with Nice One 72-bit CRC/tail handling and O-Code installer-mask/counter behavior, applicable TX, persistence, and waveform tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Nice One and O-Code variants`
+
+### Phase 5L — Initial automotive burst codecs
+- **Description**: Add a bounded Manchester burst reader, Renault 1-Button and Isuzu Static receive gates, capture persistence, and synthetic waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Renault 1-Button and Isuzu Static decoders`

@@ -155,6 +155,17 @@ void test_timing_unknown_rejected(void)
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_UNSUPPORTED, ret);
 }
 
+void test_timing_isuzu_static_key_rejected(void)
+{
+    SubGhzKeyParams params = make_params("Isuzu Static", 0, 64, 0);
+    SubGhzKeyTiming timing;
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_UNSUPPORTED,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Renault 1-Button", 0, 72, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+}
+
 void test_timing_unknown_with_te_fallback(void)
 {
     /* Unknown protocol BUT .sub file provides TE — should use generic 1:3 */
@@ -928,6 +939,7 @@ int main(void)
     RUN_TEST(test_timing_dynamic_rejected);
     RUN_TEST(test_timing_weather_rejected);
     RUN_TEST(test_timing_unknown_rejected);
+    RUN_TEST(test_timing_isuzu_static_key_rejected);
     RUN_TEST(test_timing_null_params);
 
     /* Encoding — Princeton */

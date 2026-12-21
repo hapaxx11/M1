@@ -25,6 +25,7 @@
 #include "subghz_edge_s508.h"
 #include "subghz_belkorn.h"
 #include "subghz_urmet.h"
+#include "subghz_auto_burst.h"
 #include "subghz_pulse_buffer.h"
 #include "subghz_live_capture.h"
 #include "m1_sub_ghz.h"
@@ -327,6 +328,7 @@ void subghz_pulse_handler_reset(void)
     subghz_edge_s508_reset();
     subghz_belkorn_reset();
     subghz_urmet_reset();
+    subghz_auto_burst_reset();
 }
 
 /*============================================================================*/
