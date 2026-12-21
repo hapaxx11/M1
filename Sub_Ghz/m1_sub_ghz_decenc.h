@@ -378,6 +378,7 @@ enum {
 	HONDA_V10,
 	MITSUBISHI_V1,
 	MAZDA_V2,
+	RENAULT_V1_ARF,
 };
 
 /* Weather station decoded data */
@@ -479,7 +480,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         protocol == (uint16_t)HONDA_V7)
         return 3u;
     if (protocol == (uint16_t)MITSUBISHI_V0 || protocol == (uint16_t)CHEVROLET_V0 ||
-        protocol == (uint16_t)OPEL_V1 || protocol == (uint16_t)HONDA_V10)
+        protocol == (uint16_t)OPEL_V1 || protocol == (uint16_t)HONDA_V10 ||
+        protocol == (uint16_t)RENAULT_V1_ARF)
         return 4u;
     if (protocol == (uint16_t)CHRYSLER_V0)
         return 2u;
@@ -677,6 +679,7 @@ uint8_t subghz_decode_continental(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honda_v10(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_mitsubishi_v1(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_mazda_v2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_renault_v1_arf(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

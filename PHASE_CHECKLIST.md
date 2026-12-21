@@ -245,3 +245,8 @@
 - **Description**: Port KAT's Mazda V2 receive behavior and any applicable TX/persistence with oracle and damage tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Mazda V2 codec`
+
+### Phase 5AQ — Renault V1 ARF
+- **Description**: Port the ARF Renault V1 variant and applicable TX/persistence while retaining the existing HiTag2 implementation.
+- **Status**: ✅ Complete
+- **Commit**: `Add Renault V1 ARF variant`

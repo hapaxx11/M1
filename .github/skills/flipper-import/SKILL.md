@@ -411,6 +411,9 @@ as zero, matching KAT/FoxFW, and same-frame TX does not advance encrypted state.
 Mazda V2 uses a left-aligned 63-bit key and derives Serial/Btn/Cnt from it on load,
 ignoring extra writer fields. `Hdr` and `Disp` are saved; TX advances the index and
 rebuilds the hop using the two reference tables.
+Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
+`Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
+it from the existing HiTag2 layout; replay is exact and ignores requested buttons.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the

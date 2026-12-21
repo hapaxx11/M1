@@ -32,6 +32,7 @@
 #include "subghz_honda_v10.h"
 #include "subghz_mitsubishi_v1.h"
 #include "subghz_mazda_v2.h"
+#include "subghz_renault_v1_arf.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -3005,6 +3006,124 @@ static void test_mazda_v2_tx_rx_and_fields(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_mazda_v2_required_pairs(&params, 2));
 }
 
+typedef struct {
+    uint64_t data;
+    uint32_t key2;
+    uint32_t total_us;
+    uint8_t preamble;
+} RenaultArfVector;
+
+static const RenaultArfVector renault_arf_vectors[] = {
+    {0x560D8304EC7218DEULL, 0x35352, 81375, 16},
+    {0x17F15BC6A8906A20ULL, 0x32B3C, 82875, 18},
+    {0x045BA64945B12CEAULL, 0x2B8DB, 86460, 12},
+    {0x2AAE4649D26A167BULL, 0x1F561, 84000, 20},
+    {0xFB0551CAE5D25F8DULL, 0x27D81, 84000, 20},
+    {0x32FCA308130075FFULL, 0x2ABB5, 81000, 16},
+};
+
+static SubGhzRawPair *renault_arf_encode_vector(const RenaultArfVector *vector,
+                                                uint32_t *count)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Renault V1 (ARF)");
+    params.bit_count = 82;
+    params.key_value = vector->data;
+    params.key2 = vector->key2;
+    params.key2_present = true;
+    params.variant = vector->preamble;
+    *count = subghz_renault_v1_arf_required_pairs(&params, 1);
+    if (*count == 0u)
+        return NULL;
+    SubGhzRawPair *out = malloc(*count * sizeof(*out));
+    if (out && subghz_renault_v1_arf_encode(&params, out, *count, 1) != *count) {
+        free(out);
+        return NULL;
+    }
+    return out;
+}
+
+static uint8_t feed_renault_arf_pairs(SubGhzRenaultV1ArfDecoder *decoder,
+                                      const SubGhzRawPair *out, uint32_t count,
+                                      SubGhzRenaultV1ArfSignal *last)
+{
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        SubGhzRenaultV1ArfSignal signal;
+        if (subghz_renault_v1_arf_feed(decoder, true, out[i].high_us, &signal)) {
+            *last = signal;
+            found++;
+        }
+        if (subghz_renault_v1_arf_feed(decoder, false, out[i].low_us, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_renault_arf_oracle_tx_rx(void)
+{
+    for (uint8_t i = 0; i < sizeof(renault_arf_vectors) / sizeof(renault_arf_vectors[0]); i++) {
+        const RenaultArfVector *vector = &renault_arf_vectors[i];
+        uint32_t count;
+        SubGhzRawPair *out = renault_arf_encode_vector(vector, &count);
+        TEST_ASSERT_NOT_NULL(out);
+        TEST_ASSERT_EQUAL_UINT32(1000, out[0].high_us);
+        TEST_ASSERT_EQUAL_UINT32(vector->preamble == 12u ? 140 : 125, out[0].low_us);
+        TEST_ASSERT_EQUAL_UINT32(1500, out[count - 1u].low_us);
+        uint64_t total = 0;
+        for (uint32_t j = 0; j < count; j++)
+            total += out[j].high_us + out[j].low_us;
+        TEST_ASSERT_EQUAL_UINT64((uint64_t)vector->total_us * 10u, total);
+        SubGhzRenaultV1ArfDecoder decoder;
+        SubGhzRenaultV1ArfSignal signal;
+        subghz_renault_v1_arf_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_renault_arf_pairs(&decoder, out, count, &signal));
+        TEST_ASSERT_EQUAL_HEX64(vector->data, signal.data);
+        TEST_ASSERT_EQUAL_HEX32(vector->key2, signal.key2);
+        TEST_ASSERT_EQUAL_HEX32(vector->data >> 40, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8((vector->data >> 32) & 0xFFu, signal.button);
+        TEST_ASSERT_EQUAL_UINT8((vector->data >> 24) & 0xFFu, signal.counter);
+        TEST_ASSERT_EQUAL_UINT8(vector->preamble, signal.preamble);
+        free(out);
+    }
+}
+
+static uint64_t renault_arf_make(uint32_t serial, uint8_t button, uint8_t counter,
+                                 uint32_t key2, uint8_t tag, uint8_t high2)
+{
+    uint64_t data = ((uint64_t)serial << 40) | ((uint64_t)button << 32) |
+                    ((uint64_t)counter << 24) | 0x00A55A00ULL;
+    uint8_t check = 0;
+    for (uint8_t i = 0; i < 8u; i++)
+        check ^= data >> (56u - 8u * i);
+    check ^= (key2 >> 10) & 0xFFu;
+    check ^= (key2 >> 2) & 0xFFu;
+    const uint8_t wanted = (tag & 0x3Fu) | ((high2 ^ (key2 & 3u)) << 6);
+    return data | (wanted ^ check);
+}
+
+static void test_renault_arf_gates_and_capacity(void)
+{
+    SubGhzRenaultV1ArfSignal signal;
+    TEST_ASSERT_FALSE(subghz_renault_v1_arf_classify(
+        renault_arf_make(0x2468AC, 0x06, 0x31, 0x08421, 0x13, 0), 0x08421, &signal));
+    TEST_ASSERT_FALSE(subghz_renault_v1_arf_classify(
+        renault_arf_make(0, 0x06, 1, 0x21234, 0x2A, 0), 0x21234, &signal));
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Renault V1");
+    params.bit_count = 82;
+    params.key_value = 0xFFFFFF04000000F8ULL;
+    params.key2_present = true;
+    params.variant = 20;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_renault_v1_arf_required_pairs(&params, 1));
+    params.variant = 12;
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_renault_v1_arf_required_pairs(&params, 1));
+    params.bit_count = 88;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_renault_v1_arf_required_pairs(&params, 1));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -3487,6 +3606,25 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(0x83, subghz_decenc_ctl.n32_rollingcode);
+
+    uint32_t arf_count;
+    SubGhzRawPair *arf = renault_arf_encode_vector(&renault_arf_vectors[0], &arf_count);
+    TEST_ASSERT_NOT_NULL(arf);
+    pulse_count = 0;
+    for (uint32_t i = 0; i < arf_count; i++) {
+        emit(true, arf[i].high_us);
+        emit(false, arf[i].low_us);
+        if (arf[i].low_us == 1500u)
+            break;
+    }
+    free(arf);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_renault_v1_arf(RENAULT_V1_ARF, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(renault_arf_vectors[0].data,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x35352u | (16u << 24), subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(RENAULT_V1_ARF, 0));
 }
 
 int main(void)
@@ -3557,6 +3695,8 @@ int main(void)
     RUN_TEST(test_mazda_v2_next_key_oracle);
     RUN_TEST(test_mazda_v2_reference_rx_and_rejections);
     RUN_TEST(test_mazda_v2_tx_rx_and_fields);
+    RUN_TEST(test_renault_arf_oracle_tx_rx);
+    RUN_TEST(test_renault_arf_gates_and_capacity);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

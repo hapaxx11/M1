@@ -2400,6 +2400,10 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 					key2_present = true;
 				}
 			}
+			else if (strncmp(line_buf, "Preamble:", 9) == 0)
+			{
+				key_variant = (uint8_t)strtoul(line_buf + 9, NULL, 10);
+			}
 			else if (strncmp(line_buf, "Variant:", 8) == 0)
 			{
 				key_variant = (uint8_t)strtoul(line_buf + 8, NULL, 10);
@@ -2418,6 +2422,15 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		{
 			/* ProtoPirate AUT64 key index (VAG TX). */
 			key_keyidx = (uint32_t)strtoul(line_buf + 7, NULL, 10);
+		}
+		else if ((strncmp(line_buf, "Key_2:", 6) == 0 ||
+		          strncmp(line_buf, "Key2:", 5) == 0) && key_bit_count == 82u &&
+		         (subghz_ascii_strcasecmp(key_protocol, "Renault V1") == 0 ||
+		          subghz_ascii_strcasecmp(key_protocol, "Renault V1 (ARF)") == 0))
+		{
+			key2_wide = strtoul(line_buf + (line_buf[3] == '_' ? 6 : 5), NULL, 10) &
+			            0x3FFFFu;
+			key2_present = true;
 		}
 		else if (strncmp(line_buf, "Key_2:", 6) == 0 ||
 		         strncmp(line_buf, "Key2:", 5) == 0)

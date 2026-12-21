@@ -946,6 +946,9 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Mitsubishi V1",   433920000UL, "Mitsubishi V1 EU remote" },
 	{ "Mazda V2",        315000000UL, "Mazda V2 NA remote" },
 	{ "Mazda V2",        433920000UL, "Mazda V2 EU remote" },
+	{ "Renault V1 (ARF)", 315000000UL, "Renault ARF NA remote" },
+	{ "Renault V1 (ARF)", 433920000UL, "Renault ARF EU remote" },
+	{ "Renault V1 (ARF)", 868350000UL, "Renault ARF 868 remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

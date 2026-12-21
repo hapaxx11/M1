@@ -2177,6 +2177,38 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_renault_arf_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Renault V1 (ARF)", .bit_count = 82,
+        .key = 0x560D8304EC7218DEULL, .key_2 = 0x10035352, .key_2_len = 4,
+        .serial = 0x560D83, .button = 4, .counter = 0xEC, .te = 125,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_renault_arf.sgh" : "/tmp/test_renault_arf.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[900];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Protocol: Renault V1 (ARF)" :
+                                                   "Protocol: Renault V1\n"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Key2: 217938"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Preamble: 16"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Recovered: 00"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Renault V1 (ARF)", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(82, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+}
+
 void test_mazda_v2_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -2961,6 +2993,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_renault_arf_file_roundtrip);
 	RUN_TEST(test_mazda_v2_file_roundtrip);
 	RUN_TEST(test_mitsubishi_v1_file_roundtrip);
 	RUN_TEST(test_honda_v10_file_roundtrip);

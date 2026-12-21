@@ -45,7 +45,7 @@ safely on the target.
 | `mercedes_v0` | Mercedes V0 | Ported: 112-bit FM Manchester RX, command-only replay, Unlock follow-up, 48-bit tail persistence |
 | `mercedes_v1` | Mercedes V1 | Ported: 122-bit FM Manchester RX, polarity/field/exact-length gates, button-only four-copy TX, Key_2 persistence |
 | `opel_v1` | Opel V1 | Ported: sliding 93-bit Manchester RX, XTEA/tail validation, field and frame persistence; no upstream encoder |
-| `renault_v1_arf` | Renault V1 (ARF) | Gap |
+| `renault_v1_arf` | Renault V1 (ARF) | Ported: 82-bit AM/FM typed/Dynamic RX, two-burst Dynamic confirmation, exact ten-upload replay, Key2/Preamble/Recovered persistence; existing HiTag2 Renault V1 retained |
 | `gm` | GM | Ported: rolling 112-bit PPM RX, both additive checks, exact raw replay, 6-byte tail persistence |
 | `datsun_lada` | Datsun Lada | Gap |
 | `vag_polo` | VAG Polo | Ported: 80-bit Polo/Atlas Manchester RX, sync/button gates, Hdr/ButtonRaw/Data persistence; no KAT key encoder |

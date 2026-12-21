@@ -2102,6 +2102,18 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=63 },
         .decode = subghz_decode_mazda_v2,
     },
+    [RENAULT_V1_ARF] = {
+        .name   = "Renault V1 (ARF)",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_868 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=125, .te_long=250, .te_delta=69,
+                    .min_count_bit_for_found=82 },
+        .decode = subghz_decode_renault_v1_arf,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
