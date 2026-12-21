@@ -8,8 +8,8 @@ and intentionally unregistered reference modules are excluded. The initial M1
 comparison found 87 direct normalized-name counterparts and the 85 gaps listed
 below. The PPA, JLR V2, and Chamberlain work on this branch is already included
 in the M1 side of that comparison. Freezer, Faac TM, Proteco, Doorbell32,
-KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, and Cardin S508 have since been
-ported, with BelKorn completed next, leaving 75 inventoried gaps open.
+KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, Cardin S508, BelKorn, and
+Urmet have since been ported, leaving 74 inventoried gaps open.
 
 A name match is a coverage lead, not a waiver of module review. Before closing
 each entry, inspect its KAT module for display variants, alternate wire layouts,
@@ -92,7 +92,7 @@ safely on the target.
 
 | KAT module | Registered name | Status |
 |------------|-----------------|--------|
-| `urmet` | Urmet | Gap |
+| `urmet` | Urmet | Ported: RX/Raw-Gaps TX |
 | `telcoma_edge` | Telcoma/Cardin EDGE | Ported: RX/TX |
 | `cardin_s508` | Cardin S508 | Ported: RX; no upstream encoder |
 | `prastel` | Prastel | Ported: RX/next-counter TX |

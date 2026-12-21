@@ -22,6 +22,13 @@
 /* Key Encoding Parameters                                                     */
 /*============================================================================*/
 
+typedef struct {
+    const uint8_t *raw;
+    uint16_t raw_len;
+    const uint8_t *gaps;
+    uint16_t gap_count;
+} SubGhzKeyExtension;
+
 /** Parsed KEY file fields — input to the encoder */
 typedef struct {
     char     protocol[32];    /**< Protocol name (e.g. "Princeton") */
@@ -41,6 +48,7 @@ typedef struct {
     uint8_t  hitag2_key[6];   /**< Verified per-UID key in the protocol's cipher order */
     uint32_t hitag2_epoch;    /**< Counter epoch verified against the captured hop */
     bool     hitag2_key_present;
+    const SubGhzKeyExtension *extension; /**< Bounded caller-owned Raw/Gaps data */
 } SubGhzKeyParams;
 
 /** Timing parameters resolved from the registry + fallbacks */

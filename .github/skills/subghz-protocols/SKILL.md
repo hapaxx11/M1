@@ -751,6 +751,10 @@ Consequences for agents:
   format, advances the 16-bit press counter, and emits nine frames with the
   documented timing. `Data` preserves the second 54-bit payload word. The suite
   exhaustively checks all 65,536 counter values (`tests/test_subghz_belkorn.c`).
+- Urmet validates its wake/PPM structure and inverted-USART bytes, including
+  merged HIGH runs on the SI4463 capture path. Key files preserve Raw/Gaps for
+  five-frame TX reconstruction through the bounded scratch-sample extension;
+  no permanent frame buffer is added. See `tests/test_subghz_urmet.c`.
 
 ## Automotive protocol implementation notes
 
@@ -768,7 +772,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  144 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  145 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

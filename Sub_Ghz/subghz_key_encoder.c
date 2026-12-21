@@ -24,6 +24,7 @@
 #include "subghz_prastel.h"
 #include "subghz_edge_s508.h"
 #include "subghz_belkorn.h"
+#include "subghz_urmet.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -254,7 +255,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Cardin S508") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Telcoma/Cardin EDGE") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "BelKorn") == 0)
+        subghz_ascii_strcasecmp(protocol, "BelKorn") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Urmet") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -399,6 +401,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "BelKorn") == 0)
         return belkorn_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Urmet") == 0)
+        return urmet_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -421,6 +426,8 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
     if (params && subghz_ascii_strcasecmp(params->protocol,
                                            "Telcoma/Cardin EDGE") == 0)
         return 6;
+    if (params && subghz_ascii_strcasecmp(params->protocol, "Urmet") == 0)
+        return 5;
     return 3;
 }
 
@@ -465,6 +472,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "BelKorn") == 0)
         return belkorn_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Urmet") == 0)
+        return urmet_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

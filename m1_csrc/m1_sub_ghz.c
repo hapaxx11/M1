@@ -29,6 +29,7 @@
 #include "subghz_weather_parse.h"
 #include "subghz_weather_history.h"
 #include "subghz_key_encoder.h"
+#include "subghz_urmet.h"
 #include "subghz_proto_pirate.h"
 #include "subghz_hitag2_key_store.h"
 #include "subghz_vag_encoder.h"   /* subghz_vag_parse_key2() */
@@ -2107,6 +2108,9 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint64_t tail_raw = 0;
 	uint8_t raw_frame[14] = {0};
 	uint8_t raw_frame_len = 0;
+	SubGhzKeyExtension key_extension = {0};
+	uint16_t urmet_raw_len = 0;
+	uint16_t urmet_gap_count = 0;
 	uint8_t hitag2_file_key[6] = {0};
 	uint32_t hitag2_file_epoch = 0;
 	bool hitag2_file_key_present = false;
@@ -2416,10 +2420,20 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 					key2_wide = (key2_wide << 8) | data_bytes[i];
 			}
 		}
+		else if (strncmp(line_buf, "Gaps:", 5) == 0)
+		{
+			if (subghz_ascii_strcasecmp(key_protocol, "Urmet") == 0)
+				urmet_gap_count = ff_parse_hex_bytes(
+				    line_buf + 5, (uint8_t *)sample_buf + 64, URMET_MAX_GAPS);
+		}
 		else if (strncmp(line_buf, "Raw:", 4) == 0)
 		{
-			raw_frame_len = ff_parse_hex_bytes(line_buf + 4, raw_frame,
-			                                   sizeof(raw_frame));
+			if (subghz_ascii_strcasecmp(key_protocol, "Urmet") == 0)
+				urmet_raw_len = ff_parse_hex_bytes(
+				    line_buf + 4, (uint8_t *)sample_buf, URMET_MAX_BYTES);
+			else
+				raw_frame_len = ff_parse_hex_bytes(line_buf + 4, raw_frame,
+				                                   sizeof(raw_frame));
 			key2_wide = 0;
 			for (uint8_t i = 8u; i < raw_frame_len; i++)
 				key2_wide = (key2_wide << 8) | raw_frame[i];
@@ -2538,6 +2552,12 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		}
 		if (raw_frame_len == sizeof(raw_frame))
 			memcpy(key_params.extra, raw_frame, sizeof(raw_frame));
+		key_extension.raw = urmet_raw_len > 0u ? (const uint8_t *)sample_buf : NULL;
+		key_extension.raw_len = urmet_raw_len;
+		key_extension.gaps = urmet_gap_count > 0u
+		                         ? (const uint8_t *)sample_buf + 64 : NULL;
+		key_extension.gap_count = urmet_gap_count;
+		key_params.extension = &key_extension;
 
 		const SubGhzProtoPirateId pirate_id =
 		    subghz_proto_pirate_find_by_name(key_params.protocol);

@@ -374,9 +374,9 @@ lifecycle, and stores verified keys in Flipper/doctor-firmware format.
 
 ## 13. KAT-derived protocol codecs (BSD-3-Clause)
 
-The PPA, JLR V2, and Chamberlain DIP/tri-state codecs are local C adaptations
-of KAT's protocol behavior and validation suites. M1 registry, capture, and
-TIM1/DMA transmit integration are local.
+The KAT-derived protocol codecs are local C adaptations of KAT's protocol
+behavior and validation suites. M1 registry, capture, and TIM1/DMA transmit
+integration are local.
 
 ### Related Files
 
@@ -388,6 +388,7 @@ TIM1/DMA transmit integration are local.
 - `Sub_Ghz/subghz_prastel.c` / `subghz_prastel.h`
 - `Sub_Ghz/subghz_edge_s508.c` / `subghz_edge_s508.h`
 - `Sub_Ghz/subghz_belkorn.c` / `subghz_belkorn.h`
+- `Sub_Ghz/subghz_urmet.c` / `subghz_urmet.h`
 - Their registry adapters under `Sub_Ghz/protocols/` and tests under `tests/`
 
 ### Reference Project

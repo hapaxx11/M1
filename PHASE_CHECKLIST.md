@@ -1,8 +1,8 @@
 # Phase Checklist — KAT protocol parity
 
 ## PR Metadata
-- **PR Title**: Add KAT-derived PPA, JLR V2, and Chamberlain tri-state codecs
-- **PR Description**: Adapt KAT's capture-validated PPA and JLR V2 protocols and its Chamberlain tri-state extension to the M1 registry, with host-tested decode/encode paths and no changes to existing protocol ordering.
+- **PR Title**: Port KAT protocol coverage to M1
+- **PR Description**: Adapt KAT's registered protocol and codec coverage to the M1 registry, SI4463 capture paths, persistence, filtering, and applicable transmission, with host-tested implementations and documented hardware-specific exceptions.
 
 ## Phases
 
@@ -55,3 +55,13 @@
 - **Description**: Implement BelKorn 118-bit RX, origin recovery, next-counter/button TX, Data persistence, and exhaustive counter tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add BelKorn rolling-code codec`
+
+### Phase 5E — Urmet PPM-USART codec
+- **Description**: Implement Urmet wake/PPM reception, inverted-USART validation, Raw/Gaps TX reconstruction, and host tests without permanent frame buffers.
+- **Status**: ✅ Complete
+- **Commit**: `Add Urmet PPM-USART codec`
+
+### Phase 5F — Elero FSK PCM codec
+- **Description**: Implement Elero's 13 µs FSK PCM receiver, PN9 de-whitening, CRC and command recovery, persistence, and host waveform tests; retain receive-only behavior.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Elero FSK PCM codec`
