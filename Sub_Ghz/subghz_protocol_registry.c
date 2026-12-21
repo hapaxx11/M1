@@ -230,6 +230,7 @@ extern uint8_t subghz_decode_belkorn(uint16_t, uint16_t);
 extern uint8_t subghz_decode_urmet(uint16_t, uint16_t);
 extern uint8_t subghz_decode_elero(uint16_t, uint16_t);
 extern uint8_t subghz_decode_somfy_iohc(uint16_t, uint16_t);
+extern uint8_t subghz_decode_rojaflex(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -1668,6 +1669,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=26, .te_long=26, .te_delta=6,
                     .min_count_bit_for_found=88 },
         .decode = subghz_decode_somfy_iohc,
+    },
+    [ROJAFLEX] = {
+        .name   = "RojaFlex-Remote",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=100, .te_long=100, .te_delta=25,
+                    .min_count_bit_for_found=72 },
+        .decode = subghz_decode_rojaflex,
     },
 };
 

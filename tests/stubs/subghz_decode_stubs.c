@@ -22,6 +22,7 @@ uint8_t subghz_decode_belkorn(uint16_t a, uint16_t b) { (void)a; (void)b; return
 uint8_t subghz_decode_urmet(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_elero(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_somfy_iohc(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+uint8_t subghz_decode_rojaflex(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_592txr(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_606tx(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }

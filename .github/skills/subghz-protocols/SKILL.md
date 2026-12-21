@@ -767,6 +767,11 @@ Consequences for agents:
   bounds, stop bits, and reflected KERMIT CRC residue before exposing source,
   command, optional one-way counter, and first/last eight bytes. AES-MAC frames
   remain receive-only. See `tests/test_subghz_somfy_iohc.c`.
+- RojaFlex reuses `subghz_pcm.c` for 96/100/104 µs FSK frames. The decoder
+  accepts only CRC-valid 88-bit frames or Token-II-valid 72-bit bridge frames,
+  recovers up to 32 trailing carrier-off zero bits, and classifies Remote,
+  Shutter, Bridge, and Other from the command and frame width. No upstream
+  encoder exists. See `tests/test_subghz_rojaflex.c`.
 
 ## Automotive protocol implementation notes
 
@@ -784,7 +789,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  147 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  148 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

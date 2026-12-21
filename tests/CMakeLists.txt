@@ -1562,6 +1562,29 @@ endif()
 add_test(NAME subghz_somfy_iohc COMMAND test_subghz_somfy_iohc)
 
 # ------------------------------------------------------------------
+# Module under test: RojaFlex FSK PCM receiver
+# ------------------------------------------------------------------
+add_executable(test_subghz_rojaflex
+    test_subghz_rojaflex.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_rojaflex.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_rojaflex_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_rojaflex PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_rojaflex PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_rojaflex PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_rojaflex COMMAND test_subghz_rojaflex)
+
+# ------------------------------------------------------------------
 # Module under test: JLR V2 open/encrypted decoder and open-key encoder
 # ------------------------------------------------------------------
 add_executable(test_subghz_jlr_v2

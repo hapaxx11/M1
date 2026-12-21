@@ -107,6 +107,7 @@ static const subghz_group_map_t k_group_map[] = {
     { "Urmet",               GB(SubGhzIgnoreGroupGates) },
     { "Elero",               GB(SubGhzIgnoreGroupGates) },
     { "Somfy-IOHC",          GB(SubGhzIgnoreGroupGates) },
+    { "RojaFlex-Remote",     GB(SubGhzIgnoreGroupGates) },
 
     /* ── Sensors — security / door / misc sensors ───────────────────────── */
     { "Magellan",          GB(SubGhzIgnoreGroupSensors) },

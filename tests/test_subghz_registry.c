@@ -880,6 +880,7 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Urmet",           433920000UL, "Urmet PPM-USART remote" },
 	{ "Elero",           869400000UL, "Elero FSK PCM blind remote" },
 	{ "Somfy-IOHC",      868350000UL, "Somfy io-homecontrol remote" },
+	{ "RojaFlex-Remote", 433920000UL, "RojaFlex FSK shutter remote" },
 	{ "Cham_Tristate",   315000000UL, "Chamberlain NA tri-state remote" },
 	{ "Cham_Tristate",   390000000UL, "Chamberlain 390 MHz tri-state remote" },
 	{ "Cham_Tristate",   433920000UL, "Chamberlain EU tri-state remote" },

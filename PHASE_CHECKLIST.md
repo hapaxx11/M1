@@ -73,5 +73,10 @@
 
 ### Phase 5H — RojaFlex FSK codec
 - **Description**: Implement RojaFlex remote, shutter, and bridge reception with CRC/Token-II validation, wide-field persistence, and host waveform tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add RojaFlex FSK codec`
+
+### Phase 5I — Microchip HCS361/HCS362 codecs
+- **Description**: Implement all six HCS361 OOK variants and both HCS362 PWM/Manchester variants with CRC/noise gates, capture persistence, and host waveform tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Microchip HCS361 and HCS362 codecs`

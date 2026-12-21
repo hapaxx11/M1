@@ -2128,6 +2128,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {SECURITY_PLUS_20, "Security+ 2.0", 8},
         {ELERO, "Elero", 8},
         {SOMFY_IOHC, "Somfy-IOHC", 8},
+        {ROJAFLEX, "RojaFlex-Remote", 8},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
