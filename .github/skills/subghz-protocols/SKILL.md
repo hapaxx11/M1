@@ -740,6 +740,12 @@ Consequences for agents:
   its 42-bit payload, exposes serial/button/counter, and its custom TX scrambles
   the next 16-bit counter with the reference button mapping. Their suites are
   `subghz_home_fixed` and `subghz_prastel`.
+- Telcoma/Cardin EDGE decodes 32/33-half-bit frames with the 0xFF gate and
+  transmits the appropriate channel form six times. Cardin S508 uses the
+  per-level FSK timing bands and validates both 12-bit sync polarities before
+  preserving its opaque 128-bit payload. It is receive-only; `Data` persists the
+  high 64 bits alongside the low 64-bit `Key`. See `subghz_edge_s508.c` and
+  `tests/test_subghz_edge_s508.c`.
 
 ## Automotive protocol implementation notes
 
@@ -757,7 +763,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  141 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  143 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

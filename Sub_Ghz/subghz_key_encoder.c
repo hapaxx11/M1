@@ -22,6 +22,7 @@
 #include "subghz_rogue_fixed.h"
 #include "subghz_home_fixed.h"
 #include "subghz_prastel.h"
+#include "subghz_edge_s508.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -248,7 +249,10 @@ bool subghz_key_has_custom_encoder(const char *protocol)
     if (!protocol) return false;
     if (rogue_fixed_protocol(protocol, NULL) || home_fixed_protocol(protocol, NULL))
         return true;
-    if (subghz_ascii_strcasecmp(protocol, "Prastel") == 0)
+    if (subghz_ascii_strcasecmp(protocol, "Prastel") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Cardin S508") == 0)
+        return true;
+    if (subghz_ascii_strcasecmp(protocol, "Telcoma/Cardin EDGE") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -387,6 +391,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "Prastel") == 0)
         return prastel_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Telcoma/Cardin EDGE") == 0)
+        return edge_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -406,6 +413,9 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
         if (home_protocol == HomeFixedKeyFinder2)
             return 5;
     }
+    if (params && subghz_ascii_strcasecmp(params->protocol,
+                                           "Telcoma/Cardin EDGE") == 0)
+        return 6;
     return 3;
 }
 
@@ -444,6 +454,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "Prastel") == 0)
         return prastel_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Telcoma/Cardin EDGE") == 0)
+        return edge_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

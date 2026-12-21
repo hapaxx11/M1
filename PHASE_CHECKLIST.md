@@ -45,3 +45,8 @@
 - **Description**: Implement Doorbell32, KeyFinder2, HT680, and Prastel with exact receive gates, applicable TX, persistence, and host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Doorbell32 KeyFinder2 HT680 and Prastel`
+
+### Phase 5C — EDGE and S508
+- **Description**: Implement Telcoma/Cardin EDGE RX/TX and Cardin S508's 128-bit receive-only decoder with wide-field persistence and host tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Telcoma EDGE and Cardin S508 codecs`

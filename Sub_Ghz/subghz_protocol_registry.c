@@ -224,6 +224,8 @@ extern uint8_t subghz_decode_doorbell32(uint16_t, uint16_t);
 extern uint8_t subghz_decode_keyfinder2(uint16_t, uint16_t);
 extern uint8_t subghz_decode_ht680(uint16_t, uint16_t);
 extern uint8_t subghz_decode_prastel(uint16_t, uint16_t);
+extern uint8_t subghz_decode_telcoma_edge(uint16_t, uint16_t);
+extern uint8_t subghz_decode_cardin_s508(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -1605,6 +1607,25 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=320, .te_long=640, .te_delta=150,
                     .min_count_bit_for_found=42 },
         .decode = subghz_decode_prastel,
+    },
+    [TELCOMA_EDGE] = {
+        .name   = "Telcoma/Cardin EDGE",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=1270, .te_long=2540, .te_delta=520,
+                    .min_count_bit_for_found=32 },
+        .decode = subghz_decode_telcoma_edge,
+    },
+    [CARDIN_S508] = {
+        .name   = "Cardin S508",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=100, .te_long=200, .te_delta=50,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_cardin_s508,
     },
 };
 

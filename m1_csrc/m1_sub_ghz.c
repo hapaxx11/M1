@@ -2405,6 +2405,17 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 					tail_raw = (tail_raw << 8) | tail_bytes[i];
 			}
 		}
+		else if (strncmp(line_buf, "Data:", 5) == 0)
+		{
+			uint8_t data_bytes[8] = {0};
+			if (ff_parse_hex_bytes(line_buf + 5, data_bytes,
+			                       sizeof(data_bytes)) == sizeof(data_bytes))
+			{
+				key2_wide = 0;
+				for (uint8_t i = 0; i < sizeof(data_bytes); i++)
+					key2_wide = (key2_wide << 8) | data_bytes[i];
+			}
+		}
 		else if (strncmp(line_buf, "Raw:", 4) == 0)
 		{
 			raw_frame_len = ff_parse_hex_bytes(line_buf + 4, raw_frame,

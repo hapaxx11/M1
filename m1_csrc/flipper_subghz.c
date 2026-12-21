@@ -259,7 +259,12 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 				                   subghz_strcasecmp(out->protocol, "Alutech AT-4N") == 0))
 				out->has_key_2 = true;
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0)
+	{
+		if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2, false))
+			out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
 		{
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
 			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u : 0u;
@@ -1710,6 +1715,7 @@ static bool subghz_save_flipper_key_capture(
 	const bool is_kia_v0 = strcmp(capture->protocol, "Kia V0") == 0;
 	const bool is_scher = strcmp(capture->protocol, "Scher-Khan") == 0;
 	const bool is_renault_v0 = strcmp(capture->protocol, "Renault V0") == 0;
+	const bool is_cardin = strcmp(capture->protocol, "Cardin S508") == 0;
 
 	if (!ff_open_write(&ff, path))
 		return false;
@@ -1725,18 +1731,19 @@ static bool subghz_save_flipper_key_capture(
 		result = ff_write_kv_str(&ff, "Protocol", capture->protocol);
 	if (result)
 		result = ff_write_kv_uint32(&ff, "Bit", capture->bit_count);
+	const uint64_t disk_key = is_cardin ? capture->key_2 : capture->key;
 	if (result)
 	{
 		snprintf(key_str, sizeof(key_str),
 		         "%02X %02X %02X %02X %02X %02X %02X %02X",
-		         (unsigned int)((capture->key >> 56) & 0xFF),
-		         (unsigned int)((capture->key >> 48) & 0xFF),
-		         (unsigned int)((capture->key >> 40) & 0xFF),
-		         (unsigned int)((capture->key >> 32) & 0xFF),
-		         (unsigned int)((capture->key >> 24) & 0xFF),
-		         (unsigned int)((capture->key >> 16) & 0xFF),
-		         (unsigned int)((capture->key >>  8) & 0xFF),
-		         (unsigned int)( capture->key        & 0xFF));
+		         (unsigned int)((disk_key >> 56) & 0xFF),
+		         (unsigned int)((disk_key >> 48) & 0xFF),
+		         (unsigned int)((disk_key >> 40) & 0xFF),
+		         (unsigned int)((disk_key >> 32) & 0xFF),
+		         (unsigned int)((disk_key >> 24) & 0xFF),
+		         (unsigned int)((disk_key >> 16) & 0xFF),
+		         (unsigned int)((disk_key >>  8) & 0xFF),
+		         (unsigned int)( disk_key           & 0xFF));
 		result = ff_write_kv_str(&ff, "Key", key_str);
 	}
 	if (result && capture != NULL && capture->raw_len > 0)
@@ -1744,7 +1751,7 @@ static bool subghz_save_flipper_key_capture(
 		uint8_t raw[14];
 		char raw_str[44];
 		for (uint8_t i = 0; i < 8u; i++)
-			raw[i] = (uint8_t)(capture->key >> (56u - i * 8u));
+			raw[i] = (uint8_t)(disk_key >> (56u - i * 8u));
 		for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
 		int pos = 0;
@@ -1775,6 +1782,11 @@ static bool subghz_save_flipper_key_capture(
 			subghz_format_key_2(key_str, sizeof(key_str), capture->key_2, 5u);
 			result = ff_write_kv_str(&ff, "TailRaw", key_str);
 		}
+	}
+	else if (result && is_cardin)
+	{
+		subghz_format_key_2(key_str, sizeof(key_str), capture->key, 8u);
+		result = ff_write_kv_str(&ff, "Data", key_str);
 	}
 	else if (result && capture->key_2_len > 0)
 	{

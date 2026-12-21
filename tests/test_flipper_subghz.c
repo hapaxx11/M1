@@ -1514,6 +1514,38 @@ void test_save_m1native_key_with_key2_roundtrip(void)
 	remove(path);
 }
 
+static void read_tmp(const char *path, char *buf, size_t cap);
+
+void test_cardin_s508_data_roundtrip(void)
+{
+	const char *path = "/tmp/test_cardin_s508.sub";
+	const flipper_subghz_key_capture_t capture = {
+		.frequency = 868350000,
+		.preset = "FuriHalSubGhzPreset2FSKDev12kAsync",
+		.protocol = "Cardin S508",
+		.bit_count = 128,
+		.key = 0x0123456789ABCDEFULL,
+		.key_2 = 0xFEDCBA9876543210ULL,
+		.key_2_len = 8,
+	};
+	TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, false, &capture));
+	char text[640];
+	read_tmp(path, text, sizeof(text));
+	TEST_ASSERT_NOT_NULL(strstr(text,
+	    "Key: FE DC BA 98 76 54 32 10"));
+	TEST_ASSERT_NOT_NULL(strstr(text,
+	    "Data: 01 23 45 67 89 AB CD EF"));
+
+	flipper_subghz_signal_t sig;
+	memset(&sig, 0, sizeof(sig));
+	TEST_ASSERT_TRUE(flipper_subghz_load(path, &sig));
+	TEST_ASSERT_EQUAL_STRING("Cardin S508", sig.protocol);
+	TEST_ASSERT_EQUAL_HEX64(capture.key_2, sig.key);
+	TEST_ASSERT_TRUE(sig.has_key_2);
+	TEST_ASSERT_EQUAL_HEX64(capture.key, sig.key_2);
+	remove(path);
+}
+
 /* ===================================================================
  * PSA brute-force recovered-capture write-back
  * =================================================================== */
@@ -2240,6 +2272,7 @@ int main(void)
 	RUN_TEST(test_save_key_with_key2_roundtrip);
 	RUN_TEST(test_save_key_plain_writes_no_key2_line);
 	RUN_TEST(test_save_m1native_key_with_key2_roundtrip);
+	RUN_TEST(test_cardin_s508_data_roundtrip);
 	RUN_TEST(test_save_vag_key_capture_preserves_native_fields);
 	RUN_TEST(test_save_key_capture_reports_close_failure);
 	RUN_TEST(test_save_kia_v6_key_capture_preserves_native_fields);

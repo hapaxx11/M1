@@ -663,6 +663,8 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_EQUAL_UINT8(10, subghz_key_custom_default_repetitions(&params));
     params = make_params("KeyFinder2", 0x5A6, 11, 350);
     TEST_ASSERT_EQUAL_UINT8(5, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Telcoma/Cardin EDGE", 0xFF309FC0, 32, 1270);
+    TEST_ASSERT_EQUAL_UINT8(6, subghz_key_custom_default_repetitions(&params));
 }
 
 /* ===================================================================
