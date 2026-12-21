@@ -356,6 +356,7 @@ enum {
 	BMW,
 	MAZDA_SIEMENS,
 	SHERIFF_CFM,
+	HONDA_V5,
 };
 
 /* Weather station decoded data */
@@ -464,7 +465,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
     if (protocol == (uint16_t)CARDIN_S508 ||
         protocol == (uint16_t)BELKORN || protocol == (uint16_t)ELERO ||
         protocol == (uint16_t)SOMFY_IOHC || protocol == (uint16_t)ROJAFLEX ||
-        protocol == (uint16_t)SUBARU_V2 || protocol == (uint16_t)BMW)
+        protocol == (uint16_t)SUBARU_V2 || protocol == (uint16_t)BMW ||
+        protocol == (uint16_t)HONDA_V5)
         return 8u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;
@@ -622,6 +624,7 @@ uint8_t subghz_decode_porsche_cayenne(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bmw(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_mazda_siemens(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_sheriff_cfm(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v5(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

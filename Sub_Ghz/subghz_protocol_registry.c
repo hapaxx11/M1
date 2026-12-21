@@ -1252,6 +1252,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_mazda_v0,
     },
+    [HONDA_V5] = {
+        .name   = "Honda V5",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=63, .te_long=126, .te_delta=20,
+                    .min_count_bit_for_found=135 },
+        .decode = subghz_decode_honda_v5,
+    },
     [HONDA_STATIC] = {
         .name   = "Honda Static",
         .type   = SubGhzProtocolTypeDynamic,

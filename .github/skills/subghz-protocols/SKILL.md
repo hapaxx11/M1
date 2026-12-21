@@ -826,6 +826,9 @@ Consequences for agents:
   KeeLoq transforms using the existing lazy-loaded key store, then transmits
   three next-counter copies. Its registry descriptor precedes generic KeeLoq;
   missing key entries disable only the affected model.
+  Honda V5 precedes Honda Static and validates both the 135-bit standard
+  CRC-8/`0x2F` and 168-bit reflected CRC-8/`0x4D` layouts on AM/FM. Both
+  64-bit frame words persist. KAT has no key synthesizer; use raw replay.
   See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to

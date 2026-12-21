@@ -32,7 +32,7 @@ safely on the target.
 
 | KAT module | Registered name | Status |
 |------------|-----------------|--------|
-| `honda_v5` | Honda V5 | Gap |
+| `honda_v5` | Honda V5 | Ported: 135/168-bit CRC-gated RX, AM/FM, ahead of Honda Static, Key_2 persistence; raw replay only upstream |
 | `subaru_v1` | Subaru V1 | Ported: Manchester RX, checksum, 20-bit next-counter/button TX, three native copies |
 | `subaru_v2` | Subaru V2 | Ported: differential-Manchester RX, twin-sync gate, full 128-bit Key/Key_2 persistence; no upstream encoder |
 | `fiat_marelli` | MARELLI | Gap |

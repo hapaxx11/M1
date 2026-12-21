@@ -11,6 +11,7 @@
 #include "subghz_mazda_siemens.h"
 #include "subghz_sheriff_cfm.h"
 #include "subghz_keeloq.h"
+#include "subghz_honda_v5.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 
@@ -1014,6 +1015,97 @@ static void test_sheriff_cfm_models_and_tx(void)
     }
 }
 
+static uint8_t honda_crc(const uint8_t *data, uint8_t length, uint8_t poly,
+                         uint8_t initial, bool reflected)
+{
+    uint8_t crc = initial;
+    for (uint8_t i = 0; i < length; i++) {
+        crc ^= data[i];
+        for (uint8_t bit = 0; bit < 8u; bit++) {
+            if (reflected)
+                crc = (crc & 1u) ? (crc >> 1) ^ poly : crc >> 1;
+            else
+                crc = (crc & 0x80u) ? (crc << 1) ^ poly : crc << 1;
+        }
+    }
+    return crc;
+}
+
+static void honda_standard_wire(bool bad_crc)
+{
+    uint8_t raw[17] = {0x6C, 0x0F, 0x62, 0x08,
+                       0xB5, 0x3E, 0xFF, 0x72, 0x21, 0,
+                       0x1C, 0x07, 0x5C, 0x48, 0x0D, 0x69, 0};
+    raw[16] = honda_crc(raw, 16, 0x2F, 3, false) ^ (bad_crc ? 1u : 0u);
+    for (uint8_t i = 0; i < 20u; i++)
+        manchester_bit(true, 63);
+    for (uint16_t pos = 1; pos <= 135u; pos++)
+        manchester_bit(((raw[pos / 8u] >> (7u - pos % 8u)) & 1u) != 0u, 63);
+    emit(false, 1000);
+}
+
+static void honda_alternate_wire(void)
+{
+    uint8_t raw[22] = {0x64, 0x28, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC,
+                       0xD1, 0xE2, 0xF3, 0x04, 0x15, 0x26, 0x37, 0x48,
+                       0x59, 0x6A, 0x7B, 0x8C, 0, 0};
+    raw[20] = honda_crc(raw, 20, 0x4D, 0, true);
+    for (uint8_t i = 0; i < 12u; i++)
+        manchester_bit(true, 63);
+    for (uint8_t i = 0; i < 168u; i++)
+        manchester_bit(((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u, 63);
+    emit(false, 1000);
+}
+
+static uint8_t feed_honda_v5(SubGhzHondaV5Decoder *decoder,
+                             SubGhzHondaV5Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzHondaV5Signal signal;
+        if (subghz_honda_v5_feed(decoder, pulses[i].level,
+                                 pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_honda_v5_standard_and_bad_crc(void)
+{
+    SubGhzHondaV5Decoder decoder;
+    subghz_honda_v5_init(&decoder);
+    honda_standard_wire(false);
+    SubGhzHondaV5Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v5(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x6C0F6208B53EFF72ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xB53EFF72, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x21, signal.button);
+    TEST_ASSERT_EQUAL_HEX32(0x1C07, signal.counter);
+    TEST_ASSERT_EQUAL_HEX64(0x21001C075C480D69ULL, signal.key2);
+    TEST_ASSERT_EQUAL_UINT16(135, signal.bit_count);
+
+    pulse_count = 0;
+    subghz_honda_v5_init(&decoder);
+    honda_standard_wire(true);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v5(&decoder, &signal));
+}
+
+static void test_honda_v5_alternate(void)
+{
+    SubGhzHondaV5Decoder decoder;
+    subghz_honda_v5_init(&decoder);
+    honda_alternate_wire();
+    SubGhzHondaV5Signal signal;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v5(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x6428123456789ABCULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(0xD1E2F30415263748ULL, signal.key2);
+    TEST_ASSERT_EQUAL_HEX32(0x26374859, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x6A, signal.button);
+    TEST_ASSERT_EQUAL_UINT16(168, signal.bit_count);
+}
+
 static void copy_to_adapter(void)
 {
     TEST_ASSERT_LESS_OR_EQUAL_UINT16(PACKET_PULSE_COUNT_MAX, pulse_count);
@@ -1202,6 +1294,14 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_sheriff_cfm(SHERIFF_CFM, pulse_count));
     TEST_ASSERT_EQUAL_HEX32(0x12345078, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX32(101, subghz_decenc_ctl.n32_rollingcode);
+
+    pulse_count = 0;
+    honda_standard_wire(false);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_honda_v5(HONDA_V5, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0xB53EFF72, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX64(0x21001C075C480D69ULL, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(HONDA_V5, 0));
 }
 
 int main(void)
@@ -1235,6 +1335,8 @@ int main(void)
     RUN_TEST(test_bmw_tx_preserves_counter_and_hop);
     RUN_TEST(test_mazda_siemens_tx_rx_reference);
     RUN_TEST(test_sheriff_cfm_models_and_tx);
+    RUN_TEST(test_honda_v5_standard_and_bad_crc);
+    RUN_TEST(test_honda_v5_alternate);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -5873,6 +5873,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_mazda_siemens.c
     ${M1_ROOT}/Sub_Ghz/subghz_sheriff_cfm.c
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v5.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c

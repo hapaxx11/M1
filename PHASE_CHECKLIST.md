@@ -145,3 +145,8 @@
 - **Description**: Add model-specific validated KeeLoq RX/rolling TX using the existing key store, priority over generic KeeLoq, and synthetic-key host tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add Sheriff CFM codec`
+
+### Phase 5W — Honda V5
+- **Description**: Add both CRC-gated Honda V5 variants with AM/FM RX, priority over Honda Static, persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Honda V5 decoder`
