@@ -18,6 +18,7 @@
 #include "subghz_proto_pirate.h"
 #include "subghz_ppa.h"
 #include "subghz_jlr_v2.h"
+#include "subghz_chamberlain_code.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -209,7 +210,9 @@ bool subghz_key_has_custom_encoder(const char *protocol)
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "PPA") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "JLR V2") == 0)
+        subghz_ascii_strcasecmp(protocol, "JLR V2") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Cham_Code") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Cham_Tristate") == 0)
         return true;
     if (subghz_proto_pirate_is_supported(protocol))
         return true;
@@ -322,6 +325,12 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "JLR V2") == 0)
         return subghz_jlr_v2_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Cham_Code") == 0)
+        return subghz_chamberlain_encode(params, false, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Cham_Tristate") == 0)
+        return subghz_chamberlain_encode(params, true, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -346,6 +355,12 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "JLR V2") == 0)
         return subghz_jlr_v2_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Cham_Code") == 0)
+        return subghz_chamberlain_required_pairs(params, false, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Cham_Tristate") == 0)
+        return subghz_chamberlain_required_pairs(params, true, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

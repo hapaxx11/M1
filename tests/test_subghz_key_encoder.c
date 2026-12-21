@@ -638,6 +638,25 @@ void test_custom_required_pairs_unknown_protocol(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 3));
 }
 
+void test_kat_protocol_custom_encoder_selection(void)
+{
+    SubGhzKeyParams params = make_params("Cham_Code", 0x165, 9, 1000);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params.bit_count = 40;
+    TEST_ASSERT_FALSE(subghz_key_use_custom_encoder(&params));
+
+    params = make_params("Cham_Tristate", 12345, 10, 1000);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params.bit_count = 9;
+    TEST_ASSERT_FALSE(subghz_key_use_custom_encoder(&params));
+
+    params = make_params("PPA", 0x1234565, 28, 500);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params = make_params("JLR V2", 0x123456789ABCDEF0ULL, 144, 63);
+    params.extra[0] = 0x27;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+}
+
 /* ===================================================================
  * Rolling-code replay — per-protocol exclusion list
  * OOK-PWM dynamic protocols should now resolve timing successfully.
@@ -935,6 +954,7 @@ int main(void)
     RUN_TEST(test_custom_required_pairs_wrong_bit_count);
     RUN_TEST(test_custom_required_pairs_null_params);
     RUN_TEST(test_custom_required_pairs_unknown_protocol);
+    RUN_TEST(test_kat_protocol_custom_encoder_selection);
 
     /* Rolling-code replay — OOK-PWM-encodable rolling protocols allowed */
     RUN_TEST(test_rolling_came_twee_allowed);

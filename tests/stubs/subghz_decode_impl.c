@@ -28,7 +28,7 @@ SubGHz_Weather_Data_t weather_data;
 /* which is a macro for subghz_protocols_list_ptr[p].                    */
 /* Tests initialise the desired entry before calling the decoder.         */
 /* ---------------------------------------------------------------------- */
-static SubGHz_protocol_t _proto_storage[134];
+static SubGHz_protocol_t _proto_storage[135];
 SubGHz_protocol_t *subghz_protocols_list_ptr = _proto_storage;
 
 /* Legacy protocol-name table (unused by the decoders under test) */

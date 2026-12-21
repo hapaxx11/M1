@@ -558,6 +558,8 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_ppa_decode.c
     ../../Sub_Ghz/subghz_jlr_v2.c
     ../../Sub_Ghz/protocols/m1_jlr_v2_decode.c
+    ../../Sub_Ghz/subghz_chamberlain_code.c
+    ../../Sub_Ghz/protocols/m1_chamberlain_tristate_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c

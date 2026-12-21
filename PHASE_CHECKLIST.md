@@ -18,10 +18,10 @@
 
 ### Phase 3 — Chamberlain codecs
 - **Description**: Replace the placeholder DIP decoders with KAT's clock-tolerant codec, add tri-state reception/TX, and cover both with host tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add clock-tolerant Chamberlain tri-state codec`
 
 ### Phase 4 — Verification and documentation
 - **Description**: Run targeted/full host tests and firmware build, inspect RAM headroom, update protocol documentation and the KAT tracker, and add a changelog fragment.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Document KAT protocol parity`

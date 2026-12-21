@@ -217,6 +217,7 @@ extern uint8_t subghz_decode_vag(uint16_t, uint16_t);
 extern uint8_t subghz_decode_kia_v6(uint16_t, uint16_t);
 extern uint8_t subghz_decode_ppa(uint16_t, uint16_t);
 extern uint8_t subghz_decode_jlr_v2(uint16_t, uint16_t);
+extern uint8_t subghz_decode_chamberlain_tristate(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -595,7 +596,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=2000, .te_long=6000, .te_tolerance_pct=25, .min_count_bit_for_found=7 },
+        .timing = { .te_short=1000, .te_long=3000, .te_delta=200, .min_count_bit_for_found=7 },
         .decode = subghz_decode_chamberlain_7bit,
     },
     [CHAMBERLAIN_8BIT] = {
@@ -603,7 +604,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=2000, .te_long=6000, .te_tolerance_pct=25, .min_count_bit_for_found=8 },
+        .timing = { .te_short=1000, .te_long=3000, .te_delta=200, .min_count_bit_for_found=8 },
         .decode = subghz_decode_chamberlain_8bit,
     },
     [CHAMBERLAIN_9BIT] = {
@@ -611,7 +612,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=2000, .te_long=6000, .te_tolerance_pct=25, .min_count_bit_for_found=9 },
+        .timing = { .te_short=1000, .te_long=3000, .te_delta=200, .min_count_bit_for_found=9 },
         .decode = subghz_decode_chamberlain_9bit,
     },
     [LIFTMASTER_10BIT] = {
@@ -1535,6 +1536,15 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=144 },
         .decode = subghz_decode_jlr_v2,
     },
+    [CHAM_TRISTATE] = {
+        .name   = "Cham_Tristate",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_315_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=1000, .te_long=3000, .te_delta=200,
+                    .min_count_bit_for_found=10 },
+        .decode = subghz_decode_chamberlain_tristate,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -1542,13 +1552,13 @@ const uint16_t subghz_protocol_registry_count =
 
 /*
  * Build-time check: ensure registry does not exceed legacy array capacity.
- * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 134.
+ * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 135.
  * If the registry grows beyond this, increase LEGACY_PROTOCOL_MAX or remove
  * legacy array support.
  */
 _Static_assert(
-    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 134,
-    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (134) — increase the limit");
+    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 135,
+    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (135) — increase the limit");
 
 /*============================================================================*/
 /* Registry Lookup Implementations                                             */

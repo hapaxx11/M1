@@ -220,9 +220,8 @@ uint64_t subghz_scher_khan_dynamic_encode(uint64_t data, uint8_t button,
     return result | counter;
 }
 
-static bool scher_khan_name_is(const char *name)
+static bool scher_khan_name_equals(const char *name, const char *expected)
 {
-    static const char expected[] = "Scher-Khan";
     size_t i = 0;
     if (!name)
         return false;
@@ -237,6 +236,11 @@ static bool scher_khan_name_is(const char *name)
     return expected[i] == '\0' && name[i] == '\0';
 }
 
+static bool scher_khan_name_is(const char *name)
+{
+    return scher_khan_name_equals(name, "Scher-Khan");
+}
+
 bool subghz_key_use_custom_encoder(const SubGhzKeyParams *params)
 {
     if (!params)
@@ -249,6 +253,10 @@ bool subghz_key_use_custom_encoder(const SubGhzKeyParams *params)
                subghz_scher_khan_variant_from_bits(params->bit_count) !=
                    SCHER_KHAN_VARIANT_UNKNOWN;
     }
+    if (scher_khan_name_equals(params->protocol, "Cham_Code"))
+        return params->bit_count >= 7u && params->bit_count <= 9u;
+    if (scher_khan_name_equals(params->protocol, "Cham_Tristate"))
+        return params->bit_count == 10u;
     return subghz_key_has_custom_encoder(params->protocol);
 }
 

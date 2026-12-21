@@ -324,6 +324,7 @@ enum {
 	SCHER_KHAN_MAGIC_CODE,
 	PPA,
 	JLR_V2,
+	CHAM_TRISTATE,
 };
 
 /* Weather station decoded data */
@@ -539,6 +540,7 @@ uint8_t subghz_decode_mastercode(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_7bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_8bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_9bit(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_chamberlain_tristate(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_liftmaster(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);

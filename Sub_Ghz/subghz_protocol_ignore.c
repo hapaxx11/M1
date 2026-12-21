@@ -89,6 +89,7 @@ static const subghz_group_map_t k_group_map[] = {
     { "MegaCode",          GB(SubGhzIgnoreGroupGates) },
     { "Mastercode",        GB(SubGhzIgnoreGroupGates) },
     { "Cham_Code",         GB(SubGhzIgnoreGroupGates) },
+    { "Cham_Tristate",     GB(SubGhzIgnoreGroupGates) },
     { "Jarolift",          GB(SubGhzIgnoreGroupGates) },
     { "Hollarm",           GB(SubGhzIgnoreGroupGates) },
     { "Nord ICE",          GB(SubGhzIgnoreGroupGates) },

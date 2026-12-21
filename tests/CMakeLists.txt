@@ -1090,6 +1090,7 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_ppa.c
     ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
@@ -1346,6 +1347,30 @@ if(TARGET sanitizers)
     target_link_libraries(test_honda_decode PRIVATE sanitizers)
 endif()
 add_test(NAME honda_decode COMMAND test_honda_decode)
+
+# ------------------------------------------------------------------
+# Module under test: Chamberlain binary DIP and tri-state codec
+# ------------------------------------------------------------------
+add_executable(test_subghz_chamberlain_code
+    test_subghz_chamberlain_code.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_7bit_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_8bit_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_9bit_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_tristate_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_chamberlain_code PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_chamberlain_code PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_chamberlain_code PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_chamberlain_code COMMAND test_subghz_chamberlain_code)
 
 # ------------------------------------------------------------------
 # Module under test: JLR V2 open/encrypted decoder and open-key encoder
@@ -4492,6 +4517,7 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_ppa.c
     ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
