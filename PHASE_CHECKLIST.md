@@ -250,3 +250,8 @@
 - **Description**: Port the ARF Renault V1 variant and applicable TX/persistence while retaining the existing HiTag2 implementation.
 - **Status**: ✅ Complete
 - **Commit**: `Add Renault V1 ARF variant`
+
+### Phase 5AR — Datsun Lada
+- **Description**: Port KAT's Datsun Lada codec with applicable replay, persistence, and waveform tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add Datsun Lada codec`

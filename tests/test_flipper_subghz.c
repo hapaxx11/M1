@@ -2177,6 +2177,48 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_datsun_lada_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Datsun Lada", .bit_count = 88,
+        .key = 0x12345678416A2A5CULL, .key_2 = 0xE7A210, .key_2_len = 3,
+        .raw_len = 11, .serial = 0x12345678, .button = 0x40, .counter = 0x5A,
+        .te = 250,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_datsun_lada.sgh" : "/tmp/test_datsun_lada.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[900];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Datsun Lada"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 305419896"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 64"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 90"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Raw: 10 A2 E7 5C 2A 6A 41 78 56 34 12"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+    const char *path = "/tmp/test_datsun_lada_bad.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPreset2FSKDev476Async\nProtocol: Datsun Lada\nBit: 88\n"
+        "Key: 12 34 56 78 41 6A 2A 5C\n"
+        "Raw: 11 A2 E7 5C 2A 6A 41 78 56 34 12\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_renault_arf_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -2993,6 +3035,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
 	RUN_TEST(test_mazda_v2_file_roundtrip);
 	RUN_TEST(test_mitsubishi_v1_file_roundtrip);

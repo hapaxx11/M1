@@ -24,6 +24,7 @@
 #include "subghz_honda_v9.h"
 #include "subghz_continental.h"
 #include "subghz_honda_v10.h"
+#include "subghz_datsun_lada.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -461,6 +462,20 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 	{
 		(void)subghz_parse_installer_code(ff_get_value(ctx), out);
 	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Datsun Lada") == 0)
+	{
+		uint8_t raw[11];
+		if (ff_parse_hex_bytes(ff_get_value(ctx), raw, 11) == 11)
+		{
+			out->key = 0;
+			for (uint8_t i = 0; i < 8u; i++)
+				out->key = (out->key << 8) | raw[10u - i];
+			out->key_2 = ((uint32_t)raw[2] << 16) | ((uint32_t)raw[1] << 8) | raw[0];
+			out->has_key_2 = true;
+			out->raw_len = 11;
+		}
+	}
 	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
 		{
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
@@ -797,6 +812,20 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 	{
 		(void)subghz_parse_installer_code(ff_get_value(ctx), out);
 	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Datsun Lada") == 0)
+	{
+		uint8_t raw[11];
+		if (ff_parse_hex_bytes(ff_get_value(ctx), raw, 11) == 11)
+		{
+			out->key = 0;
+			for (uint8_t i = 0; i < 8u; i++)
+				out->key = (out->key << 8) | raw[10u - i];
+			out->key_2 = ((uint32_t)raw[2] << 16) | ((uint32_t)raw[1] << 8) | raw[0];
+			out->has_key_2 = true;
+			out->raw_len = 11;
+		}
+	}
 	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
 		{
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
@@ -1005,6 +1034,19 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 				out->bit_count = 112;
 				out->counter = ((out->key & 0xFFu) << 8) | (out->key_2 >> 40);
 			}
+		}
+	}
+	if (result && strcmp(out->protocol, "Datsun Lada") == 0)
+	{
+		SubGhzDatsunLadaSignal signal;
+		if (out->bit_count != 88u || out->raw_len != 11u ||
+		    !subghz_datsun_lada_read_frame(out->key, out->key_2, &signal))
+			result = false;
+		else
+		{
+			out->serial = signal.serial;
+			out->button = signal.button;
+			out->counter = signal.counter;
 		}
 	}
 	if (result && out->bit_count == 82u &&
@@ -2157,6 +2199,15 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 			raw[i] = (uint8_t)(capture->key >> (56u - i * 8u));
 		for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+		if (strcmp(capture->protocol, "Datsun Lada") == 0)
+		{
+			for (uint8_t i = 0; i < capture->raw_len / 2u; i++)
+			{
+				const uint8_t swap = raw[i];
+				raw[i] = raw[capture->raw_len - 1u - i];
+				raw[capture->raw_len - 1u - i] = swap;
+			}
+		}
 		int pos = 0;
 		for (uint8_t i = 0; i < capture->raw_len; i++)
 			pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
@@ -2278,7 +2329,10 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 		if (result)
-			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
+			result = ff_write_kv_uint32(&ff, "Cnt",
+	    strcmp(capture->protocol, "Datsun Lada") == 0
+	        ? subghz_datsun_lada_saved_counter(capture->key, capture->key_2)
+	        : capture->counter);
 		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
 			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
 		if (result && strcmp(capture->protocol, "Honda V10") == 0)
@@ -2433,6 +2487,15 @@ static bool subghz_save_flipper_key_capture(
 			raw[i] = (uint8_t)(disk_key >> (56u - i * 8u));
 		for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+		if (strcmp(capture->protocol, "Datsun Lada") == 0)
+		{
+			for (uint8_t i = 0; i < capture->raw_len / 2u; i++)
+			{
+				const uint8_t swap = raw[i];
+				raw[i] = raw[capture->raw_len - 1u - i];
+				raw[capture->raw_len - 1u - i] = swap;
+			}
+		}
 		int pos = 0;
 		for (uint8_t i = 0; i < capture->raw_len; i++)
 			pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
@@ -2555,7 +2618,10 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 		if (result)
-			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
+			result = ff_write_kv_uint32(&ff, "Cnt",
+	    strcmp(capture->protocol, "Datsun Lada") == 0
+	        ? subghz_datsun_lada_saved_counter(capture->key, capture->key_2)
+	        : capture->counter);
 		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
 			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
 		if (result && strcmp(capture->protocol, "Honda V10") == 0)

@@ -33,6 +33,7 @@
 #include "subghz_mitsubishi_v1.h"
 #include "subghz_mazda_v2.h"
 #include "subghz_renault_v1_arf.h"
+#include "subghz_datsun_lada.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -3124,6 +3125,135 @@ static void test_renault_arf_gates_and_capacity(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_renault_v1_arf_required_pairs(&params, 1));
 }
 
+static void datsun_test_frame(uint64_t data, uint32_t tail, uint16_t toggles)
+{
+    pulse_count = 0;
+    emit(true, 200);
+    emit(false, 2000);
+    for (uint16_t i = 0; i < toggles; i++)
+        emit((i & 1u) == 0u, 250);
+    emit(false, 500);
+    emit(true, 250);
+    for (uint8_t i = 0; i < 88u; i++) {
+        const bool bit = i < 64u ? ((data >> (63u - i)) & 1u) != 0u
+                                 : ((tail >> (87u - i)) & 1u) != 0u;
+        emit(!bit, 250);
+        emit(bit, 250);
+    }
+    emit(true, 4000);
+}
+
+static uint8_t feed_datsun_pairs(SubGhzDatsunLadaDecoder *decoder,
+                                 const SubGhzRawPair *out, uint32_t count,
+                                 SubGhzDatsunLadaSignal *last)
+{
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        SubGhzDatsunLadaSignal signal;
+        if (subghz_datsun_lada_feed(decoder, true, out[i].high_us, &signal)) {
+            *last = signal;
+            found++;
+        }
+        if (subghz_datsun_lada_feed(decoder, false, out[i].low_us, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_datsun_lada_anchor_and_rolling_tx(void)
+{
+    const uint64_t anchor = 0x12345678416A2A5CULL;
+    const uint32_t tail = 0xE7A210;
+    SubGhzDatsunLadaSignal signal;
+    TEST_ASSERT_TRUE(subghz_datsun_lada_read_frame(anchor, tail, &signal));
+    TEST_ASSERT_TRUE(signal.verified);
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x40, signal.button);
+    TEST_ASSERT_EQUAL_UINT8(0x5A, signal.counter);
+    static const struct {
+        uint8_t command;
+        uint64_t data;
+        uint32_t tail;
+        uint8_t button;
+        bool verified;
+    } cases[] = {
+        {1, 0x12345678416FBB7CULL, 0xD486B3, 0x40, true},
+        {2, 0x12345678816FC003ULL, 0xEF66AC, 0x80, true},
+        {4, 0x12345678216F014DULL, 0x5C3E68, 0x20, true},
+        {8, 0x123456786B6C3D20ULL, 0x0AF2EA, 0x60, false},
+    };
+    for (uint8_t i = 0; i < 4u; i++) {
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Datsun Lada");
+        params.bit_count = 88;
+        params.key_value = anchor;
+        params.key2 = tail;
+        params.key2_present = true;
+        params.btn = cases[i].command;
+        const uint32_t required = subghz_datsun_lada_required_pairs(&params, 1);
+        TEST_ASSERT_TRUE(required > 0u && required < 3200u);
+        SubGhzRawPair *out = malloc(required * sizeof(*out));
+        TEST_ASSERT_NOT_NULL(out);
+        TEST_ASSERT_EQUAL_UINT32(required,
+            subghz_datsun_lada_encode(&params, out, required, 1));
+        SubGhzDatsunLadaDecoder decoder;
+        subghz_datsun_lada_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(2, feed_datsun_pairs(&decoder, out, required, &signal));
+        TEST_ASSERT_EQUAL_HEX64(cases[i].data, signal.data);
+        TEST_ASSERT_EQUAL_HEX32(cases[i].tail, signal.key2);
+        TEST_ASSERT_EQUAL_UINT8(cases[i].button, signal.button);
+        TEST_ASSERT_EQUAL_UINT8(cases[i].verified, signal.verified);
+        TEST_ASSERT_EQUAL_UINT8(cases[i].verified ? 0x5B : 0, signal.counter);
+        free(out);
+    }
+}
+
+static void test_datsun_lada_rejections_and_preamble_gate(void)
+{
+    const uint64_t fiat = 0xEFB82D662234A66FULL;
+    const uint32_t fiat_tail = 0x54FA6D;
+    SubGhzDatsunLadaSignal signal;
+    TEST_ASSERT_TRUE(subghz_datsun_lada_read_frame(fiat, fiat_tail, &signal));
+    TEST_ASSERT_FALSE(signal.verified);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Datsun Lada");
+    params.bit_count = 88;
+    params.key_value = fiat;
+    params.key2 = fiat_tail;
+    params.key2_present = true;
+    params.btn = 1;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_datsun_lada_required_pairs(&params, 1));
+    TEST_ASSERT_FALSE(subghz_datsun_lada_read_frame(
+        0x12345678416A2A5CULL, 0xE7A211, &signal));
+
+    const uint16_t short_runs[] = {25, 29, 59};
+    for (uint8_t i = 0; i < 3u; i++) {
+        SubGhzDatsunLadaDecoder decoder;
+        subghz_datsun_lada_init(&decoder);
+        datsun_test_frame(0x12345678416A2A5CULL, 0xE7A210, short_runs[i]);
+        uint8_t found = 0;
+        for (uint16_t j = 0; j < pulse_count; j++) {
+            if (subghz_datsun_lada_feed(&decoder, pulses[j].level,
+                                        pulses[j].duration, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(1, found);
+        TEST_ASSERT_TRUE(signal.verified);
+    }
+    SubGhzDatsunLadaDecoder decoder;
+    subghz_datsun_lada_init(&decoder);
+    datsun_test_frame(fiat, fiat_tail, 29);
+    uint8_t found = 0;
+    for (uint16_t j = 0; j < pulse_count; j++) {
+        if (subghz_datsun_lada_feed(&decoder, pulses[j].level,
+                                    pulses[j].duration, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(0, found);
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -3625,6 +3755,14 @@ static void test_registry_adapters_and_capture_width(void)
                             subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x35352u | (16u << 24), subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(RENAULT_V1_ARF, 0));
+
+    datsun_test_frame(0x12345678416A2A5CULL, 0xE7A210, 125);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_datsun_lada(DATSUN_LADA, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x12345678416A2A5CULL, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(0xE7A210, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(11, subghz_capture_raw_len(DATSUN_LADA));
 }
 
 int main(void)
@@ -3697,6 +3835,8 @@ int main(void)
     RUN_TEST(test_mazda_v2_tx_rx_and_fields);
     RUN_TEST(test_renault_arf_oracle_tx_rx);
     RUN_TEST(test_renault_arf_gates_and_capacity);
+    RUN_TEST(test_datsun_lada_anchor_and_rolling_tx);
+    RUN_TEST(test_datsun_lada_rejections_and_preamble_gate);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

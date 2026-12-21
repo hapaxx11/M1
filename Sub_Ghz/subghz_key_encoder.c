@@ -43,6 +43,7 @@
 #include "subghz_mitsubishi_v1.h"
 #include "subghz_mazda_v2.h"
 #include "subghz_renault_v1_arf.h"
+#include "subghz_datsun_lada.h"
 
 static bool renault_arf_params(const SubGhzKeyParams *params)
 {
@@ -302,7 +303,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Honda V6") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mitsubishi V1") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mazda V2") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "Renault V1 (ARF)") == 0)
+        subghz_ascii_strcasecmp(protocol, "Renault V1 (ARF)") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Datsun Lada") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -512,6 +514,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (renault_arf_params(params))
         return subghz_renault_v1_arf_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Datsun Lada") == 0)
+        return subghz_datsun_lada_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -557,7 +562,8 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                    subghz_ascii_strcasecmp(params->protocol, "Honda V6") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Mitsubishi V1") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Mazda V2") == 0 ||
-                   renault_arf_params(params)))
+                   renault_arf_params(params) ||
+                   subghz_ascii_strcasecmp(params->protocol, "Datsun Lada") == 0))
         return 1;
     return 3;
 }
@@ -668,6 +674,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (renault_arf_params(params))
         return subghz_renault_v1_arf_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Datsun Lada") == 0)
+        return subghz_datsun_lada_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

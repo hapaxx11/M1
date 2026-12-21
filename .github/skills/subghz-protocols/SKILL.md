@@ -902,6 +902,12 @@ Consequences for agents:
   preserves data/key2/preamble and emits ten three-burst uploads without advancing
   state. Legacy `Renault V1` bit-82 keys route to ARF; the HiTag2 88/104-bit path
   remains unchanged. `Key2`, `Preamble`, and `Recovered: 00` persist.
+  Datsun Lada receives 88-bit FSK frames with XOR and HiTag2-family state checks.
+  Fewer than 64 preamble shorts additionally require state verification, rejecting
+  the Fiat-shaped false positive while accepting damaged genuine preambles. TX
+  requires a learnable anchor, advances the 14-bit counter, maps four buttons,
+  and emits two main frames plus counter tails. Complete eleven-byte `Raw` frames
+  use reference byte order; malformed or unverifiable files cannot transmit.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -917,7 +923,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  189 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  190 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

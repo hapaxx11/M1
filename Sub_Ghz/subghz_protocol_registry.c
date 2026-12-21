@@ -2114,6 +2114,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=82 },
         .decode = subghz_decode_renault_v1_arf,
     },
+    [DATSUN_LADA] = {
+        .name   = "Datsun Lada",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=110,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_datsun_lada,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

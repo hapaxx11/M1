@@ -2526,9 +2526,22 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			else
 				raw_frame_len = ff_parse_hex_bytes(line_buf + 4, raw_frame,
 				                                   sizeof(raw_frame));
-			key2_wide = 0;
-			for (uint8_t i = 8u; i < raw_frame_len; i++)
-				key2_wide = (key2_wide << 8) | raw_frame[i];
+			if (subghz_ascii_strcasecmp(key_protocol, "Datsun Lada") == 0 &&
+			    raw_frame_len == 11u)
+			{
+				key_value = 0;
+				for (uint8_t i = 0; i < 8u; i++)
+					key_value = (key_value << 8) | raw_frame[10u - i];
+				key2_wide = ((uint32_t)raw_frame[2] << 16) |
+				            ((uint32_t)raw_frame[1] << 8) | raw_frame[0];
+				key2_present = true;
+			}
+			else
+			{
+				key2_wide = 0;
+				for (uint8_t i = 8u; i < raw_frame_len; i++)
+					key2_wide = (key2_wide << 8) | raw_frame[i];
+			}
 		}
 		else if (strncmp(line_buf, "Hitag2 Key:", 11) == 0)
 		{

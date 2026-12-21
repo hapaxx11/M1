@@ -47,7 +47,7 @@ safely on the target.
 | `opel_v1` | Opel V1 | Ported: sliding 93-bit Manchester RX, XTEA/tail validation, field and frame persistence; no upstream encoder |
 | `renault_v1_arf` | Renault V1 (ARF) | Ported: 82-bit AM/FM typed/Dynamic RX, two-burst Dynamic confirmation, exact ten-upload replay, Key2/Preamble/Recovered persistence; existing HiTag2 Renault V1 retained |
 | `gm` | GM | Ported: rolling 112-bit PPM RX, both additive checks, exact raw replay, 6-byte tail persistence |
-| `datsun_lada` | Datsun Lada | Gap |
+| `datsun_lada` | Datsun Lada | Ported: 88-bit FSK RX with XOR/learn gates, short-preamble Fiat suppression, next-counter/button TX with counter tails, Raw persistence |
 | `vag_polo` | VAG Polo | Ported: 80-bit Polo/Atlas Manchester RX, sync/button gates, Hdr/ButtonRaw/Data persistence; no KAT key encoder |
 | `chevrolet_v0` | Chevrolet V0 | Ported: skew-corrected whole-burst Manchester RX, preamble/tail/anti-preamble gates, seed persistence; no KAT key encoder |
 | `tesla_charge` | Tesla Charge | Ported: fixed 50-bit Manchester RX and five-copy TE-aware TX |

@@ -414,6 +414,9 @@ rebuilds the hop using the two reference tables.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.
+Datsun Lada requires 88 bits plus an XOR-valid eleven-byte `Raw` frame. Raw is
+authoritative over extra fields and uses `r[0]` through `r[10]`; Key stores the
+first 64 wire bits. Cnt is derived from the recovered state when saving.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
 standard order for Renault records. Always verify the key and epoch against the
