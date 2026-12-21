@@ -19,6 +19,7 @@
 #include "subghz_protocol_registry.h"
 #include "subghz_protocol_ignore.h"
 #include "subghz_ppa.h"
+#include "subghz_rogue_fixed.h"
 #include "subghz_pulse_buffer.h"
 #include "subghz_live_capture.h"
 #include "m1_sub_ghz.h"
@@ -47,7 +48,7 @@
  */
 
 /* Max protocols we can hold in the legacy arrays (must be >= registry count) */
-#define LEGACY_PROTOCOL_MAX  135
+#define LEGACY_PROTOCOL_MAX  224
 
 static SubGHz_protocol_t _subghz_protocols_list_storage[LEGACY_PROTOCOL_MAX];
 static const char *_protocol_text_storage[LEGACY_PROTOCOL_MAX];
@@ -315,6 +316,7 @@ void subghz_pulse_handler_reset(void)
     subghz_decenc_ctl.n32_rollingcode = 0;
     subghz_decenc_ctl.n8_buttonid = 0;
     subghz_ppa_reset();
+    subghz_rogue_fixed_reset();
 }
 
 /*============================================================================*/

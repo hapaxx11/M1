@@ -171,6 +171,8 @@ uint8_t subghz_low_te_calc_reps(uint32_t key_te);
  *
  * Returns 0 if @p params has no custom encoder or has an invalid bit_count.
  */
+uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params);
+
 uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
                                            uint8_t repetitions);
 

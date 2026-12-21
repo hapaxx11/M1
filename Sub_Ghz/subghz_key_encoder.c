@@ -19,6 +19,7 @@
 #include "subghz_ppa.h"
 #include "subghz_jlr_v2.h"
 #include "subghz_chamberlain_code.h"
+#include "subghz_rogue_fixed.h"
 
 /*============================================================================*/
 /* subghz_key_resolve_timing                                                   */
@@ -204,9 +205,29 @@ uint8_t subghz_low_te_calc_reps(uint32_t key_te)
 /* Protocol-specific encoders                                                  */
 /*============================================================================*/
 
+static bool rogue_fixed_protocol(const char *name, RogueFixedProtocol *protocol)
+{
+    if (!name)
+        return false;
+    RogueFixedProtocol value;
+    if (subghz_ascii_strcasecmp(name, "Freezer") == 0)
+        value = RogueFixedFreezer;
+    else if (subghz_ascii_strcasecmp(name, "Faac TM") == 0)
+        value = RogueFixedFaacTm;
+    else if (subghz_ascii_strcasecmp(name, "Proteco") == 0)
+        value = RogueFixedProteco;
+    else
+        return false;
+    if (protocol)
+        *protocol = value;
+    return true;
+}
+
 bool subghz_key_has_custom_encoder(const char *protocol)
 {
     if (!protocol) return false;
+    if (rogue_fixed_protocol(protocol, NULL))
+        return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "PPA") == 0 ||
@@ -331,10 +352,24 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "Cham_Tristate") == 0)
         return subghz_chamberlain_encode(params, true, out, max_pairs, repetitions);
 
+    RogueFixedProtocol rogue_protocol;
+    if (rogue_fixed_protocol(params->protocol, &rogue_protocol))
+        return rogue_fixed_encode(rogue_protocol, params, out, max_pairs,
+                                  repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
     return 0;  /* No custom encoder for this protocol */
+}
+
+uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
+{
+    RogueFixedProtocol protocol;
+    if (params && rogue_fixed_protocol(params->protocol, &protocol) &&
+        protocol == RogueFixedProteco)
+        return 10;
+    return 3;
 }
 
 uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
@@ -361,6 +396,10 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "Cham_Tristate") == 0)
         return subghz_chamberlain_required_pairs(params, true, repetitions);
+
+    RogueFixedProtocol rogue_protocol;
+    if (rogue_fixed_protocol(params->protocol, &rogue_protocol))
+        return rogue_fixed_required_pairs(rogue_protocol, params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

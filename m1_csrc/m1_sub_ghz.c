@@ -2649,7 +2649,10 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		/* Protocol-specific encoders for non-standard waveforms (e.g. Magellan) */
 		if (subghz_key_use_custom_encoder(&key_params))
 		{
-			uint32_t max_pairs = subghz_key_custom_required_pairs(&key_params, 3);
+			const uint8_t custom_reps =
+			    subghz_key_custom_default_repetitions(&key_params);
+			uint32_t max_pairs =
+			    subghz_key_custom_required_pairs(&key_params, custom_reps);
 			if (max_pairs == 0)
 			{
 				f_close(&f_sgh);
@@ -2665,8 +2668,11 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 				vPortFree(sample_buf); vPortFree(line_buf); vPortFree(out_buf);
 				return 1;
 			}
-			npairs = subghz_key_encode_custom(&key_params, pairs, max_pairs, 3);
-			pairs_per_rep = npairs > 0 ? (npairs + 2u) / 3u : 0;
+			npairs = subghz_key_encode_custom(&key_params, pairs, max_pairs,
+			                                  custom_reps);
+			pairs_per_rep = npairs > 0
+			                    ? (npairs + custom_reps - 1u) / custom_reps
+			                    : 0;
 
 			proto_pirate_counter_mask =
 			    subghz_proto_pirate_counter_advance_mask(pirate_id, npairs);

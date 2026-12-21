@@ -324,6 +324,9 @@ enum {
 	PPA,
 	JLR_V2,
 	CHAM_TRISTATE,
+	FREEZER,
+	FAAC_TM,
+	PROTECO,
 };
 
 /* Weather station decoded data */
@@ -540,6 +543,9 @@ uint8_t subghz_decode_chamberlain_7bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_8bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_9bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_tristate(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_freezer(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_faac_tm(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_proteco(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

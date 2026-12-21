@@ -59,10 +59,10 @@ extern "C" {
 
 /*
  * Maximum number of protocols the group cache can track.  Must be >= the
- * protocol registry size.  Matches LEGACY_PROTOCOL_MAX (135) in
+ * protocol registry size.  Matches LEGACY_PROTOCOL_MAX (224) in
  * m1_sub_ghz_decenc.c and the registry's _Static_assert upper bound.
  */
-#define SUBGHZ_IGNORE_MAX_PROTOCOLS   135
+#define SUBGHZ_IGNORE_MAX_PROTOCOLS   224
 
 /*============================================================================*/
 /* Ignore groups (categories)                                                 */

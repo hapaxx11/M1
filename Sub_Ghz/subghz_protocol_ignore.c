@@ -94,6 +94,9 @@ static const subghz_group_map_t k_group_map[] = {
     { "Hollarm",           GB(SubGhzIgnoreGroupGates) },
     { "Nord ICE",          GB(SubGhzIgnoreGroupGates) },
     { "PPA",                 GB(SubGhzIgnoreGroupGates) },
+    { "Freezer",             GB(SubGhzIgnoreGroupGates) },
+    { "Faac TM",             GB(SubGhzIgnoreGroupGates) },
+    { "Proteco",             GB(SubGhzIgnoreGroupGates) },
 
     /* ── Sensors — security / door / misc sensors ───────────────────────── */
     { "Magellan",          GB(SubGhzIgnoreGroupSensors) },

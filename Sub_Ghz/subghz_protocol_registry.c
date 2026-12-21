@@ -217,6 +217,9 @@ extern uint8_t subghz_decode_kia_v6(uint16_t, uint16_t);
 extern uint8_t subghz_decode_ppa(uint16_t, uint16_t);
 extern uint8_t subghz_decode_jlr_v2(uint16_t, uint16_t);
 extern uint8_t subghz_decode_chamberlain_tristate(uint16_t, uint16_t);
+extern uint8_t subghz_decode_freezer(uint16_t, uint16_t);
+extern uint8_t subghz_decode_faac_tm(uint16_t, uint16_t);
+extern uint8_t subghz_decode_proteco(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -1536,6 +1539,33 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=10 },
         .decode = subghz_decode_chamberlain_tristate,
     },
+    [FREEZER] = {
+        .name   = "Freezer",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=120,
+                    .min_count_bit_for_found=24 },
+        .decode = subghz_decode_freezer,
+    },
+    [FAAC_TM] = {
+        .name   = "Faac TM",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433 | SubGhzProtocolFlag_868,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=400, .te_long=800, .te_delta=120,
+                    .min_count_bit_for_found=12 },
+        .decode = subghz_decode_faac_tm,
+    },
+    [PROTECO] = {
+        .name   = "Proteco",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=440, .te_long=880, .te_delta=150,
+                    .min_count_bit_for_found=24 },
+        .decode = subghz_decode_proteco,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -1543,13 +1573,13 @@ const uint16_t subghz_protocol_registry_count =
 
 /*
  * Build-time check: ensure registry does not exceed legacy array capacity.
- * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 135.
+ * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 224.
  * If the registry grows beyond this, increase LEGACY_PROTOCOL_MAX or remove
  * legacy array support.
  */
 _Static_assert(
-    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 135,
-    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (135) — increase the limit");
+    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 224,
+    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (224) — increase the limit");
 
 /*============================================================================*/
 /* Registry Lookup Implementations                                             */

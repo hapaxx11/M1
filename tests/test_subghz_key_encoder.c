@@ -655,6 +655,10 @@ void test_kat_protocol_custom_encoder_selection(void)
     params = make_params("JLR V2", 0x123456789ABCDEF0ULL, 144, 63);
     params.extra[0] = 0x27;
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+
+    TEST_ASSERT_EQUAL_UINT8(3, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Proteco", 0xDF2396, 24, 440);
+    TEST_ASSERT_EQUAL_UINT8(10, subghz_key_custom_default_repetitions(&params));
 }
 
 /* ===================================================================

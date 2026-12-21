@@ -1,0 +1,1 @@
+**Sub-GHz: Freezer, Faac TM, and Proteco** — add KAT/RogueMaster-derived fixed-code reception and transmission with repeat validation, measured Faac timing, Proteco guard validation and button mapping, and protocol-specific TX repeat defaults.

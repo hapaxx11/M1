@@ -725,6 +725,13 @@ Consequences for agents:
   Security+ 1.0 decoder is registered only as `Security+ 1.0` under
   `SECURITY_PLUS_10`; the old M1 `Cham_Code` mislabel and generic LiftMaster
   placeholder were removed. See `tests/test_subghz_chamberlain_code.c`.
+- Freezer requires a repeated 24-bit frame and uses split-based symbol windows;
+  Faac TM reports measured Te and preserves it in the capture delay/TE field;
+  Proteco validates its guard against the frame's measured clock and maps the
+  low two bits through the TX3 button table. Their TX encoders live in
+  `subghz_rogue_fixed.c`. Custom protocols obtain their in-file repetition count
+  from `subghz_key_custom_default_repetitions()` (Proteco uses ten; existing
+  protocols retain three). See `tests/test_subghz_rogue_fixed.c`.
 
 ## Automotive protocol implementation notes
 
@@ -742,8 +749,8 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  134 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
-  capacity for 135.
+  137 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the
   corresponding pair count. Keep the 51/57-bit encoder→decoder round trips.

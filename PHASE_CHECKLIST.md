@@ -34,4 +34,9 @@
 ### Phase 5 — Complete KAT coverage
 - **Description**: Inventory all 172 registered KAT decoders and their variants, then implement every remaining compatible RX/TX codec in shared, flash-conscious phases.
 - **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Commit**: `Add complete KAT coverage inventory`
+
+### Phase 5A — RogueMaster fixed-code family
+- **Description**: Implement Freezer, Faac TM, and Proteco RX/TX, including repeat, measured-clock, guard, button, and persistence behavior.
+- **Status**: ✅ Complete
+- **Commit**: `Add Freezer Faac TM and Proteco codecs`

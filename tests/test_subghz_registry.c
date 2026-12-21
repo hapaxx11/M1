@@ -866,6 +866,10 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	/* Nord ICE EU gate/garage */
 	{ "Nord ICE",        433920000UL, "EU gate/garage remote" },
 	{ "PPA",             433920000UL, "PPA gate/garage remote" },
+	{ "Freezer",         433920000UL, "Freezer gate remote" },
+	{ "Faac TM",         433920000UL, "Faac TM EU gate remote" },
+	{ "Faac TM",         868350000UL, "Faac TM 868 MHz gate remote" },
+	{ "Proteco",         433920000UL, "Proteco gate remote" },
 	{ "Cham_Tristate",   315000000UL, "Chamberlain NA tri-state remote" },
 	{ "Cham_Tristate",   390000000UL, "Chamberlain 390 MHz tri-state remote" },
 	{ "Cham_Tristate",   433920000UL, "Chamberlain EU tri-state remote" },
