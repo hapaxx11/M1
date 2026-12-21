@@ -928,6 +928,10 @@ Consequences for agents:
   table deciphers and validates the counter; TX generates counter + 1 when that
   succeeds and replays the captured code otherwise. Three press copies retain
   the header/button. KAT has no Flipper key layout, so none is synthesized.
+  VW-1 receives 60 LSB-first PWM bits with strict pairs and stop/gap checks. It
+  recovers the UID and 24-bit LFSR state, advances 23 ticks per TX, maps Lock/
+  Unlock, and emits three copies. The complete frame persists in ordinary keys;
+  no linear counter is inferred.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -943,7 +947,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  195 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  196 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

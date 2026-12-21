@@ -2175,6 +2175,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=76 },
         .decode = subghz_decode_psa_two_button,
     },
+    [VW_1] = {
+        .name   = "VW-1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=250,
+                    .min_count_bit_for_found=60 },
+        .decode = subghz_decode_vw1,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

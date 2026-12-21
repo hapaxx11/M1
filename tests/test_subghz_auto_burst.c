@@ -39,6 +39,7 @@
 #include "subghz_volvo_s40.h"
 #include "subghz_lexus_ux.h"
 #include "subghz_psa_two_button.h"
+#include "subghz_vw1.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -3835,6 +3836,93 @@ static void test_psa_two_button_raw_replay_and_gates(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_psa_two_pulses(&decoder, 0, &signal));
 }
 
+static void vw1_test_wire(uint64_t frame, uint8_t copies)
+{
+    pulse_count = 0;
+    for (uint8_t copy = 0; copy < copies; copy++) {
+        emit(true, 1500);
+        emit(false, 1500);
+        for (uint8_t i = 0; i < 60u; i++) {
+            const bool one = ((frame >> i) & 1u) != 0u;
+            emit(true, one ? 1000 : 500);
+            emit(false, one ? 500 : 1000);
+        }
+        emit(true, 1000);
+        emit(false, copy + 1u == copies ? 100000u : 10000u);
+    }
+}
+
+static uint8_t feed_vw1_pulses(SubGhzVw1Decoder *decoder, bool skew,
+                               SubGhzVw1Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        uint32_t duration = pulses[i].duration;
+        if (skew)
+            duration += pulses[i].level ? (uint32_t)-60 : 60u;
+        SubGhzVw1Signal signal;
+        if (subghz_vw1_feed(decoder, pulses[i].level, duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_vw1_reference_and_next_state(void)
+{
+    SubGhzVw1Decoder decoder;
+    SubGhzVw1Signal signal;
+    subghz_vw1_init(&decoder);
+    vw1_test_wire(0x025AE2FE837CEF6CULL, 3);
+    TEST_ASSERT_EQUAL_UINT8(3, feed_vw1_pulses(&decoder, true, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x2AA93AC5, signal.serial);
+    TEST_ASSERT_EQUAL_HEX32(0x5AE2FE, signal.state);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    bool valid;
+    const uint64_t next = subghz_vw1_next_key(signal.data, 1, &valid);
+    TEST_ASSERT_TRUE(valid);
+    subghz_vw1_init(&decoder);
+    vw1_test_wire(next, 3);
+    TEST_ASSERT_EQUAL_UINT8(3, feed_vw1_pulses(&decoder, false, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x7AE29F, signal.state);
+    TEST_ASSERT_EQUAL_HEX32(0x2AA93AC5, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    (void)subghz_vw1_next_key(signal.data & ~(0xFFFFFFULL << 32), 1, &valid);
+    TEST_ASSERT_FALSE(valid);
+    (void)subghz_vw1_next_key((signal.data & 0x00FFFFFFFFFFFFFFULL) |
+                              (3ULL << 56), 1, &valid);
+    TEST_ASSERT_FALSE(valid);
+}
+
+static void test_vw1_custom_tx_rx(void)
+{
+    const uint8_t commands[] = {1, 2, 4};
+    for (uint8_t i = 0; i < 3u; i++) {
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "VW-1");
+        params.bit_count = 60;
+        params.key_value = 0x025AE2FE837CEF6CULL;
+        params.btn = commands[i];
+        TEST_ASSERT_EQUAL_UINT32(186, subghz_vw1_required_pairs(&params, 1));
+        SubGhzRawPair out[186];
+        TEST_ASSERT_EQUAL_UINT32(186, subghz_vw1_encode(&params, out, 186, 1));
+        SubGhzVw1Decoder decoder;
+        SubGhzVw1Signal signal;
+        subghz_vw1_init(&decoder);
+        uint8_t found = 0;
+        for (uint16_t j = 0; j < 186u; j++) {
+            if (subghz_vw1_feed(&decoder, true, out[j].high_us, &signal))
+                found++;
+            if (subghz_vw1_feed(&decoder, false, out[j].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(3, found);
+        TEST_ASSERT_EQUAL_HEX32(0x7AE29F, signal.state);
+        TEST_ASSERT_EQUAL_UINT8(commands[i] == 2u ? 1u : 2u, signal.button);
+    }
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -4384,6 +4472,13 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(0xB328FDAEA2033C71ULL, subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0xCEC, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(0x0C, subghz_decenc_ctl.n8_buttonid);
+
+    vw1_test_wire(0x025AE2FE837CEF6CULL, 1);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_vw1(VW_1, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x025AE2FE837CEF6CULL, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x2AA93AC5, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(0x5AE2FE, subghz_decenc_ctl.n32_key2);
 }
 
 int main(void)
@@ -4467,6 +4562,8 @@ int main(void)
     RUN_TEST(test_lexus_ux_gate_damage);
     RUN_TEST(test_psa_two_button_reference_and_replay);
     RUN_TEST(test_psa_two_button_raw_replay_and_gates);
+    RUN_TEST(test_vw1_reference_and_next_state);
+    RUN_TEST(test_vw1_custom_tx_rx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

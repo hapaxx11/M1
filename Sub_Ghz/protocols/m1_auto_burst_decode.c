@@ -38,6 +38,7 @@
 #include "subghz_volvo_s40.h"
 #include "subghz_lexus_ux.h"
 #include "subghz_psa_two_button.h"
+#include "subghz_vw1.h"
 
 #define RENAULT_ONE_BUTTON_TE 473u
 #define ISUZU_STATIC_TE 523u
@@ -89,6 +90,7 @@ static SubGhzOpelRollingDecoder opel_rolling_decoder;
 static SubGhzVolvoS40Decoder volvo_s40_decoder;
 static SubGhzLexusUxDecoder lexus_ux_decoder;
 static SubGhzPsaTwoButtonDecoder psa_two_button_decoder;
+static SubGhzVw1Decoder vw1_decoder;
 static bool initialized;
 
 static void auto_burst_init(void)
@@ -139,6 +141,7 @@ static void auto_burst_init(void)
     subghz_volvo_s40_init(&volvo_s40_decoder);
     subghz_lexus_ux_init(&lexus_ux_decoder);
     subghz_psa_two_button_init(&psa_two_button_decoder);
+    subghz_vw1_init(&vw1_decoder);
     initialized = true;
 }
 
@@ -188,6 +191,7 @@ void subghz_auto_burst_reset(void)
     subghz_volvo_s40_init(&volvo_s40_decoder);
     subghz_lexus_ux_init(&lexus_ux_decoder);
     subghz_psa_two_button_init(&psa_two_button_decoder);
+    subghz_vw1_init(&vw1_decoder);
     initialized = true;
 }
 
@@ -1069,4 +1073,27 @@ uint8_t subghz_decode_psa_two_button(uint16_t protocol, uint16_t pulse_count)
         return 0;
     }
     return 1;
+}
+
+uint8_t subghz_decode_vw1(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    SubGhzVw1Signal signal;
+    bool found = false;
+    for (uint16_t i = 0; i < pulse_count && !found; i++)
+        found = subghz_vw1_feed(&vw1_decoder, (i & 1u) == 0u,
+                                subghz_decenc_ctl.pulse_times[i], &signal);
+    if (!found)
+        found = subghz_vw1_flush(&vw1_decoder, &signal);
+    if (!found)
+        return 1;
+    subghz_decenc_ctl.n64_decodedvalue = signal.data;
+    subghz_decenc_ctl.n32_key2 = signal.state;
+    subghz_decenc_ctl.n32_serialnumber = signal.serial;
+    subghz_decenc_ctl.n32_rollingcode = 0;
+    subghz_decenc_ctl.n8_buttonid = signal.button;
+    subghz_decenc_ctl.ndecodedbitlength = 60;
+    subghz_decenc_ctl.ndecodeddelay = 500;
+    subghz_decenc_ctl.ndecodedprotocol = protocol;
+    return 0;
 }

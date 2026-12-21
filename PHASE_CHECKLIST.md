@@ -280,3 +280,8 @@
 - **Description**: Port KAT's PSA two-button codec with integrity, replay, persistence, and waveform tests as applicable.
 - **Status**: ✅ Complete
 - **Commit**: `Add PSA 2-Button codec`
+
+### Phase 5AX — VW-1
+- **Description**: Port VW-1 receive and applicable TX/persistence with KAT oracle and damage tests.
+- **Status**: ✅ Complete
+- **Commit**: `Add VW-1 codec`

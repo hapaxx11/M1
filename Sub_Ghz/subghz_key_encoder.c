@@ -46,6 +46,7 @@
 #include "subghz_datsun_lada.h"
 #include "subghz_opel_rolling.h"
 #include "subghz_psa_two_button.h"
+#include "subghz_vw1.h"
 
 static bool renault_arf_params(const SubGhzKeyParams *params)
 {
@@ -308,7 +309,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Renault V1 (ARF)") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Datsun Lada") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Opel Rolling") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "PSA 2-Button") == 0)
+        subghz_ascii_strcasecmp(protocol, "PSA 2-Button") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "VW-1") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -527,6 +529,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "PSA 2-Button") == 0)
         return subghz_psa_two_button_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "VW-1") == 0)
+        return subghz_vw1_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -575,7 +580,8 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                    renault_arf_params(params) ||
                    subghz_ascii_strcasecmp(params->protocol, "Datsun Lada") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Opel Rolling") == 0 ||
-                   subghz_ascii_strcasecmp(params->protocol, "PSA 2-Button") == 0))
+                   subghz_ascii_strcasecmp(params->protocol, "PSA 2-Button") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "VW-1") == 0))
         return 1;
     return 3;
 }
@@ -695,6 +701,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "PSA 2-Button") == 0)
         return subghz_psa_two_button_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "VW-1") == 0)
+        return subghz_vw1_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);
