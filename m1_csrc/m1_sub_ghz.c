@@ -2122,6 +2122,12 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	bool hitag2_file_uid_present = false;
 	bool hitag2_file_counter_present = false;
 	bool hitag2_file_key_present = false;
+	uint8_t audi_file_key[16] = {0};
+	uint32_t audi_file_car_value = 0;
+	uint32_t audi_file_key_id = 0;
+	bool audi_file_key_present = false;
+	bool audi_file_car_value_present = false;
+	bool audi_file_key_id_present = false;
 	/* Optional `CounterMode:` field on KeeLoq-family
 	 * .sub files.  Defaults to INCREMENT for files that omit the
 	 * field (matches the parse behaviour in flipper_subghz_load). */
@@ -2571,6 +2577,28 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			hitag2_file_counter = (uint32_t)strtoul(line_buf + 15, NULL, 0);
 			hitag2_file_counter_present = true;
 		}
+		else if (strncmp(line_buf, "Audi Key:", 9) == 0)
+		{
+			audi_file_key_present = ff_parse_hex_bytes(line_buf + 9, audi_file_key,
+			                                           sizeof(audi_file_key)) ==
+			                        sizeof(audi_file_key);
+		}
+		else if (strncmp(line_buf, "Audi Car:", 9) == 0)
+		{
+			uint8_t bytes[4];
+			audi_file_car_value_present = ff_parse_hex_bytes(line_buf + 9, bytes, 4) == 4;
+			if (audi_file_car_value_present)
+				for (uint8_t i = 0; i < 4u; i++)
+					audi_file_car_value = (audi_file_car_value << 8) | bytes[i];
+		}
+		else if (strncmp(line_buf, "Audi Key ID:", 12) == 0)
+		{
+			uint8_t bytes[4];
+			audi_file_key_id_present = ff_parse_hex_bytes(line_buf + 12, bytes, 4) == 4;
+			if (audi_file_key_id_present)
+				for (uint8_t i = 0; i < 4u; i++)
+					audi_file_key_id = (audi_file_key_id << 8) | bytes[i];
+		}
 		else if (strncmp(line_buf, "RAW_Data:", 9) == 0)
 		{
 			/* Parse signed values, write absolute values as Data: lines.
@@ -2693,6 +2721,15 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_extension.gap_count = urmet_gap_count;
 		key_params.extension = &key_extension;
 
+		if (subghz_ascii_strcasecmp(key_protocol, "Audi V3") == 0)
+		{
+			memcpy(key_params.audi_key, audi_file_key, sizeof(key_params.audi_key));
+			key_params.audi_key_present = audi_file_key_present;
+			key_params.audi_car_value = audi_file_car_value;
+			key_params.audi_car_value_present = audi_file_car_value_present;
+			key_params.audi_key_id = audi_file_key_id;
+			key_params.audi_key_id_present = audi_file_key_id_present;
+		}
 		if (subghz_ascii_strcasecmp(key_protocol, "BMW/Mini V3") == 0)
 		{
 			memcpy(key_params.hitag2_key, hitag2_file_key,

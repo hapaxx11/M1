@@ -971,7 +971,10 @@ Consequences for agents:
   Audi V3 accepts its 96-bit FoxFW layout and the 97-bit sum-checked BCM2 layout
   on AM/FM, including inverted captures and a final bit supplied by the closing
   gap. Five auxiliary bytes preserve the 24-bit counter, check, and layout flag;
-  files carry Btn/full Cnt/Chk/Data. BCM2 AES-MAC TX is a separate pending phase.
+  files carry Btn/full Cnt/Chk/Data. Saved captures may add `Audi Key` (16-byte
+  AES-128 key), `Audi Car` (four-byte car value), and `Audi Key ID` (four-byte ID).
+  TX verifies the captured MAC, then emits counter + 3 with a selected button,
+  fresh MAC, and sum. The full counter is recovered from Key and Key_2.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

@@ -29,6 +29,7 @@
 #include "subghz_mitsubishi_v1.h"
 #include "subghz_renault_v1_arf.h"
 #include "subghz_bmw_v3.h"
+#include "subghz_audi_v3.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -801,6 +802,22 @@ void test_kat_protocol_custom_encoder_selection(void)
     params.hitag2_uid_present = true;
     params.hitag2_counter = 0x70042;
     params.hitag2_counter_present = true;
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Audi V3", 0x1A919AAC5013C800ULL, 96, 383);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params.key2 = SUBGHZ_AUDI_V3_BCM2_FLAG | 0x000001000522ULL;
+    const uint8_t audi_key[16] = {
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+        0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+    };
+    memcpy(params.audi_key, audi_key, 16);
+    params.audi_key_present = true;
+    params.audi_car_value = 0xDEADBEEF;
+    params.audi_car_value_present = true;
+    params.audi_key_id = 0x01020304;
+    params.audi_key_id_present = true;
     TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
     params = make_params("Mazda Siemens", 0x1234567820000539ULL, 64, 250);
     params.cnt_present = true;

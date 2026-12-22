@@ -338,8 +338,13 @@
 
 ### Phase 5BI — Audi V3 keyed TX
 - **Description**: Integrate owner-supplied BCM2 car/key IDs and AES key with verified next-counter TX.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Audi V3 keyed TX`
+
+### Phase 5BJ — BMW CAS3
+- **Description**: Port the distinct BMW CAS3 PPM decoder and applicable TX/persistence with reference tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add BMW CAS3 PPM codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

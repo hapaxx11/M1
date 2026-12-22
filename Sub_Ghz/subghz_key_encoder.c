@@ -44,6 +44,7 @@
 #include "subghz_mazda_v2.h"
 #include "subghz_mazda_v1.h"
 #include "subghz_bmw_v3.h"
+#include "subghz_audi_v3.h"
 #include "subghz_renault_v1_arf.h"
 #include "subghz_datsun_lada.h"
 #include "subghz_opel_rolling.h"
@@ -296,6 +297,7 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Porsche AG") == 0 ||
         subghz_ascii_strcasecmp(protocol, "BMW") == 0 ||
         subghz_ascii_strcasecmp(protocol, "BMW/Mini V3") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Audi V3") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mazda Siemens") == 0 ||
         subghz_ascii_strcasecmp(protocol, "MazdaSiemens") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Sheriff CFM") == 0 ||
@@ -487,6 +489,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "BMW/Mini V3") == 0)
         return subghz_bmw_v3_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Audi V3") == 0)
+        return subghz_audi_v3_encode(params, out, max_pairs, repetitions);
+
     if (subghz_ascii_strcasecmp(params->protocol, "Mazda Siemens") == 0 ||
         subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0)
         return subghz_mazda_siemens_encode(params, out, max_pairs, repetitions);
@@ -577,6 +582,7 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                    subghz_ascii_strcasecmp(params->protocol, "Porsche AG") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "BMW") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "BMW/Mini V3") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Audi V3") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Sheriff CFM") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Mercedes V0") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "GM") == 0 ||
@@ -667,6 +673,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "BMW/Mini V3") == 0)
         return subghz_bmw_v3_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Audi V3") == 0)
+        return subghz_audi_v3_required_pairs(params, repetitions);
 
     if (subghz_ascii_strcasecmp(params->protocol, "Mazda Siemens") == 0 ||
         subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0)

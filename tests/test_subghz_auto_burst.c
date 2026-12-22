@@ -5146,6 +5146,87 @@ static void test_audi_v3_bcm2_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
 }
 
+static void test_audi_v3_keyed_tx_rx(void)
+{
+    const uint8_t key[16] = {
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+        0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+    };
+    const uint8_t car[4] = {0xDE, 0xAD, 0xBE, 0xEF};
+    const uint8_t key_id[4] = {1, 2, 3, 4};
+    const uint32_t counter = 0x00010005;
+    uint8_t mac[6];
+    subghz_audi_v3_authenticator(key, car, counter, key_id, 2, mac);
+    const uint8_t expected_mac[6] = {0x91, 0x9A, 0xAC, 0x50, 0x13, 0xC8};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected_mac, mac, 6);
+
+    uint8_t captured[12] = {0x1A};
+    memcpy(captured + 1, mac, 6);
+    for (uint8_t i = 0; i < 4u; i++)
+        captured[7 + i] = counter >> (24u - i * 8u);
+    for (uint8_t i = 0; i < 11u; i++)
+        captured[11] += captured[i];
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Audi V3");
+    params.bit_count = 96;
+    for (uint8_t i = 0; i < 8u; i++)
+        params.key_value = (params.key_value << 8) | captured[i];
+    params.key2 = SUBGHZ_AUDI_V3_BCM2_FLAG |
+        ((uint64_t)(counter & 0xFFFFFFu) << 8) | captured[11];
+    memcpy(params.audi_key, key, 16);
+    params.audi_key_present = true;
+    params.audi_car_value = 0xDEADBEEF;
+    params.audi_car_value_present = true;
+    params.audi_key_id = 0x01020304;
+    params.audi_key_id_present = true;
+    const uint32_t required = subghz_audi_v3_required_pairs(&params, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    SubGhzRawPair *out = malloc(required * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    TEST_ASSERT_EQUAL_UINT32(required, subghz_audi_v3_encode(&params, out, required, 1));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us)
+            emit(true, out[i].high_us);
+        if (out[i].low_us)
+            emit(false, out[i].low_us);
+    }
+    SubGhzAudiV3Decoder decoder;
+    SubGhzAudiV3Signal signal;
+    subghz_audi_v3_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_audi_v3(&decoder, &signal, false));
+    TEST_ASSERT_EQUAL_UINT8(0x1A, signal.button);
+    TEST_ASSERT_TRUE(signal.crc_valid);
+    const uint32_t next_counter = ((uint32_t)(signal.data & 0xFFu) << 24) |
+                                  ((signal.key2 >> 8) & 0xFFFFFFu);
+    TEST_ASSERT_EQUAL_HEX32(counter + 3u, next_counter);
+    subghz_audi_v3_authenticator(key, car, next_counter, key_id, 2, mac);
+    for (uint8_t i = 0; i < 6u; i++)
+        TEST_ASSERT_EQUAL_UINT8(mac[i], (signal.data >> (48u - i * 8u)) & 0xFFu);
+
+    params.btn = 2;
+    TEST_ASSERT_EQUAL_UINT32(required, subghz_audi_v3_encode(&params, out, required, 1));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us)
+            emit(true, out[i].high_us);
+        if (out[i].low_us)
+            emit(false, out[i].low_us);
+    }
+    subghz_audi_v3_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_audi_v3(&decoder, &signal, false));
+    TEST_ASSERT_EQUAL_UINT8(0x18, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_audi_v3_encode(&params, out, required - 1u, 1));
+    free(out);
+    params.audi_key_id_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_audi_v3_required_pairs(&params, 1));
+    params.audi_key_id_present = true;
+    params.audi_key[0] ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_audi_v3_required_pairs(&params, 1));
+    params.audi_key[0] ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_audi_v3_required_pairs(&params, 2));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -5922,6 +6003,7 @@ int main(void)
     RUN_TEST(test_audi_v3_foxfw_rejections);
     RUN_TEST(test_audi_v3_bcm2_layouts);
     RUN_TEST(test_audi_v3_bcm2_rejections);
+    RUN_TEST(test_audi_v3_keyed_tx_rx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

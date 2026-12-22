@@ -87,7 +87,7 @@ safely on the target.
 | `toyota_foxfw` | Toyota (FoxFW) | Ported: 67-bit Tundra NRZ and 66–68-bit Prius/Corolla PWM RX, variant/button/plausibility gates, post-callback restarts, Toyota/Tail key persistence; no upstream built-in encoder |
 | `bmw_v2` | BMW V2 | Ported: 56-bit AM Manchester RX, header/trailer/degenerate-serial gates, trailing-bit alignment, Serial/Cnt/Hdr/Trl persistence; no KAT built-in encoder |
 | `bmw_v3` | BMW/Mini V3 | Ported: AM/FM Manchester RX, XOR/type/release gates, flush, Serial/Btn/Cnt; verified owner-key counter recovery and four-copy next-code TX through Hitag2 Key/UID/Counter fields |
-| `audi_v3` | Audi V3 | RX/persistence ported: 96-bit FoxFW and sum-checked 97-bit BCM2 layouts, polarity/lost-bit recovery, Btn/Cnt/Chk/Data; keyed AES-MAC TX remains a phase |
+| `audi_v3` | Audi V3 | Ported: FoxFW/BCM2 AM/FM RX and key persistence; verified owner-key AES-MAC, counter + 3/button-selectable TX through Audi Key/Car/Key ID fields |
 | `bmw_cas3` | BMW CAS3 | Gap |
 
 ### Gate, home, and sensor decoders

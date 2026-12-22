@@ -62,6 +62,12 @@ typedef struct {
     bool     hitag2_uid_present;
     bool     hitag2_counter_present;
     bool     hitag2_key_present;
+    uint8_t  audi_key[16];        /**< BCM2 car's AES-128 key */
+    uint32_t audi_car_value;      /**< BCM2 car value, big-endian in the MAC block */
+    uint32_t audi_key_id;         /**< BCM2 key ID, big-endian in the MAC block */
+    bool     audi_key_present;
+    bool     audi_car_value_present;
+    bool     audi_key_id_present;
     const SubGhzKeyExtension *extension; /**< Bounded caller-owned Raw/Gaps data */
 } SubGhzKeyParams;
 

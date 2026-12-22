@@ -432,7 +432,9 @@ fields. The captured authenticator is verified or its counter recovered before T
 the low-byte Cnt field is never expanded implicitly.
 Audi V3 uses 96-bit keys with Btn, full 24-bit Cnt, Chk, and twelve-byte Data.
 Loading derives the fields and recognizes a sum-valid BCM2 layout while keeping
-0x0C/0x0D FoxFW frames distinct. KAT's owner-keyed AES-MAC TX is tracked separately.
+0x0C/0x0D FoxFW frames distinct. Keyed TX accepts `Audi Key`, `Audi Car`, and
+`Audi Key ID` byte strings, verifies the captured MAC, and sends counter + 3 with
+optional generic Lock/Unlock/Trunk mapping. Missing or mismatched car data rejects TX.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.
