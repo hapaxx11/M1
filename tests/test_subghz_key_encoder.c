@@ -553,6 +553,7 @@ void test_magellan_has_custom_encoder(void)
     TEST_ASSERT_TRUE(subghz_key_has_custom_encoder("Magellan"));
     TEST_ASSERT_TRUE(subghz_key_has_custom_encoder("magellan"));   /* case-insensitive */
     TEST_ASSERT_TRUE(subghz_key_has_custom_encoder("MAGELLAN"));
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder("Hitag2"));
     TEST_ASSERT_FALSE(subghz_key_has_custom_encoder("Princeton"));
     TEST_ASSERT_FALSE(subghz_key_has_custom_encoder(NULL));
 }

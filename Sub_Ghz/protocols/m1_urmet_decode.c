@@ -2,6 +2,7 @@
 
 #include "m1_sub_ghz_decenc.h"
 #include "subghz_urmet.h"
+#include <string.h>
 
 static UrmetDecoder urmet_decoder;
 
@@ -18,6 +19,8 @@ uint8_t subghz_decode_urmet(uint16_t p, uint16_t pulsecount)
                         subghz_decenc_ctl.pulse_times[i], &signal))
             continue;
         subghz_decenc_ctl.n64_decodedvalue = signal.key;
+        memcpy(subghz_decenc_ctl.capture_frame, signal.raw, signal.byte_count);
+        subghz_decenc_ctl.capture_frame_len = signal.byte_count;
         subghz_decenc_ctl.n32_serialnumber = 0;
         subghz_decenc_ctl.n32_rollingcode = 0;
         subghz_decenc_ctl.n32_key2 = 0;

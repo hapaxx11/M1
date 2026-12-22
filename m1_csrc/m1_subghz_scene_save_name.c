@@ -106,6 +106,9 @@ static void scene_on_enter(SubGhzApp *app)
         .fx = (uint8_t)(e->info.key2 & 0xFFu),
         .raw_len = subghz_capture_raw_len(e->info.protocol),
         .variant = subghz_capture_ford_v3_variant(&e->info),
+        .urmet_raw = e->info.capture_frame_len != 0u
+            ? e->info.capture_frame : NULL,
+        .urmet_raw_len = e->info.capture_frame_len,
     };
     bool saved = flipper_subghz_save_key_capture(
         app->file_path, fmt == 1, &capture);

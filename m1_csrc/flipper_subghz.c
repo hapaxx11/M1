@@ -32,6 +32,8 @@
 #include "subghz_astrostart_2000.h"
 #include "subghz_compustar_1wg3r.h"
 #include "subghz_audiovox_pro_oe3b.h"
+#include "subghz_urmet.h"
+#include "subghz_hitag2_rke.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -179,6 +181,53 @@ static void subghz_format_honda_v9_data(char *buf, size_t size,
 			break;
 		n += (uint8_t)w;
 	}
+}
+
+static bool subghz_write_urmet_capture(flipper_file_t *ff,
+                                       const flipper_subghz_key_capture_t *capture)
+{
+	if (!capture->urmet_raw || capture->urmet_raw_len < 16u ||
+	    capture->urmet_raw_len > URMET_MAX_BYTES)
+		return false;
+	char raw_text[URMET_MAX_BYTES * 3u];
+	int pos = 0;
+	for (uint8_t i = 0; i < capture->urmet_raw_len; i++)
+		pos += snprintf(raw_text + pos, sizeof(raw_text) - (size_t)pos,
+		                i + 1u == capture->urmet_raw_len ? "%02X" : "%02X ",
+		                capture->urmet_raw[i]);
+	if (!ff_write_kv_str(ff, "Raw", raw_text))
+		return false;
+	uint8_t gaps[URMET_MAX_GAPS];
+	const uint16_t gap_count = urmet_build_gaps(capture->urmet_raw,
+	                                            capture->urmet_raw_len, gaps);
+	if (gap_count < 2u)
+		return false;
+	char gap_text[URMET_MAX_GAPS * 3u];
+	pos = 0;
+	for (uint16_t i = 0; i < gap_count; i++)
+		pos += snprintf(gap_text + pos, sizeof(gap_text) - (size_t)pos,
+		                i + 1u == gap_count ? "%02X" : "%02X ", gaps[i]);
+	return ff_write_kv_str(ff, "Gaps", gap_text);
+}
+
+static bool subghz_write_hitag2_capture(flipper_file_t *ff,
+                                        const flipper_subghz_key_capture_t *capture)
+{
+	SubGhzHitag2RkeSignal signal;
+	if (!subghz_hitag2_rke_validate_fields(capture->key,
+	        (uint32_t)capture->key_2, &signal))
+		return false;
+	if (!ff_write_kv_uint32(ff, "Ks", (uint32_t)capture->key_2))
+		return false;
+	uint8_t raw[13];
+	subghz_hitag2_rke_frame_data(signal.serial, signal.button, signal.counter,
+	                             (uint32_t)capture->key_2, raw);
+	char text[40];
+	int pos = 0;
+	for (uint8_t i = 0; i < 13u; i++)
+		pos += snprintf(text + pos, sizeof(text) - (size_t)pos,
+		                i == 12u ? "%02X" : "%02X ", raw[i]);
+	return ff_write_kv_str(ff, "Data", text);
 }
 
 static void subghz_parse_protocol_type(const char *value,
@@ -388,8 +437,14 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
-		         subghz_strcasecmp(out->protocol, "Fiat Ducato V0") == 0)
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Ks") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Hitag2") == 0)
+	{
+		out->key_2 = strtoul(ff_get_value(ctx), NULL, 0);
+		out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Fiat Ducato V0") == 0)
 		{
 			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0x7Fu;
 			out->has_key_2 = true;
@@ -749,8 +804,14 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
-		         subghz_strcasecmp(out->protocol, "Fiat Ducato V0") == 0)
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Ks") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Hitag2") == 0)
+	{
+		out->key_2 = strtoul(ff_get_value(ctx), NULL, 0);
+		out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Fiat Ducato V0") == 0)
 		{
 			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0x7Fu;
 			out->has_key_2 = true;
@@ -1163,6 +1224,20 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 		strcpy(out->protocol, "Audiovox-PROOE3B");
 		out->serial = signal.serial;
 		out->button = signal.button;
+	    }
+	}
+	if (result && strcmp(out->protocol, "Hitag2") == 0)
+	{
+	    SubGhzHitag2RkeSignal signal;
+	    if (out->bit_count != 103u || !out->has_key_2 ||
+	        !subghz_hitag2_rke_validate_fields(out->key, out->key_2, &signal))
+		result = false;
+	    else
+	    {
+		out->key_2 = signal.extra;
+		out->serial = signal.serial;
+		out->button = signal.button;
+		out->counter = signal.counter;
 	    }
 	}
 	if (result && strcmp(out->protocol, "Datsun Lada") == 0)
@@ -2405,7 +2480,11 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 		result = ff_write_kv_str(&ff, "Payload", buf);
 	}
 
-	if (result && capture != NULL && capture->raw_len > 0)
+	if (result && capture != NULL && capture->urmet_raw_len > 0u)
+	{
+		result = subghz_write_urmet_capture(&ff, capture);
+	}
+	else if (result && capture != NULL && capture->raw_len > 0)
 	{
 		uint8_t raw[14];
 		char raw_str[44];
@@ -2552,6 +2631,10 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 	         bit_count >= 66u && bit_count <= 68u)
 	{
 		result = ff_write_kv_uint32(&ff, "Tail", key_2);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "Hitag2") == 0)
+	{
+		result = subghz_write_hitag2_capture(&ff, capture);
 	}
 	else if (result && key_2_len > 0)
 	{
@@ -2743,7 +2826,11 @@ static bool subghz_save_flipper_key_capture(
 		         (unsigned int)( disk_key           & 0xFF));
 		result = ff_write_kv_str(&ff, "Key", key_str);
 	}
-	if (result && capture != NULL && capture->raw_len > 0)
+	if (result && capture != NULL && capture->urmet_raw_len > 0u)
+	{
+		result = subghz_write_urmet_capture(&ff, capture);
+	}
+	else if (result && capture != NULL && capture->raw_len > 0)
 	{
 		uint8_t raw[14];
 		char raw_str[44];
@@ -2893,6 +2980,10 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 	         capture->bit_count >= 66u && capture->bit_count <= 68u)
 	{
 		result = ff_write_kv_uint32(&ff, "Tail", (uint32_t)capture->key_2);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "Hitag2") == 0)
+	{
+		result = subghz_write_hitag2_capture(&ff, capture);
 	}
 	else if (result && capture->key_2_len > 0)
 	{

@@ -100,6 +100,8 @@ typedef struct
     volatile uint8_t pulse_det_stat; // Updated in interrupt
     volatile uint8_t pulse_det_pol; // Updated in interrupt
     uint16_t pulse_times[PACKET_PULSE_COUNT_MAX];
+    uint8_t capture_frame[40];
+    uint8_t capture_frame_len;
 } SubGHz_DecEnc_t;
 
 typedef struct
@@ -112,6 +114,8 @@ typedef struct
     uint16_t te;
     uint16_t bit_len;
     bool raw;
+    uint8_t capture_frame[40];
+    uint8_t capture_frame_len;
     /* Extended fields — populated by protocol decoders that set them */
     uint32_t serial_number;
     uint32_t rolling_code;
@@ -407,6 +411,7 @@ enum {
 	CHRYSLER_CAR_REMOTE,
 	COMPUSTAR_1WG3R,
 	AUDIOVOX_PROOE3B,
+	HITAG2_RKE,
 };
 
 /* Weather station decoded data */
@@ -527,7 +532,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 8u;
     if (protocol == (uint16_t)FORD_V1)
         return 8u;
-    if (protocol == (uint16_t)FORD_V2 || protocol == (uint16_t)AUDI_V3)
+    if (protocol == (uint16_t)FORD_V2 || protocol == (uint16_t)AUDI_V3 ||
+        protocol == (uint16_t)HITAG2_RKE)
         return 5u;
     if (protocol == (uint16_t)JLR_V2)
         return 6u;
@@ -759,6 +765,7 @@ uint8_t subghz_decode_astrostart(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chrysler_car_remote(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_compustar(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_audiovox(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_hitag2_rke(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

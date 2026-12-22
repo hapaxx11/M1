@@ -358,7 +358,7 @@ Source: `lib/subghz/protocols/` in `flipperzero-firmware` (GPLv3)
 The 147 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
 the same RF timing specifications as Flipper and other documented references (so `.sub` files
 remain compatible), but the M1 code is not a copy of Flipper source. The sole Flipper-direct
-exception is noted below. The registry has 150 named protocols; shared modules
+exception is noted below. The registry has 218 named protocols; shared modules
 and utility files are included in the file count.
 
 **Exception — ProtoPirate provenance:** the 23 ProtoPirate automotive decoders
@@ -459,7 +459,11 @@ Astrostart-2000 reads and writes FoxFW `AstroStart 2000` 52-bit keys in both
 formats, validates the inverse byte and ID checksum, and rejects other widths or
 corrupt keys. Replay sends three unchanged inverted-PWM uploads.
 Chrysler-CarRemote stores its wire-order 48-bit packet with recovered Serial/Btn
-in ordinary keys. It is receive-only and remains distinct from Chrysler V0.
+in ordinary keys. Exact TX sends the documented sync, preamble, two packets,
+and gaps; it remains distinct from Chrysler V0.
+Microchip-HCS361/HCS362 preserve the decoded line variant in Key_2 above the
+VLOW/CRC/queue bits. A manufacturer key identified from the captured hop enables
+next-counter TX with regenerated chip CRC in every supported line mode.
 Compustar-1WG3R reads and writes FoxFW `Compustar` 36-bit keys. Loading validates
 the first 35 bits and preserves bit 35 through the internal auxiliary field;
 captures save with the same key. TX replays three unchanged mark-width uploads.
@@ -482,8 +486,9 @@ VW-1 persists its complete 60-bit frame and Serial/Btn in ordinary key files.
 The LFSR state and obfuscation mask are recomputed from the frame for TX.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
-standard order for Renault records. Always verify the key and epoch against the
-captured hop before forward transmission. See the Sub-GHz skill for the
+standard order for Renault and Hitag2 RKE records. Hitag2 RKE key files retain
+`Ks` and the 13-byte low-bit-first `Data` frame in both formats. Always verify
+the key and epoch against the captured hop before forward transmission. See the Sub-GHz skill for the
 two-capture HiTag2 recovery workflow and qDoctor kernel provenance.
 
 | M1 file | Flipper origin | Notes |

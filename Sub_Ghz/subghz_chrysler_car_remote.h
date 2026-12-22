@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -20,5 +21,11 @@ typedef struct {
 void subghz_chrysler_car_init(SubGhzChryslerCarDecoder *decoder);
 bool subghz_chrysler_car_feed(SubGhzChryslerCarDecoder *decoder, bool level,
                               uint32_t duration, SubGhzChryslerCarSignal *signal);
+bool subghz_chrysler_car_validate(uint64_t data, SubGhzChryslerCarSignal *signal);
+uint32_t subghz_chrysler_car_required_pairs(const SubGhzKeyParams *params,
+                                            uint8_t repetitions);
+uint32_t subghz_chrysler_car_encode(const SubGhzKeyParams *params,
+                                    SubGhzRawPair *out, uint32_t max_pairs,
+                                    uint8_t repetitions);
 
 #endif

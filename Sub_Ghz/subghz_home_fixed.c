@@ -308,6 +308,9 @@ uint32_t home_fixed_required_pairs(HomeFixedProtocol protocol,
     case HomeFixedKeyFinder2:
         return params->bit_count == KEYFINDER2_BITS ? 22u * repetitions : 0;
     case HomeFixedHt680:
+        return params->bit_count == HT680_DATA_BITS &&
+               params->key_value <= 0xFFFFFFFFFu &&
+               ht680_valid(params->key_value) ? 83u * repetitions : 0;
     default:
         return 0;
     }
@@ -341,6 +344,14 @@ uint32_t home_fixed_encode(HomeFixedProtocol protocol,
                 home_pair(out, &index, max_pairs, true, value ? short_us : long_us);
                 home_pair(out, &index, max_pairs, false, value ? long_us : short_us);
             }
+        } else if (protocol == HomeFixedHt680) {
+            const uint64_t frame = (0x15ULL << HT680_DATA_BITS) | params->key_value;
+            for (int8_t bit = HT680_FRAME_BITS - 1; bit >= 0; bit--) {
+                const bool value = ((frame >> bit) & 1u) != 0;
+                home_pair(out, &index, max_pairs, true, value ? 260u : 663u);
+                home_pair(out, &index, max_pairs, false, value ? 850u : 434u);
+            }
+            home_pair(out, &index, max_pairs, false, 13000u);
         } else {
             return 0;
         }

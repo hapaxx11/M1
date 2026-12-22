@@ -446,7 +446,7 @@ void test_load_text_compact_invalid_type_skipped(void)
 {
     const char *text =
         "0123456789ABCDEF:0:BadType0\n"
-        "0123456789ABCDEF:6:BadType6\n"
+        "0123456789ABCDEF:9:BadType9\n"
         "FEDCBA9876543210:2:CAME\n";
 
     TEST_ASSERT_TRUE(keeloq_mfkeys_load_text(text));
@@ -454,7 +454,7 @@ void test_load_text_compact_invalid_type_skipped(void)
 
     KeeLoqMfrEntry e;
     TEST_ASSERT_FALSE(keeloq_mfkeys_find("BadType0", &e));
-    TEST_ASSERT_FALSE(keeloq_mfkeys_find("BadType6", &e));
+    TEST_ASSERT_FALSE(keeloq_mfkeys_find("BadType9", &e));
     TEST_ASSERT_TRUE(keeloq_mfkeys_find("CAME",      &e));
 }
 
@@ -685,9 +685,26 @@ void test_load_text_mixed_formats(void)
 /* keeloq_mfkeys_load_text() — input validation edge cases                   */
 /*============================================================================*/
 
+void test_load_text_compact_magic_serial_types_accepted(void)
+{
+    const char *text =
+        "0123456789ABCDEF:6:Serial1\n"
+        "0123456789ABCDEF:7:Serial2\n"
+        "0123456789ABCDEF:8:Serial3\n";
+    TEST_ASSERT_TRUE(keeloq_mfkeys_load_text(text));
+    TEST_ASSERT_EQUAL_UINT32(3, keeloq_mfkeys_count());
+    KeeLoqMfrEntry e;
+    TEST_ASSERT_TRUE(keeloq_mfkeys_find("Serial1", &e));
+    TEST_ASSERT_EQUAL_INT(KEELOQ_LEARN_MAGIC_SERIAL_TYPE1, e.learn_type);
+    TEST_ASSERT_TRUE(keeloq_mfkeys_find("Serial2", &e));
+    TEST_ASSERT_EQUAL_INT(KEELOQ_LEARN_MAGIC_SERIAL_TYPE2, e.learn_type);
+    TEST_ASSERT_TRUE(keeloq_mfkeys_find("Serial3", &e));
+    TEST_ASSERT_EQUAL_INT(KEELOQ_LEARN_MAGIC_SERIAL_TYPE3, e.learn_type);
+}
+
 void test_load_text_rg_type_multi_digit_invalid_skipped(void)
 {
-    /* "Type: 12" — multi-digit type out of range 1-3, must be skipped */
+    /* "Type: 12" — multi-digit type out of range 1-8, must be skipped */
     const char *text =
         "Manufacturer: Bad\n"
         "Key (Hex):    0123456789ABCDEF\n"
@@ -1077,6 +1094,7 @@ int main(void)
     RUN_TEST(test_load_text_compact_invalid_type_skipped);
     RUN_TEST(test_load_text_compact_type4_accepted);
     RUN_TEST(test_load_text_compact_type5_accepted);
+    RUN_TEST(test_load_text_compact_magic_serial_types_accepted);
     RUN_TEST(test_load_text_compact_malformed_hex_skipped);
 
     /* load_text() — RocketGod format */

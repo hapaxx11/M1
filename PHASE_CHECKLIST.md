@@ -33,7 +33,7 @@
 
 ### Phase 5 — Complete KAT coverage
 - **Description**: Inventory all 172 registered KAT decoders and their variants, then implement every remaining compatible RX/TX codec in shared, flash-conscious phases.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add complete KAT coverage inventory`
 
 ### Phase 5A — RogueMaster fixed-code family
@@ -402,8 +402,8 @@
 - **Commit**: `Add Audiovox PROOE3B codec`
 
 ### Phase 7 — Final KAT registry audit
-- **Description**: Review same-name variants and unresolved overlaps, verify complete host/firmware validation, and finalize coverage documentation.
-- **Status**: 🔄 In progress
+- **Description**: Close Hitag2 RKE and remaining wide-field persistence, add UI recovery and applicable keyed/fixed-code TX, verify complete host/firmware validation, and finalize coverage documentation.
+- **Status**: ✅ Complete
 - **Commit**: `Complete KAT protocol coverage audit`
 
 ### Phase 5BI-H — Recover registry flash headroom

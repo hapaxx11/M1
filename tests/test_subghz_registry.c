@@ -482,6 +482,17 @@ void test_find_centurion(void)
 	TEST_ASSERT_EQUAL(SubGhzProtocolTypeStatic, proto->type);
 }
 
+void test_hitag2_rke_supports_verified_key_tx(void)
+{
+	const int16_t idx = subghz_protocol_find_by_name("Hitag2");
+	TEST_ASSERT_EQUAL_INT16(HITAG2_RKE, idx);
+	const SubGhzProtocolDef *proto = subghz_protocol_get(idx);
+	TEST_ASSERT_NOT_NULL(proto);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+	                      SubGhzProtocolFlag_Send, proto->flags);
+	TEST_ASSERT_BITS_LOW(SubGhzProtocolFlag_PwmKeyReplay, proto->flags);
+}
+
 void test_fiat_v2_is_decode_save_only(void)
 {
 	int16_t idx = subghz_protocol_find_by_name("Fiat V2");
@@ -764,6 +775,10 @@ void test_dynamic_protocols_have_no_send_flag(void)
 		if (proto->type != SubGhzProtocolTypeDynamic) continue;
 		if (!proto->decode && (proto->flags & SubGhzProtocolFlag_Load)) continue;
 		if (strcmp(proto->name, "Honda V6") == 0) continue;
+		/* Dedicated verified-key fresh-frame encoders. */
+		if (strcmp(proto->name, "Hitag2") == 0) continue;
+		if (strcmp(proto->name, "Microchip-HCS361") == 0) continue;
+		if (strcmp(proto->name, "Microchip-HCS362") == 0) continue;
 
 		char msg[128];
 		snprintf(msg, sizeof(msg),
@@ -1169,6 +1184,7 @@ int main(void)
 	RUN_TEST(test_find_marantec24);
 	RUN_TEST(test_find_clemsa);
 	RUN_TEST(test_find_centurion);
+	RUN_TEST(test_hitag2_rke_supports_verified_key_tx);
 	RUN_TEST(test_fiat_v2_is_decode_save_only);
 	RUN_TEST(test_honda_registry_metadata);
 	RUN_TEST(test_ford_registry_metadata);

@@ -24,10 +24,12 @@
 #include "unity.h"
 #include "m1_sub_ghz.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 /* Declaration from flipper_subghz.h — we include the header directly */
 #include "flipper_subghz.h"
 #include "subghz_saved_capture.h"
+#include "subghz_urmet.h"
 #include "subghz_raw_decoder.h"
 #include "subghz_modem_profile.h"
 #include "subghz_audi_v3.h"
@@ -3129,6 +3131,120 @@ void test_audiovox_foxfw_file_roundtrip(void)
     remove(path);
 }
 
+void test_urmet_capture_history_file_and_replay_roundtrip(void)
+{
+    const uint8_t raw[] = {
+        0x55, 0x57, 0x5D, 0x5F, 0x75, 0x77, 0x7D, 0x7F,
+        0xD5, 0xD7, 0xDD, 0xDF, 0xF5, 0xF7, 0xFD, 0xFF,
+        0x55, 0x7D,
+    };
+    SubGHz_History_Entry_t entry = {0};
+    entry.info.protocol = URMET;
+    entry.info.key = 0xFD55575D5F75777DULL;
+    entry.info.bit_len = sizeof(raw) * 8u;
+    entry.info.te = 500;
+    entry.info.capture_frame_len = sizeof(raw);
+    memcpy(entry.info.capture_frame, raw, sizeof(raw));
+    entry.frequency = 433920000;
+    flipper_subghz_key_capture_t capture;
+    subghz_saved_capture_from_history(&entry, "Urmet", &capture);
+    TEST_ASSERT_EQUAL_PTR(entry.info.capture_frame, capture.urmet_raw);
+    TEST_ASSERT_EQUAL_UINT8(sizeof(raw), capture.urmet_raw_len);
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_urmet.sgh" : "/tmp/test_urmet.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[1200];
+        read_tmp(path, text, sizeof(text));
+        const char *raw_line = strstr(text, "Raw: ");
+        const char *gaps_line = strstr(text, "Gaps: ");
+        TEST_ASSERT_NOT_NULL(raw_line);
+        TEST_ASSERT_NOT_NULL(gaps_line);
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Raw: 55 57 5D 5F 75 77 7D 7F D5 D7 DD DF F5 F7 FD FF 55 7D"));
+        uint8_t loaded_raw[40];
+        uint8_t gaps[192];
+        char raw_value[121];
+        char gap_value[600];
+        const char *raw_end = strchr(raw_line, '\n');
+        const char *gaps_end = strchr(gaps_line, '\n');
+        TEST_ASSERT_NOT_NULL(raw_end);
+        TEST_ASSERT_NOT_NULL(gaps_end);
+        size_t raw_span = (size_t)(raw_end - (raw_line + 5));
+        size_t gaps_span = (size_t)(gaps_end - (gaps_line + 6));
+        TEST_ASSERT_TRUE(raw_span < sizeof(raw_value));
+        TEST_ASSERT_TRUE(gaps_span < sizeof(gap_value));
+        memcpy(raw_value, raw_line + 5, raw_span);
+        raw_value[raw_span] = '\0';
+        memcpy(gap_value, gaps_line + 6, gaps_span);
+        gap_value[gaps_span] = '\0';
+        const uint8_t raw_len = ff_parse_hex_bytes(raw_value, loaded_raw, 40);
+        const uint16_t gap_count = ff_parse_hex_bytes(gap_value, gaps, 192);
+        TEST_ASSERT_EQUAL_UINT8(sizeof(raw), raw_len);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, loaded_raw, raw_len);
+        TEST_ASSERT_GREATER_THAN_UINT16(1, gap_count);
+        const SubGhzKeyExtension extension = {
+            .raw = loaded_raw, .raw_len = raw_len,
+            .gaps = gaps, .gap_count = gap_count,
+        };
+        SubGhzKeyParams params = {0};
+        params.bit_count = raw_len * 8u;
+        params.extension = &extension;
+        const uint32_t required = urmet_required_pairs(&params, 5);
+        TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+        SubGhzRawPair *out = malloc(required * sizeof(*out));
+        TEST_ASSERT_NOT_NULL(out);
+        TEST_ASSERT_EQUAL_UINT32(required,
+            urmet_encode(&params, out, required, 5));
+        free(out);
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_UINT32(sizeof(raw) * 8u, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(entry.info.key, loaded.key);
+        remove(path);
+    }
+}
+
+void test_hitag2_rke_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Hitag2", .bit_count = 103,
+        .key = 0xA1B2C3D45A9C4D5EULL, .key_2 = 0xE113579BDFULL,
+        .key_2_len = 5, .serial = 0xA1B2C3D4, .button = 5,
+        .counter = 679, .te = 240,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_hitag2_rke.sgh" : "/tmp/test_hitag2_rke.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[700];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Hitag2"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Ks: 324508639"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Data: "));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_UINT32(103, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX16(capture.counter, loaded.counter);
+        remove(path);
+    }
+
+    const char *path = "/tmp/test_hitag2_missing_ks.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPresetOok650Async\nProtocol: Hitag2\n"
+        "Bit: 103\nKey: A1 B2 C3 D4 5A 9C 4D 5E\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_honda_v9_file_roundtrip(void)
 {
     const uint8_t bytes[17] = {
@@ -3751,6 +3867,8 @@ int main(void)
 	RUN_TEST(test_chrysler_car_file_roundtrip);
 	RUN_TEST(test_compustar_foxfw_file_roundtrip);
 	RUN_TEST(test_audiovox_foxfw_file_roundtrip);
+	RUN_TEST(test_urmet_capture_history_file_and_replay_roundtrip);
+	RUN_TEST(test_hitag2_rke_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);
 	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);

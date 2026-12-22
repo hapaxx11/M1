@@ -61,6 +61,8 @@
 #include "subghz_chrysler_car_remote.h"
 #include "subghz_compustar_1wg3r.h"
 #include "subghz_audiovox_pro_oe3b.h"
+#include "subghz_hitag2_rke.h"
+#include "subghz_hitag2_keys.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -2223,6 +2225,41 @@ static void test_chrysler_car_button_and_multipress_rules(void)
     }
 }
 
+static void test_chrysler_car_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Chrysler-CarRemote");
+    params.bit_count = 48u;
+    params.key_value = chrysler_car_packet(0x401A7FED, 0x20, false);
+    TEST_ASSERT_EQUAL_UINT32(123u, subghz_chrysler_car_required_pairs(&params, 1u));
+    SubGhzRawPair out[123];
+    TEST_ASSERT_EQUAL_UINT32(123u,
+        subghz_chrysler_car_encode(&params, out, 123u, 1u));
+    TEST_ASSERT_EQUAL_UINT32(7377u, out[0].high_us);
+    TEST_ASSERT_EQUAL_UINT32(4128u, out[0].low_us);
+    TEST_ASSERT_EQUAL_UINT32(16300u, out[25].low_us);
+    TEST_ASSERT_EQUAL_UINT32(16290u, out[74].low_us);
+    TEST_ASSERT_EQUAL_UINT32(80000u, out[122].low_us);
+    pulse_count = 0;
+    for (uint8_t i = 0; i < 123u; i++) {
+        emit(true, out[i].high_us);
+        emit(false, out[i].low_us);
+    }
+    SubGhzChryslerCarDecoder decoder;
+    SubGhzChryslerCarSignal signal;
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(2, feed_chrysler_car(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x401A7FED, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_chrysler_car_encode(&params, out, 122u, 1u));
+    params.key_value ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_chrysler_car_required_pairs(&params, 1u));
+    params.bit_count = 49u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_chrysler_car_required_pairs(&params, 1u));
+}
+
 static void test_chrysler_car_rejections_and_row_recovery(void)
 {
     const uint64_t good = chrysler_car_packet(0x403F7033, 0x40, false);
@@ -2585,6 +2622,181 @@ static void test_audiovox_three_copy_tx_rx(void)
     TEST_ASSERT_EQUAL_UINT8(3, found);
     TEST_ASSERT_EQUAL_HEX16(0x1357, signal.serial);
     TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+}
+
+static void hitag2_wire(uint32_t uid, uint8_t button, uint16_t counter,
+                        uint32_t keystream, uint16_t te, bool inverted,
+                        uint8_t bits_wanted, int8_t damage)
+{
+    uint8_t raw[13];
+    subghz_hitag2_rke_frame_data(uid, button, counter, keystream, raw);
+    if (damage == 1) raw[95u / 8u] ^= 1u << (95u % 8u);
+    if (damage == 2) raw[0] ^= 1u;
+    if (damage == 3) raw[94u / 8u] ^= 1u << (94u % 8u);
+    bool last = false;
+    for (uint8_t i = 0; i < bits_wanted; i++) {
+        bool level = ((raw[i / 8u] >> (i % 8u)) & 1u) != 0u;
+        if (inverted)
+            level = !level;
+        if (level != last) {
+            emit(level, te * 2u);
+        } else {
+            emit(!level, te);
+            emit(level, te);
+        }
+        last = level;
+    }
+    emit(!last, 2000);
+}
+
+static uint8_t feed_hitag2(SubGhzHitag2RkeDecoder *decoder,
+                           SubGhzHitag2RkeSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzHitag2RkeSignal signal;
+        if (subghz_hitag2_rke_feed(decoder, pulses[i].level,
+                                   pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_hitag2_rke_rates_polarity_and_fields(void)
+{
+    const uint16_t rates[] = {90, 160, 240};
+    for (uint8_t i = 0; i < 3u; i++) {
+        for (uint8_t inverted = 0; inverted < 2u; inverted++) {
+            pulse_count = 0;
+            hitag2_wire(0xA1B2C3D4, 5, 679, 0x13579BDF,
+                        rates[i], inverted != 0u, 103, 0);
+            SubGhzHitag2RkeDecoder decoder;
+            SubGhzHitag2RkeSignal signal;
+            subghz_hitag2_rke_init(&decoder);
+            TEST_ASSERT_EQUAL_UINT8(1, feed_hitag2(&decoder, &signal));
+            TEST_ASSERT_EQUAL_HEX64(0xA1B2C3D45A9C4D5EULL, signal.data);
+            TEST_ASSERT_EQUAL_HEX32(0xA1B2C3D4, signal.serial);
+            TEST_ASSERT_EQUAL_UINT8(5, signal.button);
+            TEST_ASSERT_EQUAL_UINT16(679, signal.counter);
+            TEST_ASSERT_EQUAL_HEX64(0xE113579BDFULL, signal.extra);
+        }
+    }
+}
+
+static void test_hitag2_rke_recovery_request(void)
+{
+    const uint32_t uid = 0x5EED0C01u;
+    const uint8_t button = 1u;
+    const uint16_t counter = 0x101u;
+    const uint32_t keystream = subghz_hitag2_hell_authenticator(
+        0x4B4154312E38ULL, uid, counter, button);
+    const uint64_t data = (uint64_t)uid << 32 | (uint64_t)button << 28 |
+                          (uint64_t)counter << 18 | (keystream >> 14);
+    SubGhzHitag2HellRequest request;
+    TEST_ASSERT_TRUE(subghz_hitag2_rke_recovery_request(data, keystream, &request));
+    TEST_ASSERT_EQUAL_HEX32(uid, request.uid);
+    TEST_ASSERT_EQUAL_HEX32(keystream, request.hop);
+    TEST_ASSERT_EQUAL_HEX16(counter, request.cnt);
+    TEST_ASSERT_EQUAL_UINT8(button, request.btn);
+    TEST_ASSERT_FALSE(request.has_second);
+    TEST_ASSERT_FALSE(subghz_hitag2_rke_recovery_request(data, keystream ^ 0x4000u,
+                                                         &request));
+    TEST_ASSERT_FALSE(subghz_hitag2_rke_recovery_request(data, keystream, NULL));
+}
+
+static void test_hitag2_rke_keyed_tx_and_rejections(void)
+{
+    const uint32_t uid = 0x5EED0C01u;
+    const uint8_t button = 1u;
+    const uint16_t counter = 0x101u;
+    const uint64_t key = 0x4B4154312E38ULL;
+    const uint32_t captured = subghz_hitag2_hell_authenticator(key, uid, counter,
+                                                                button);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Hitag2");
+    params.bit_count = 103u;
+    params.key_value = (uint64_t)uid << 32 | (uint64_t)button << 28 |
+                       (uint64_t)counter << 18 | (captured >> 14);
+    params.key2 = captured;
+    params.key2_present = true;
+    params.hitag2_key_present = true;
+    subghz_hitag2_key_to_bytes(key, params.hitag2_key);
+    params.te = 160u;
+
+    const uint32_t capacity = subghz_hitag2_rke_required_pairs(&params, 1u);
+    TEST_ASSERT_EQUAL_UINT32(207u, capacity);
+    SubGhzRawPair *out = calloc(capacity, sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    const uint32_t written = subghz_hitag2_rke_encode(&params, out, capacity, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(88u, written);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(capacity, written);
+
+    SubGhzHitag2RkeDecoder decoder;
+    SubGhzHitag2RkeSignal signal;
+    subghz_hitag2_rke_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < written; i++) {
+        if (subghz_hitag2_rke_feed(&decoder, true, out[i].high_us, &signal) ||
+            subghz_hitag2_rke_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1, found);
+    TEST_ASSERT_EQUAL_HEX32(uid, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(button, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(counter + 1u, signal.counter);
+    TEST_ASSERT_EQUAL_HEX32(subghz_hitag2_hell_authenticator(
+                                key, uid, counter + 1u, button),
+                            (uint32_t)signal.extra);
+
+    params.hitag2_key[0] ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_hitag2_rke_encode(&params, out, capacity, 1u));
+    params.hitag2_key_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_hitag2_rke_encode(&params, out, capacity, 1u));
+    params.hitag2_key_present = true;
+    subghz_hitag2_key_to_bytes(key, params.hitag2_key);
+    params.key2 ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_hitag2_rke_encode(&params, out, capacity, 1u));
+    const uint32_t last = subghz_hitag2_hell_authenticator(key, uid, 0x3FFu,
+                                                            button);
+    params.key2 = last;
+    params.key_value = (uint64_t)uid << 32 | (uint64_t)button << 28 |
+                       (0x3FFULL << 18) | (last >> 14);
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_hitag2_rke_encode(&params, out, capacity, 1u));
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_hitag2_rke_encode(&params, out, 10u, 1u));
+    free(out);
+}
+
+static void test_hitag2_rke_rejections(void)
+{
+    SubGhzHitag2RkeDecoder decoder;
+    SubGhzHitag2RkeSignal signal;
+    for (int8_t damage = 1; damage <= 3; damage++) {
+        pulse_count = 0;
+        hitag2_wire(0xA1B2C3D4, 5, 679, 0x13579BDF, 240, false, 103, damage);
+        subghz_hitag2_rke_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_hitag2(&decoder, &signal));
+    }
+    const uint32_t ids[] = {0, UINT32_MAX};
+    for (uint8_t i = 0; i < 2u; i++) {
+        pulse_count = 0;
+        hitag2_wire(ids[i], 5, 679, 0x13579BDF, 240, false, 103, 0);
+        subghz_hitag2_rke_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_hitag2(&decoder, &signal));
+    }
+    pulse_count = 0;
+    hitag2_wire(0xA1B2C3D4, 0, 0, 0, 240, false, 103, 0);
+    subghz_hitag2_rke_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_hitag2(&decoder, &signal));
+    pulse_count = 0;
+    hitag2_wire(0xA1B2C3D4, 5, 0x3FF, UINT32_MAX, 240, false, 103, 0);
+    subghz_hitag2_rke_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_hitag2(&decoder, &signal));
+    pulse_count = 0;
+    hitag2_wire(0xA1B2C3D4, 5, 679, 0x13579BDF, 240, false, 80, 0);
+    subghz_hitag2_rke_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_hitag2(&decoder, &signal));
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -5469,6 +5681,10 @@ static void test_ldv_v0_rejections(void)
 
 static void lexus_v0_raw_push(bool level, uint32_t duration)
 {
+    if (pulse_count > 0u && pulses[pulse_count - 1u].level == level) {
+        pulses[pulse_count - 1u].duration += duration;
+        return;
+    }
     TEST_ASSERT_LESS_THAN_UINT16(MAX_PULSES, pulse_count);
     pulses[pulse_count].level = level;
     pulses[pulse_count++].duration = duration;
@@ -5498,6 +5714,7 @@ static void lexus_v0_test_wire(uint32_t serial, uint16_t bits_wanted,
         lexus_v0_raw_push(level, 350);
         level = !level;
     }
+    level = !level;
     if (bits_wanted > 0u && level == (bits[0] != 0u)) {
         lexus_v0_raw_push(!level, 350);
         level = !level;
@@ -7785,6 +8002,27 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x2EA9, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT16(25, subghz_decenc_ctl.ndecodedbitlength);
+
+    subghz_auto_burst_reset();
+    lexus_v0_test_wire(0x13579BDF, 224, 40);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_lexus_v0(LEXUS_V0, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x13579BDF, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX64(0xA1B2C3D4E5F60718ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT16(224, subghz_decenc_ctl.ndecodedbitlength);
+
+    subghz_auto_burst_reset();
+    pulse_count = 0;
+    hitag2_wire(0xA1B2C3D4, 5, 679, 0x13579BDF, 240, false, 103, 0);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_hitag2_rke(HITAG2_RKE, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0xA1B2C3D45A9C4D5EULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0xA1B2C3D4, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(679, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_HEX64(0xE113579BDFULL, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(5, subghz_capture_key2_len(HITAG2_RKE, 0));
 }
 
 int main(void)
@@ -7918,6 +8156,7 @@ int main(void)
     RUN_TEST(test_astrostart_three_copy_tx_rx);
     RUN_TEST(test_chrysler_car_recorded_two_packet_press);
     RUN_TEST(test_chrysler_car_button_and_multipress_rules);
+    RUN_TEST(test_chrysler_car_exact_tx_rx);
     RUN_TEST(test_chrysler_car_rejections_and_row_recovery);
     RUN_TEST(test_compustar_recorded_lock_and_duplicate_suppression);
     RUN_TEST(test_compustar_secondary_mode_batches);
@@ -7926,6 +8165,10 @@ int main(void)
     RUN_TEST(test_audiovox_recorded_lock_and_rtl433_pulses);
     RUN_TEST(test_audiovox_buttons_and_rejections);
     RUN_TEST(test_audiovox_three_copy_tx_rx);
+    RUN_TEST(test_hitag2_rke_rates_polarity_and_fields);
+    RUN_TEST(test_hitag2_rke_recovery_request);
+    RUN_TEST(test_hitag2_rke_keyed_tx_and_rejections);
+    RUN_TEST(test_hitag2_rke_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

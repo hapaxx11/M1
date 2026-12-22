@@ -172,6 +172,9 @@ static void autosave_signal(const SubGHz_History_Entry_t *entry)
         .fx = (uint8_t)(entry->info.key2 & 0xFFu),
         .raw_len = subghz_capture_raw_len(entry->info.protocol),
         .variant = subghz_capture_ford_v3_variant(&entry->info),
+        .urmet_raw = entry->info.capture_frame_len != 0u
+            ? entry->info.capture_frame : NULL,
+        .urmet_raw_len = entry->info.capture_frame_len,
     };
     bool saved = flipper_subghz_save_key_capture(path, fmt == 1, &capture);
 

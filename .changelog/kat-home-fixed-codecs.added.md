@@ -1,1 +1,1 @@
-**Sub-GHz: Doorbell32, KeyFinder2, HT680, and Prastel** — add measured-TE doorbell RX/TX, mixed-width key-finder RX/TX, validated HT680 reception, and Prastel rolling-code reception with next-counter/button-aware TX.
+**Sub-GHz: Doorbell32, KeyFinder2, HT680, and Prastel** — add measured-TE doorbell RX/TX, mixed-width key-finder RX/TX, validated HT680 reception/TX, and Prastel rolling-code reception with next-counter/button-aware TX.

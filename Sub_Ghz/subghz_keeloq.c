@@ -107,6 +107,23 @@ uint64_t keeloq_learn_magic_xor_type1(uint32_t serial, uint64_t mfr_key)
     return ((s << 32) | s) ^ mfr_key;
 }
 
+uint64_t keeloq_learn_magic_serial_type1(uint32_t data, uint64_t mfr_key)
+{
+    const uint8_t sum = (data & 0xFFu) + ((data >> 8) & 0xFFu);
+    return (mfr_key & 0xFFFFFFFFULL) | ((uint64_t)data << 40) |
+           ((uint64_t)sum << 32);
+}
+
+uint64_t keeloq_learn_magic_serial_type2(uint32_t data, uint64_t mfr_key)
+{
+    return (mfr_key & 0xFFFFFFFFULL) | ((uint64_t)data << 32);
+}
+
+uint64_t keeloq_learn_magic_serial_type3(uint32_t data, uint64_t mfr_key)
+{
+    return (mfr_key & 0xFFFFFFFFFF000000ULL) | (data & 0xFFFFFFu);
+}
+
 uint64_t keeloq_learn_faac_slh(uint32_t seed, uint64_t mfr_key)
 {
     uint16_t hs = (uint16_t)(seed >> 16);

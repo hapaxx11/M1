@@ -94,6 +94,21 @@ void test_add_clears_raw_data_ptr(void)
     TEST_ASSERT_FALSE(entry->info.raw);
 }
 
+void test_add_preserves_capture_frame(void)
+{
+    SubGHz_History_t hist;
+    subghz_history_reset(&hist);
+    SubGHz_Dec_Info_t info = make_info(0x1234, URMET, 144);
+    info.capture_frame_len = 18;
+    for (uint8_t i = 0; i < info.capture_frame_len; i++)
+        info.capture_frame[i] = i + 1u;
+    subghz_history_add(&hist, &info, 433920000);
+    const SubGHz_History_Entry_t *entry = subghz_history_get(&hist, 0);
+    TEST_ASSERT_NOT_NULL(entry);
+    TEST_ASSERT_EQUAL_UINT8(18, entry->info.capture_frame_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(info.capture_frame, entry->info.capture_frame, 18);
+}
+
 void test_add_initial_count_is_one(void)
 {
     SubGHz_History_t hist;
@@ -544,6 +559,7 @@ int main(void)
     RUN_TEST(test_add_single_entry);
     RUN_TEST(test_add_stores_frequency);
     RUN_TEST(test_add_clears_raw_data_ptr);
+    RUN_TEST(test_add_preserves_capture_frame);
     RUN_TEST(test_add_initial_count_is_one);
 
     /* Duplicate detection */

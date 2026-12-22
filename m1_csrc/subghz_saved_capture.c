@@ -116,6 +116,8 @@ void subghz_saved_capture_from_info(
     out->fx = (uint8_t)(info->key2 & 0xFFu);
     out->raw_len = subghz_capture_raw_len(info->protocol);
     out->variant = subghz_capture_ford_v3_variant(info);
+    out->urmet_raw = info->capture_frame_len != 0u ? info->capture_frame : NULL;
+    out->urmet_raw_len = info->capture_frame_len;
 }
 
 void subghz_saved_capture_from_history(

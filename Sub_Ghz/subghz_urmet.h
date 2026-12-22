@@ -28,6 +28,7 @@ typedef struct {
     uint64_t key;
     uint8_t byte_count;
     uint16_t bit_count;
+    uint8_t raw[URMET_MAX_BYTES];
 } UrmetSignal;
 
 void urmet_decoder_reset(UrmetDecoder *decoder);
@@ -37,6 +38,7 @@ uint32_t urmet_required_pairs(const SubGhzKeyParams *params,
                               uint8_t repetitions);
 uint32_t urmet_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
                       uint32_t max_pairs, uint8_t repetitions);
+uint16_t urmet_build_gaps(const uint8_t *bytes, uint8_t count, uint8_t *gaps);
 void subghz_urmet_reset(void);
 
 #ifdef __cplusplus

@@ -120,6 +120,7 @@ static bool urmet_finish(UrmetDecoder *decoder, UrmetSignal *signal)
         signal->key = key;
         signal->byte_count = count;
         signal->bit_count = count * 8u;
+        memcpy(signal->raw, bytes, count);
     }
     urmet_decoder_reset(decoder);
     return decoded;
@@ -252,8 +253,7 @@ bool urmet_feed(UrmetDecoder *decoder, bool level, uint32_t duration,
     return false;
 }
 
-static uint32_t urmet_gaps_from_bytes(const uint8_t *bytes, uint8_t count,
-                                      uint8_t *gaps)
+uint16_t urmet_build_gaps(const uint8_t *bytes, uint8_t count, uint8_t *gaps)
 {
     uint8_t bits[512];
     uint16_t bit_count = 0;
@@ -336,7 +336,7 @@ uint32_t urmet_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
     const uint8_t *gaps = extension ? extension->gaps : NULL;
     uint32_t gap_count = extension ? extension->gap_count : 0;
     if (!gaps) {
-        gap_count = urmet_gaps_from_bytes(bytes, byte_count, rebuilt);
+        gap_count = urmet_build_gaps(bytes, byte_count, rebuilt);
         gaps = rebuilt;
     }
     if (gap_count < 2u || gap_count > URMET_MAX_GAPS)

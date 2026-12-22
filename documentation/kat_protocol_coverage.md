@@ -10,8 +10,8 @@ below. The PPA, JLR V2, and Chamberlain work on this branch is already included
 in the M1 side of that comparison. Freezer, Faac TM, Proteco, Doorbell32,
 KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, Cardin S508, BelKorn, Urmet,
 Elero, Somfy-IOHC, RojaFlex, Microchip-HCS361, and Microchip-HCS362 have since
-been ported. Cardin-S466 is closed by its documented 27.195 MHz hardware
-exception, leaving 68 inventoried ports open.
+been ported. Every listed gap is now closed by an integrated implementation;
+Cardin-S466 is closed by its documented 27.195 MHz hardware exception.
 
 A name match is a coverage lead, not a waiver of module review. Before closing
 each entry, inspect its KAT module for display variants, alternate wire layouts,
@@ -53,7 +53,7 @@ safely on the target.
 | `tesla_charge` | Tesla Charge | Ported: fixed 50-bit Manchester RX and five-copy TE-aware TX |
 | `hyundai_kia_rio` | Hyundai/Kia RIO | Ported: 64-bit checksum-gated RX, three-copy TX, Serial/Btn rebuilding and persistence |
 | `santa_fe` | SantaFe 13-16 | Ported: 80-bit CRC-gated AM/FM RX, three-copy TX, Rolling/Serial/Cnt/Btn rebuilding, Key_2 tail persistence |
-| `hitag2_rke` | Hitag2 | Gap |
+| `hitag2_rke` | Hitag2 | Ported: adaptive 90–240 µs AM Manchester RX, Ks/Data persistence, two-capture UI Hell recovery, standard key-store records, and verified-key next-counter TX; counter-wrap TX requires a fresh capture |
 | `nidec_rke` | Nidec RKE | Ported: FSK mark-width RX, 56–64-bit padding, sanity gates, security persistence; no key encoder |
 | `renault_v4` | Renault/xHorse V4 | Ported: custom 88–92-bit AM Manchester RX, XOR/button/pad gates, duplicate suppression, Data2/Data persistence; receive-only upstream |
 | `ducato_v0` | Fiat Ducato V0 | Ported: 71-bit Manchester RX, preamble/serial gates, CRC-status reporting, CRC/Hop/Data persistence; no KAT key encoder |
@@ -104,12 +104,12 @@ safely on the target.
 | `belkorn` | BelKorn | Ported: RX/next-counter TX |
 | `doorbell32` | Doorbell32 | Ported: RX/TX |
 | `keyfinder2` | KeyFinder2 | Ported: RX/TX |
-| `ht680` | HT680 | Ported: RX; no upstream encoder |
+| `ht680` | HT680 | Ported: validated fixed-code RX and 41-symbol sync+data TX |
 | `elero` | Elero | Ported: RX; no upstream encoder |
 | `somfy_iohc` | Somfy-IOHC | Ported: RX; AES-MAC, no upstream encoder |
 | `rojaflex` | RojaFlex-Remote | Ported: remote/shutter/bridge/other RX; no upstream encoder |
-| `microchip_hcs362` | Microchip-HCS362 | Ported: PWM/MC RX; no upstream encoder |
-| `microchip_hcs361` | Microchip-HCS361 | Ported: all six PWM/PIWM variants; no upstream encoder |
+| `microchip_hcs362` | Microchip-HCS362 | Ported: PWM/MC RX, variant/status persistence, and verified-key next-counter TX with CRC regeneration |
+| `microchip_hcs361` | Microchip-HCS361 | Ported: all six PWM/PIWM variants with variant/status persistence and verified-key next-counter TX with CRC regeneration |
 | `cardin_s466` | Cardin-S466 | Hardware exception: KAT `cardin_s466.rs` specifies 27.195 MHz; SI4463 support starts at 300 MHz (`subghz_freq_presets.h`), so M1 cannot receive the real remote |
 
 ### rtl_433 receive-chain decoders
@@ -124,7 +124,7 @@ safely on the target.
 | `alps_fwb1u545` | Alps-FWB1U545 | Ported: exact 76-bit FSK zero-bit Manchester RX with separate-preamble handling, 55/button-copy/ID gates and timing tolerance; FoxFW Key/Data plus ten-byte Raw round trips in .sub/.sgh, legacy no-Raw import; receive-only |
 | `code_alarm_frdpc2002` | CodeAlarm-FRDPC2002 | Ported: exact 60-bit OOK zero-bit Manchester RX, 100 µs tolerance and row-0 closure semantics, zero-prefix/non-degenerate data gates, folded 24-bit ID and button recovery, ordinary key persistence; receive-only |
 | `astrostart_2000` | Astrostart-2000 | Ported: exact 52-bit PPM RX with exclusive tolerance windows/row gates, inverse+ID checksum, button/ID recovery, 372.4 MHz preset and v4 migration; FoxFW alias keys and three-copy inverted-PWM TX |
-| `chrysler_car_remote` | Chrysler-CarRemote | Ported: row-wise OOK PWM RX with 48/49-bit delimiter handling, inversion/reflection, checksum and multi-button gates, two-packet presses and gap recovery; ID/button and ordinary key persistence; receive-only |
+| `chrysler_car_remote` | Chrysler-CarRemote | Ported: row-wise OOK PWM RX with 48/49-bit delimiter handling, inversion/reflection, checksum and multi-button gates, two-packet presses and gap recovery; ID/button persistence and exact sync/preamble/two-packet TX |
 | `compustar_1wg3r` | Compustar-1WG3R | Ported: 35/36-bit row-wise OOK PWM RX, marker/ID/inverse and bit-39 gates, duplicate/secondary-batch handling, Scher-Khan suppression; FoxFW 36-bit keys preserve extra bit; three-copy mark-width TX |
 | `audiovox_pro_oe3b` | Audiovox-PROOE3B | Ported: exact 25-bit OOK PWM RX with sync/row and inverted ID/button gates, recorded rtl_433 pulse coverage, packed flags, FoxFW alias keys, and three-copy sync+mark-width TX |
 
@@ -142,3 +142,6 @@ The same audit applies to variants inside otherwise-matched modules. Final
 verification includes the affected waveform suites, the full host suite, a
 firmware link with RAM/flash summaries, and synchronization of the README,
 Sub-GHz and Flipper-import skills, fork tracker, and changelog fragments.
+Synthetic encoder/decoder tests and production-adapter fixtures are not
+independent off-air validation; real-remote recovery and RF transmission remain
+unverified without the corresponding external hardware fixtures.

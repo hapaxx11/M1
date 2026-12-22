@@ -10,8 +10,10 @@ uint8_t subghz_decode_hcs362(uint16_t p, uint16_t pulsecount)
         return 1;
     subghz_decenc_ctl.n64_decodedvalue = signal.data;
     subghz_decenc_ctl.n32_serialnumber = signal.serial;
-    subghz_decenc_ctl.n32_rollingcode = 0;
-    subghz_decenc_ctl.n32_key2 = signal.extra;
+    uint16_t counter = 0;
+    (void)hcs_identify(signal.data, NULL, 0, &counter);
+    subghz_decenc_ctl.n32_rollingcode = counter;
+    subghz_decenc_ctl.n32_key2 = signal.extra | ((uint32_t)signal.variant << 5);
     subghz_decenc_ctl.n8_buttonid = signal.button;
     subghz_decenc_ctl.ndecodedbitlength = signal.bit_count;
     subghz_decenc_ctl.ndecodeddelay = 200;

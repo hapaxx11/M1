@@ -173,6 +173,11 @@ static void test_urmet_m1_adapter(void)
     TEST_ASSERT_EQUAL_HEX64(0xFD55575D5F75777DULL,
                             subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_UINT16(152, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT8(19, subghz_decenc_ctl.capture_frame_len);
+    uint8_t expected_raw[19] = {0xFD};
+    memcpy(expected_raw + 1, frame_data, sizeof(frame_data));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected_raw, subghz_decenc_ctl.capture_frame,
+                                  sizeof(expected_raw));
 }
 
 int main(void)

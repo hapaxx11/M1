@@ -165,6 +165,8 @@ OOK PWM key encoder can replay.  **Never gate on protocol name strings — use t
 | **Fiat V1** | ✅ Special | HiTag2; verified known/imported key generates fresh frames | ❌ (custom path) |
 | **Fiat V2** | ✅ Special | Exact replay by default; verified known/imported key advances supported layouts; real FCA flags and Maserati are replay-only | ❌ (custom path) |
 | **Renault V1** | ✅ Special | Exact replay, recovered-seed TX, or verified imported-key fresh-frame TX | ❌ (custom path) |
+| **Hitag2 RKE** | ✅ Special | Two-capture UI key recovery; verified stored key generates the next 10-bit counter and keystream | ❌ (custom path) |
+| **Microchip HCS361/HCS362** | ✅ Special | Identified KeeLoq manufacturer key generates the next counter in the captured chip-specific line mode | ❌ (custom path) |
 
 > **¹ KeeLoq note:** The KeeLoq cipher is fully implemented in `Sub_Ghz/subghz_keeloq.c`
 > (528-round NLFSR, Normal Learning, Simple Learning, counter-mode increment).
@@ -736,7 +738,8 @@ Consequences for agents:
   See `tests/test_subghz_rogue_fixed.c`.
 - Doorbell32 requires a repeated 32-bit frame and reports measured Te;
   KeyFinder2 decodes three wide header bits plus eight narrow bits; HT680 checks
-  its 41-symbol sync and fixed-open bits and is receive-only. Prastel unscrambles
+  its 41-symbol sync/fixed-open bits and replays the validated fixed frame.
+  Prastel unscrambles
   its 42-bit payload, exposes serial/button/counter, and its custom TX scrambles
   the next 16-bit counter with the reference button mapping. Their suites are
   `subghz_home_fixed` and `subghz_prastel`.
@@ -775,9 +778,11 @@ Consequences for agents:
 - Microchip-HCS361 handles all six Sync/No-Sync PWM and PIWM rates, while
   Microchip-HCS362 handles PWM and merged-run Manchester coding. Both validate
   their chip-specific CRC, reject near-constant KeeLoq hops and erased serials,
-  and persist the opaque first 64 bits plus VLOW/CRC/queue status. HCS361 also
-  accepts the documented battery-low CRC variant. The KAT reference has no
-  encoders for these chip-specific line codings. See `tests/test_subghz_hcs.c`.
+  and persist the opaque first 64 bits plus VLOW/CRC/queue status and line
+  variant. HCS361 also accepts the documented battery-low CRC variant. A key
+  that identifies the captured hop enables next-counter TX in all six HCS361
+  modes and both HCS362 modes, with chip-specific CRC regeneration. Unknown or
+  mismatched keys reject TX. See `tests/test_subghz_hcs.c`.
 - Nice FloR-S now accepts 52- and 72-bit frames. Nice One validates and regenerates
   its CRC/tail, while O-Code preserves the installer code and applies per-parcel
   masks and counter permutation. The custom encoder sends all 16 parcels once;
@@ -861,7 +866,8 @@ Consequences for agents:
   Chrysler-CarRemote is distinct from Chrysler V0. It reads 48-bit rows, or drops
   the trailing delimiter from rows of 49+ bits, then inverts/reverses each byte.
   Checksum and multi-button consistency are required. Both packets of a press
-  report independently; ordinary keys persist and no upstream encoder exists.
+  report independently; ordinary keys persist. Exact TX reproduces the reference
+  sync, 25-bit preamble, delimiter, both packets, gaps, and closing gap.
   Compustar-1WG3R validates 35-bit rows with 111 marker, usable ID, and inverse
   button, rejects bit 39 on longer rows, and suppresses within-message duplicates.
   Five-bit separators reset secondary-mode batches. FoxFW's 36-bit key retains the
@@ -1048,7 +1054,7 @@ Consequences for agents:
   Settings files marked `subghz_freq_presets_v4=1` use current indices. Older
   files migrate once through the 434.25 MHz insertion (44–63), Elero 869.4 MHz
   insertion (60–64), and Astrostart 372.4 MHz insertion (28–65), preserving
-  legacy, v2, and v3 saved indices. The registry currently has 217 entries.
+  legacy, v2, and v3 saved indices. The registry currently has 218 entries.
   HiTag2 key-store replacement also checks `f_error()` after reading so a
   truncated temporary file can never replace the original database.
 - Fiat V2 preserves all 14 bytes in `Raw` and replays the documented
@@ -1064,10 +1070,15 @@ Consequences for agents:
   bytes); Renault keys use standard order. Parsing and both-order verification
   live in `subghz_hitag2_keys.c`; FatFs lookup/upsert lives in
   `m1_csrc/subghz_hitag2_key_store.c`. Never use an imported key until it
-  reproduces the captured hop. Renault verification tries the recorded epoch
-  and the next seven; Fiat V1/V2 use the recorded epoch.
+  reproduces the captured hop. Renault/Hitag2 RKE verification tries the
+  recorded epoch and the next seven; Fiat V1/V2 use the recorded epoch.
+- Hitag2 RKE receives adaptive 90–240 µs AM Manchester frames and persists the
+  complete keystream and FoxFW `Data`. The recovery UI accepts two same-UID,
+  different-keystream captures. A verified stored key generates the next
+  counter/keystream and check byte for TX; TX stops at the 10-bit wrap because
+  a recovered equivalent key must then be re-fit from fresh captures.
 - Proto Pirate Brute Force keeps PSA and Renault seed searches and adds
-  two-capture Fiat V1/V2 HiTag2 recovery. The second capture must have the same
+  two-capture Fiat V1/V2/Hitag2 RKE HiTag2 recovery. The second capture must have the same
   UID and a different hop. `subghz_hitag2_hell.c` streams all 2^19 layer-0
   candidates through the public qDoctor 32-lane CPU kernel, verifies states
   immediately against the second hop, and supports all four Fiat V2 IV readings

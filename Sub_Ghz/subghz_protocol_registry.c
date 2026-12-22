@@ -1702,7 +1702,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=200, .te_long=400, .te_delta=140,
                     .min_count_bit_for_found=67 },
@@ -1713,7 +1713,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=200, .te_long=400, .te_delta=50,
                     .min_count_bit_for_found=69 },
@@ -2369,9 +2369,10 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     },
     [CHRYSLER_CAR_REMOTE] = {
         .name   = "Chrysler-CarRemote",
-        .type   = SubGhzProtocolTypeDynamic,
+        .type   = SubGhzProtocolTypeStatic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=350, .te_long=700, .te_delta=100,
                     .min_count_bit_for_found=48 },
@@ -2398,6 +2399,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=445, .te_long=895, .te_delta=0,
                     .min_count_bit_for_found=25 },
         .decode = subghz_decode_audiovox,
+    },
+    [HITAG2_RKE] = {
+        .name   = "Hitag2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=240, .te_long=480, .te_delta=120,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_hitag2_rke,
     },
 };
 

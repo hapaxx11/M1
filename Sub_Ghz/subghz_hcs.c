@@ -6,6 +6,8 @@
 #include "subghz_hcs.h"
 #include "subghz_blocks_math.h"
 #include "subghz_pcm.h"
+#include "subghz_keeloq.h"
+#include "subghz_keeloq_mfkeys.h"
 #include <string.h>
 
 static bool hcs_match(uint32_t value, uint32_t expected, uint32_t tolerance)
@@ -219,14 +221,17 @@ bool hcs361_decode(const uint16_t *pulses, uint16_t count, HcsSignal *signal)
                     if (!valid)
                         break;
                 }
-                if (valid && hcs361_frame(bytes, signal))
+                if (valid && hcs361_frame(bytes, signal)) {
+                    signal->variant = v;
                     return true;
+                }
             } else {
                 const bool parsed = hcs_pwm_data(pulses, count, start, 67,
                                                  te, tolerance, bytes);
                 if (parsed) {
                     const bool valid = hcs361_frame(bytes, signal);
                     if (valid) {
+                        signal->variant = v;
                         return true;
                     }
                 }
@@ -268,8 +273,10 @@ static bool hcs362_mc_data(const uint16_t *pulses, uint16_t count,
             }
             hcs_add_bit(bytes, bit, first);
         }
-        if (valid && hcs362_frame(bytes, signal))
+        if (valid && hcs362_frame(bytes, signal)) {
+            signal->variant = 1u;
             return true;
+        }
     }
     return false;
 }
@@ -284,10 +291,228 @@ bool hcs362_decode(const uint16_t *pulses, uint16_t count, HcsSignal *signal)
             hcs_pwm_preamble(pulses, i, 200, 50, &pre_count) && pre_count == 12u) {
             uint8_t bytes[9];
             if (hcs_pwm_data(pulses, count, i + 1u, 69, 200, 50, bytes)) {
-                if (hcs362_frame(bytes, signal))
+                if (hcs362_frame(bytes, signal)) {
+                    signal->variant = 0u;
                     return true;
+                }
             }
         }
     }
     return hcs362_mc_data(pulses, count, signal);
+}
+
+static uint64_t hcs_device_key(const KeeLoqMfrEntry *entry, uint32_t fix)
+{
+    switch (entry->learn_type) {
+    case KEELOQ_LEARN_SIMPLE:
+        return entry->key;
+    case KEELOQ_LEARN_NORMAL:
+        return keeloq_learn_normal(fix, entry->key);
+    case KEELOQ_LEARN_SECURE:
+        return keeloq_learn_secure(fix, 0, entry->key);
+    case KEELOQ_LEARN_MAGIC_XOR_TYPE1:
+        return keeloq_learn_magic_xor_type1(fix, entry->key);
+    case KEELOQ_LEARN_FAAC_SLH:
+        return keeloq_learn_faac_slh(0, entry->key);
+    case KEELOQ_LEARN_MAGIC_SERIAL_TYPE1:
+        return keeloq_learn_magic_serial_type1(fix, entry->key);
+    case KEELOQ_LEARN_MAGIC_SERIAL_TYPE2:
+        return keeloq_learn_magic_serial_type2(fix, entry->key);
+    case KEELOQ_LEARN_MAGIC_SERIAL_TYPE3:
+        return keeloq_learn_magic_serial_type3(fix, entry->key);
+    default:
+        return 0;
+    }
+}
+
+bool hcs_identify(uint64_t data, char *manufacturer, size_t manufacturer_size,
+                  uint16_t *counter)
+{
+    if (manufacturer && manufacturer_size > 0u) {
+        strncpy(manufacturer, "Unknown", manufacturer_size - 1u);
+        manufacturer[manufacturer_size - 1u] = '\0';
+    }
+    if (counter)
+        *counter = 0;
+    if (keeloq_mfkeys_count() == 0u)
+        keeloq_mfkeys_load();
+    const uint64_t reversed = subghz_protocol_blocks_reverse_key(data, 64);
+    const uint32_t fix = reversed >> 32;
+    const uint32_t hop = reversed;
+    const uint8_t button = fix >> 28;
+    for (uint32_t i = 0; i < keeloq_mfkeys_count(); i++) {
+        KeeLoqMfrEntry entry;
+        if (!keeloq_mfkeys_get_at(i, &entry))
+            continue;
+        const uint32_t plain = keeloq_decrypt(hop, hcs_device_key(&entry, fix));
+        const uint8_t discriminator = plain >> 16;
+        if ((plain >> 28) != button ||
+            (discriminator != 0u && discriminator != (fix & 0xFFu)))
+            continue;
+        if (manufacturer && manufacturer_size > 0u) {
+            strncpy(manufacturer, entry.name, manufacturer_size - 1u);
+            manufacturer[manufacturer_size - 1u] = '\0';
+        }
+        if (counter)
+            *counter = plain;
+        return true;
+    }
+    return false;
+}
+
+static uint8_t hcs_kind(const SubGhzKeyParams *params)
+{
+    if (!params)
+        return 0u;
+    if (strcmp(params->protocol, "Microchip-HCS361") == 0 && params->bit_count == 67u)
+        return 1u;
+    if (strcmp(params->protocol, "Microchip-HCS362") == 0 && params->bit_count == 69u)
+        return 2u;
+    return 0u;
+}
+
+static uint32_t hcs_frame_pairs(uint8_t kind, uint8_t variant)
+{
+    if (kind == 1u) {
+        if (variant >= 6u)
+            return 0u;
+        if (variant >= 4u)
+            return 81u;
+        return variant >= 2u ? 78u : 75u;
+    }
+    if (kind == 2u && variant <= 1u)
+        return variant == 0u ? 82u : 154u;
+    return 0u;
+}
+
+uint32_t hcs_required_pairs(const SubGhzKeyParams *params, uint8_t repetitions)
+{
+    const uint8_t kind = hcs_kind(params);
+    const uint8_t variant = params && params->key2_present
+        ? (uint8_t)(params->key2 >> 5) : 0u;
+    const uint32_t per_frame = hcs_frame_pairs(kind, variant);
+    return repetitions == 0u ? 0u : per_frame * repetitions;
+}
+
+static bool hcs_emit(SubGhzRawPair *out, uint32_t *pos, bool level,
+                     uint32_t duration)
+{
+    out[*pos].high_us = level ? duration : 0u;
+    out[*pos].low_us = level ? 0u : duration;
+    (*pos)++;
+    return true;
+}
+
+uint32_t hcs_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                    uint32_t max_pairs, uint8_t repetitions)
+{
+    const uint8_t kind = hcs_kind(params);
+    const uint8_t variant = params && params->key2_present
+        ? (uint8_t)(params->key2 >> 5) : 0u;
+    const uint32_t required = hcs_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+
+    char manufacturer[48];
+    uint16_t counter;
+    if (!hcs_identify(params->key_value, manufacturer, sizeof(manufacturer),
+                      &counter))
+        return 0u;
+    KeeLoqMfrEntry entry;
+    if (!keeloq_mfkeys_find(manufacturer, &entry))
+        return 0u;
+    const uint64_t reversed = subghz_protocol_blocks_reverse_key(params->key_value, 64);
+    const uint32_t fix = reversed >> 32;
+    const uint32_t hop = reversed;
+    const uint64_t device_key = hcs_device_key(&entry, fix);
+    uint32_t plain = keeloq_decrypt(hop, device_key);
+    plain = (plain & 0xFFFF0000u) | (uint16_t)(counter + 1u);
+    const uint32_t next_hop = keeloq_encrypt(plain, device_key);
+    const uint64_t data = subghz_protocol_blocks_reverse_key(
+        (uint64_t)fix << 32 | next_hop, 64);
+    uint8_t bytes[9] = {0};
+    for (uint8_t i = 0; i < 8u; i++)
+        bytes[i] = (uint8_t)(data >> (56u - i * 8u));
+
+    uint8_t extra = (uint8_t)(params->key2 & 0x1Fu);
+    if (kind == 1u) {
+        bytes[8] = (uint8_t)((extra & 4u) << 5);
+        uint8_t crc = 0;
+        uint8_t crc_battery = 0;
+        for (uint8_t i = 0; i < 65u; i++) {
+            const uint8_t bit = (bytes[i / 8u] >> (7u - i % 8u)) & 1u;
+            const uint8_t crc_bit = ((crc >> 1) ^ bit) & 1u;
+            if (i == 64u) {
+                const uint8_t alternate = ((crc >> 1) ^ (bit ^ 1u)) & 1u;
+                crc_battery = alternate | (((alternate ^ crc) << 1) & 2u);
+            }
+            crc = crc_bit | (((crc_bit ^ crc) << 1) & 2u);
+        }
+        if (extra & 4u)
+            crc = crc_battery;
+        bytes[8] |= (uint8_t)(crc << 5);
+    } else {
+        const uint8_t crc = hcs362_crc(bytes);
+        extra = (extra & 0x13u) | (uint8_t)((crc & 1u) << 3) |
+                (uint8_t)((crc & 2u) << 1);
+        bytes[8] = (uint8_t)(extra << 3);
+    }
+
+    uint32_t pos = 0;
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        if (kind == 1u) {
+            const Hcs361Variant *mode = &hcs361_variants[variant];
+            const uint32_t te = mode->te;
+            if (mode->piwm) {
+                for (uint8_t i = 0; i < 12u; i++)
+                    hcs_emit(out, &pos, (i & 1u) == 0u,
+                             (i & 1u) == 0u ? te : te * 2u);
+            } else {
+                const uint8_t preamble = mode->sync ? 6u : 10u;
+                for (uint8_t i = 0; i < preamble; i++) {
+                    out[pos].high_us = te;
+                    out[pos++].low_us = !mode->sync && i + 1u == preamble
+                        ? te * 10u : te * 2u;
+                }
+            }
+            if (mode->sync || mode->piwm) {
+                out[pos].high_us = te * 10u;
+                out[pos++].low_us = te * 10u;
+            }
+            for (uint8_t bit = 0; bit < 67u; bit++) {
+                const bool value = ((bytes[bit / 8u] >> (7u - bit % 8u)) & 1u) != 0u;
+                if (mode->piwm) {
+                    hcs_emit(out, &pos, (bit & 1u) == 0u, value ? te : te * 2u);
+                } else {
+                    out[pos].high_us = value ? te : te * 2u;
+                    out[pos++].low_us = value ? te * 2u : te;
+                }
+            }
+        } else if (variant == 0u) {
+            for (uint8_t i = 0; i < 12u; i++) {
+                out[pos].high_us = 200u;
+                out[pos++].low_us = i == 11u ? 600u : 200u;
+            }
+            for (uint8_t bit = 0; bit < 69u; bit++) {
+                const bool value = ((bytes[bit / 8u] >> (7u - bit % 8u)) & 1u) != 0u;
+                out[pos].high_us = value ? 200u : 400u;
+                out[pos++].low_us = value ? 400u : 200u;
+            }
+        } else {
+            for (uint8_t i = 0; i < 12u; i++) {
+                out[pos].high_us = 214u;
+                out[pos++].low_us = i == 11u ? 856u : 214u;
+            }
+            hcs_emit(out, &pos, true, 214u);
+            hcs_emit(out, &pos, false, 214u);
+            for (uint8_t bit = 0; bit < 69u; bit++) {
+                const bool value = ((bytes[bit / 8u] >> (7u - bit % 8u)) & 1u) != 0u;
+                hcs_emit(out, &pos, value, 214u);
+                hcs_emit(out, &pos, !value, 214u);
+            }
+            hcs_emit(out, &pos, true, 214u);
+        }
+        hcs_emit(out, &pos, false, 50000u);
+    }
+    return pos;
 }

@@ -267,12 +267,15 @@ build-injected keystores do.
 
 `SubGHz/assets/hitag2_keys.txt` accepts Flipper/doctor-firmware `UID KEY EPOCH
 SEED` records. Keys and epochs are used only after reproducing the captured
-hop; Fiat and standard byte orders are both tried. Fiat V1/V2 and Renault V1
-then generate fresh frames through the normal saved-file TX path, while
-unverified Fiat V2 and Renault V1 captures replay their complete frames.
+hop; Fiat and standard byte orders are both tried. Fiat V1/V2, Renault V1, and
+Hitag2 RKE then generate fresh frames through the normal saved-file TX path,
+while unverified Fiat V2 and Renault V1 captures replay their complete frames.
+Hitag2 RKE persists the full 32-bit keystream and FoxFW `Data`; its recovered
+key is stored in standard byte order and TX stops at the 10-bit counter wrap so
+an equivalent key can be re-fit from fresh captures.
 
-The same Brute Force scene also performs two-capture Fiat V1/V2 full-key
-recovery. The second capture must have the same UID and a different hop.
+The same Brute Force scene also performs two-capture Fiat V1/V2 and Hitag2 RKE
+full-key recovery. The second capture must have the same UID and a different hop.
 `Sub_Ghz/subghz_hitag2_hell.c` streams all 2^19 candidates through qDoctor's
 32-lane Hitag2 Hell CPU kernel and verifies each state immediately, avoiding
 multi-megabyte candidate and result arrays. All four Fiat V2 IV interpretations
@@ -280,6 +283,13 @@ are checked. The existing low-priority worker reports progress and BACK cancels;
 a successful key is saved in the UID database for subsequent fresh-frame TX.
 Real FCA button-flag frames and checked Maserati frames remain exact-replay
 only; no unvalidated hop is synthesized.
+
+Microchip HCS361/HCS362 captures retain their decoded line variant and chip
+status. When a keystore entry reproduces the captured button/discriminator and
+counter, the custom encoder advances the counter, regenerates the chip CRC, and
+transmits in all six HCS361 PWM/PIWM modes or HCS362 PWM/Manchester mode.
+Unknown or mismatched keys reject TX. Chrysler-CarRemote additionally has exact
+sync/preamble/two-packet fixed-code TX, and HT680 has validated 41-symbol TX.
 
 ## ProtoPirate TX encoders (PSA / Kia V6 / VAG)
 

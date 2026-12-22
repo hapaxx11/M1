@@ -31,6 +31,11 @@ static bool process(uint64_t data, SubGhzChryslerCarSignal *signal)
     return true;
 }
 
+bool subghz_chrysler_car_validate(uint64_t data, SubGhzChryslerCarSignal *signal)
+{
+    return process(data, signal);
+}
+
 static bool close_row(SubGhzChryslerCarDecoder *decoder,
                       SubGhzChryslerCarSignal *signal)
 {
@@ -67,4 +72,54 @@ bool subghz_chrysler_car_feed(SubGhzChryslerCarDecoder *decoder, bool level,
     if (duration <= 250u)
         return false;
     return close_row(decoder, signal);
+}
+
+static uint32_t encode_internal(const SubGhzKeyParams *params,
+                                SubGhzRawPair *out, uint32_t max_pairs,
+                                uint8_t repetitions)
+{
+    if (!params || params->bit_count != 48u || repetitions != 1u)
+        return 0u;
+    SubGhzChryslerCarSignal signal;
+    if (!subghz_chrysler_car_validate(params->key_value, &signal))
+        return 0u;
+    const uint32_t count = 1u + 25u + 49u + 48u;
+    if (!out)
+        return count;
+    if (count > max_pairs)
+        return 0u;
+    uint32_t pos = 0;
+    out[pos].high_us = 7377u;
+    out[pos++].low_us = 4128u;
+    for (uint8_t i = 0; i < 25u; i++) {
+        out[pos].high_us = 350u;
+        out[pos++].low_us = i == 24u ? 16300u : 3830u;
+    }
+    for (uint8_t packet = 0; packet < 2u; packet++) {
+        const uint8_t bits = packet == 0u ? 49u : 48u;
+        for (uint8_t i = 0; i < bits; i++) {
+            const bool bit = i < 48u
+                ? ((params->key_value >> (47u - i)) & 1u) != 0u : true;
+            out[pos].high_us = bit ? 350u : 700u;
+            out[pos++].low_us = i + 1u == bits
+                ? (packet == 0u ? 16290u : 80000u)
+                : (bit ? 3830u : 3510u);
+        }
+    }
+    return count;
+}
+
+uint32_t subghz_chrysler_car_required_pairs(const SubGhzKeyParams *params,
+                                            uint8_t repetitions)
+{
+    return encode_internal(params, NULL, 0u, repetitions);
+}
+
+uint32_t subghz_chrysler_car_encode(const SubGhzKeyParams *params,
+                                    SubGhzRawPair *out, uint32_t max_pairs,
+                                    uint8_t repetitions)
+{
+    if (!out)
+        return 0u;
+    return encode_internal(params, out, max_pairs, repetitions);
 }

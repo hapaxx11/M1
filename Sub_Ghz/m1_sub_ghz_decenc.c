@@ -463,6 +463,15 @@ bool subghz_decenc_read(SubGHz_Dec_Info_t *received, bool raw)
             received->rolling_code  = subghz_decenc_ctl.n32_rollingcode;
             received->key2          = subghz_decenc_ctl.n32_key2;
             received->button_id     = subghz_decenc_ctl.n8_buttonid;
+            received->capture_frame_len = 0;
+            if (received->protocol == (uint16_t)URMET &&
+                subghz_decenc_ctl.capture_frame_len >= 16u &&
+                subghz_decenc_ctl.capture_frame_len <= 40u)
+            {
+                memcpy(received->capture_frame, subghz_decenc_ctl.capture_frame,
+                       subghz_decenc_ctl.capture_frame_len);
+                received->capture_frame_len = subghz_decenc_ctl.capture_frame_len;
+            }
         } // if (value)
         subghz_decenc_ctl.subghz_reset_data();
         ret = true;

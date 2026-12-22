@@ -24,7 +24,7 @@ static bool ascii_ieq(const char *a, const char *b)
 
 SubGhzHitag2KeyOrder subghz_hitag2_key_protocol_order(const char *protocol)
 {
-    if (ascii_ieq(protocol, "Renault V1"))
+    if (ascii_ieq(protocol, "Renault V1") || ascii_ieq(protocol, "Hitag2"))
         return HITAG2_KEY_ORDER_STANDARD;
     if (ascii_ieq(protocol, "Fiat V1") || ascii_ieq(protocol, "Fiat V2"))
         return HITAG2_KEY_ORDER_FIAT_BCM;

@@ -146,8 +146,23 @@ static void test_ht680_reference_and_validation(void)
                                            out, count, &signal));
 
     const SubGhzKeyParams params = { .key_value = 0xEAA3A8EBAu, .bit_count = 36 };
-    TEST_ASSERT_EQUAL_UINT32(0, home_fixed_required_pairs(
+    TEST_ASSERT_EQUAL_UINT32(83, home_fixed_required_pairs(
         HomeFixedHt680, &params, 1));
+    TEST_ASSERT_EQUAL_UINT32(83, home_fixed_encode(
+        HomeFixedHt680, &params, out, 83, 1));
+    home_fixed_decoder_reset(&decoder);
+    TEST_ASSERT_EQUAL_UINT32(1, feed_pairs(&decoder, HomeFixedHt680,
+                                           out, 83, &signal));
+    TEST_ASSERT_EQUAL_UINT64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_UINT32(0xEAA3A, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(5, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0, home_fixed_encode(
+        HomeFixedHt680, &params, out, 82, 1));
+    const SubGhzKeyParams invalid = {
+        .key_value = params.key_value & ~(0xFu << 24), .bit_count = 36
+    };
+    TEST_ASSERT_EQUAL_UINT32(0, home_fixed_required_pairs(
+        HomeFixedHt680, &invalid, 1));
 }
 
 static void adapter_emit(bool level, uint32_t duration, uint16_t *pulses)

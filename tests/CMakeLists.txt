@@ -740,6 +740,10 @@ add_executable(test_flipper_subghz
     ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
     ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
     ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
     ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
     ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
@@ -1111,6 +1115,10 @@ add_test(NAME subghz_history COMMAND test_subghz_history)
 add_executable(test_subghz_key_encoder
     test_subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chrysler_car_remote.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
@@ -1661,6 +1669,7 @@ add_executable(test_subghz_hcs
     test_subghz_hcs.c
     ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
     ${M1_ROOT}/Sub_Ghz/subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_hcs361_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_hcs362_decode.c
     ${M1_ROOT}/m1_csrc/bit_util.c
@@ -4852,6 +4861,10 @@ add_test(NAME proto_pirate_timing COMMAND test_proto_pirate_timing)
 add_executable(test_subghz_proto_pirate
     test_subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chrysler_car_remote.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
@@ -6021,6 +6034,9 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_chrysler_car_remote.c
     ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
     ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c

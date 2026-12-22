@@ -291,6 +291,8 @@ typedef struct {
     bool     has_installer_code;
     uint8_t  counter_mode;
     bool     nice_counter_replay;
+    const uint8_t *urmet_raw;
+    uint8_t  urmet_raw_len;
 } flipper_subghz_key_capture_t;
 
 bool flipper_subghz_save_key_capture(const char *path, bool m1_native,

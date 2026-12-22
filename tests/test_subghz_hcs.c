@@ -3,6 +3,9 @@
 #include "unity.h"
 #include "subghz_hcs.h"
 #include "m1_sub_ghz_decenc.h"
+#include "subghz_keeloq.h"
+#include "subghz_keeloq_mfkeys.h"
+#include "subghz_blocks_math.h"
 #include <string.h>
 
 #define MAX_WIRE_PULSES 512u
@@ -18,6 +21,26 @@ void setUp(void)
 }
 
 void tearDown(void) {}
+
+static const KeeLoqMfrEntry test_mfr = {
+    .name = "Synthetic_3", .key = 0x0102030405060708ULL,
+    .learn_type = KEELOQ_LEARN_MAGIC_SERIAL_TYPE3,
+};
+
+bool keeloq_mfkeys_load(void) { return true; }
+uint32_t keeloq_mfkeys_count(void) { return 1u; }
+bool keeloq_mfkeys_find(const char *name, KeeLoqMfrEntry *entry)
+{
+    if (!name || !entry || strcmp(name, test_mfr.name) != 0) return false;
+    *entry = test_mfr;
+    return true;
+}
+bool keeloq_mfkeys_get_at(uint32_t index, KeeLoqMfrEntry *entry)
+{
+    if (index != 0u || !entry) return false;
+    *entry = test_mfr;
+    return true;
+}
 
 static void add_bit(uint8_t *bytes, uint16_t bit, bool value)
 {
@@ -237,22 +260,126 @@ static void test_hcs362_decodes_pwm_and_manchester(void)
 static void test_hcs_registry_adapters_and_persistence(void)
 {
     uint8_t bytes[9];
-    make_361(bytes, 0x12345678, 0x01234567, 0x2, false);
+    const uint32_t serial361 = 0x0D0921;
+    const uint32_t fix361 = (2u << 28) | serial361;
+    const uint32_t plain361 = (2u << 28) | ((serial361 & 0x3FFu) << 16) | 0x0ABEu;
+    const uint32_t hop361 = keeloq_encrypt(plain361,
+        keeloq_learn_magic_serial_type3(fix361, test_mfr.key));
+    make_361(bytes, hop361, serial361, 0x2, false);
     TestPulse pulses[MAX_WIRE_PULSES];
     uint16_t count = wire_361_pwm(pulses, bytes, 200, 10, false);
     for (uint16_t i = 0; i < count; i++)
         subghz_decenc_ctl.pulse_times[i] = pulses[i].duration;
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_hcs361(MICROCHIP_HCS361, count));
-    TEST_ASSERT_EQUAL_HEX32(0x01234567, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(serial361, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x0ABE, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(2, subghz_decenc_ctl.n32_key2 >> 5);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(MICROCHIP_HCS361, 1));
 
-    make_362(bytes, 0x875C5D67, 0x00109C11, 0x6, false, 0);
+    const uint32_t serial362 = 0x00109C11;
+    const uint32_t fix362 = (6u << 28) | serial362;
+    const uint32_t plain362 = (6u << 28) | ((serial362 & 0x3FFu) << 16) | 0x1234u;
+    const uint32_t hop362 = keeloq_encrypt(plain362,
+        keeloq_learn_magic_serial_type3(fix362, test_mfr.key));
+    make_362(bytes, hop362, serial362, 0x6, false, 0);
     count = wire_362_mc(pulses, bytes, 214, false);
     for (uint16_t i = 0; i < count; i++)
         subghz_decenc_ctl.pulse_times[i] = pulses[i].duration;
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_hcs362(MICROCHIP_HCS362, count));
-    TEST_ASSERT_EQUAL_HEX32(0x00109C11, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(serial362, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x1234, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n32_key2 >> 5);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(MICROCHIP_HCS362, 1));
+}
+
+static void test_hcs_identifies_manufacturer_and_counter(void)
+{
+    const uint32_t serial = 0x0D0921;
+    const uint8_t button = 2;
+    const uint32_t fix = ((uint32_t)button << 28) | serial;
+    const uint32_t plain = ((uint32_t)button << 28) |
+                           ((serial & 0x3FFu) << 16) | 0x0ABEu;
+    const uint64_t key = keeloq_learn_magic_serial_type3(fix, test_mfr.key);
+    const uint32_t hop = keeloq_encrypt(plain, key);
+    TEST_ASSERT_EQUAL_HEX32(plain, keeloq_decrypt(hop, key));
+    uint8_t bytes[9];
+    make_361(bytes, hop, serial, button, false);
+    TestPulse pulses[MAX_WIRE_PULSES];
+    uint16_t count = wire_361_pwm(pulses, bytes, 200, 10, false);
+    HcsSignal signal;
+    TEST_ASSERT_TRUE(decode(pulses, count, false, &signal));
+    char manufacturer[16];
+    uint16_t counter = 0;
+    TEST_ASSERT_TRUE(hcs_identify(signal.data, manufacturer,
+                                  sizeof(manufacturer), &counter));
+    TEST_ASSERT_EQUAL_STRING("Synthetic_3", manufacturer);
+    TEST_ASSERT_EQUAL_HEX16(0x0ABE, counter);
+
+    const uint32_t wrong = plain ^ (1u << 16);
+    const uint32_t wrong_hop = keeloq_encrypt(wrong, key);
+    make_361(bytes, wrong_hop, serial, button, false);
+    count = wire_361_pwm(pulses, bytes, 200, 10, false);
+    TEST_ASSERT_TRUE(decode(pulses, count, false, &signal));
+    TEST_ASSERT_FALSE(hcs_identify(signal.data, manufacturer,
+                                   sizeof(manufacturer), &counter));
+    TEST_ASSERT_EQUAL_STRING("Unknown", manufacturer);
+}
+
+static void test_hcs_keyed_tx_all_variants(void)
+{
+    const uint32_t serial = 0x0D0921;
+    const uint8_t button = 2;
+    const uint32_t fix = ((uint32_t)button << 28) | serial;
+    const uint32_t plain = ((uint32_t)button << 28) |
+                           ((serial & 0x3FFu) << 16) | 0x0ABEu;
+    const uint32_t hop = keeloq_encrypt(plain,
+        keeloq_learn_magic_serial_type3(fix, test_mfr.key));
+    for (uint8_t chip = 0; chip < 2u; chip++) {
+        for (uint8_t variant = 0; variant < (chip == 0u ? 6u : 2u); variant++) {
+            uint8_t bytes[9];
+            if (chip == 0u)
+                make_361(bytes, hop, serial, button, false);
+            else
+                make_362(bytes, hop, serial, button, false, 0);
+            SubGhzKeyParams params = {0};
+            strcpy(params.protocol, chip == 0u ? "Microchip-HCS361" : "Microchip-HCS362");
+            params.bit_count = chip == 0u ? 67u : 69u;
+            for (uint8_t i = 0; i < 8u; i++)
+                params.key_value = (params.key_value << 8) | bytes[i];
+            params.key2 = (uint32_t)variant << 5;
+            params.key2_present = true;
+            const uint32_t required = hcs_required_pairs(&params, 1u);
+            TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+            TEST_ASSERT_LESS_OR_EQUAL_UINT32(154u, required);
+            SubGhzRawPair out[154];
+            TEST_ASSERT_EQUAL_UINT32(required,
+                hcs_encode(&params, out, 154u, 1u));
+            TestPulse pulses[MAX_WIRE_PULSES];
+            uint16_t pulse_total = 0;
+            for (uint32_t i = 0; i < required; i++) {
+                if (out[i].high_us)
+                    emit(pulses, &pulse_total, true, out[i].high_us);
+                if (out[i].low_us)
+                    emit(pulses, &pulse_total, false, out[i].low_us);
+            }
+            HcsSignal decoded;
+            TEST_ASSERT_TRUE(decode(pulses, pulse_total, chip != 0u, &decoded));
+            TEST_ASSERT_EQUAL_HEX32(serial, decoded.serial);
+            TEST_ASSERT_EQUAL_UINT8(button, decoded.button);
+            TEST_ASSERT_EQUAL_UINT8(variant, decoded.variant);
+            uint16_t counter = 0;
+            TEST_ASSERT_TRUE(hcs_identify(decoded.data, NULL, 0, &counter));
+            TEST_ASSERT_EQUAL_HEX16(0x0ABFu, counter);
+            TEST_ASSERT_EQUAL_UINT32(0u, hcs_encode(&params, out, required - 1u, 1u));
+        }
+    }
+
+    SubGhzKeyParams invalid = {0};
+    strcpy(invalid.protocol, "Microchip-HCS361");
+    invalid.bit_count = 67u;
+    invalid.key_value = 0x123456789ABCDEF0ULL;
+    TEST_ASSERT_EQUAL_UINT32(0u, hcs_encode(&invalid, (SubGhzRawPair[154]){{0}},
+                                            154u, 1u));
 }
 
 static void test_hcs_rejects_crc_noise_length_and_start_errors(void)
@@ -291,6 +418,8 @@ int main(void)
     RUN_TEST(test_hcs361_accepts_battery_low_crc_variant);
     RUN_TEST(test_hcs362_decodes_pwm_and_manchester);
     RUN_TEST(test_hcs_registry_adapters_and_persistence);
+    RUN_TEST(test_hcs_identifies_manufacturer_and_counter);
+    RUN_TEST(test_hcs_keyed_tx_all_variants);
     RUN_TEST(test_hcs_rejects_crc_noise_length_and_start_errors);
     return UNITY_END();
 }

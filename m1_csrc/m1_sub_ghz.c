@@ -2742,20 +2742,25 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		}
 		const SubGhzProtoPirateId pirate_id =
 		    subghz_proto_pirate_find_by_name(key_params.protocol);
+		const bool hitag2_rke =
+		    subghz_ascii_strcasecmp(key_protocol, "Hitag2") == 0;
 		if (pirate_id == SubGhzProtoPirate_FiatV1 ||
 		    pirate_id == SubGhzProtoPirate_FiatV2 ||
-		    pirate_id == SubGhzProtoPirate_RenaultV1)
+		    pirate_id == SubGhzProtoPirate_RenaultV1 || hitag2_rke)
 		{
 			const SubGhzHitag2KeyOrder order =
 			    subghz_hitag2_key_protocol_order(key_protocol);
 			const uint32_t uid = key_serial_present
 			                         ? key_serial : (uint32_t)(key_value >> 32);
-			const uint32_t hop = (uint32_t)key_value;
+			const uint32_t hop = hitag2_rke ? (uint32_t)key2_wide
+			                                                : (uint32_t)key_value;
 			const uint16_t counter = key_cnt_present
 			                             ? (uint16_t)key_cnt
-			                             : (uint16_t)((key_value >> 16) & 0x03FFu);
+			                             : (uint16_t)((key_value >> (hitag2_rke ? 18 : 16)) &
+			                                          0x03FFu);
 			const uint8_t button = key_btn ? (uint8_t)key_btn
-			                               : (uint8_t)((key_value >> 60) & 0x0Fu);
+			                               : (uint8_t)((key_value >> (hitag2_rke ? 28 : 60)) &
+			                                           0x0Fu);
 			if (hitag2_file_key_present)
 			{
 				SubGhzHitag2KeyRecord record = {

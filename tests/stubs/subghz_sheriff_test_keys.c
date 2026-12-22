@@ -31,3 +31,14 @@ bool keeloq_mfkeys_find(const char *name, KeeLoqMfrEntry *entry)
     }
     return false;
 }
+
+bool keeloq_mfkeys_get_at(uint32_t index, KeeLoqMfrEntry *entry)
+{
+    if (index >= 2u || !entry)
+        return false;
+    memset(entry, 0, sizeof(*entry));
+    strcpy(entry->name, model_name(index));
+    entry->key = synthetic_key(index);
+    entry->learn_type = KEELOQ_LEARN_SIMPLE;
+    return true;
+}
