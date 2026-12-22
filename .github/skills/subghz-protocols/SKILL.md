@@ -968,6 +968,10 @@ Consequences for agents:
   `Hitag2 Counter`; TX verifies the captured authenticator, recovers a stale full
   counter within the CAS3 window, and sends four next-code copies. Missing or
   mismatched credentials reject TX.
+  Audi V3 accepts its 96-bit FoxFW layout and the 97-bit sum-checked BCM2 layout
+  on AM/FM, including inverted captures and a final bit supplied by the closing
+  gap. Five auxiliary bytes preserve the 24-bit counter, check, and layout flag;
+  files carry Btn/full Cnt/Chk/Data. BCM2 AES-MAC TX is a separate pending phase.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -983,7 +987,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  204 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  205 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

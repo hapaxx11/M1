@@ -2269,6 +2269,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_bmw_v3,
     },
+    [AUDI_V3] = {
+        .name   = "Audi V3",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=383, .te_long=766, .te_delta=180,
+                    .min_count_bit_for_found=96 },
+        .decode = subghz_decode_audi_v3,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -394,6 +394,7 @@ enum {
 	TOYOTA_FOXFW,
 	BMW_V2,
 	BMW_V3,
+	AUDI_V3,
 };
 
 /* Weather station decoded data */
@@ -463,6 +464,7 @@ static inline bool subghz_psa_capture_needs_bruteforce(uint16_t protocol,
  *  - Renault V1: 3 bytes (frame bytes 8..10), stored in the key2 field.
  *  - Mazda V1: 1 byte (the seven-bit frame tail), stored in key2.
  *  - Toyota FoxFW: 1 byte (up to four trailing bits), stored in key2.
+ *  - Audi V3: 5 bytes (24-bit counter, check, BCM2 layout flag), stored in key2.
  *  - Chrysler V0: 2 bytes (the 16-bit second wire word), stored in key2.
  *  - Ford V1: 8 bytes (full Key_2), stored in the key2 field.
  *  - Ford V2: 5 bytes (TailRaw), stored in the key2 field.
@@ -508,7 +510,7 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         return 8u;
     if (protocol == (uint16_t)FORD_V1)
         return 8u;
-    if (protocol == (uint16_t)FORD_V2)
+    if (protocol == (uint16_t)FORD_V2 || protocol == (uint16_t)AUDI_V3)
         return 5u;
     if (protocol == (uint16_t)JLR_V2)
         return 6u;
@@ -716,6 +718,7 @@ uint8_t subghz_decode_nissan_v0(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_toyota_foxfw(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bmw_v2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bmw_v3(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_audi_v3(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

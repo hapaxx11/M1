@@ -30,6 +30,7 @@
 #include "subghz_saved_capture.h"
 #include "subghz_raw_decoder.h"
 #include "subghz_modem_profile.h"
+#include "subghz_audi_v3.h"
 #include "subghz_psa_bruteforce.h"  /* subghz_psa_bf_result_t */
 #include "ff.h"
 
@@ -2330,6 +2331,56 @@ void test_renault_arf_file_roundtrip(void)
     }
 }
 
+void test_audi_v3_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t cases[] = {
+        {
+            .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+            .protocol = "Audi V3", .bit_count = 96,
+            .key = 0x0C11223344556677ULL, .key_2 = 0x00ABCDEF5AULL,
+            .key_2_len = 5, .button = 0x0C, .counter = 0xCDEF, .te = 383,
+        },
+        {
+            .frequency = 868350000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+            .protocol = "Audi V3", .bit_count = 96,
+            .key = 0x2A3CA50F965AC300ULL,
+            .key_2 = SUBGHZ_AUDI_V3_BCM2_FLAG | 0x0000010005D3ULL,
+            .key_2_len = 5, .button = 0x2A, .counter = 0x0005, .te = 383,
+        },
+    };
+    for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        for (uint8_t native = 0; native < 2u; native++) {
+            const char *path = native ? "/tmp/test_audi_v3.sgh" : "/tmp/test_audi_v3.sub";
+            TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &cases[i]));
+            char text[1100];
+            read_tmp(path, text, sizeof(text));
+            TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Audi V3"));
+            TEST_ASSERT_NOT_NULL(strstr(text, "Data: "));
+            TEST_ASSERT_NOT_NULL(strstr(text, "Chk: "));
+            TEST_ASSERT_NOT_NULL(strstr(text, i == 0 ? "Cnt: 11259375" : "Cnt: 65541"));
+            flipper_subghz_signal_t loaded;
+            memset(&loaded, 0, sizeof(loaded));
+            TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+            TEST_ASSERT_EQUAL_STRING("Audi V3", loaded.protocol);
+            TEST_ASSERT_EQUAL_UINT32(96, loaded.bit_count);
+            TEST_ASSERT_EQUAL_HEX64(cases[i].key, loaded.key);
+            TEST_ASSERT_EQUAL_HEX64(cases[i].key_2, loaded.key_2);
+            TEST_ASSERT_EQUAL_UINT8(cases[i].button, loaded.button);
+            TEST_ASSERT_EQUAL_HEX32(cases[i].counter, loaded.counter);
+            remove(path);
+        }
+    }
+    const char *path = "/tmp/test_audi_v3_wrong_bits.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPreset2FSKDev476Async\n"
+        "Protocol: Audi V3\nBit: 64\nKey: 0C 11 22 33 44 55 66 77\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_bmw_v3_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -3297,6 +3348,7 @@ int main(void)
 	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
+	RUN_TEST(test_audi_v3_file_roundtrip);
 	RUN_TEST(test_bmw_v3_file_roundtrip);
 	RUN_TEST(test_bmw_v2_file_roundtrip);
 	RUN_TEST(test_toyota_foxfw_file_roundtrip);

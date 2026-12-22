@@ -48,6 +48,7 @@
 #include "subghz_toyota_foxfw.h"
 #include "subghz_bmw_v2.h"
 #include "subghz_bmw_v3.h"
+#include "subghz_audi_v3.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -4936,6 +4937,215 @@ static void test_bmw_v3_keyed_tx_rx(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_v3_required_pairs(&params, 2));
 }
 
+static void audi_test_wire(const uint8_t *bits, uint8_t count, uint16_t preamble)
+{
+    const bool opening = !bits[0];
+    pulse_count = 0;
+    for (uint16_t i = 0; i < preamble; i++)
+        emit(opening == ((preamble - i) % 2u == 0u), 383);
+    emit(opening, 766);
+    bool current = opening;
+    for (uint8_t i = 1; i < count; i++) {
+        if (bits[i] == current) {
+            emit(!current, 766);
+            current = !current;
+        } else {
+            emit(!current, 383);
+            emit(current, 383);
+        }
+    }
+    TEST_ASSERT_LESS_THAN_UINT16(MAX_PULSES, pulse_count);
+    pulses[pulse_count].level = false;
+    pulses[pulse_count++].duration = 2000;
+}
+
+static uint8_t audi_c_bits(uint8_t *bits, uint8_t button, uint64_t hop,
+                           uint32_t counter, uint8_t check)
+{
+    uint8_t count = 0;
+    for (int8_t i = 7; i >= 0; i--)
+        bits[count++] = (button >> i) & 1u;
+    for (int8_t i = 55; i >= 0; i--)
+        bits[count++] = (hop >> i) & 1u;
+    for (int8_t i = 23; i >= 0; i--)
+        bits[count++] = (counter >> i) & 1u;
+    for (int8_t i = 7; i >= 0; i--)
+        bits[count++] = (check >> i) & 1u;
+    return count;
+}
+
+static uint8_t audi_bcm2_bits(uint8_t *bits, const uint8_t bytes[12])
+{
+    uint8_t count = 0;
+    bits[count++] = 0;
+    for (uint8_t i = 0; i < 12u; i++)
+        for (int8_t j = 7; j >= 0; j--)
+            bits[count++] = (bytes[i] >> j) & 1u;
+    return count;
+}
+
+static void audi_bcm2_bytes(uint8_t bytes[12], uint8_t button, uint32_t counter)
+{
+    const uint8_t mac[6] = {0x3C, 0xA5, 0x0F, 0x96, 0x5A, 0xC3};
+    bytes[0] = button;
+    memcpy(bytes + 1, mac, 6);
+    for (uint8_t i = 0; i < 4u; i++)
+        bytes[7 + i] = counter >> (24u - i * 8u);
+    bytes[11] = 0;
+    for (uint8_t i = 0; i < 11u; i++)
+        bytes[11] += bytes[i];
+}
+
+static uint8_t feed_audi_v3(SubGhzAudiV3Decoder *decoder,
+                            SubGhzAudiV3Signal *last, bool invert)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAudiV3Signal signal;
+        if (subghz_audi_v3_feed(decoder, pulses[i].level ^ invert,
+                                pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_audi_v3_foxfw_reference(void)
+{
+    const uint64_t hop = 0x0011223344556677ULL;
+    uint8_t bits[97];
+    SubGhzAudiV3Decoder decoder;
+    SubGhzAudiV3Signal signal;
+    uint8_t count = audi_c_bits(bits, 0x0C, hop, 0x00ABCDEF, 0x5A);
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 20);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_audi_v3(&decoder, &signal, false));
+    TEST_ASSERT_EQUAL_HEX64(0x0C11223344556677ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(0x00ABCDEF5AULL, signal.key2);
+    TEST_ASSERT_EQUAL_UINT8(0x0C, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0xCDEF, signal.counter);
+    TEST_ASSERT_FALSE(signal.crc_valid);
+    count = audi_c_bits(bits, 0x0D, 0x0A0B0C0D0E0F10ULL, 0x00000102, 0xC3);
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 33);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_audi_v3(&decoder, &signal, false));
+    TEST_ASSERT_EQUAL_HEX64(0x0D0A0B0C0D0E0F10ULL, signal.data);
+}
+
+static void test_audi_v3_foxfw_rejections(void)
+{
+    const uint64_t hop = 0x0011223344556677ULL;
+    uint8_t bits[97];
+    SubGhzAudiV3Decoder decoder;
+    SubGhzAudiV3Signal signal;
+    const uint8_t buttons[] = {0x0B, 0x0C, 0x0D};
+    const uint64_t hops[] = {hop, 0, 0x00FFFFFFFFFFFFFFULL};
+    for (uint8_t i = 0; i < 3u; i++) {
+        const uint8_t count = audi_c_bits(bits, buttons[i], hops[i], 0x00ABCDEF, 0x5A);
+        subghz_audi_v3_init(&decoder);
+        audi_test_wire(bits, count, 20);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+    }
+    uint8_t count = audi_c_bits(bits, 0x0C, hop, 0x00ABCDEF, 0x5A);
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 19);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 20);
+    pulses[20].duration = 1200;
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 20);
+    pulses[40].duration = 1500;
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count - 1u, 20);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+}
+
+static void test_audi_v3_bcm2_layouts(void)
+{
+    uint8_t bits[97];
+    uint8_t bytes[12];
+    SubGhzAudiV3Decoder decoder;
+    SubGhzAudiV3Signal signal;
+    uint32_t sequence = 0;
+    for (uint8_t key = 0; key < 8u; key++) {
+        for (uint8_t status = 0; status < 4u; status++) {
+            for (uint8_t button = 0; button < 4u; button++) {
+                const uint8_t code = (key << 4) | (status << 2) | button;
+                const uint32_t counter = 0x00010005u + sequence++ * 3u;
+                audi_bcm2_bytes(bytes, code, counter);
+                const uint8_t count = audi_bcm2_bits(bits, bytes);
+                subghz_audi_v3_init(&decoder);
+                audi_test_wire(bits, count, 274);
+                TEST_ASSERT_EQUAL_UINT8(1, feed_audi_v3(&decoder, &signal, false));
+                TEST_ASSERT_EQUAL_UINT8(code, signal.button);
+                TEST_ASSERT_EQUAL_HEX16(counter & 0xFFFFu, signal.counter);
+                TEST_ASSERT_TRUE(signal.crc_valid);
+                TEST_ASSERT_EQUAL_HEX64(SUBGHZ_AUDI_V3_BCM2_FLAG |
+                    ((uint64_t)(counter & 0xFFFFFFu) << 8) | bytes[11], signal.key2);
+            }
+        }
+    }
+    const uint8_t codes[] = {0x0A, 0x08, 0x09};
+    for (uint8_t i = 0; i < 3u; i++) {
+        audi_bcm2_bytes(bytes, codes[i], 0x00044769u + i * 0x3Fu);
+        const uint8_t count = audi_bcm2_bits(bits, bytes);
+        for (uint8_t mode = 0; mode < 2u; mode++) {
+            subghz_audi_v3_init(&decoder);
+            audi_test_wire(bits, count, 274);
+            if (mode == 0u) {
+                TestPulse whole[600];
+                const uint16_t whole_count = pulse_count;
+                memcpy(whole, pulses, whole_count * sizeof(whole[0]));
+                pulse_count = 0;
+                for (uint16_t j = 0; j < whole_count; j++)
+                    emit(whole[j].level, whole[j].duration);
+            }
+            TEST_ASSERT_EQUAL_UINT8_MESSAGE(1,
+                feed_audi_v3(&decoder, &signal, mode != 0u),
+                mode == 0u ? "lost final bit" : "inverted polarity");
+            TEST_ASSERT_EQUAL_UINT8(codes[i], signal.button);
+            TEST_ASSERT_TRUE(signal.crc_valid);
+        }
+    }
+}
+
+static void test_audi_v3_bcm2_rejections(void)
+{
+    uint8_t bits[97];
+    uint8_t bytes[12];
+    SubGhzAudiV3Decoder decoder;
+    SubGhzAudiV3Signal signal;
+    audi_bcm2_bytes(bytes, 0x0A, 0x00010005);
+    bytes[11] ^= 0x10;
+    uint8_t count = audi_bcm2_bits(bits, bytes);
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 274);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+    audi_bcm2_bytes(bytes, 0x88, 0x00010005);
+    count = audi_bcm2_bits(bits, bytes);
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 274);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+    memset(bytes, 0, sizeof(bytes));
+    count = audi_bcm2_bits(bits, bytes);
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 274);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+    audi_bcm2_bytes(bytes, 0x0A, 0x00010005);
+    memset(bytes + 1, 0xFF, 6);
+    bytes[11] = 0;
+    for (uint8_t i = 0; i < 11u; i++)
+        bytes[11] += bytes[i];
+    count = audi_bcm2_bits(bits, bytes);
+    subghz_audi_v3_init(&decoder);
+    audi_test_wire(bits, count, 274);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audi_v3(&decoder, &signal, false));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -5590,6 +5800,20 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x0BFB, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(0x08, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT8(0xC0, subghz_decenc_ctl.n32_rollingcode);
+
+    subghz_auto_burst_reset();
+    uint8_t audi_bits[97];
+    const uint8_t audi_len = audi_c_bits(audi_bits, 0x0C,
+        0x0011223344556677ULL, 0x00ABCDEF, 0x5A);
+    audi_test_wire(audi_bits, audi_len, 20);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_audi_v3(AUDI_V3, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x0C11223344556677ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX64(0x00ABCDEF5AULL, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(0x0C, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_HEX16(0xCDEF, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(5, subghz_capture_key2_len(AUDI_V3, 0));
 }
 
 int main(void)
@@ -5694,6 +5918,10 @@ int main(void)
     RUN_TEST(test_bmw_v3_rejections_and_flush);
     RUN_TEST(test_bmw_v3_cas3_counter_primitive);
     RUN_TEST(test_bmw_v3_keyed_tx_rx);
+    RUN_TEST(test_audi_v3_foxfw_reference);
+    RUN_TEST(test_audi_v3_foxfw_rejections);
+    RUN_TEST(test_audi_v3_bcm2_layouts);
+    RUN_TEST(test_audi_v3_bcm2_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -26,6 +26,7 @@
 #include "subghz_honda_v10.h"
 #include "subghz_datsun_lada.h"
 #include "subghz_toyota_foxfw.h"
+#include "subghz_audi_v3.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -534,6 +535,12 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
 			out->has_crc = true;
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Chk") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Audi V3") == 0)
+		{
+			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_crc = true;
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "TailHi") == 0 &&
 		         subghz_strcasecmp(out->protocol, "Honda V9") == 0)
 		{
@@ -889,6 +896,12 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
 			out->has_crc = true;
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Chk") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Audi V3") == 0)
+		{
+			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_crc = true;
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "TailHi") == 0 &&
 		         subghz_strcasecmp(out->protocol, "Honda V9") == 0)
 		{
@@ -1095,6 +1108,23 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->serial = (out->key >> 4) & 0x0FFFFFFFu;
 			out->button = out->key & 0x0Fu;
 			out->counter = subghz_toyota_foxfw_variant_of_button(out->button);
+		}
+	}
+	if (result && strcmp(out->protocol, "Audi V3") == 0)
+	{
+		if (out->bit_count != 96u)
+			result = false;
+		else
+		{
+			const uint32_t full_counter = out->counter & 0xFFFFFFu;
+			const uint8_t check = out->has_crc ? out->crc : 0;
+			out->key_2 = ((uint64_t)full_counter << 8) | check;
+			if (subghz_audi_v3_bcm2_key_file(out->key, full_counter, check))
+				out->key_2 |= SUBGHZ_AUDI_V3_BCM2_FLAG;
+			out->has_key_2 = true;
+			out->serial = 0;
+			out->button = out->key >> 56;
+			out->counter = full_counter & 0xFFFFu;
 		}
 	}
 	if (result && strcmp(out->protocol, "BMW/Mini V3") == 0)
@@ -2362,6 +2392,12 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
 	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
 	}
+	else if (result && key_2_len > 0 && strcmp(protocol, "Audi V3") == 0)
+	{
+		subghz_format_key_data(buf, sizeof(buf), key,
+		                       key_2 & 0xFFFFFFFFULL, 96u, false);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
 	else if (result && key_2_len > 0 && strcmp(protocol, "Toyota") == 0 &&
 	         bit_count >= 66u && bit_count <= 68u)
 	{
@@ -2389,6 +2425,7 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
                           strcmp(capture->protocol, "Honda V10") == 0 ||
                           strcmp(capture->protocol, "Mitsubishi V1") == 0 ||
                           strcmp(capture->protocol, "Mazda V2") == 0 ||
+                          strcmp(capture->protocol, "Audi V3") == 0 ||
                           strcmp(capture->protocol, "Renault V1 (ARF)") == 0 ||
                           strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
@@ -2399,6 +2436,8 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 			result = ff_write_kv_uint32(&ff, "Cnt",
 	    strcmp(capture->protocol, "Datsun Lada") == 0
 	        ? subghz_datsun_lada_saved_counter(capture->key, capture->key_2)
+	        : strcmp(capture->protocol, "Audi V3") == 0
+	        ? (capture->key_2 >> 8) & 0xFFFFFFu
 	        : capture->counter);
 		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
 			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
@@ -2468,6 +2507,8 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 			if (result)
 				result = ff_write_kv_uint32(&ff, "Trl", capture->key & 0xFFu);
 		}
+		if (result && strcmp(capture->protocol, "Audi V3") == 0)
+			result = ff_write_kv_uint32(&ff, "Chk", capture->key_2 & 0xFFu);
 		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
 		               strcmp(capture->protocol, "Porsche AG") == 0))
 			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);
@@ -2669,6 +2710,13 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
 	}
 	else if (result && capture->key_2_len > 0 &&
+	         strcmp(capture->protocol, "Audi V3") == 0)
+	{
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key,
+		                       capture->key_2 & 0xFFFFFFFFULL, 96u, false);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && capture->key_2_len > 0 &&
 	         strcmp(capture->protocol, "Toyota") == 0 &&
 	         capture->bit_count >= 66u && capture->bit_count <= 68u)
 	{
@@ -2696,6 +2744,7 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
                           strcmp(capture->protocol, "Honda V10") == 0 ||
                           strcmp(capture->protocol, "Mitsubishi V1") == 0 ||
                           strcmp(capture->protocol, "Mazda V2") == 0 ||
+                          strcmp(capture->protocol, "Audi V3") == 0 ||
                           strcmp(capture->protocol, "Renault V1 (ARF)") == 0 ||
                           strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
@@ -2706,6 +2755,8 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 			result = ff_write_kv_uint32(&ff, "Cnt",
 	    strcmp(capture->protocol, "Datsun Lada") == 0
 	        ? subghz_datsun_lada_saved_counter(capture->key, capture->key_2)
+	        : strcmp(capture->protocol, "Audi V3") == 0
+	        ? (capture->key_2 >> 8) & 0xFFFFFFu
 	        : capture->counter);
 		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
 			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
@@ -2775,6 +2826,8 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 			if (result)
 				result = ff_write_kv_uint32(&ff, "Trl", capture->key & 0xFFu);
 		}
+		if (result && strcmp(capture->protocol, "Audi V3") == 0)
+			result = ff_write_kv_uint32(&ff, "Chk", capture->key_2 & 0xFFu);
 		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
 		               strcmp(capture->protocol, "Porsche AG") == 0))
 			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);

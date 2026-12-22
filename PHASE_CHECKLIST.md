@@ -333,5 +333,10 @@
 
 ### Phase 5BH — Audi V3
 - **Description**: Port Audi V3 receive and applicable TX/persistence with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Audi V3 codec`
+
+### Phase 5BI — Audi V3 keyed TX
+- **Description**: Integrate owner-supplied BCM2 car/key IDs and AES key with verified next-counter TX.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Audi V3 keyed TX`
