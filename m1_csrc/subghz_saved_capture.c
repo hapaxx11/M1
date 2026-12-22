@@ -106,7 +106,8 @@ void subghz_saved_capture_from_info(
     out->bit_count = info->bit_len;
     out->key = info->key;
     out->key_2 = subghz_capture_key2_value(info);
-    out->key_2_len = subghz_capture_key2_len(info->protocol, info->serial_number);
+    out->key_2_len = subghz_capture_key2_len_for_bits(
+        info->protocol, info->serial_number, info->bit_len);
     out->te = info->te;
     out->serial = info->serial_number;
     out->button = info->button_id;

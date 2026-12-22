@@ -833,6 +833,10 @@ Consequences for agents:
   150–184-bit row containing EC0F62 and a valid CRC-8/0x2F, and persists its
   120-bit frame as Key plus seven-byte Key_2. Honda V5 retains registry priority.
   No key encoder exists upstream; independent off-air validation is outstanding.
+  MIC6SC2-CarRemote uses the OOK zero-bit slicer at 250 µs, validates its 55 54
+  preamble and XOR over 48–88-bit rows, and recovers reflected button/sequence
+  fields. Key plus bit-length-aware Key_2 retains every captured row bit. Repeated
+  frames are supported; no key encoder exists upstream.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.

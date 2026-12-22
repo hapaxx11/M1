@@ -398,6 +398,7 @@ enum {
 	BMW_CAS3,
 	SUZUKI_TS002,
 	HONDA_KR5V2X1X,
+	MIC6SC2,
 };
 
 /* Weather station decoded data */
@@ -539,6 +540,15 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         protocol == (uint16_t)HORMANN_BISECUR || protocol == (uint16_t)SECURITY_PLUS_20)
         return 8u;
     return 0u;
+}
+
+static inline uint8_t subghz_capture_key2_len_for_bits(uint16_t protocol,
+                                                       uint32_t serial_number,
+                                                       uint16_t bit_count)
+{
+    if (protocol == (uint16_t)MIC6SC2)
+        return bit_count > 64u ? (bit_count - 64u + 7u) / 8u : 0u;
+    return subghz_capture_key2_len(protocol, serial_number);
 }
 
 /** Complete-wire-frame lengths for protocols that save an upstream Raw field. */
@@ -729,6 +739,7 @@ uint8_t subghz_decode_audi_v3(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bmw_cas3(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_suzuki_ts002(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honda_kr5v2x1x(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mic6sc2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

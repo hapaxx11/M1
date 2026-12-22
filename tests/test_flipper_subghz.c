@@ -2179,6 +2179,32 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_mic6sc2_variable_tail_roundtrip(void)
+{
+    const uint16_t widths[] = {48, 80, 88};
+    for (uint8_t i = 0; i < sizeof(widths) / sizeof(widths[0]); i++) {
+        SubGHz_Dec_Info_t info = {
+            .protocol = MIC6SC2, .key = 0x0123456789ABCDEFULL,
+            .key2 = 0xFEDCBA9876543210ULL, .bit_len = widths[i], .te = 250,
+            .rolling_code = 0x1234, .button_id = 2,
+        };
+        flipper_subghz_key_capture_t capture;
+        subghz_saved_capture_from_info(&info, 315100000, "MIC6SC2-CarRemote", &capture);
+        const uint8_t expected = widths[i] > 64u ? (widths[i] - 64u + 7u) / 8u : 0u;
+        TEST_ASSERT_EQUAL_UINT8(expected, capture.key_2_len);
+        const char *path = i & 1 ? "/tmp/test_mic6sc2.sgh" : "/tmp/test_mic6sc2.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, i & 1, &capture));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_UINT16(widths[i], loaded.bit_count);
+        const uint64_t mask = expected == 0u ? 0u : (1ULL << (expected * 8u)) - 1u;
+        TEST_ASSERT_EQUAL_HEX64(info.key2 & mask, loaded.key_2);
+        TEST_ASSERT_EQUAL_UINT8(expected != 0u, loaded.has_key_2);
+        remove(path);
+    }
+}
+
 void test_vw1_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -3435,6 +3461,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_mic6sc2_variable_tail_roundtrip);
 	RUN_TEST(test_vw1_file_roundtrip);
 	RUN_TEST(test_opel_rolling_file_roundtrip);
 	RUN_TEST(test_renault_v4_file_roundtrip);

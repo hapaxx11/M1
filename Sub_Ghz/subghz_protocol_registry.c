@@ -2305,6 +2305,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=120 },
         .decode = subghz_decode_honda_kr5v2x1x,
     },
+    [MIC6SC2] = {
+        .name   = "MIC6SC2-CarRemote",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=125,
+                    .min_count_bit_for_found=48 },
+        .decode = subghz_decode_mic6sc2,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

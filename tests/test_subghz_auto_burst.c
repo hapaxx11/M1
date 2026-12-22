@@ -52,6 +52,8 @@
 #include "subghz_bmw_cas3.h"
 #include "subghz_suzuki_ts002.h"
 #include "subghz_honda_kr5v2x1x.h"
+#include "subghz_mic6sc2.h"
+#include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -1272,6 +1274,127 @@ static void test_honda_kr5v2x1x_honda_v5_priority(void)
     SubGhzHondaKr5v2x1xSignal kr_signal;
     subghz_honda_kr5v2x1x_init(&kr);
     TEST_ASSERT_EQUAL_UINT8(0, feed_honda_kr(&kr, &kr_signal));
+}
+
+static void mic6sc2_test_frame(uint8_t raw[11], uint32_t encrypted,
+                               uint8_t button, uint8_t unknown, uint16_t sequence)
+{
+    memset(raw, 0, 11u);
+    raw[0] = 0x55;
+    raw[1] = 0x54;
+    raw[2] = encrypted;
+    raw[3] = encrypted >> 8;
+    raw[4] = encrypted >> 16;
+    raw[5] = encrypted >> 24;
+    raw[6] = (unknown << 4) | button;
+    raw[7] = sequence;
+    raw[8] = sequence >> 8;
+    for (uint8_t i = 2; i < 9u; i++)
+        raw[i] = reverse8(raw[i]);
+    raw[9] = 0;
+    for (uint8_t i = 2; i < 9u; i++)
+        raw[9] ^= raw[i];
+}
+
+static void mic6sc2_wire(const uint8_t raw[11], uint8_t bits, uint16_t half_us)
+{
+    emit(false, 20000);
+    emit(true, half_us);
+    for (uint8_t i = 1; i < bits; i++)
+        manchester_bit(((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u, half_us);
+    emit(false, 20000);
+}
+
+static uint8_t feed_mic6sc2(SubGhzMic6sc2Decoder *decoder,
+                            SubGhzMic6sc2Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzMic6sc2Signal signal;
+        if (subghz_mic6sc2_feed(decoder, pulses[i].level,
+                                pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_mic6sc2_reference_events_and_copies(void)
+{
+    static const uint8_t buttons[] = {1, 2, 3, 4, 9};
+    for (uint8_t i = 0; i < sizeof(buttons); i++) {
+        uint8_t raw[11];
+        mic6sc2_test_frame(raw, 0x1234ABCD, buttons[i], 6, 0xBEEF);
+        pulse_count = 0;
+        mic6sc2_wire(raw, 80, 250);
+        SubGhzMic6sc2Decoder decoder;
+        subghz_mic6sc2_init(&decoder);
+        SubGhzMic6sc2Signal signal;
+        TEST_ASSERT_EQUAL_UINT8(1, feed_mic6sc2(&decoder, &signal));
+        uint64_t data = 0;
+        for (uint8_t b = 0; b < 8u; b++)
+            data = (data << 8) | raw[b];
+        TEST_ASSERT_EQUAL_HEX64(data, signal.data);
+        TEST_ASSERT_EQUAL_HEX16(((uint16_t)raw[8] << 8) | raw[9], signal.extra);
+        TEST_ASSERT_EQUAL_UINT8(buttons[i], signal.button);
+        TEST_ASSERT_EQUAL_HEX16(0xBEEF, signal.counter);
+        TEST_ASSERT_EQUAL_UINT16(80, signal.bit_count);
+    }
+
+    uint8_t raw[11];
+    mic6sc2_test_frame(raw, 0x0BADF00D, 2, 0, 7);
+    pulse_count = 0;
+    mic6sc2_wire(raw, 80, 250);
+    mic6sc2_wire(raw, 80, 250);
+    SubGhzMic6sc2Decoder decoder;
+    SubGhzMic6sc2Signal signal;
+    subghz_mic6sc2_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(2, feed_mic6sc2(&decoder, &signal));
+}
+
+static void test_mic6sc2_lengths_and_rejections(void)
+{
+    uint8_t raw[11];
+    mic6sc2_test_frame(raw, 0x1234ABCD, 1, 0, 0x0102);
+    mic6sc2_wire(raw, 88, 250);
+    SubGhzMic6sc2Decoder decoder;
+    SubGhzMic6sc2Signal signal;
+    subghz_mic6sc2_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_mic6sc2(&decoder, &signal));
+    TEST_ASSERT_EQUAL_UINT16(88, signal.bit_count);
+    TEST_ASSERT_EQUAL_HEX32(((uint32_t)raw[8] << 16) |
+                            ((uint32_t)raw[9] << 8) | raw[10], signal.extra);
+
+    uint8_t bad[11];
+    memcpy(bad, raw, sizeof(bad));
+    bad[10] = 0x80;
+    pulse_count = 0;
+    mic6sc2_wire(bad, 81, 250);
+    subghz_mic6sc2_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mic6sc2(&decoder, &signal));
+
+    memcpy(bad, raw, sizeof(bad));
+    bad[4] ^= 1;
+    pulse_count = 0;
+    mic6sc2_wire(bad, 80, 250);
+    subghz_mic6sc2_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mic6sc2(&decoder, &signal));
+    memcpy(bad, raw, sizeof(bad));
+    bad[1] = 0x56;
+    pulse_count = 0;
+    mic6sc2_wire(bad, 80, 250);
+    subghz_mic6sc2_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mic6sc2(&decoder, &signal));
+
+    pulse_count = 0;
+    mic6sc2_wire(raw, 47, 250);
+    subghz_mic6sc2_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mic6sc2(&decoder, &signal));
+    pulse_count = 0;
+    mic6sc2_wire(raw, 80, 400);
+    subghz_mic6sc2_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mic6sc2(&decoder, &signal));
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -6352,6 +6475,20 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX16(0x02F3, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_UINT8(0x21, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT8(7, subghz_capture_key2_len(HONDA_KR5V2X1X, 0));
+
+    uint8_t mic_raw[11];
+    mic6sc2_test_frame(mic_raw, 0xCAFE0001, 4, 0, 0x2222);
+    pulse_count = 0;
+    mic6sc2_wire(mic_raw, 80, 250);
+    memmove(pulses, pulses + 1, (pulse_count - 1u) * sizeof(pulses[0]));
+    pulse_count--;
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_mic6sc2(MIC6SC2, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x2222, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT16(80, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT8(2,
+        subghz_capture_key2_len_for_bits(MIC6SC2, 0, 80));
 }
 
 int main(void)
@@ -6470,6 +6607,8 @@ int main(void)
     RUN_TEST(test_honda_kr5v2x1x_reference_events);
     RUN_TEST(test_honda_kr5v2x1x_rejections);
     RUN_TEST(test_honda_kr5v2x1x_honda_v5_priority);
+    RUN_TEST(test_mic6sc2_reference_events_and_copies);
+    RUN_TEST(test_mic6sc2_lengths_and_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

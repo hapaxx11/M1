@@ -146,8 +146,8 @@ static void autosave_signal(const SubGHz_History_Entry_t *entry)
             fmt == 1) == 0)
         return;
 
-    const uint8_t k2_len = subghz_capture_key2_len(entry->info.protocol,
-                                                   entry->info.serial_number);
+    const uint8_t k2_len = subghz_capture_key2_len_for_bits(
+        entry->info.protocol, entry->info.serial_number, entry->info.bit_len);
     const uint64_t k2 = subghz_capture_key2_value(&entry->info);
     const char *preset = "FuriHalSubGhzPresetOok650Async";
     if (entry->info.protocol == FORD_V3 &&

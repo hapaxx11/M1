@@ -358,8 +358,13 @@
 
 ### Phase 6B — MIC6SC2-CarRemote
 - **Description**: Port the MIC6SC2-CarRemote rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add MIC6SC2 car remote codec`
+
+### Phase 6C — Opel-Mokka
+- **Description**: Port the Opel-Mokka rtl_433 receive-chain codec with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Opel Mokka codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.
