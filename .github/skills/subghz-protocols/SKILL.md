@@ -829,6 +829,10 @@ Consequences for agents:
   Honda V5 precedes Honda Static and validates both the 135-bit standard
   CRC-8/`0x2F` and 168-bit reflected CRC-8/`0x4D` layouts on AM/FM. Both
   64-bit frame words persist. KAT has no key synthesizer; use raw replay.
+  Honda-KR5V2X1X uses a bounded rtl_433 FSK zero-bit slicer, accepts only one
+  150–184-bit row containing EC0F62 and a valid CRC-8/0x2F, and persists its
+  120-bit frame as Key plus seven-byte Key_2. Honda V5 retains registry priority.
+  No key encoder exists upstream; independent off-air validation is outstanding.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.

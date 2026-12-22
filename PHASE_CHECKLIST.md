@@ -353,8 +353,13 @@
 
 ### Phase 6A — Honda-KR5V2X1X
 - **Description**: Port the Honda-KR5V2X1X rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Honda KR5V2X1X codec`
+
+### Phase 6B — MIC6SC2-CarRemote
+- **Description**: Port the MIC6SC2-CarRemote rtl_433 receive-chain codec with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add MIC6SC2 car remote codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

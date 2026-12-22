@@ -2294,6 +2294,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=72 },
         .decode = subghz_decode_suzuki_ts002,
     },
+    [HONDA_KR5V2X1X] = {
+        .name   = "Honda-KR5V2X1X",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=60, .te_long=120, .te_delta=30,
+                    .min_count_bit_for_found=120 },
+        .decode = subghz_decode_honda_kr5v2x1x,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

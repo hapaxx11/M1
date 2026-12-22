@@ -6000,6 +6000,8 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
     ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_kr5v2x1x.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
     ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
     ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c

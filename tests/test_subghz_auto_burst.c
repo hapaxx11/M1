@@ -51,6 +51,7 @@
 #include "subghz_audi_v3.h"
 #include "subghz_bmw_cas3.h"
 #include "subghz_suzuki_ts002.h"
+#include "subghz_honda_kr5v2x1x.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -1144,6 +1145,133 @@ static void test_honda_v5_alternate(void)
     TEST_ASSERT_EQUAL_HEX32(0x26374859, signal.serial);
     TEST_ASSERT_EQUAL_UINT8(0x6A, signal.button);
     TEST_ASSERT_EQUAL_UINT16(168, signal.bit_count);
+}
+
+static void honda_kr_frame(uint8_t raw[15], uint8_t event)
+{
+    memset(raw, 0, 15u);
+    raw[0] = 0x62;
+    raw[1] = 0x08;
+    raw[2] = 0x8E;
+    raw[3] = 0x12;
+    raw[4] = 0xA7;
+    raw[5] = 0xC4;
+    raw[6] = event;
+    raw[7] = 0x01;
+    raw[8] = 0x02;
+    raw[9] = 0xF3;
+    raw[10] = 0xDE;
+    raw[11] = 0xAD;
+    raw[12] = 0xBE;
+    raw[13] = 0xEF;
+    raw[14] = honda_crc(raw, 14, 0x2F, 0, false);
+}
+
+static void honda_kr_wire(const uint8_t raw[15], uint8_t pre, uint16_t half_us)
+{
+    emit(false, 50000);
+    emit(true, half_us);
+    for (uint8_t i = 0; i < pre; i++)
+        manchester_bit((i & 1u) == 0u, half_us);
+    const uint8_t header[2] = {0xEC, 0x0F};
+    for (uint8_t i = 0; i < 16u; i++)
+        manchester_bit(((header[i / 8u] >> (7u - i % 8u)) & 1u) != 0u, half_us);
+    for (uint8_t i = 0; i < 120u; i++)
+        manchester_bit(((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u, half_us);
+    emit(false, 50000);
+}
+
+static uint8_t feed_honda_kr(SubGhzHondaKr5v2x1xDecoder *decoder,
+                             SubGhzHondaKr5v2x1xSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzHondaKr5v2x1xSignal signal;
+        if (subghz_honda_kr5v2x1x_feed(decoder, pulses[i].level,
+                                       pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_honda_kr5v2x1x_reference_events(void)
+{
+    static const uint8_t events[] = {0x21, 0x22, 0x24, 0x27, 0x2D, 0x55};
+    static const uint8_t pre[] = {13, 20, 47, 30, 13, 13};
+    for (uint8_t i = 0; i < sizeof(events); i++) {
+        uint8_t raw[15];
+        honda_kr_frame(raw, events[i]);
+        pulse_count = 0;
+        honda_kr_wire(raw, pre[i], 60);
+        SubGhzHondaKr5v2x1xDecoder decoder;
+        subghz_honda_kr5v2x1x_init(&decoder);
+        SubGhzHondaKr5v2x1xSignal signal;
+        TEST_ASSERT_EQUAL_UINT8(1, feed_honda_kr(&decoder, &signal));
+        uint64_t data = 0;
+        uint64_t extra = 0;
+        for (uint8_t b = 0; b < 8u; b++)
+            data = (data << 8) | raw[b];
+        for (uint8_t b = 8; b < 15u; b++)
+            extra = (extra << 8) | raw[b];
+        TEST_ASSERT_EQUAL_HEX64(data, signal.data);
+        TEST_ASSERT_EQUAL_HEX64(extra, signal.extra);
+        TEST_ASSERT_EQUAL_HEX32(0x8E12A7C4, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(events[i], signal.button);
+        TEST_ASSERT_EQUAL_HEX16(0x02F3, signal.counter);
+    }
+}
+
+static void test_honda_kr5v2x1x_rejections(void)
+{
+    uint8_t raw[15];
+    honda_kr_frame(raw, 0x22);
+    SubGhzHondaKr5v2x1xDecoder decoder;
+    SubGhzHondaKr5v2x1xSignal signal;
+
+    uint8_t bad[15];
+    memcpy(bad, raw, sizeof(bad));
+    bad[9] ^= 0x10;
+    honda_kr_wire(bad, 13, 60);
+    subghz_honda_kr5v2x1x_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_kr(&decoder, &signal));
+
+    pulse_count = 0;
+    honda_kr_wire(raw, 12, 60);
+    subghz_honda_kr5v2x1x_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_kr(&decoder, &signal));
+    pulse_count = 0;
+    honda_kr_wire(raw, 48, 60);
+    subghz_honda_kr5v2x1x_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_kr(&decoder, &signal));
+
+    memcpy(bad, raw, sizeof(bad));
+    bad[0] = 0x63;
+    bad[14] = honda_crc(bad, 14, 0x2F, 0, false);
+    pulse_count = 0;
+    honda_kr_wire(bad, 13, 60);
+    subghz_honda_kr5v2x1x_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_kr(&decoder, &signal));
+
+    pulse_count = 0;
+    honda_kr_wire(raw, 13, 100);
+    subghz_honda_kr5v2x1x_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_kr(&decoder, &signal));
+}
+
+static void test_honda_kr5v2x1x_honda_v5_priority(void)
+{
+    TEST_ASSERT_LESS_THAN_UINT16(HONDA_KR5V2X1X, HONDA_V5);
+    honda_standard_wire(false);
+    SubGhzHondaV5Decoder v5;
+    SubGhzHondaV5Signal v5_signal;
+    subghz_honda_v5_init(&v5);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_honda_v5(&v5, &v5_signal));
+    SubGhzHondaKr5v2x1xDecoder kr;
+    SubGhzHondaKr5v2x1xSignal kr_signal;
+    subghz_honda_kr5v2x1x_init(&kr);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_honda_kr(&kr, &kr_signal));
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -6206,6 +6334,24 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX16(0x106, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(SUZUKI_TS002, 0));
+
+    uint8_t honda_kr_raw[15];
+    honda_kr_frame(honda_kr_raw, 0x21);
+    pulse_count = 0;
+    honda_kr_wire(honda_kr_raw, 30, 60);
+    memmove(pulses, pulses + 1, (pulse_count - 1u) * sizeof(pulses[0]));
+    pulse_count--;
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_honda_kr5v2x1x(HONDA_KR5V2X1X, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x62088E12A7C42101ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX64(0x02F3DEADBEEF00ULL |
+        ((uint64_t)honda_kr_raw[14]), subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_HEX32(0x8E12A7C4, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x02F3, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(0x21, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT8(7, subghz_capture_key2_len(HONDA_KR5V2X1X, 0));
 }
 
 int main(void)
@@ -6321,6 +6467,9 @@ int main(void)
     RUN_TEST(test_suzuki_ts002_reference_and_skew);
     RUN_TEST(test_suzuki_ts002_rejections);
     RUN_TEST(test_suzuki_ts002_next_press_tx_rx);
+    RUN_TEST(test_honda_kr5v2x1x_reference_events);
+    RUN_TEST(test_honda_kr5v2x1x_rejections);
+    RUN_TEST(test_honda_kr5v2x1x_honda_v5_priority);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
