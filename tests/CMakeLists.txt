@@ -736,6 +736,7 @@ add_executable(test_flipper_subghz
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
     ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
     ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
     ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
     ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
@@ -6004,6 +6005,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_mic6sc2.c
     ${M1_ROOT}/Sub_Ghz/subghz_opel_mokka.c
     ${M1_ROOT}/Sub_Ghz/subghz_siemens_5wy72xx.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c

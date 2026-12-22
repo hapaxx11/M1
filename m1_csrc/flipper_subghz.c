@@ -28,6 +28,7 @@
 #include "subghz_toyota_foxfw.h"
 #include "subghz_audi_v3.h"
 #include "subghz_suzuki_ts002.h"
+#include "subghz_alps_fwb1u545.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -293,6 +294,14 @@ static bool subghz_parse_raw_frame(const char *value, flipper_subghz_signal_t *o
             raw_key = (raw_key << 8) | raw[i];
         out->has_crc = out->key == raw_key;
     }
+    else if (subghz_strcasecmp(out->protocol, "Alps FWB1U545") == 0 ||
+             subghz_strcasecmp(out->protocol, "Alps-FWB1U545") == 0)
+    {
+        uint64_t raw_key = 0;
+        for (uint8_t i = 1; i < 9u; i++)
+            raw_key = (raw_key << 8) | raw[i];
+        out->has_crc = out->key == raw_key;
+    }
 return true;
 }
 
@@ -491,7 +500,11 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
 			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u :
 		                         (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
-		                          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0) ? 14u : 0u;
+		                          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0) ? 14u :
+		                         (subghz_strcasecmp(out->protocol, "Alps FWB1U545") == 0 ||
+		                          subghz_strcasecmp(out->protocol, "Alps-FWB1U545") == 0) ? 10u : 0u;
+			if (expected == 10u)
+				out->raw_len = 0xFFu;
 			if (expected != 0u)
 				(void)subghz_parse_raw_frame(ff_get_value(ctx), out, expected);
 		}
@@ -852,7 +865,11 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
 			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u :
 		                         (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
-		                          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0) ? 14u : 0u;
+		                          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0) ? 14u :
+		                         (subghz_strcasecmp(out->protocol, "Alps FWB1U545") == 0 ||
+		                          subghz_strcasecmp(out->protocol, "Alps-FWB1U545") == 0) ? 10u : 0u;
+			if (expected == 10u)
+				out->raw_len = 0xFFu;
 			if (expected != 0u)
 				(void)subghz_parse_raw_frame(ff_get_value(ctx), out, expected);
 		}
@@ -1064,6 +1081,38 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 				out->counter = ((out->key & 0xFFu) << 8) | (out->key_2 >> 40);
 			}
 		}
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Alps FWB1U545") == 0 ||
+	     strcmp(out->protocol, "Alps-FWB1U545") == 0))
+	{
+	    if (out->bit_count != 76u || (out->raw_len != 0u && out->raw_len != 10u))
+		result = false;
+	    else
+	    {
+		const uint64_t foxfw_key = out->key;
+		uint16_t extra = (foxfw_key & 0xFFu) << 4;
+		if (out->raw_len == 10u)
+		{
+		    if (!out->has_crc || (out->key_2 & 0x0Fu) != 0u)
+			result = false;
+		    extra = out->key_2 >> 4;
+		}
+		SubGhzAlpsFwb1u545Signal signal;
+		if (result && !subghz_alps_fwb1u545_validate(
+		    (0x55ULL << 56) | (foxfw_key >> 8), extra, &signal))
+		    result = false;
+		else if (result)
+		{
+		    strcpy(out->protocol, "Alps-FWB1U545");
+		    out->key = signal.data;
+		    out->key_2 = signal.extra;
+		    out->has_key_2 = true;
+		    out->serial = signal.serial;
+		    out->button = signal.button;
+		    out->counter = signal.counter;
+		}
+	    }
 	}
 	if (result && strcmp(out->protocol, "Datsun Lada") == 0)
 	{
@@ -2313,6 +2362,13 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 			raw[i] = (uint8_t)(capture->key >> (56u - i * 8u));
 		for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+		if (strcmp(capture->protocol, "Alps FWB1U545") == 0)
+		{
+		    raw[0] = 0x55;
+		    for (uint8_t i = 1; i < 9u; i++)
+			raw[i] = (uint8_t)(capture->key >> (64u - 8u * i));
+		    raw[9] = (capture->key_2 & 0x0Fu) << 4;
+		}
 		if (strcmp(capture->protocol, "Datsun Lada") == 0)
 		{
 			for (uint8_t i = 0; i < capture->raw_len / 2u; i++)
@@ -2327,6 +2383,15 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 			pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
 			                i + 1u == capture->raw_len ? "%02X" : "%02X ", raw[i]);
 		result = ff_write_kv_str(&ff, "Raw", raw_str);
+		if (result && strcmp(capture->protocol, "Alps FWB1U545") == 0)
+		{
+		    char data_str[32];
+		    int data_pos = 0;
+		    for (uint8_t i = 0; i < 10u; i++)
+			data_pos += snprintf(data_str + data_pos, sizeof(data_str) - (size_t)data_pos,
+			                     i == 9u ? "%02X" : "%02X ", i == 9u ? 0u : raw[i]);
+		    result = ff_write_kv_str(&ff, "Data", data_str);
+		}
 		if (result && strcmp(capture->protocol, "Ford V3") == 0)
 			result = ff_write_kv_uint32(&ff, "Variant", capture->variant);
 	}
@@ -2635,6 +2700,13 @@ static bool subghz_save_flipper_key_capture(
 			raw[i] = (uint8_t)(disk_key >> (56u - i * 8u));
 		for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+		if (strcmp(capture->protocol, "Alps FWB1U545") == 0)
+		{
+		    raw[0] = 0x55;
+		    for (uint8_t i = 1; i < 9u; i++)
+			raw[i] = (uint8_t)(capture->key >> (64u - 8u * i));
+		    raw[9] = (capture->key_2 & 0x0Fu) << 4;
+		}
 		if (strcmp(capture->protocol, "Datsun Lada") == 0)
 		{
 			for (uint8_t i = 0; i < capture->raw_len / 2u; i++)
@@ -2649,6 +2721,15 @@ static bool subghz_save_flipper_key_capture(
 			pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
 			                i + 1u == capture->raw_len ? "%02X" : "%02X ", raw[i]);
 		result = ff_write_kv_str(&ff, "Raw", raw_str);
+		if (result && strcmp(capture->protocol, "Alps FWB1U545") == 0)
+		{
+		    char data_str[32];
+		    int data_pos = 0;
+		    for (uint8_t i = 0; i < 10u; i++)
+			data_pos += snprintf(data_str + data_pos, sizeof(data_str) - (size_t)data_pos,
+			                     i == 9u ? "%02X" : "%02X ", i == 9u ? 0u : raw[i]);
+		    result = ff_write_kv_str(&ff, "Data", data_str);
+		}
 		if (result && strcmp(capture->protocol, "Ford V3") == 0)
 			result = ff_write_kv_uint32(&ff, "Variant", capture->variant);
 	}
@@ -2925,6 +3006,21 @@ bool flipper_subghz_save_key_capture(
 		converted.bit_count = 64;
 		converted.raw_len = 14;
 		capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "Alps FWB1U545") == 0 ||
+	     strcmp(capture->protocol, "Alps-FWB1U545") == 0) &&
+	    capture->bit_count == 76u)
+	{
+	    SubGhzAlpsFwb1u545Signal signal;
+	    if (!subghz_alps_fwb1u545_validate(capture->key, capture->key_2, &signal))
+		return false;
+	    converted = *capture;
+	    converted.protocol = "Alps FWB1U545";
+	    converted.key = (capture->key << 8) | (capture->key_2 >> 4);
+	    converted.key_2 &= 0x0FFFu;
+	    converted.key_2_len = 0;
+	    converted.raw_len = 10;
+	    capture = &converted;
 	}
 	const bool is_vag = strcmp(capture->protocol, "VAG") == 0;
 	const bool is_kia_v6 = strcmp(capture->protocol, "Kia V6") == 0;

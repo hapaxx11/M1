@@ -846,6 +846,10 @@ Consequences for agents:
   96-bit payload, and XOR/non-degenerate checks. A bounded 136-bit prefix is enough
   for every accepted frame; trailing bits are ignored. ID/button/sequence and four
   trailing payload bytes persist; no upstream key encoder exists.
+  Alps-FWB1U545 accepts only a 76-bit FSK zero-bit message with 55 preamble,
+  matching button bytes, and nonzero/non-FFFFFFFF ID. The recording's long preamble
+  is handled as a separate message. FoxFW-compatible keys use Key without 55,
+  Data, and ten-byte Raw to retain the unknown nibble; no valid KAT TX exists.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.

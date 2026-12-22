@@ -372,9 +372,14 @@
 - **Commit**: `Add Siemens 5WY72XX codec`
 
 ### Phase 6E — Alps-FWB1U545
-- **Description**: Port the Alps-FWB1U545 rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Description**: Port the Alps-FWB1U545 rtl_433 receive-chain codec with reference, FoxFW persistence, and damage tests.
+- **Status**: ✅ Complete
 - **Commit**: `Add Alps FWB1U545 codec`
+
+### Phase 6F — CodeAlarm-FRDPC2002
+- **Description**: Port the CodeAlarm-FRDPC2002 rtl_433 receive-chain codec with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add CodeAlarm FRDPC2002 codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

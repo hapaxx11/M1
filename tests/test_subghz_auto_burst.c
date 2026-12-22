@@ -55,6 +55,7 @@
 #include "subghz_mic6sc2.h"
 #include "subghz_opel_mokka.h"
 #include "subghz_siemens_5wy72xx.h"
+#include "subghz_alps_fwb1u545.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -1723,6 +1724,138 @@ static void test_siemens_5wy72xx_gates_and_rejections(void)
     }
     subghz_siemens_5wy72xx_init(&decoder);
     TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
+}
+
+static void alps_frame(uint8_t raw[10], uint32_t id, uint8_t button,
+                       uint8_t low, uint16_t sequence, uint8_t tail)
+{
+    raw[0] = 0x55;
+    raw[1] = id >> 24;
+    raw[2] = id >> 16;
+    raw[3] = id >> 8;
+    raw[4] = id;
+    raw[5] = (button << 4) | low;
+    raw[6] = raw[5];
+    raw[7] = sequence >> 8;
+    raw[8] = sequence;
+    raw[9] = tail << 4;
+}
+
+static void alps_wire(const uint8_t raw[10], uint8_t bits, uint16_t half_us)
+{
+    for (uint8_t i = 0; i < 200u; i++) {
+        emit(true, half_us);
+        emit(false, i == 199u ? 2500u : half_us);
+    }
+    emit(true, half_us);
+    for (uint8_t i = 1; i < bits; i++)
+        manchester_bit(((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u, half_us);
+    emit(false, 80000);
+}
+
+static uint8_t feed_alps(SubGhzAlpsFwb1u545Decoder *decoder,
+                         SubGhzAlpsFwb1u545Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAlpsFwb1u545Signal signal;
+        if (subghz_alps_fwb1u545_feed(decoder, pulses[i].level,
+                                      pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_alps_fwb1u545_buttons_and_timing(void)
+{
+    static const uint8_t buttons[] = {0xE, 0xC, 0x5, 0x1, 0x7};
+    for (uint8_t i = 0; i < sizeof(buttons); i++) {
+        uint8_t raw[10];
+        alps_frame(raw, 0x4817E61E, buttons[i], 3, 34788, 0xA);
+        pulse_count = 0;
+        alps_wire(raw, 76, 500);
+        SubGhzAlpsFwb1u545Decoder decoder;
+        SubGhzAlpsFwb1u545Signal signal;
+        subghz_alps_fwb1u545_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_alps(&decoder, &signal));
+        uint64_t data = 0;
+        for (uint8_t b = 0; b < 8u; b++)
+            data = (data << 8) | raw[b];
+        TEST_ASSERT_EQUAL_HEX64(data, signal.data);
+        TEST_ASSERT_EQUAL_HEX16(0xE4A, signal.extra);
+        TEST_ASSERT_EQUAL_HEX32(0x4817E61E, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(buttons[i], signal.button);
+        TEST_ASSERT_EQUAL_UINT16(34788, signal.counter);
+    }
+
+    const uint16_t timings[] = {420, 500, 580};
+    for (uint8_t i = 0; i < 3u; i++) {
+        uint8_t raw[10];
+        alps_frame(raw, 0x01020304, 1, 0, 7, 0);
+        pulse_count = 0;
+        alps_wire(raw, 76, timings[i]);
+        SubGhzAlpsFwb1u545Decoder decoder;
+        SubGhzAlpsFwb1u545Signal signal;
+        subghz_alps_fwb1u545_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_alps(&decoder, &signal));
+        TEST_ASSERT_EQUAL_HEX32(0x01020304, signal.serial);
+    }
+}
+
+static void test_alps_fwb1u545_rejections(void)
+{
+    uint8_t raw[10];
+    alps_frame(raw, 0x4817E61E, 0xE, 0, 1, 0);
+    SubGhzAlpsFwb1u545Decoder decoder;
+    SubGhzAlpsFwb1u545Signal signal;
+
+    uint8_t bad[10];
+    memcpy(bad, raw, sizeof(bad));
+    bad[6] ^= 1;
+    alps_wire(bad, 76, 500);
+    subghz_alps_fwb1u545_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
+    memcpy(bad, raw, sizeof(bad));
+    bad[0] ^= 1;
+    pulse_count = 0;
+    alps_wire(bad, 76, 500);
+    subghz_alps_fwb1u545_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
+
+    alps_frame(bad, 0, 0xE, 0, 1, 0);
+    pulse_count = 0;
+    alps_wire(bad, 76, 500);
+    subghz_alps_fwb1u545_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
+    alps_frame(bad, 0xFFFFFFFF, 0xE, 0, 1, 0);
+    pulse_count = 0;
+    alps_wire(bad, 76, 500);
+    subghz_alps_fwb1u545_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
+
+    pulse_count = 0;
+    alps_wire(raw, 75, 500);
+    subghz_alps_fwb1u545_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
+    memcpy(bad, raw, sizeof(bad));
+    bad[9] |= 0x80;
+    pulse_count = 0;
+    alps_wire(bad, 77, 500);
+    subghz_alps_fwb1u545_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
+
+    pulse_count = 0;
+    alps_wire(raw, 76, 500);
+    for (uint16_t i = 400u; i < pulse_count; i++) {
+        if (!pulses[i].level && pulses[i].duration < 1500u) {
+            pulses[i].duration = 1600;
+            break;
+        }
+    }
+    subghz_alps_fwb1u545_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -6850,6 +6983,21 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(4, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_HEX32(0x4716D186, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(SIEMENS_5WY72XX, 0));
+
+    uint8_t alps_raw[10];
+    alps_frame(alps_raw, 0x13579BDF, 0xE, 3, 0x2468, 0xA);
+    pulse_count = 0;
+    alps_wire(alps_raw, 76, 500);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_alps_fwb1u545(ALPS_FWB1U545, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x5513579BDFE3E324ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX16(0x68A, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_HEX32(0x13579BDF, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x2468, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(0xE, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT8(10, subghz_capture_raw_len(ALPS_FWB1U545));
 }
 
 int main(void)
@@ -6974,6 +7122,8 @@ int main(void)
     RUN_TEST(test_opel_mokka_rejections);
     RUN_TEST(test_siemens_5wy72xx_recorded_frame_and_buttons);
     RUN_TEST(test_siemens_5wy72xx_gates_and_rejections);
+    RUN_TEST(test_alps_fwb1u545_buttons_and_timing);
+    RUN_TEST(test_alps_fwb1u545_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -401,6 +401,7 @@ enum {
 	MIC6SC2,
 	OPEL_MOKKA,
 	SIEMENS_5WY72XX,
+	ALPS_FWB1U545,
 };
 
 /* Weather station decoded data */
@@ -565,6 +566,8 @@ static inline uint8_t subghz_capture_raw_len(uint16_t protocol)
         return 14u;
     if (protocol == (uint16_t)DATSUN_LADA)
         return 11u;
+    if (protocol == (uint16_t)ALPS_FWB1U545)
+        return 10u;
     return 0u;
 }
 
@@ -745,6 +748,7 @@ uint8_t subghz_decode_honda_kr5v2x1x(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_mic6sc2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_opel_mokka(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_siemens_5wy72xx(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_alps_fwb1u545(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

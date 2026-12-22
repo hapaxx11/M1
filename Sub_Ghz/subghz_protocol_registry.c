@@ -2335,6 +2335,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=113 },
         .decode = subghz_decode_siemens_5wy72xx,
     },
+    [ALPS_FWB1U545] = {
+        .name   = "Alps-FWB1U545",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=250,
+                    .min_count_bit_for_found=76 },
+        .decode = subghz_decode_alps_fwb1u545,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

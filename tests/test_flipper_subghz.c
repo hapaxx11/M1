@@ -2864,6 +2864,86 @@ void test_continental_file_roundtrip(void)
     remove(path);
 }
 
+void test_alps_foxfw_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Alps-FWB1U545", .bit_count = 76,
+        .key = 0x5513579BDFE3E324ULL, .key_2 = 0x68A,
+        .raw_len = 10, .serial = 0x13579BDF, .button = 0xE,
+        .counter = 0x2468, .te = 500,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_alps.sgh" : "/tmp/test_alps.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[900];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Alps FWB1U545"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Bits: 76" : "Bit: 76"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            native ? "Payload: 0x13579BDFE3E32468" :
+                     "Key: 13 57 9B DF E3 E3 24 68"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Data: 55 13 57 9B DF E3 E3 24 68 00"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Raw: 55 13 57 9B DF E3 E3 24 68 A0"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Alps-FWB1U545", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(76, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX16(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX16(capture.counter, loaded.counter);
+        remove(path);
+    }
+
+    const char *legacy_path = "/tmp/test_alps_legacy.sub";
+    write_tmp(legacy_path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPreset2FSKDev476Async\nProtocol: Alps FWB1U545\n"
+        "Bit: 76\nKey: 13 57 9B DF E3 E3 24 68\n"
+        "Data: 55 13 57 9B DF E3 E3 24 68 00\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(legacy_path, &loaded));
+    TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+    TEST_ASSERT_EQUAL_HEX16(0x680, loaded.key_2);
+    TEST_ASSERT_EQUAL_HEX16(0x2468, loaded.counter);
+    remove(legacy_path);
+
+    write_tmp(legacy_path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPreset2FSKDev476Async\nProtocol: Alps FWB1U545\n"
+        "Bit: 76\nKey: 13 57 9B DF E3 E3 24 69\n"
+        "Raw: 55 13 57 9B DF E3 E3 24 68 A0\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(legacy_path, &loaded));
+    write_tmp(legacy_path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPreset2FSKDev476Async\nProtocol: Alps FWB1U545\n"
+        "Bit: 72\nKey: 13 57 9B DF E3 E3 24 68\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(legacy_path, &loaded));
+    write_tmp(legacy_path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPreset2FSKDev476Async\nProtocol: Alps FWB1U545\n"
+        "Bit: 76\nKey: 13 57 9B DF E3 E3 24 68\n"
+        "Raw: 55 13 57 9B DF E3 E3 24 68 A1\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(legacy_path, &loaded));
+    write_tmp(legacy_path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPreset2FSKDev476Async\nProtocol: Alps FWB1U545\n"
+        "Bit: 76\nKey: 13 57 9B DF E3 E3 24 68\n"
+        "Raw: 55 13 57 9B DF E3 E3 24 68\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(legacy_path, &loaded));
+    remove(legacy_path);
+}
+
 void test_honda_v9_file_roundtrip(void)
 {
     const uint8_t bytes[17] = {
@@ -3480,6 +3560,7 @@ int main(void)
 	RUN_TEST(test_mitsubishi_v1_file_roundtrip);
 	RUN_TEST(test_honda_v10_file_roundtrip);
 	RUN_TEST(test_continental_file_roundtrip);
+	RUN_TEST(test_alps_foxfw_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);
 	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);
