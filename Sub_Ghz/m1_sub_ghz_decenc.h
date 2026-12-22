@@ -405,6 +405,7 @@ enum {
 	CODE_ALARM_FRDPC2002,
 	ASTROSTART_2000,
 	CHRYSLER_CAR_REMOTE,
+	COMPUSTAR_1WG3R,
 };
 
 /* Weather station decoded data */
@@ -755,6 +756,7 @@ uint8_t subghz_decode_alps_fwb1u545(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_code_alarm(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_astrostart(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chrysler_car_remote(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_compustar(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

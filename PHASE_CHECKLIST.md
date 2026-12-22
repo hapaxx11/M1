@@ -392,9 +392,14 @@
 - **Commit**: `Add Chrysler car remote codec`
 
 ### Phase 6I — Compustar-1WG3R
-- **Description**: Port the Compustar-1WG3R rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Description**: Port Compustar-1WG3R row-wise RX, FoxFW persistence, Scher-Khan suppression, and three-copy TX.
+- **Status**: ✅ Complete
 - **Commit**: `Add Compustar 1WG3R codec`
+
+### Phase 6J — Audiovox-PROOE3B
+- **Description**: Port the Audiovox-PROOE3B rtl_433 receive-chain codec with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Audiovox PROOE3B codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

@@ -460,6 +460,9 @@ formats, validates the inverse byte and ID checksum, and rejects other widths or
 corrupt keys. Replay sends three unchanged inverted-PWM uploads.
 Chrysler-CarRemote stores its wire-order 48-bit packet with recovered Serial/Btn
 in ordinary keys. It is receive-only and remains distinct from Chrysler V0.
+Compustar-1WG3R reads and writes FoxFW `Compustar` 36-bit keys. Loading validates
+the first 35 bits and preserves bit 35 through the internal auxiliary field;
+captures save with the same key. TX replays three unchanged mark-width uploads.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

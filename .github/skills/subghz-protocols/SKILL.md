@@ -862,6 +862,11 @@ Consequences for agents:
   the trailing delimiter from rows of 49+ bits, then inverts/reverses each byte.
   Checksum and multi-button consistency are required. Both packets of a press
   report independently; ordinary keys persist and no upstream encoder exists.
+  Compustar-1WG3R validates 35-bit rows with 111 marker, usable ID, and inverse
+  button, rejects bit 39 on longer rows, and suppresses within-message duplicates.
+  Five-bit separators reset secondary-mode batches. FoxFW's 36-bit key retains the
+  extra bit; TX sends three mark-width uploads. Valid inverted Compustar frames
+  are deliberately withheld from Scher-Khan so this decoder can identify them.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.
@@ -1039,7 +1044,7 @@ Consequences for agents:
   Settings files marked `subghz_freq_presets_v4=1` use current indices. Older
   files migrate once through the 434.25 MHz insertion (44–63), Elero 869.4 MHz
   insertion (60–64), and Astrostart 372.4 MHz insertion (28–65), preserving
-  legacy, v2, and v3 saved indices. The registry currently has 214 entries.
+  legacy, v2, and v3 saved indices. The registry currently has 216 entries.
   HiTag2 key-store replacement also checks `f_error()` after reading so a
   truncated temporary file can never replace the original database.
 - Fiat V2 preserves all 14 bytes in `Raw` and replays the documented

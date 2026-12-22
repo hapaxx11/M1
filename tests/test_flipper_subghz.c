@@ -3035,6 +3035,55 @@ void test_chrysler_car_file_roundtrip(void)
     }
 }
 
+void test_compustar_foxfw_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Compustar-1WG3R", .bit_count = 35,
+        .key = 0x00000005A3CEF10EULL >> 1, .serial = 0x5A3C,
+        .button = 0x87, .te = 708,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_compustar.sgh" : "/tmp/test_compustar.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[600];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Compustar"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Bits: 36" : "Bit: 36"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ?
+            "Payload: 0x00000005A3CEF10E" : "Key: 00 00 00 05 A3 CE F1 0E"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Compustar-1WG3R", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(35, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_FALSE(loaded.key_2);
+        remove(path);
+    }
+
+    const char *path = "/tmp/test_compustar_36.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPresetOok650Async\nProtocol: Compustar\n"
+        "Bit: 36\nKey: 00 00 00 05 A3 CF CC 33\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+    TEST_ASSERT_EQUAL_HEX32(0x5A3C, loaded.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x19, loaded.button);
+    TEST_ASSERT_TRUE(loaded.key_2);
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 433920000\n"
+        "Preset: FuriHalSubGhzPresetOok650Async\nProtocol: Compustar\n"
+        "Bit: 36\nKey: 00 00 00 05 A3 CE F0 0E\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_honda_v9_file_roundtrip(void)
 {
     const uint8_t bytes[17] = {
@@ -3655,6 +3704,7 @@ int main(void)
 	RUN_TEST(test_code_alarm_file_roundtrip);
 	RUN_TEST(test_astrostart_foxfw_file_roundtrip);
 	RUN_TEST(test_chrysler_car_file_roundtrip);
+	RUN_TEST(test_compustar_foxfw_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);
 	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);

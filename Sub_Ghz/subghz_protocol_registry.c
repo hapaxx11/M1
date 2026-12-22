@@ -2377,6 +2377,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=48 },
         .decode = subghz_decode_chrysler_car_remote,
     },
+    [COMPUSTAR_1WG3R] = {
+        .name   = "Compustar-1WG3R",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=708, .te_long=1076, .te_delta=0,
+                    .min_count_bit_for_found=35 },
+        .decode = subghz_decode_compustar,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

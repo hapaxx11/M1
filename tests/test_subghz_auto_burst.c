@@ -59,6 +59,7 @@
 #include "subghz_code_alarm_frdpc2002.h"
 #include "subghz_astrostart_2000.h"
 #include "subghz_chrysler_car_remote.h"
+#include "subghz_compustar_1wg3r.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -2259,6 +2260,165 @@ static void test_chrysler_car_rejections_and_row_recovery(void)
     pulses[181].duration = 17501;
     subghz_chrysler_car_init(&decoder);
     TEST_ASSERT_EQUAL_UINT8(1, feed_chrysler_car(&decoder, &signal));
+}
+
+static uint64_t compustar_frame(uint16_t id, uint8_t button)
+{
+    return (uint64_t)id << 19 | 7ULL << 16 |
+           (uint64_t)(uint8_t)~button << 8 | button;
+}
+
+static void compustar_press(const uint64_t *rows, const uint8_t *bits,
+                            uint8_t row_count)
+{
+    for (uint8_t r = 0; r < row_count; r++) {
+        for (uint8_t s = 0; s < 3u; s++) {
+            emit(true, 1470);
+            emit(false, 1495);
+        }
+        for (uint8_t i = 0; i < bits[r]; i++) {
+            const bool bit = (rows[r] >> (bits[r] - 1u - i)) & 1u;
+            emit(true, bit ? 720u : 1090u);
+            emit(false, bit ? 760u : 1140u);
+        }
+    }
+    pulses[pulse_count - 1u].duration = 10000;
+}
+
+static uint8_t feed_compustar(SubGhzCompustarDecoder *decoder,
+                              SubGhzCompustarSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzCompustarSignal signal;
+        if (subghz_compustar_feed(decoder, pulses[i].level,
+                                  pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_compustar_recorded_lock_and_duplicate_suppression(void)
+{
+    uint64_t rows[8];
+    uint8_t bits[8];
+    for (uint8_t i = 0; i < 8u; i++) {
+        rows[i] = compustar_frame(0x9EB4, 0x0F);
+        bits[i] = 35;
+    }
+    compustar_press(rows, bits, 8);
+    SubGhzCompustarDecoder decoder;
+    SubGhzCompustarSignal signal;
+    subghz_compustar_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_compustar(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x4F5A7F00FULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX16(0x9EB4, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x0F, signal.button);
+
+    pulse_count = 0;
+    compustar_press(rows, bits, 2);
+    compustar_press(rows, bits, 2);
+    subghz_compustar_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(2, feed_compustar(&decoder, &signal));
+}
+
+static void test_compustar_secondary_mode_batches(void)
+{
+    const uint64_t u = compustar_frame(0x9EB4, 0x87);
+    const uint64_t t = compustar_frame(0x9EB4, 0x82);
+    const uint64_t s = compustar_frame(0x9EB4, 0x84);
+    const uint64_t rows[] = {u, u, t, t, 0x1F, t, t, u, s, s};
+    const uint8_t bits[] = {35, 35, 35, 35, 5, 35, 35, 35, 35, 35};
+    compustar_press(rows, bits, 10);
+    SubGhzCompustarDecoder decoder;
+    SubGhzCompustarSignal signal;
+    subghz_compustar_init(&decoder);
+    uint8_t reports[5] = {0};
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        if (subghz_compustar_feed(&decoder, pulses[i].level,
+                                  pulses[i].duration, &signal) && found < 5u)
+            reports[found++] = signal.button;
+    }
+    TEST_ASSERT_EQUAL_UINT8(5, found);
+    const uint8_t expected[] = {0x87, 0x82, 0x82, 0x87, 0x84};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, reports, 5);
+}
+
+static void test_compustar_rejections_and_split_points(void)
+{
+    SubGhzCompustarDecoder decoder;
+    SubGhzCompustarSignal signal;
+    subghz_compustar_init(&decoder);
+    TEST_ASSERT_TRUE(subghz_compustar_is_valid_frame(0x4F5A7F00FULL));
+    TEST_ASSERT_FALSE(subghz_compustar_is_valid_frame(0x4F5A7F00FULL ^ 0x100u));
+    TEST_ASSERT_FALSE(subghz_compustar_is_valid_frame(
+        compustar_frame(0x9EB4, 0x0F) & ~(1ULL << 17)));
+    TEST_ASSERT_FALSE(subghz_compustar_is_valid_frame(compustar_frame(0, 0x0F)));
+    TEST_ASSERT_FALSE(subghz_compustar_is_valid_frame(compustar_frame(0xFFFF, 0x0F)));
+
+    const uint64_t short_row = compustar_frame(0x9EB4, 0x0F) >> 1;
+    compustar_press(&short_row, &(uint8_t){34}, 1);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_compustar(&decoder, &signal));
+    uint64_t long_row = (compustar_frame(0x9EB4, 0x0F) << 5) | 1u;
+    pulse_count = 0;
+    compustar_press(&long_row, &(uint8_t){40}, 1);
+    subghz_compustar_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_compustar(&decoder, &signal));
+    long_row = (compustar_frame(0x9EB4, 0x0F) << 5) | 0x0Eu;
+    pulse_count = 0;
+    compustar_press(&long_row, &(uint8_t){40}, 1);
+    subghz_compustar_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_compustar(&decoder, &signal));
+
+    const uint64_t good = compustar_frame(0x9EB4, 0x0F);
+    pulse_count = 0;
+    compustar_press(&good, &(uint8_t){35}, 1);
+    pulses[6].duration = 892;
+    subghz_compustar_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_compustar(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0x9EB4, signal.serial);
+    pulse_count = 0;
+    compustar_press(&good, &(uint8_t){35}, 1);
+    pulses[6].duration = 893;
+    subghz_compustar_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_compustar(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0x1EB4, signal.serial);
+    pulse_count = 0;
+    compustar_press(&good, &(uint8_t){35}, 1);
+    pulses[21].duration = 1533;
+    subghz_compustar_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_compustar(&decoder, &signal));
+}
+
+static void test_compustar_three_copy_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Compustar-1WG3R");
+    params.bit_count = 36;
+    params.key_value = compustar_frame(0x5A3C, 0x87) << 1;
+    TEST_ASSERT_EQUAL_UINT32(108, subghz_compustar_required_pairs(&params, 1));
+    SubGhzRawPair out[108];
+    TEST_ASSERT_EQUAL_UINT32(108, subghz_compustar_encode(&params, out, 108, 1));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_compustar_encode(&params, out, 107, 1));
+    SubGhzCompustarDecoder decoder;
+    SubGhzCompustarSignal signal;
+    subghz_compustar_init(&decoder);
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < 108u; i++) {
+        const bool bit = (params.key_value >> (35 - i % 36u)) & 1u;
+        TEST_ASSERT_EQUAL_UINT32(bit ? 708u : 1076u, out[i].high_us);
+        TEST_ASSERT_EQUAL_UINT32(i % 36u == 35u ? 2000u : 708u, out[i].low_us);
+        if (subghz_compustar_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_compustar_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX16(0x5A3C, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x87, signal.button);
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -7437,6 +7597,17 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x401A7FED, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(2, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT16(48, subghz_decenc_ctl.ndecodedbitlength);
+
+    const uint64_t compustar_lock = compustar_frame(0x9EB4, 0x0F);
+    pulse_count = 0;
+    compustar_press(&compustar_lock, &(uint8_t){35}, 1);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_compustar(COMPUSTAR_1WG3R, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(compustar_lock, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x9EB4, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(0x0F, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT16(35, subghz_decenc_ctl.ndecodedbitlength);
 }
 
 int main(void)
@@ -7571,6 +7742,10 @@ int main(void)
     RUN_TEST(test_chrysler_car_recorded_two_packet_press);
     RUN_TEST(test_chrysler_car_button_and_multipress_rules);
     RUN_TEST(test_chrysler_car_rejections_and_row_recovery);
+    RUN_TEST(test_compustar_recorded_lock_and_duplicate_suppression);
+    RUN_TEST(test_compustar_secondary_mode_batches);
+    RUN_TEST(test_compustar_rejections_and_split_points);
+    RUN_TEST(test_compustar_three_copy_tx_rx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

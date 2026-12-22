@@ -125,7 +125,7 @@ safely on the target.
 | `code_alarm_frdpc2002` | CodeAlarm-FRDPC2002 | Ported: exact 60-bit OOK zero-bit Manchester RX, 100 µs tolerance and row-0 closure semantics, zero-prefix/non-degenerate data gates, folded 24-bit ID and button recovery, ordinary key persistence; receive-only |
 | `astrostart_2000` | Astrostart-2000 | Ported: exact 52-bit PPM RX with exclusive tolerance windows/row gates, inverse+ID checksum, button/ID recovery, 372.4 MHz preset and v4 migration; FoxFW alias keys and three-copy inverted-PWM TX |
 | `chrysler_car_remote` | Chrysler-CarRemote | Ported: row-wise OOK PWM RX with 48/49-bit delimiter handling, inversion/reflection, checksum and multi-button gates, two-packet presses and gap recovery; ID/button and ordinary key persistence; receive-only |
-| `compustar_1wg3r` | Compustar-1WG3R | Gap |
+| `compustar_1wg3r` | Compustar-1WG3R | Ported: 35/36-bit row-wise OOK PWM RX, marker/ID/inverse and bit-39 gates, duplicate/secondary-batch handling, Scher-Khan suppression; FoxFW 36-bit keys preserve extra bit; three-copy mark-width TX |
 | `audiovox_pro_oe3b` | Audiovox-PROOE3B | Gap |
 
 ## Matched-module variant audit

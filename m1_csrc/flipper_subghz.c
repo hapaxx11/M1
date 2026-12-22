@@ -30,6 +30,7 @@
 #include "subghz_suzuki_ts002.h"
 #include "subghz_alps_fwb1u545.h"
 #include "subghz_astrostart_2000.h"
+#include "subghz_compustar_1wg3r.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -1126,6 +1127,25 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 	    else
 	    {
 		strcpy(out->protocol, "Astrostart-2000");
+		out->serial = signal.serial;
+		out->button = signal.button;
+	    }
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Compustar") == 0 ||
+	     strcmp(out->protocol, "Compustar-1WG3R") == 0))
+	{
+	    SubGhzCompustarSignal signal;
+	    if (out->bit_count != 36u ||
+	        !subghz_compustar_validate_key(out->key, &signal))
+		result = false;
+	    else
+	    {
+		strcpy(out->protocol, "Compustar-1WG3R");
+		out->bit_count = 35;
+		out->key = signal.data;
+		out->key_2 = signal.extra;
+		out->has_key_2 = true;
 		out->serial = signal.serial;
 		out->button = signal.button;
 	    }
@@ -3047,6 +3067,20 @@ bool flipper_subghz_save_key_capture(
 		return false;
 	    converted = *capture;
 	    converted.protocol = "AstroStart 2000";
+	    capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "Compustar") == 0 ||
+	     strcmp(capture->protocol, "Compustar-1WG3R") == 0) &&
+	    capture->bit_count == 35u)
+	{
+	    SubGhzCompustarSignal signal;
+	    if (!subghz_compustar_validate(capture->key, &signal))
+		return false;
+	    converted = *capture;
+	    converted.protocol = "Compustar";
+	    converted.bit_count = 36;
+	    converted.key = (capture->key << 1) | (capture->key_2 & 1u);
+	    converted.key_2_len = 0;
 	    capture = &converted;
 	}
 	const bool is_vag = strcmp(capture->protocol, "VAG") == 0;
