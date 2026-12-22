@@ -2205,6 +2205,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=224 },
         .decode = subghz_decode_lexus_v0,
     },
+    [MAZDA_V1] = {
+        .name   = "Mazda V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=505, .te_long=1010, .te_delta=200,
+                    .min_count_bit_for_found=71 },
+        .decode = subghz_decode_mazda_v1,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -877,16 +877,11 @@ static void append_copy(MazdaV2Writer *writer, uint64_t data)
     write_level(writer, true, 3000);
 }
 
-static uint32_t encode_internal(const SubGhzKeyParams *params,
-                                SubGhzRawPair *out, uint32_t max_pairs,
-                                uint8_t repetitions)
+static uint32_t encode_value(uint64_t data, SubGhzRawPair *out, uint32_t max_pairs)
 {
-    if (!params || params->bit_count != 63u || repetitions != 1u)
-        return 0;
-    const uint64_t next = subghz_mazda_v2_next_key(params->key_value, params->btn);
     MazdaV2Writer writer = {.out = out, .capacity = max_pairs};
     for (uint8_t copy = 0; copy < 3u; copy++)
-        append_copy(&writer, next);
+        append_copy(&writer, data);
     flush_level(&writer);
     if (writer.high) {
         if (out && writer.count < max_pairs) {
@@ -899,6 +894,16 @@ static uint32_t encode_internal(const SubGhzKeyParams *params,
     if (writer.failed || (out && writer.count > max_pairs))
         return 0;
     return writer.count;
+}
+
+static uint32_t encode_internal(const SubGhzKeyParams *params,
+                                SubGhzRawPair *out, uint32_t max_pairs,
+                                uint8_t repetitions)
+{
+    if (!params || params->bit_count != 63u || repetitions != 1u)
+        return 0;
+    return encode_value(subghz_mazda_v2_next_key(params->key_value, params->btn),
+                        out, max_pairs);
 }
 
 uint32_t subghz_mazda_v2_required_pairs(const SubGhzKeyParams *params,
@@ -914,4 +919,21 @@ uint32_t subghz_mazda_v2_encode(const SubGhzKeyParams *params,
     if (!out)
         return 0;
     return encode_internal(params, out, max_pairs, repetitions);
+}
+
+uint32_t subghz_mazda_v2_replay_required_pairs(const SubGhzKeyParams *params,
+                                               uint8_t repetitions)
+{
+    if (!params || params->bit_count != 63u || repetitions != 1u)
+        return 0;
+    return encode_value(params->key_value, NULL, 0);
+}
+
+uint32_t subghz_mazda_v2_replay_encode(const SubGhzKeyParams *params,
+                                       SubGhzRawPair *out, uint32_t max_pairs,
+                                       uint8_t repetitions)
+{
+    if (!out || subghz_mazda_v2_replay_required_pairs(params, repetitions) == 0u)
+        return 0;
+    return encode_value(params->key_value, out, max_pairs);
 }

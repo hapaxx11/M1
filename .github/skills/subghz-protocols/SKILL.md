@@ -896,6 +896,11 @@ Consequences for agents:
   native/alt Lock/Unlock/Trunk buttons, and sends three copies. The 63-bit key is
   authoritative on load; `Hdr` and `Disp` are derived on save. All 160 KAT golden
   next-key vectors and TX→RX are covered in `tests/test_subghz_auto_burst.c`.
+  Mazda V1 scans bounded 400-bit bursts in either polarity for 71-bit `0xEC`
+  frames, accepts button `0x26`, and delegates its three alternate buttons to
+  Mazda V2. One-byte `Key_2` preserves the seven-bit tail; exact replay sends
+  three copies without advancing encrypted state. See
+  `tests/test_subghz_auto_burst.c`.
   Renault V1 (ARF) is the separate 82-bit type-table codec on the Renault V0
   Manchester wire, at 315/433.92/868.35 MHz AM/FM. Typed frames validate their
   type-specific preamble; Dynamic frames require two identical bursts. Replay
@@ -954,7 +959,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  198 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  199 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

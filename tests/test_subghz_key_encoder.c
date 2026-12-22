@@ -838,6 +838,14 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
     TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
     TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Mazda V1", 0xEC26B01579BDE246ULL, 71, 505);
+    params.key2 = 0x45;
+    params.key2_present = true;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
     params = make_params("Renault V1", 0x560D8304EC7218DEULL, 82, 125);
     params.key2 = 0x35352;
     params.key2_present = true;

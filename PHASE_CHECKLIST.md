@@ -295,3 +295,13 @@
 - **Description**: Port Lexus V0 receive and applicable TX/persistence with reference tests and Ford/LDV overlap review.
 - **Status**: ✅ Complete
 - **Commit**: `Add Lexus V0 codec`
+
+### Phase 5BA — Mazda V1
+- **Description**: Port Mazda V1 receive and applicable replay/persistence, including its Mazda V2 delegation behavior.
+- **Status**: ✅ Complete
+- **Commit**: `Add Mazda V1 codec`
+
+### Phase 5BB — BMW FZV
+- **Description**: Port BMW FZV receive and applicable TX/persistence with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add BMW FZV codec`

@@ -42,6 +42,7 @@
 #include "subghz_honda_v6.h"
 #include "subghz_mitsubishi_v1.h"
 #include "subghz_mazda_v2.h"
+#include "subghz_mazda_v1.h"
 #include "subghz_renault_v1_arf.h"
 #include "subghz_datsun_lada.h"
 #include "subghz_opel_rolling.h"
@@ -306,6 +307,7 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Honda V6") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mitsubishi V1") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mazda V2") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Mazda V1") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Renault V1 (ARF)") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Datsun Lada") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Opel Rolling") == 0 ||
@@ -517,6 +519,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "Mazda V2") == 0)
         return subghz_mazda_v2_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Mazda V1") == 0)
+        return subghz_mazda_v1_encode(params, out, max_pairs, repetitions);
+
     if (renault_arf_params(params))
         return subghz_renault_v1_arf_encode(params, out, max_pairs, repetitions);
 
@@ -577,6 +582,7 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                    subghz_ascii_strcasecmp(params->protocol, "Honda V6") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Mitsubishi V1") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Mazda V2") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Mazda V1") == 0 ||
                    renault_arf_params(params) ||
                    subghz_ascii_strcasecmp(params->protocol, "Datsun Lada") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Opel Rolling") == 0 ||
@@ -689,6 +695,9 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "Mazda V2") == 0)
         return subghz_mazda_v2_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Mazda V1") == 0)
+        return subghz_mazda_v1_required_pairs(params, repetitions);
 
     if (renault_arf_params(params))
         return subghz_renault_v1_arf_required_pairs(params, repetitions);

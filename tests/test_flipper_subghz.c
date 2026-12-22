@@ -2330,6 +2330,37 @@ void test_renault_arf_file_roundtrip(void)
     }
 }
 
+void test_mazda_v1_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "Mazda V1", .bit_count = 71,
+        .key = 0xEC26B01579BDE246ULL, .key_2 = 0x45, .key_2_len = 1,
+        .serial = 44, .button = 0x26, .counter = 24, .te = 505,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_mazda_v1.sgh" : "/tmp/test_mazda_v1.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[800];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Mazda V1"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Bits: 71" : "Bit: 71"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Key_2: 45"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Mazda V1", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(71, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_TRUE(loaded.has_key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+}
+
 void test_mazda_v2_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -3119,6 +3150,7 @@ int main(void)
 	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
+	RUN_TEST(test_mazda_v1_file_roundtrip);
 	RUN_TEST(test_mazda_v2_file_roundtrip);
 	RUN_TEST(test_mitsubishi_v1_file_roundtrip);
 	RUN_TEST(test_honda_v10_file_roundtrip);

@@ -730,6 +730,7 @@ add_executable(test_flipper_subghz
     ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
     ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
@@ -1142,6 +1143,7 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
     ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
@@ -4874,6 +4876,7 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
     ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
@@ -5965,6 +5968,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
     ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
     ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c

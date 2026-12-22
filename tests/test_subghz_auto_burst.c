@@ -42,6 +42,7 @@
 #include "subghz_vw1.h"
 #include "subghz_ldv_v0.h"
 #include "subghz_lexus_v0.h"
+#include "subghz_mazda_v1.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -4115,6 +4116,174 @@ static void test_lexus_v0_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_lexus_v0(&decoder, &signal));
 }
 
+static uint16_t mazda_v1_test_frame(uint8_t *bits, uint8_t button)
+{
+    uint16_t count = 0;
+    for (int8_t i = 7; i >= 0; i--)
+        bits[count++] = (0xECu >> i) & 1u;
+    for (int8_t i = 7; i >= 0; i--)
+        bits[count++] = (button >> i) & 1u;
+    const uint64_t body = 0x00580ABCDEF12345ULL;
+    for (int8_t i = 54; i >= 0; i--)
+        bits[count++] = (body >> i) & 1u;
+    bits[70] = 1;
+    return count;
+}
+
+static void mazda_v1_test_emit(bool level, uint32_t duration)
+{
+    TEST_ASSERT_LESS_THAN_UINT16(MAX_PULSES, pulse_count);
+    pulses[pulse_count].level = level;
+    pulses[pulse_count++].duration = duration;
+}
+
+static void mazda_v1_test_wire(const uint8_t *bits, uint16_t count,
+                               uint8_t copies, bool invert)
+{
+    pulse_count = 0;
+    bool level = true;
+    for (uint8_t i = 0; i < 12u; i++) {
+        mazda_v1_test_emit(level, 505);
+        level = !level;
+    }
+    level = !level;
+    for (uint8_t copy = 0; copy < copies; copy++) {
+        for (uint16_t i = 0; i < count; i++) {
+            const bool bit = (bits[i] ^ invert) != 0u;
+            if (bit != level) {
+                mazda_v1_test_emit(bit, 1010);
+                level = bit;
+            } else {
+                mazda_v1_test_emit(!bit, 505);
+                mazda_v1_test_emit(bit, 505);
+            }
+        }
+    }
+    mazda_v1_test_emit(!level, 4000);
+}
+
+static uint8_t feed_mazda_v1(SubGhzMazdaV1Decoder *decoder, bool reset_on_hit,
+                             SubGhzMazdaV1Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzMazdaV1Signal signal;
+        if (subghz_mazda_v1_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+            if (reset_on_hit)
+                subghz_mazda_v1_init(decoder);
+        }
+    }
+    return found;
+}
+
+static void test_mazda_v1_oracle_and_delegation(void)
+{
+    uint8_t bits[71];
+    mazda_v1_test_frame(bits, 0x26);
+    SubGhzMazdaV1Decoder decoder;
+    SubGhzMazdaV1Signal signal;
+    subghz_mazda_v1_init(&decoder);
+    mazda_v1_test_wire(bits, 71, 2, false);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_mazda_v1(&decoder, false, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0xEC26B01579BDE246ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(44, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x26, signal.button);
+    TEST_ASSERT_EQUAL_UINT8(24, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(71, signal.bit_count);
+    subghz_mazda_v1_init(&decoder);
+    mazda_v1_test_wire(bits, 71, 2, true);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_mazda_v1(&decoder, false, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0xEC26B01579BDE246ULL, signal.data);
+    mazda_v1_test_frame(bits, 0x0A);
+    subghz_mazda_v1_init(&decoder);
+    mazda_v1_test_wire(bits, 71, 1, false);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_mazda_v1(&decoder, false, &signal));
+    TEST_ASSERT_TRUE(signal.mazda_v2);
+    TEST_ASSERT_EQUAL_UINT8(63, signal.bit_count);
+    TEST_ASSERT_EQUAL_HEX32(0, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x0A, signal.button);
+}
+
+static void test_mazda_v1_replay_and_rejections(void)
+{
+    uint8_t bits[71];
+    mazda_v1_test_frame(bits, 0x26);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Mazda V1");
+    params.bit_count = 71;
+    params.key_value = 0xEC26B01579BDE246ULL;
+    params.key2 = bits[64] << 6;
+    for (uint8_t i = 65; i < 71u; i++)
+        params.key2 |= bits[i] << (70u - i);
+    params.key2_present = true;
+    const uint32_t required = subghz_mazda_v1_required_pairs(&params, 1);
+    TEST_ASSERT_TRUE(required > 0u && required < 1600u);
+    SubGhzRawPair *out = malloc(required * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_mazda_v1_encode(&params, out, required, 1));
+    SubGhzMazdaV1Decoder decoder;
+    SubGhzMazdaV1Signal signal;
+    subghz_mazda_v1_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        bool hit = subghz_mazda_v1_feed(&decoder, true, out[i].high_us, &signal);
+        if (subghz_mazda_v1_feed(&decoder, false, out[i].low_us, &signal))
+            hit = true;
+        if (hit) {
+            found++;
+            subghz_mazda_v1_init(&decoder);
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_UINT8(params.key2, signal.tail);
+    params.bit_count = 63;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_mazda_v1_required_pairs(&params, 1));
+    params.bit_count = 71;
+    params.key_value ^= 1ULL << 60;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_mazda_v1_required_pairs(&params, 1));
+    params.key_value ^= 1ULL << 60;
+    params.key2 = 0x80;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_mazda_v1_required_pairs(&params, 1));
+    params.key2 = 0x45;
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_mazda_v1_required_pairs(&params, 1));
+    params.key2_present = true;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_mazda_v1_encode(&params, out, required - 1u, 1));
+    free(out);
+
+    subghz_mazda_v1_init(&decoder);
+    mazda_v1_test_frame(bits, 0x04);
+    mazda_v1_test_wire(bits, 71, 1, false);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v1(&decoder, false, &signal));
+    mazda_v1_test_frame(bits, 0x0A);
+    bits[6] ^= 1u;
+    subghz_mazda_v1_init(&decoder);
+    mazda_v1_test_wire(bits, 71, 1, false);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v1(&decoder, false, &signal));
+    mazda_v1_test_frame(bits, 0x0A);
+    bits[70] = 0;
+    subghz_mazda_v1_init(&decoder);
+    mazda_v1_test_wire(bits, 71, 1, false);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v1(&decoder, false, &signal));
+    mazda_v1_test_frame(bits, 0x0A);
+    bits[18] = 1;
+    bits[19] = 0;
+    bits[20] = 0;
+    bits[21] = 0;
+    bits[37] = 1;
+    subghz_mazda_v1_init(&decoder);
+    mazda_v1_test_wire(bits, 71, 1, false);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v1(&decoder, false, &signal));
+    mazda_v1_test_frame(bits, 0x0A);
+    subghz_mazda_v1_init(&decoder);
+    mazda_v1_test_wire(bits, 70, 1, false);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v1(&decoder, false, &signal));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -4680,6 +4849,30 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x01020304, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(2, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_HEX16(0x155, subghz_decenc_ctl.n32_rollingcode);
+
+    uint8_t mazda_bits[71];
+    mazda_v1_test_frame(mazda_bits, 0x26);
+    mazda_v1_test_wire(mazda_bits, 71, 1, false);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_mazda_v1(MAZDA_V1, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0xEC26B01579BDE246ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT8(0x45, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_HEX32(44, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(24, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(MAZDA_V1, 0));
+
+    subghz_auto_burst_reset();
+    mazda_v1_test_frame(mazda_bits, 0x0A);
+    mazda_v1_test_wire(mazda_bits, 71, 1, false);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_mazda_v1(MAZDA_V1, pulse_count));
+    TEST_ASSERT_EQUAL_UINT16(MAZDA_V2, subghz_decenc_ctl.ndecodedprotocol);
+    TEST_ASSERT_EQUAL_HEX64(0x0AB01579BDE2468AULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_UINT8(63, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_key2);
 }
 
 int main(void)
@@ -4769,6 +4962,8 @@ int main(void)
     RUN_TEST(test_ldv_v0_rejections);
     RUN_TEST(test_lexus_v0_reference_and_complement);
     RUN_TEST(test_lexus_v0_rejections);
+    RUN_TEST(test_mazda_v1_oracle_and_delegation);
+    RUN_TEST(test_mazda_v1_replay_and_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

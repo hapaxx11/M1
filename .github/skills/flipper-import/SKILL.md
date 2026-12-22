@@ -411,6 +411,9 @@ as zero, matching KAT/FoxFW, and same-frame TX does not advance encrypted state.
 Mazda V2 uses a left-aligned 63-bit key and derives Serial/Btn/Cnt from it on load,
 ignoring extra writer fields. `Hdr` and `Disp` are saved; TX advances the index and
 rebuilds the hop using the two reference tables.
+Mazda V1 stores the first 64 frame bits in Key and the seven-bit tail in one-byte
+`Key_2`; both Flipper and native files retain Serial/Btn/Cnt. Exact replay restores
+the 71-bit frame and uses Mazda V2's three-copy wire writer without advancing state.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

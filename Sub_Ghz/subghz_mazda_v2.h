@@ -28,5 +28,10 @@ uint32_t subghz_mazda_v2_required_pairs(const SubGhzKeyParams *params,
 uint32_t subghz_mazda_v2_encode(const SubGhzKeyParams *params,
                                 SubGhzRawPair *out, uint32_t max_pairs,
                                 uint8_t repetitions);
+uint32_t subghz_mazda_v2_replay_required_pairs(const SubGhzKeyParams *params,
+                                               uint8_t repetitions);
+uint32_t subghz_mazda_v2_replay_encode(const SubGhzKeyParams *params,
+                                       SubGhzRawPair *out, uint32_t max_pairs,
+                                       uint8_t repetitions);
 
 #endif

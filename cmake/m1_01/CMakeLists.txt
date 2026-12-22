@@ -612,6 +612,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_honda_v10.c
     ../../Sub_Ghz/subghz_mitsubishi_v1.c
     ../../Sub_Ghz/subghz_mazda_v2.c
+    ../../Sub_Ghz/subghz_mazda_v1.c
     ../../Sub_Ghz/subghz_renault_v1_arf.c
     ../../Sub_Ghz/subghz_datsun_lada.c
     ../../Sub_Ghz/subghz_renault_v4.c
