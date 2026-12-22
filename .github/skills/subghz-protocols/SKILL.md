@@ -841,6 +841,11 @@ Consequences for agents:
   88 leading zeros, and equal nonzero key IDs in both packets. It exposes the
   event and first 82-bit packet, preserving the final 18 bits as Key_2. The
   encrypted payload has no upstream key encoder; off-air validation is outstanding.
+  Siemens-5WY72XX is separate from Mazda Siemens. Its 220 µs OOK zero-bit receiver
+  requires at least 113 row bits, 6001 within the first 25 positions, a complete
+  96-bit payload, and XOR/non-degenerate checks. A bounded 136-bit prefix is enough
+  for every accepted frame; trailing bits are ignored. ID/button/sequence and four
+  trailing payload bytes persist; no upstream key encoder exists.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.

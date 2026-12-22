@@ -447,6 +447,8 @@ MIC6SC2-CarRemote accepts 48–88-bit keys. Its tail uses zero bytes through 64 
 then the minimum one-to-three-byte Key_2 needed by the captured row length.
 Opel-Mokka stores the first 82-bit packet as Key plus three-byte Key_2, with
 Serial and Btn recovered from its twin-ID-validated capture. It is receive-only.
+Siemens-5WY72XX stores its validated 96-bit payload as Key plus four-byte Key_2,
+with Serial/Btn/Cnt recovered from the ID, button flags, and sequence fields.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

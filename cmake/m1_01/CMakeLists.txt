@@ -634,6 +634,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_honda_kr5v2x1x.c
     ../../Sub_Ghz/subghz_mic6sc2.c
     ../../Sub_Ghz/subghz_opel_mokka.c
+    ../../Sub_Ghz/subghz_siemens_5wy72xx.c
     ../../Sub_Ghz/subghz_hcs.c
     ../../Sub_Ghz/protocols/m1_hcs361_decode.c
     ../../Sub_Ghz/protocols/m1_hcs362_decode.c

@@ -2325,6 +2325,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=82 },
         .decode = subghz_decode_opel_mokka,
     },
+    [SIEMENS_5WY72XX] = {
+        .name   = "Siemens-5WY72XX",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=220, .te_long=440, .te_delta=110,
+                    .min_count_bit_for_found=113 },
+        .decode = subghz_decode_siemens_5wy72xx,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -54,6 +54,7 @@
 #include "subghz_honda_kr5v2x1x.h"
 #include "subghz_mic6sc2.h"
 #include "subghz_opel_mokka.h"
+#include "subghz_siemens_5wy72xx.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -1542,6 +1543,186 @@ static void test_opel_mokka_rejections(void)
     }
     subghz_opel_mokka_init(&decoder);
     TEST_ASSERT_EQUAL_UINT8(0, feed_opel_mokka(&decoder, &signal));
+}
+
+static void siemens_payload(uint8_t raw[12], uint32_t id, uint8_t button,
+                            uint16_t sequence, uint32_t encrypted)
+{
+    raw[0] = id;
+    raw[1] = id >> 8;
+    raw[2] = id >> 16;
+    raw[3] = id >> 24;
+    raw[4] = button;
+    raw[5] = sequence >> 8;
+    raw[6] = sequence;
+    raw[7] = encrypted;
+    raw[8] = encrypted >> 8;
+    raw[9] = encrypted >> 16;
+    raw[10] = encrypted >> 24;
+    raw[11] = 0;
+    for (uint8_t i = 0; i < 11u; i++)
+        raw[11] ^= raw[i];
+}
+
+static uint16_t siemens_row(uint8_t *row, const uint8_t *lead,
+                            uint8_t lead_count, const uint8_t raw[12],
+                            uint8_t tail_count)
+{
+    uint16_t pos = 0;
+    row[pos++] = 0;
+    for (uint8_t i = 0; i < lead_count; i++)
+        row[pos++] = lead[i];
+    for (int8_t i = 15; i >= 0; i--)
+        row[pos++] = (0x6001u >> i) & 1u;
+    for (uint8_t i = 0; i < 96u; i++)
+        row[pos++] = (raw[i / 8u] >> (7u - i % 8u)) & 1u;
+    for (uint8_t i = 0; i < tail_count; i++)
+        row[pos++] = (i & 1u) != 0u;
+    return pos;
+}
+
+static void siemens_wire(const uint8_t *row, uint16_t bits)
+{
+    emit(false, 20000);
+    emit(true, 220);
+    for (uint16_t i = 1; i < bits; i++)
+        manchester_bit(row[i] != 0u, 220);
+    emit(false, 20000);
+}
+
+static uint8_t feed_siemens(SubGhzSiemens5wy72xxDecoder *decoder,
+                            SubGhzSiemens5wy72xxSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzSiemens5wy72xxSignal signal;
+        if (subghz_siemens_5wy72xx_feed(decoder, pulses[i].level,
+                                        pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_siemens_5wy72xx_recorded_frame_and_buttons(void)
+{
+    uint8_t raw[12];
+    uint8_t row[180];
+    siemens_payload(raw, 0x8D221B7A, 4, 977, 0xD116471E);
+    const uint8_t lead[] = {1, 0, 1, 0};
+    const uint16_t count = siemens_row(row, lead, sizeof(lead), raw, 1);
+    row[count - 1u] = 1;
+    siemens_wire(row, count);
+    SubGhzSiemens5wy72xxDecoder decoder;
+    SubGhzSiemens5wy72xxSignal signal;
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_siemens(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(0x8D221B7A, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(4, signal.button);
+    TEST_ASSERT_EQUAL_UINT16(977, signal.counter);
+    TEST_ASSERT_EQUAL_HEX64(0x7A1B228D0403D11EULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x4716D186, signal.extra);
+
+    static const uint8_t buttons[] = {1, 2, 3, 4, 7, 8, 0x10, 0x20, 0x3F, 0x40, 0};
+    for (uint8_t i = 0; i < sizeof(buttons); i++) {
+        siemens_payload(raw, 0x01020304, buttons[i], 0xBEEF, 0x5555AAAA);
+        const uint16_t n = siemens_row(row, NULL, 0, raw, 0);
+        pulse_count = 0;
+        siemens_wire(row, n);
+        subghz_siemens_5wy72xx_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_siemens(&decoder, &signal));
+        TEST_ASSERT_EQUAL_UINT8(buttons[i], signal.button);
+    }
+
+    const uint16_t trailing = siemens_row(row, NULL, 0, raw, 30);
+    pulse_count = 0;
+    siemens_wire(row, trailing);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_siemens(&decoder, &signal));
+}
+
+static void test_siemens_5wy72xx_gates_and_rejections(void)
+{
+    uint8_t raw[12];
+    uint8_t row[180];
+    siemens_payload(raw, 0x8D221B7A, 4, 977, 0xD116471E);
+    SubGhzSiemens5wy72xxDecoder decoder;
+    SubGhzSiemens5wy72xxSignal signal;
+
+    uint8_t bad[12];
+    memcpy(bad, raw, sizeof(bad));
+    bad[6] ^= 0x10;
+    uint16_t count = siemens_row(row, NULL, 0, bad, 0);
+    siemens_wire(row, count);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
+
+    memset(bad, 0, sizeof(bad));
+    count = siemens_row(row, NULL, 0, bad, 0);
+    pulse_count = 0;
+    siemens_wire(row, count);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
+    memset(bad, 0xFF, sizeof(bad));
+    count = siemens_row(row, NULL, 0, bad, 0);
+    pulse_count = 0;
+    siemens_wire(row, count);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
+
+    count = siemens_row(row, NULL, 0, raw, 0);
+    pulse_count = 0;
+    siemens_wire(row, 112);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
+    row[2] = 0;
+    pulse_count = 0;
+    siemens_wire(row, count);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
+
+    uint8_t lead[24];
+    for (uint8_t i = 0; i < sizeof(lead); i++)
+        lead[i] = i % 3u == 0u;
+    count = siemens_row(row, lead, 23, raw, 0);
+    pulse_count = 0;
+    siemens_wire(row, count);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_siemens(&decoder, &signal));
+    count = siemens_row(row, lead, 24, raw, 0);
+    pulse_count = 0;
+    siemens_wire(row, count);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
+
+    uint32_t encrypted = 0;
+    do {
+        siemens_payload(raw, 0x8D221B7A, 4, 977, encrypted++);
+    } while (raw[11] != 0u || (raw[10] & 3u) != 0u);
+    count = siemens_row(row, lead, 10, raw, 0);
+    pulse_count = 0;
+    siemens_wire(row, count);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_siemens(&decoder, &signal));
+    TEST_ASSERT_EQUAL_UINT16(123, count);
+    pulse_count = 0;
+    siemens_wire(row, count - 10u);
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
+
+    siemens_payload(raw, 0x8D221B7A, 4, 977, 0xD116471E);
+    count = siemens_row(row, NULL, 0, raw, 0);
+    pulse_count = 0;
+    siemens_wire(row, count);
+    for (uint16_t i = 1; i < pulse_count; i++) {
+        if (!pulses[i].level && pulses[i].duration < 10000u) {
+            pulses[i].duration = 10001;
+            break;
+        }
+    }
+    subghz_siemens_5wy72xx_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -6651,6 +6832,24 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(26, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT16(82, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(OPEL_MOKKA, 0));
+
+    uint8_t siemens_raw[12];
+    uint8_t siemens_row_bits[180];
+    siemens_payload(siemens_raw, 0x8D221B7A, 4, 977, 0xD116471E);
+    const uint16_t siemens_bits =
+        siemens_row(siemens_row_bits, NULL, 0, siemens_raw, 0);
+    pulse_count = 0;
+    siemens_wire(siemens_row_bits, siemens_bits);
+    memmove(pulses, pulses + 1, (pulse_count - 1u) * sizeof(pulses[0]));
+    pulse_count--;
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_siemens_5wy72xx(SIEMENS_5WY72XX, pulse_count));
+    TEST_ASSERT_EQUAL_HEX32(0x8D221B7A, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(977, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_HEX32(0x4716D186, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(SIEMENS_5WY72XX, 0));
 }
 
 int main(void)
@@ -6773,6 +6972,8 @@ int main(void)
     RUN_TEST(test_mic6sc2_lengths_and_rejections);
     RUN_TEST(test_opel_mokka_documented_and_variants);
     RUN_TEST(test_opel_mokka_rejections);
+    RUN_TEST(test_siemens_5wy72xx_recorded_frame_and_buttons);
+    RUN_TEST(test_siemens_5wy72xx_gates_and_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
