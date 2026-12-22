@@ -354,6 +354,8 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 			{
 				out->key = (out->key << 8) | key_bytes[i];
 			}
+			if (subghz_strcasecmp(out->protocol, "BMW CAS3") == 0 && count != 8u)
+				out->bit_count = 0;
 		}
 		else if ((subghz_strcasecmp(ff_get_key(ctx), "Key_2") == 0 ||
 		          subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0) &&
@@ -1108,6 +1110,18 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->serial = (out->key >> 4) & 0x0FFFFFFFu;
 			out->button = out->key & 0x0Fu;
 			out->counter = subghz_toyota_foxfw_variant_of_button(out->button);
+		}
+	}
+	if (result && strcmp(out->protocol, "BMW CAS3") == 0)
+	{
+		if (out->bit_count < 64u || out->bit_count > 128u ||
+		    (out->bit_count > 64u && !out->has_key_2))
+			result = false;
+		else
+		{
+			out->serial = out->key >> 32;
+			out->button = 0;
+			out->counter = 0;
 		}
 	}
 	if (result && strcmp(out->protocol, "Audi V3") == 0)
@@ -2392,6 +2406,11 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
 	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
 	}
+	else if (result && key_2_len > 0 && strcmp(protocol, "BMW CAS3") == 0)
+	{
+		subghz_format_key_2(buf, sizeof(buf), key_2, 8u);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
 	else if (result && key_2_len > 0 && strcmp(protocol, "Audi V3") == 0)
 	{
 		subghz_format_key_data(buf, sizeof(buf), key,
@@ -2708,6 +2727,12 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 	{
 		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
 	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
+	}
+	else if (result && capture->key_2_len > 0 &&
+	         strcmp(capture->protocol, "BMW CAS3") == 0)
+	{
+		subghz_format_key_2(key_str, sizeof(key_str), capture->key_2, 8u);
+		result = ff_write_kv_str(&ff, "Data", key_str);
 	}
 	else if (result && capture->key_2_len > 0 &&
 	         strcmp(capture->protocol, "Audi V3") == 0)

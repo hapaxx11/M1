@@ -975,6 +975,10 @@ Consequences for agents:
   AES-128 key), `Audi Car` (four-byte car value), and `Audi Key ID` (four-byte ID).
   TX verifies the captured MAC, then emits counter + 3 with a selected button,
   fresh MAC, and sum. The full counter is recovered from Key and Key_2.
+  BMW CAS3 (the distinct FOBworks PPM format) receives 64–128-bit AM frames and
+  replays them unchanged three times. Eight-byte Data preserves all bits past Key;
+  the post-callback reset retains the tail pulse for the next copy's sync. See
+  `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -990,7 +994,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  205 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  206 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

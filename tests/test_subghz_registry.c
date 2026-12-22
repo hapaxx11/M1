@@ -975,6 +975,9 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "BMW/Mini V3",     433920000UL, "BMW V3 EU remote" },
 	{ "Audi V3",         315000000UL, "Audi V3 NA remote" },
 	{ "Audi V3",         433920000UL, "Audi V3 EU remote" },
+	{ "BMW CAS3",        315000000UL, "BMW CAS3 NA remote" },
+	{ "BMW CAS3",        433920000UL, "BMW CAS3 EU remote" },
+	{ "BMW CAS3",        868350000UL, "BMW CAS3 868 remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

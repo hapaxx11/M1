@@ -435,6 +435,9 @@ Loading derives the fields and recognizes a sum-valid BCM2 layout while keeping
 0x0C/0x0D FoxFW frames distinct. Keyed TX accepts `Audi Key`, `Audi Car`, and
 `Audi Key ID` byte strings, verifies the captured MAC, and sends counter + 3 with
 optional generic Lock/Unlock/Trunk mapping. Missing or mismatched car data rejects TX.
+BMW CAS3 uses 64–128-bit keys and eight-byte Data. Above 64 bits, Data is required;
+64-bit legacy keys need no Data. Short Key rows and out-of-range bit counts reject.
+Exact replay sends three unchanged copies.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

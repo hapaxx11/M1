@@ -343,8 +343,13 @@
 
 ### Phase 5BJ — BMW CAS3
 - **Description**: Port the distinct BMW CAS3 PPM decoder and applicable TX/persistence with reference tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add BMW CAS3 PPM codec`
+
+### Phase 5BK — Suzuki TS002
+- **Description**: Port Suzuki TS002 receive and applicable TX/persistence with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Suzuki TS002 codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

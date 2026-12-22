@@ -2273,6 +2273,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=96 },
         .decode = subghz_decode_audi_v3,
     },
+    [BMW_CAS3] = {
+        .name   = "BMW CAS3",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_868 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=1500, .te_delta=400,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_bmw_cas3,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

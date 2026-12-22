@@ -49,6 +49,7 @@
 #include "subghz_bmw_v2.h"
 #include "subghz_bmw_v3.h"
 #include "subghz_audi_v3.h"
+#include "subghz_bmw_cas3.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -5227,6 +5228,156 @@ static void test_audi_v3_keyed_tx_rx(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_audi_v3_required_pairs(&params, 2));
 }
 
+static void bmw_cas3_test_emit(bool level, uint32_t duration)
+{
+    TEST_ASSERT_LESS_THAN_UINT16(MAX_PULSES, pulse_count);
+    pulses[pulse_count].level = level;
+    pulses[pulse_count++].duration = duration;
+}
+
+static void bmw_cas3_test_frame(const uint8_t *bits, uint8_t count)
+{
+    pulse_count = 0;
+    bmw_cas3_test_emit(false, 12000);
+    bmw_cas3_test_emit(true, 12000);
+    for (uint8_t i = 0; i < count; i++) {
+        bmw_cas3_test_emit(true, 250);
+        bmw_cas3_test_emit(false, bits[i] ? 1500 : 500);
+    }
+    bmw_cas3_test_emit(true, 250);
+    bmw_cas3_test_emit(false, 12000);
+}
+
+static uint8_t bmw_cas3_test_bits(uint8_t *bits, uint8_t count)
+{
+    const uint8_t word[16] = {
+        0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
+        0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10,
+    };
+    for (uint8_t i = 0; i < count; i++)
+        bits[i] = (word[i >> 3] >> (7u - (i & 7u))) & 1u;
+    return count;
+}
+
+static uint8_t feed_bmw_cas3(SubGhzBmwCas3Decoder *decoder,
+                             SubGhzBmwCas3Signal *last, bool reset_on_hit)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzBmwCas3Signal signal;
+        if (subghz_bmw_cas3_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+            if (reset_on_hit)
+                subghz_bmw_cas3_reset(decoder);
+        }
+    }
+    return found;
+}
+
+static void test_bmw_cas3_reference_frames(void)
+{
+    uint8_t bits[128];
+    SubGhzBmwCas3Decoder decoder;
+    SubGhzBmwCas3Signal signal;
+    const struct {
+        uint8_t count;
+        uint64_t key2;
+    } accepted[] = {
+        {64, 0}, {100, 0xFEDCBA987ULL}, {128, 0xFEDCBA9876543210ULL},
+    };
+    for (uint8_t i = 0; i < 3u; i++) {
+        bmw_cas3_test_bits(bits, accepted[i].count);
+        subghz_bmw_cas3_init(&decoder);
+        bmw_cas3_test_frame(bits, accepted[i].count);
+        TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, feed_bmw_cas3(&decoder, &signal, true),
+            i == 0u ? "64 bits" : i == 1u ? "100 bits" : "128 bits");
+        TEST_ASSERT_EQUAL_HEX64(0x0123456789ABCDEFULL, signal.data);
+        TEST_ASSERT_EQUAL_HEX64(accepted[i].key2, signal.key2);
+        TEST_ASSERT_EQUAL_UINT8(accepted[i].count, signal.bit_count);
+        TEST_ASSERT_EQUAL_HEX32(0x01234567, signal.serial);
+    }
+    bmw_cas3_test_bits(bits, 80);
+    subghz_bmw_cas3_init(&decoder);
+    bmw_cas3_test_frame(bits, 80);
+    pulses[2 + 2 * 70].duration = 450;
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_cas3(&decoder, &signal, true));
+    TEST_ASSERT_EQUAL_UINT8(70, signal.bit_count);
+    TEST_ASSERT_EQUAL_HEX64(0x3F, signal.key2);
+    bmw_cas3_test_frame(bits, 80);
+    pulses[3 + 2 * 66].duration = 900;
+    subghz_bmw_cas3_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_cas3(&decoder, &signal, true));
+    TEST_ASSERT_EQUAL_UINT8(66, signal.bit_count);
+    TEST_ASSERT_EQUAL_HEX64(3, signal.key2);
+}
+
+static void test_bmw_cas3_rejections(void)
+{
+    uint8_t bits[128];
+    bmw_cas3_test_bits(bits, 80);
+    SubGhzBmwCas3Decoder decoder;
+    SubGhzBmwCas3Signal signal;
+    subghz_bmw_cas3_init(&decoder);
+    bmw_cas3_test_frame(bits, 63);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_cas3(&decoder, &signal, false));
+    bmw_cas3_test_frame(bits, 80);
+    pulses[2 + 2 * 50].duration = 450;
+    subghz_bmw_cas3_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_cas3(&decoder, &signal, false));
+    bmw_cas3_test_frame(bits, 80);
+    pulses[3 + 2 * 50].duration = 900;
+    subghz_bmw_cas3_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_cas3(&decoder, &signal, false));
+    bmw_cas3_test_frame(bits, 80);
+    memmove(pulses, pulses + 1, (pulse_count - 1u) * sizeof(pulses[0]));
+    pulse_count--;
+    subghz_bmw_cas3_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_cas3(&decoder, &signal, false));
+}
+
+static void test_bmw_cas3_exact_replay(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "BMW CAS3");
+    params.bit_count = 70;
+    params.key_value = 0x3F3755BFFEF82E48ULL;
+    params.key2 = 0x33;
+    params.key2_present = true;
+    const uint32_t required = subghz_bmw_cas3_required_pairs(&params, 1);
+    TEST_ASSERT_EQUAL_UINT32(216, required);
+    SubGhzRawPair *out = malloc(required * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    TEST_ASSERT_EQUAL_UINT32(required, subghz_bmw_cas3_encode(&params, out, required, 1));
+    TEST_ASSERT_EQUAL_UINT32(25000, out[0].high_us);
+    TEST_ASSERT_EQUAL_UINT32(20000, out[0].low_us);
+    TEST_ASSERT_EQUAL_UINT32(75000, out[71].high_us);
+    TEST_ASSERT_EQUAL_UINT32(30000, out[71].low_us);
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        emit(true, out[i].high_us);
+        emit(false, out[i].low_us);
+    }
+    SubGhzBmwCas3Decoder decoder;
+    SubGhzBmwCas3Signal signal;
+    subghz_bmw_cas3_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(3, feed_bmw_cas3(&decoder, &signal, true));
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_UINT8(70, signal.bit_count);
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_cas3_encode(&params, out, required - 1u, 1));
+    free(out);
+    params.bit_count = 63;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_cas3_required_pairs(&params, 1));
+    params.bit_count = 129;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_cas3_required_pairs(&params, 1));
+    params.bit_count = 80;
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_cas3_required_pairs(&params, 1));
+    params.bit_count = 64;
+    TEST_ASSERT_EQUAL_UINT32(198, subghz_bmw_cas3_required_pairs(&params, 1));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -5895,6 +6046,25 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(0x0C, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_HEX16(0xCDEF, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_UINT8(5, subghz_capture_key2_len(AUDI_V3, 0));
+
+    subghz_auto_burst_reset();
+    SubGhzKeyParams cas3_params = {0};
+    cas3_params.bit_count = 64;
+    cas3_params.key_value = 0x0123456789ABCDEFULL;
+    SubGhzRawPair cas3_out[198];
+    TEST_ASSERT_EQUAL_UINT32(198,
+        subghz_bmw_cas3_encode(&cas3_params, cas3_out, 198, 1));
+    pulse_count = 0;
+    for (uint16_t i = 0; i < 66u; i++) {
+        emit(true, cas3_out[i].high_us);
+        emit(false, cas3_out[i].low_us);
+    }
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_bmw_cas3(BMW_CAS3, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x0123456789ABCDEFULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x01234567, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(BMW_CAS3, 0));
 }
 
 int main(void)
@@ -6004,6 +6174,9 @@ int main(void)
     RUN_TEST(test_audi_v3_bcm2_layouts);
     RUN_TEST(test_audi_v3_bcm2_rejections);
     RUN_TEST(test_audi_v3_keyed_tx_rx);
+    RUN_TEST(test_bmw_cas3_reference_frames);
+    RUN_TEST(test_bmw_cas3_rejections);
+    RUN_TEST(test_bmw_cas3_exact_replay);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

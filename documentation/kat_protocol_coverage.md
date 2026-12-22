@@ -88,7 +88,7 @@ safely on the target.
 | `bmw_v2` | BMW V2 | Ported: 56-bit AM Manchester RX, header/trailer/degenerate-serial gates, trailing-bit alignment, Serial/Cnt/Hdr/Trl persistence; no KAT built-in encoder |
 | `bmw_v3` | BMW/Mini V3 | Ported: AM/FM Manchester RX, XOR/type/release gates, flush, Serial/Btn/Cnt; verified owner-key counter recovery and four-copy next-code TX through Hitag2 Key/UID/Counter fields |
 | `audi_v3` | Audi V3 | Ported: FoxFW/BCM2 AM/FM RX and key persistence; verified owner-key AES-MAC, counter + 3/button-selectable TX through Audi Key/Car/Key ID fields |
-| `bmw_cas3` | BMW CAS3 | Gap |
+| `bmw_cas3` | BMW CAS3 | Ported: 64–128-bit PPM AM RX, bad-mark/space recovery, tail-aware sync, exact three-copy TX, Key/eight-byte Data persistence |
 
 ### Gate, home, and sensor decoders
 

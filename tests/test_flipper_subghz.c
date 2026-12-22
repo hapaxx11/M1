@@ -2331,6 +2331,57 @@ void test_renault_arf_file_roundtrip(void)
     }
 }
 
+void test_bmw_cas3_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "BMW CAS3", .bit_count = 70,
+        .key = 0x3F3755BFFEF82E48ULL, .key_2 = 0x33, .key_2_len = 8,
+        .serial = 0x3F3755BF, .te = 250,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_bmw_cas3.sgh" : "/tmp/test_bmw_cas3.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[900];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: BMW CAS3"));
+        TEST_ASSERT_NOT_NULL(strstr(text,
+            "Data: 00 00 00 00 00 00 00 33"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("BMW CAS3", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(70, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        remove(path);
+    }
+    const char *path = "/tmp/test_bmw_cas3_invalid.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: BMW CAS3\nBit: 70\nKey: 3F 37 55 BF FE F8 2E 48\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: BMW CAS3\nBit: 64\nKey: 3F 37 55 BF FE F8 2E 48\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+    TEST_ASSERT_FALSE(loaded.has_key_2);
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: BMW CAS3\nBit: 70\nKey: 3F 37 55 BF FE F8 2E\n"
+        "Data: 00 00 00 00 00 00 00 33\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_audi_v3_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t cases[] = {
@@ -3348,6 +3399,7 @@ int main(void)
 	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
+	RUN_TEST(test_bmw_cas3_file_roundtrip);
 	RUN_TEST(test_audi_v3_file_roundtrip);
 	RUN_TEST(test_bmw_v3_file_roundtrip);
 	RUN_TEST(test_bmw_v2_file_roundtrip);
