@@ -363,8 +363,13 @@
 
 ### Phase 6C — Opel-Mokka
 - **Description**: Port the Opel-Mokka rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Opel Mokka codec`
+
+### Phase 6D — Siemens-5WY72XX
+- **Description**: Port the Siemens-5WY72XX rtl_433 receive-chain codec with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Siemens 5WY72XX codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

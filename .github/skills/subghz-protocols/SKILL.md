@@ -837,6 +837,10 @@ Consequences for agents:
   preamble and XOR over 48–88-bit rows, and recovers reflected button/sequence
   fields. Key plus bit-length-aware Key_2 retains every captured row bit. Repeated
   frames are supported; no key encoder exists upstream.
+  Opel-Mokka uses a 100 µs FSK zero-bit slicer and requires exactly 268 bits,
+  88 leading zeros, and equal nonzero key IDs in both packets. It exposes the
+  event and first 82-bit packet, preserving the final 18 bits as Key_2. The
+  encrypted payload has no upstream key encoder; off-air validation is outstanding.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.

@@ -53,6 +53,7 @@
 #include "subghz_suzuki_ts002.h"
 #include "subghz_honda_kr5v2x1x.h"
 #include "subghz_mic6sc2.h"
+#include "subghz_opel_mokka.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -1395,6 +1396,152 @@ static void test_mic6sc2_lengths_and_rejections(void)
     mic6sc2_wire(raw, 80, 400);
     subghz_mic6sc2_init(&decoder);
     TEST_ASSERT_EQUAL_UINT8(0, feed_mic6sc2(&decoder, &signal));
+}
+
+static void opel_mokka_packet(uint8_t packet[82], uint16_t id,
+                              uint8_t event, uint64_t payload)
+{
+    uint8_t pos = 0;
+    packet[pos++] = 1;
+    for (int8_t i = 10; i >= 0; i--)
+        packet[pos++] = (id >> i) & 1u;
+    for (int8_t i = 4; i >= 0; i--)
+        packet[pos++] = (event >> i) & 1u;
+    for (int8_t i = 63; i >= 0; i--)
+        packet[pos++] = (payload >> i) & 1u;
+    packet[pos++] = 1;
+    TEST_ASSERT_EQUAL_UINT8(82, pos);
+}
+
+static void opel_mokka_message(uint8_t row[269], const uint8_t first[82],
+                               const uint8_t second[82])
+{
+    memset(row, 0, 269u);
+    memcpy(row + 89, first, 82u);
+    memcpy(row + 186, second, 82u);
+}
+
+static void opel_mokka_wire(const uint8_t *row, uint16_t bits)
+{
+    emit(false, 30000);
+    emit(true, 100);
+    for (uint16_t i = 1; i < bits; i++)
+        manchester_bit(row[i] != 0u, 100);
+    emit(false, 30000);
+}
+
+static uint8_t feed_opel_mokka(SubGhzOpelMokkaDecoder *decoder,
+                               SubGhzOpelMokkaSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzOpelMokkaSignal signal;
+        if (subghz_opel_mokka_feed(decoder, pulses[i].level,
+                                   pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void opel_mokka_expected(const uint8_t packet[82], uint64_t *data,
+                                uint64_t *extra)
+{
+    *data = 0;
+    *extra = 0;
+    for (uint8_t i = 0; i < 64u; i++)
+        *data = (*data << 1) | packet[i];
+    for (uint8_t i = 64; i < 82u; i++)
+        *extra = (*extra << 1) | packet[i];
+}
+
+static void test_opel_mokka_documented_and_variants(void)
+{
+    static const char *documented_payload =
+        "0000010100011111101001100000010100101011001000011100100101010110";
+    uint64_t documented = 0;
+    for (const char *p = documented_payload; *p; p++)
+        documented = (documented << 1) | (*p == '1');
+    const uint16_t ids[] = {1074, 1, 0x7FF, 0x2AA};
+    const uint8_t events[] = {26, 26, 3, 31};
+    const uint64_t payloads[] = {documented, 0xDEADBEEF01234567ULL, 0, UINT64_MAX};
+    for (uint8_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+        uint8_t packet[82];
+        uint8_t row[269];
+        opel_mokka_packet(packet, ids[i], events[i], payloads[i]);
+        opel_mokka_message(row, packet, packet);
+        pulse_count = 0;
+        opel_mokka_wire(row, 268);
+        SubGhzOpelMokkaDecoder decoder;
+        subghz_opel_mokka_init(&decoder);
+        SubGhzOpelMokkaSignal signal;
+        TEST_ASSERT_EQUAL_UINT8(1, feed_opel_mokka(&decoder, &signal));
+        uint64_t data;
+        uint64_t extra;
+        opel_mokka_expected(packet, &data, &extra);
+        TEST_ASSERT_EQUAL_HEX64(data, signal.data);
+        TEST_ASSERT_EQUAL_HEX64(extra, signal.extra);
+        TEST_ASSERT_EQUAL_UINT16(ids[i], signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(events[i], signal.button);
+    }
+}
+
+static void test_opel_mokka_rejections(void)
+{
+    uint8_t first[82];
+    uint8_t second[82];
+    uint8_t row[269];
+    opel_mokka_packet(first, 1074, 26, 0x0123456789ABCDEFULL);
+    opel_mokka_message(row, first, first);
+    SubGhzOpelMokkaDecoder decoder;
+    SubGhzOpelMokkaSignal signal;
+
+    opel_mokka_packet(second, 1075, 26, 0);
+    opel_mokka_message(row, first, second);
+    opel_mokka_wire(row, 268);
+    subghz_opel_mokka_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_opel_mokka(&decoder, &signal));
+
+    opel_mokka_packet(first, 0, 3, 0);
+    opel_mokka_message(row, first, first);
+    pulse_count = 0;
+    opel_mokka_wire(row, 268);
+    subghz_opel_mokka_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_opel_mokka(&decoder, &signal));
+
+    opel_mokka_packet(first, 1074, 26, 0x0123456789ABCDEFULL);
+    opel_mokka_message(row, first, first);
+    pulse_count = 0;
+    opel_mokka_wire(row + 1, 267);
+    subghz_opel_mokka_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_opel_mokka(&decoder, &signal));
+
+    uint8_t longer[269];
+    longer[0] = 0;
+    memcpy(longer + 1, row, 268u);
+    pulse_count = 0;
+    opel_mokka_wire(longer, 269);
+    subghz_opel_mokka_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_opel_mokka(&decoder, &signal));
+
+    row[40] = 1;
+    pulse_count = 0;
+    opel_mokka_wire(row, 268);
+    subghz_opel_mokka_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_opel_mokka(&decoder, &signal));
+
+    row[40] = 0;
+    pulse_count = 0;
+    opel_mokka_wire(row, 268);
+    for (uint16_t i = pulse_count / 2u; i < pulse_count; i++) {
+        if (!pulses[i].level && pulses[i].duration < 1000u) {
+            pulses[i].duration = 1100;
+            break;
+        }
+    }
+    subghz_opel_mokka_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_opel_mokka(&decoder, &signal));
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -6489,6 +6636,21 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT16(80, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_UINT8(2,
         subghz_capture_key2_len_for_bits(MIC6SC2, 0, 80));
+
+    uint8_t mokka_packet[82];
+    uint8_t mokka_row[269];
+    opel_mokka_packet(mokka_packet, 1074, 26, 0x0123456789ABCDEFULL);
+    opel_mokka_message(mokka_row, mokka_packet, mokka_packet);
+    pulse_count = 0;
+    opel_mokka_wire(mokka_row, 268);
+    memmove(pulses, pulses + 1, (pulse_count - 1u) * sizeof(pulses[0]));
+    pulse_count--;
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_opel_mokka(OPEL_MOKKA, pulse_count));
+    TEST_ASSERT_EQUAL_UINT16(1074, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(26, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT16(82, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT8(3, subghz_capture_key2_len(OPEL_MOKKA, 0));
 }
 
 int main(void)
@@ -6609,6 +6771,8 @@ int main(void)
     RUN_TEST(test_honda_kr5v2x1x_honda_v5_priority);
     RUN_TEST(test_mic6sc2_reference_events_and_copies);
     RUN_TEST(test_mic6sc2_lengths_and_rejections);
+    RUN_TEST(test_opel_mokka_documented_and_variants);
+    RUN_TEST(test_opel_mokka_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

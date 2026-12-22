@@ -2144,6 +2144,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {BMW, "BMW", 8},
         {HONDA_V5, "Honda V5", 8},
         {HONDA_KR5V2X1X, "Honda-KR5V2X1X", 7},
+        {OPEL_MOKKA, "Opel-Mokka", 3},
         {MERCEDES_V0, "Mercedes V0", 6},
         {OPEL_V1, "Opel V1", 4},
         {GM, "GM", 6},

@@ -2315,6 +2315,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=48 },
         .decode = subghz_decode_mic6sc2,
     },
+    [OPEL_MOKKA] = {
+        .name   = "Opel-Mokka",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=100, .te_long=200, .te_delta=50,
+                    .min_count_bit_for_found=82 },
+        .decode = subghz_decode_opel_mokka,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

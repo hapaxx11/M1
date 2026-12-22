@@ -119,7 +119,7 @@ safely on the target.
 | `honda_kr5v2x1x` | Honda-KR5V2X1X | Ported: bounded 150–184-bit FSK zero-bit Manchester RX, EC0F62/length/CRC-8 gates, event/ID/counter recovery, seven-byte Key_2 persistence, Honda V5 priority; receive-only upstream |
 | `continental_kr5v2x` | Continental-KR5V2X | Ported: 112-bit FSK Manchester RX, checksum/sanity gates, Raw persistence, FoxFW Continental RKE key compatibility; reusable Honda V10 scanner |
 | `mic6sc2` | MIC6SC2-CarRemote | Ported: bounded 48–88-bit OOK zero-bit Manchester RX, 55 54/XOR gates, reflected button/sequence recovery, bit-length-aware 0–3-byte Key_2 persistence and repeated frames; receive-only upstream |
-| `opel_mokka` | Opel-Mokka | Gap |
+| `opel_mokka` | Opel-Mokka | Ported: exact 268-bit FSK zero-bit Manchester RX, zero-preamble/twin-ID/nonzero-ID gates, event recovery, first 82-bit packet plus 18-bit Key_2 persistence; receive-only, no independent off-air validation |
 | `siemens_5wy72xx` | Siemens-5WY72XX | Gap |
 | `alps_fwb1u545` | Alps-FWB1U545 | Gap |
 | `code_alarm_frdpc2002` | CodeAlarm-FRDPC2002 | Gap |
