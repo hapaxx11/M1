@@ -126,7 +126,7 @@ safely on the target.
 | `astrostart_2000` | Astrostart-2000 | Ported: exact 52-bit PPM RX with exclusive tolerance windows/row gates, inverse+ID checksum, button/ID recovery, 372.4 MHz preset and v4 migration; FoxFW alias keys and three-copy inverted-PWM TX |
 | `chrysler_car_remote` | Chrysler-CarRemote | Ported: row-wise OOK PWM RX with 48/49-bit delimiter handling, inversion/reflection, checksum and multi-button gates, two-packet presses and gap recovery; ID/button and ordinary key persistence; receive-only |
 | `compustar_1wg3r` | Compustar-1WG3R | Ported: 35/36-bit row-wise OOK PWM RX, marker/ID/inverse and bit-39 gates, duplicate/secondary-batch handling, Scher-Khan suppression; FoxFW 36-bit keys preserve extra bit; three-copy mark-width TX |
-| `audiovox_pro_oe3b` | Audiovox-PROOE3B | Gap |
+| `audiovox_pro_oe3b` | Audiovox-PROOE3B | Ported: exact 25-bit OOK PWM RX with sync/row and inverted ID/button gates, recorded rtl_433 pulse coverage, packed flags, FoxFW alias keys, and three-copy sync+mark-width TX |
 
 ## Matched-module variant audit
 

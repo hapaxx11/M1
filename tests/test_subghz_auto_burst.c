@@ -60,6 +60,7 @@
 #include "subghz_astrostart_2000.h"
 #include "subghz_chrysler_car_remote.h"
 #include "subghz_compustar_1wg3r.h"
+#include "subghz_audiovox_pro_oe3b.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -2419,6 +2420,171 @@ static void test_compustar_three_copy_tx_rx(void)
     TEST_ASSERT_EQUAL_UINT8(3, found);
     TEST_ASSERT_EQUAL_HEX16(0x5A3C, signal.serial);
     TEST_ASSERT_EQUAL_UINT8(0x87, signal.button);
+}
+
+static uint64_t audiovox_frame(uint16_t id, uint8_t flags, bool last)
+{
+    uint8_t inverted = 0xAA;
+    for (uint8_t i = 0; i < 4u; i++) {
+        if ((flags >> i) & 1u)
+            inverted |= 1u << (2u * i);
+    }
+    uint8_t raw[4] = {(uint8_t)~(id >> 8), (uint8_t)~id,
+                      (uint8_t)~inverted, last ? 0x80 : 0};
+    uint32_t aligned = 0;
+    for (uint8_t i = 0; i < 4u; i++)
+        aligned = (aligned << 8) | raw[i];
+    return aligned >> 7;
+}
+
+static void audiovox_wire(uint64_t data, uint8_t bits)
+{
+    for (uint8_t i = 0; i < bits; i++) {
+        const bool bit = (data >> (bits - 1u - i)) & 1u;
+        emit(true, bit ? 460u : 920u);
+        emit(false, bit ? 870u : 425u);
+    }
+    pulses[pulse_count - 1u].duration = 10000;
+}
+
+static uint8_t feed_audiovox(SubGhzAudiovoxDecoder *decoder,
+                             SubGhzAudiovoxSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAudiovoxSignal signal;
+        if (subghz_audiovox_feed(decoder, pulses[i].level,
+                                 pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_audiovox_recorded_lock_and_rtl433_pulses(void)
+{
+    const uint64_t lock = audiovox_frame(0x2EA9, 1, true);
+    TEST_ASSERT_EQUAL_HEX64((0xD15654ULL << 1) | 1u, lock);
+    audiovox_wire(lock, 25);
+    SubGhzAudiovoxDecoder decoder;
+    SubGhzAudiovoxSignal signal;
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_audiovox(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0x2EA9, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+
+    static const char recording[] =
+        "472 872 456 424 920 860 468 416 920 432 912 428 920 864 464 424 "
+        "920 864 464 424 920 860 468 424 916 864 464 872 468 428 916 424 "
+        "920 864 464 428 916 868 464 428 916 864 464 428 920 428 916 428 "
+        "920 10004";
+    char text[sizeof(recording)];
+    strcpy(text, recording);
+    pulse_count = 0;
+    char *save = NULL;
+    char *value = strtok_r(text, " ", &save);
+    while (value) {
+        const uint32_t high = strtoul(value, NULL, 10);
+        value = strtok_r(NULL, " ", &save);
+        TEST_ASSERT_NOT_NULL(value);
+        const uint32_t low = strtoul(value, NULL, 10);
+        emit(true, high);
+        emit(false, low);
+        value = strtok_r(NULL, " ", &save);
+    }
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_audiovox(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0x2EA9, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+}
+
+static void test_audiovox_buttons_and_rejections(void)
+{
+    SubGhzAudiovoxDecoder decoder;
+    SubGhzAudiovoxSignal signal;
+    for (uint8_t flags = 1; flags < 16u; flags++) {
+        pulse_count = 0;
+        audiovox_wire(audiovox_frame(0x1234, flags, (flags & 1u) == 0u), 25);
+        subghz_audiovox_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_audiovox(&decoder, &signal));
+        TEST_ASSERT_EQUAL_UINT8(flags, signal.button);
+    }
+
+    pulse_count = 0;
+    audiovox_wire(audiovox_frame(0x2EA9, 0, false), 25);
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audiovox(&decoder, &signal));
+    uint64_t bad = audiovox_frame(0x2EA9, 1, false) | (1ULL << 8);
+    pulse_count = 0;
+    audiovox_wire(bad, 25);
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audiovox(&decoder, &signal));
+    pulse_count = 0;
+    audiovox_wire(audiovox_frame(0, 1, false), 25);
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audiovox(&decoder, &signal));
+    pulse_count = 0;
+    audiovox_wire(audiovox_frame(0xFFFF, 1, false), 25);
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audiovox(&decoder, &signal));
+
+    const uint64_t good = audiovox_frame(0x2EA9, 1, false);
+    pulse_count = 0;
+    audiovox_wire(good >> 1, 24);
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audiovox(&decoder, &signal));
+    pulse_count = 0;
+    audiovox_wire(good << 1, 26);
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audiovox(&decoder, &signal));
+    pulse_count = 0;
+    audiovox_wire(good, 25);
+    pulses[20].duration = 1400;
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audiovox(&decoder, &signal));
+    pulse_count = 0;
+    audiovox_wire(good, 25);
+    pulses[25].duration = 1790;
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_audiovox(&decoder, &signal));
+    pulse_count = 0;
+    audiovox_wire(good, 25);
+    pulses[25].duration = 1791;
+    subghz_audiovox_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_audiovox(&decoder, &signal));
+}
+
+static void test_audiovox_three_copy_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Audiovox-PROOE3B");
+    params.bit_count = 25;
+    params.key_value = audiovox_frame(0x1357, 1, false);
+    TEST_ASSERT_EQUAL_UINT32(78, subghz_audiovox_required_pairs(&params, 1));
+    SubGhzRawPair out[78];
+    TEST_ASSERT_EQUAL_UINT32(78, subghz_audiovox_encode(&params, out, 78, 1));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_audiovox_encode(&params, out, 77, 1));
+    SubGhzAudiovoxDecoder decoder;
+    SubGhzAudiovoxSignal signal;
+    subghz_audiovox_init(&decoder);
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < 78u; i++) {
+        if (i % 26u == 0u) {
+            TEST_ASSERT_EQUAL_UINT32(1368, out[i].high_us);
+        } else {
+            const bool bit = (params.key_value >> (25 - i % 26u)) & 1u;
+            TEST_ASSERT_EQUAL_UINT32(bit ? 445u : 895u, out[i].high_us);
+        }
+        TEST_ASSERT_EQUAL_UINT32(i % 26u == 25u ? 2000u : 445u, out[i].low_us);
+        if (subghz_audiovox_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_audiovox_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX16(0x1357, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -7608,6 +7774,17 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x9EB4, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(0x0F, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT16(35, subghz_decenc_ctl.ndecodedbitlength);
+
+    pulse_count = 0;
+    audiovox_wire(audiovox_frame(0x2EA9, 1, true), 25);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_audiovox(AUDIOVOX_PROOE3B, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64((0xD15654ULL << 1) | 1u,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x2EA9, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT16(25, subghz_decenc_ctl.ndecodedbitlength);
 }
 
 int main(void)
@@ -7746,6 +7923,9 @@ int main(void)
     RUN_TEST(test_compustar_secondary_mode_batches);
     RUN_TEST(test_compustar_rejections_and_split_points);
     RUN_TEST(test_compustar_three_copy_tx_rx);
+    RUN_TEST(test_audiovox_recorded_lock_and_rtl433_pulses);
+    RUN_TEST(test_audiovox_buttons_and_rejections);
+    RUN_TEST(test_audiovox_three_copy_tx_rx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -2388,6 +2388,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=35 },
         .decode = subghz_decode_compustar,
     },
+    [AUDIOVOX_PROOE3B] = {
+        .name   = "Audiovox-PROOE3B",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_300 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=445, .te_long=895, .te_delta=0,
+                    .min_count_bit_for_found=25 },
+        .decode = subghz_decode_audiovox,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

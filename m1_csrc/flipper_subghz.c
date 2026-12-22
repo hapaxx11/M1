@@ -31,6 +31,7 @@
 #include "subghz_alps_fwb1u545.h"
 #include "subghz_astrostart_2000.h"
 #include "subghz_compustar_1wg3r.h"
+#include "subghz_audiovox_pro_oe3b.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -1146,6 +1147,20 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 		out->key = signal.data;
 		out->key_2 = signal.extra;
 		out->has_key_2 = true;
+		out->serial = signal.serial;
+		out->button = signal.button;
+	    }
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Audiovox PRO") == 0 ||
+	     strcmp(out->protocol, "Audiovox-PROOE3B") == 0))
+	{
+	    SubGhzAudiovoxSignal signal;
+	    if (out->bit_count != 25u || !subghz_audiovox_validate(out->key, &signal))
+		result = false;
+	    else
+	    {
+		strcpy(out->protocol, "Audiovox-PROOE3B");
 		out->serial = signal.serial;
 		out->button = signal.button;
 	    }
@@ -3081,6 +3096,17 @@ bool flipper_subghz_save_key_capture(
 	    converted.bit_count = 36;
 	    converted.key = (capture->key << 1) | (capture->key_2 & 1u);
 	    converted.key_2_len = 0;
+	    capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "Audiovox PRO") == 0 ||
+	     strcmp(capture->protocol, "Audiovox-PROOE3B") == 0) &&
+	    capture->bit_count == 25u)
+	{
+	    SubGhzAudiovoxSignal signal;
+	    if (!subghz_audiovox_validate(capture->key, &signal))
+		return false;
+	    converted = *capture;
+	    converted.protocol = "Audiovox PRO";
 	    capture = &converted;
 	}
 	const bool is_vag = strcmp(capture->protocol, "VAG") == 0;

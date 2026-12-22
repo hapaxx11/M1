@@ -397,9 +397,14 @@
 - **Commit**: `Add Compustar 1WG3R codec`
 
 ### Phase 6J — Audiovox-PROOE3B
-- **Description**: Port the Audiovox-PROOE3B rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Description**: Port Audiovox-PROOE3B RX, FoxFW persistence, and three-copy sync-aware TX.
+- **Status**: ✅ Complete
 - **Commit**: `Add Audiovox PROOE3B codec`
+
+### Phase 7 — Final KAT registry audit
+- **Description**: Review same-name variants and unresolved overlaps, verify complete host/firmware validation, and finalize coverage documentation.
+- **Status**: 🔄 In progress
+- **Commit**: `Complete KAT protocol coverage audit`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

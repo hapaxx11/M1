@@ -3084,6 +3084,51 @@ void test_compustar_foxfw_file_roundtrip(void)
     remove(path);
 }
 
+void test_audiovox_foxfw_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 303000000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Audiovox-PROOE3B", .bit_count = 25,
+        .key = 0x0000000001D95023ULL, .serial = 0x1357,
+        .button = 0x0A, .te = 445,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_audiovox.sgh" : "/tmp/test_audiovox.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[600];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Audiovox PRO"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Bits: 25" : "Bit: 25"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ?
+            "Payload: 0x0000000001D95023" : "Key: 00 00 00 00 01 D9 50 23"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Audiovox-PROOE3B", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(25, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        remove(path);
+    }
+
+    const char *path = "/tmp/test_audiovox_invalid.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 303000000\n"
+        "Preset: FuriHalSubGhzPresetOok650Async\nProtocol: Audiovox PRO\n"
+        "Bit: 25\nKey: 00 00 00 00 01 D9 50 AB\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 303000000\n"
+        "Preset: FuriHalSubGhzPresetOok650Async\nProtocol: Audiovox PRO\n"
+        "Bit: 24\nKey: 00 00 00 00 01 D9 50 23\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_honda_v9_file_roundtrip(void)
 {
     const uint8_t bytes[17] = {
@@ -3705,6 +3750,7 @@ int main(void)
 	RUN_TEST(test_astrostart_foxfw_file_roundtrip);
 	RUN_TEST(test_chrysler_car_file_roundtrip);
 	RUN_TEST(test_compustar_foxfw_file_roundtrip);
+	RUN_TEST(test_audiovox_foxfw_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);
 	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);

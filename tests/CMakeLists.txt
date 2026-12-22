@@ -739,6 +739,7 @@ add_executable(test_flipper_subghz
     ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
     ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
     ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
     ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
     ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
@@ -1116,6 +1117,7 @@ add_executable(test_subghz_key_encoder
     ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
     ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
     ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
     ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
     ${M1_ROOT}/Sub_Ghz/subghz_vw1.c
     ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
@@ -4856,6 +4858,7 @@ add_executable(test_subghz_proto_pirate
     ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
     ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
     ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
     ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
     ${M1_ROOT}/Sub_Ghz/subghz_vw1.c
     ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
@@ -6017,6 +6020,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
     ${M1_ROOT}/Sub_Ghz/subghz_chrysler_car_remote.c
     ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
