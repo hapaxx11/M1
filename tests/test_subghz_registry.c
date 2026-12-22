@@ -965,6 +965,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Mazda V1",        433920000UL, "Mazda V1 EU remote" },
 	{ "BMW FZV",         315000000UL, "BMW FZV NA remote" },
 	{ "BMW FZV",         433920000UL, "BMW FZV EU remote" },
+	{ "Nissan V0",       315000000UL, "Nissan V0 NA remote" },
+	{ "Nissan V0",       433920000UL, "Nissan V0 EU remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)
@@ -1094,6 +1096,14 @@ void test_protocol_info_renderers_wired(void)
 		subghz_protocol_registry[PHOENIX_V2].get_string);
 }
 
+void test_bmw_fzv_precedes_nissan_v0(void)
+{
+	const int16_t bmw = subghz_protocol_find_by_name("BMW FZV");
+	const int16_t nissan = subghz_protocol_find_by_name("Nissan V0");
+	TEST_ASSERT_GREATER_OR_EQUAL_INT(0, bmw);
+	TEST_ASSERT_LESS_THAN_INT(nissan, bmw);
+}
+
 int main(void)
 {
 	UNITY_BEGIN();
@@ -1171,6 +1181,7 @@ int main(void)
 
 	/* Protocol-to-freq-preset coverage — prevents "missing frequency" bugs */
 	RUN_TEST(test_known_protocol_freqs_have_presets);
+	RUN_TEST(test_bmw_fzv_precedes_nissan_v0);
 	RUN_TEST(test_flipper_and_legacy_protocol_name_aliases);
 	RUN_TEST(test_protocol_info_renderers_wired);
 	RUN_TEST(test_protocol_timing_regressions);

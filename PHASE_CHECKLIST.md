@@ -308,5 +308,10 @@
 
 ### Phase 5BC — Nissan V0
 - **Description**: Port Nissan V0 receive and applicable TX/persistence, preserving BMW FZV priority.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Nissan V0 codec`
+
+### Phase 5BD — Toyota FoxFW
+- **Description**: Port Toyota FoxFW receive and applicable TX/persistence with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Toyota FoxFW codec`

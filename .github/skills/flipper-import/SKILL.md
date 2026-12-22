@@ -416,6 +416,8 @@ Mazda V1 stores the first 64 frame bits in Key and the seven-bit tail in one-byt
 the 71-bit frame and uses Mazda V2's three-copy wire writer without advancing state.
 BMW FZV is receive-only: its 64-bit encrypted rolling frame has no upstream key-file
 representation or encoder, so no synthetic persistence format is added.
+Nissan V0 is likewise receive-only with no upstream key-file representation; its
+registry position after BMW FZV prevents the known BMW misidentification.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

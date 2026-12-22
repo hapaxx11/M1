@@ -5980,6 +5980,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
     ${M1_ROOT}/Sub_Ghz/subghz_lexus_v0.c
     ${M1_ROOT}/Sub_Ghz/subghz_bmw_fzv.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nissan_v0.c
     ${STUBS_DIR}/subghz_sheriff_test_keys.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
     ${STUBS_DIR}/subghz_decode_impl.c

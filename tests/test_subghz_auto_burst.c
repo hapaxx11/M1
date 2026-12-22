@@ -44,6 +44,7 @@
 #include "subghz_lexus_v0.h"
 #include "subghz_mazda_v1.h"
 #include "subghz_bmw_fzv.h"
+#include "subghz_nissan_v0.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -4352,6 +4353,64 @@ static void test_bmw_fzv_rejections_and_new_press(void)
     TEST_ASSERT_EQUAL_HEX32(0x40, signal.serial);
 }
 
+static uint64_t nissan_v0_test_payload(void)
+{
+    return 0xC6ABCDEF01230955ULL;
+}
+
+static void nissan_v0_test_wire(uint64_t payload, uint8_t bit_count)
+{
+    pulse_count = 0;
+    for (uint8_t i = 0; i < 24u + bit_count; i++) {
+        const bool bit = i < 24u ? (i & 1u) != 0u :
+            ((payload >> (63u - (i - 24u))) & 1u) != 0u;
+        emit(!bit, 500);
+        emit(bit, 500);
+    }
+    emit(!pulses[pulse_count - 1u].level, 6000);
+}
+
+static uint8_t feed_nissan_v0(SubGhzNissanV0Decoder *decoder,
+                              SubGhzNissanV0Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzNissanV0Signal signal;
+        if (subghz_nissan_v0_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_nissan_v0_reference_and_dedup(void)
+{
+    const uint64_t payload = nissan_v0_test_payload();
+    SubGhzNissanV0Decoder decoder;
+    SubGhzNissanV0Signal signal;
+    subghz_nissan_v0_init(&decoder);
+    nissan_v0_test_wire(payload, 64);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_nissan_v0(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(payload, signal.data);
+    nissan_v0_test_wire(payload, 64);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_nissan_v0(&decoder, &signal));
+}
+
+static void test_nissan_v0_rejections(void)
+{
+    const uint64_t payload = nissan_v0_test_payload();
+    SubGhzNissanV0Decoder decoder;
+    SubGhzNissanV0Signal signal;
+    subghz_nissan_v0_init(&decoder);
+    nissan_v0_test_wire(payload ^ (1ULL << 60), 64);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_nissan_v0(&decoder, &signal));
+    nissan_v0_test_wire(payload ^ (1ULL << 11), 64);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_nissan_v0(&decoder, &signal));
+    nissan_v0_test_wire(payload, 63);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_nissan_v0(&decoder, &signal));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -4950,6 +5009,14 @@ static void test_registry_adapters_and_capture_width(void)
                             subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x40, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(64, subghz_decenc_ctl.ndecodedbitlength);
+
+    subghz_auto_burst_reset();
+    nissan_v0_test_wire(nissan_v0_test_payload(), 64);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_nissan_v0(NISSAN_V0, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(nissan_v0_test_payload(),
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_serialnumber);
 }
 
 int main(void)
@@ -5043,6 +5110,8 @@ int main(void)
     RUN_TEST(test_mazda_v1_replay_and_rejections);
     RUN_TEST(test_bmw_fzv_confirmation_and_fields);
     RUN_TEST(test_bmw_fzv_rejections_and_new_press);
+    RUN_TEST(test_nissan_v0_reference_and_dedup);
+    RUN_TEST(test_nissan_v0_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
