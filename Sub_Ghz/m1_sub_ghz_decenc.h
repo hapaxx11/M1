@@ -393,6 +393,7 @@ enum {
 	NISSAN_V0,
 	TOYOTA_FOXFW,
 	BMW_V2,
+	BMW_V3,
 };
 
 /* Weather station decoded data */
@@ -714,6 +715,7 @@ uint8_t subghz_decode_bmw_fzv(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_nissan_v0(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_toyota_foxfw(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bmw_v2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_bmw_v3(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

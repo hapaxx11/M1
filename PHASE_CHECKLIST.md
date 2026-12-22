@@ -323,5 +323,10 @@
 
 ### Phase 5BF — BMW/Mini V3
 - **Description**: Port BMW/Mini V3 receive and applicable TX/persistence with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add BMW and Mini V3 codec`
+
+### Phase 5BG — BMW V3 keyed TX
+- **Description**: Integrate owner-supplied CAS3 ID/UID/key/full-counter state with verified recovery and next-code TX.
+- **Status**: 🔄 In progress
+- **Commit**: `Add BMW V3 keyed TX`

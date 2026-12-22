@@ -960,6 +960,11 @@ Consequences for agents:
   carved serials, and handles the reference's short/long accumulator and trailing-bit
   alignment. Keys persist Serial/Cnt/Hdr/Trl; KAT has no built-in encoder. See
   `tests/test_subghz_auto_burst.c`.
+  BMW/Mini V3 receives 64-bit AM/FM Manchester payloads behind `0xCC`, validates
+  the CAS3 XOR with seven or eight check bits, and permits checked release/type
+  frames that FoxFW's unchecked whitelist rejects. Serial/Btn/Cnt persist; the
+  HITAG2 authenticator and full-counter recovery primitives use the existing
+  byte-oriented cipher. Keyed TX integration is a separate pending phase.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -975,7 +980,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  203 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  204 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

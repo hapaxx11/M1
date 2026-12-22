@@ -2258,6 +2258,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=56 },
         .decode = subghz_decode_bmw_v2,
     },
+    [BMW_V3] = {
+        .name   = "BMW/Mini V3",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=95, .te_long=190, .te_delta=40,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_bmw_v3,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -2330,6 +2330,45 @@ void test_renault_arf_file_roundtrip(void)
     }
 }
 
+void test_bmw_v3_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPreset2FSKDev476Async",
+        .protocol = "BMW/Mini V3", .bit_count = 64,
+        .key = 0x04ABCD123456789AULL, .serial = 0xABCD,
+        .button = 0x04, .counter = 0x9A, .te = 95,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_bmw_v3.sgh" : "/tmp/test_bmw_v3.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[800];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: BMW/Mini V3"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 43981"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Btn: 4"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 154"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("BMW/Mini V3", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(64, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+    const char *path = "/tmp/test_bmw_v3_wrong_bits.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPreset2FSKDev476Async\n"
+        "Protocol: BMW/Mini V3\nBit: 56\nKey: 04 AB CD 12 34 56 78 9A\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_bmw_v2_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -3258,6 +3297,7 @@ int main(void)
 	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
+	RUN_TEST(test_bmw_v3_file_roundtrip);
 	RUN_TEST(test_bmw_v2_file_roundtrip);
 	RUN_TEST(test_toyota_foxfw_file_roundtrip);
 	RUN_TEST(test_mazda_v1_file_roundtrip);

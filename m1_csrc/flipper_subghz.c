@@ -1097,6 +1097,17 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->counter = subghz_toyota_foxfw_variant_of_button(out->button);
 		}
 	}
+	if (result && strcmp(out->protocol, "BMW/Mini V3") == 0)
+	{
+		if (out->bit_count != 64u)
+			result = false;
+		else
+		{
+			out->serial = (out->key >> 40) & 0xFFFFu;
+			out->button = out->key >> 56;
+			out->counter = out->key & 0xFFu;
+		}
+	}
 	if (result && strcmp(out->protocol, "BMW V2") == 0)
 	{
 		if (out->bit_count != 56u)

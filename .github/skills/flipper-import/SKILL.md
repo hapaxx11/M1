@@ -425,6 +425,9 @@ original decoder. KAT does not include FoxFW's external TX plugin.
 BMW V2 uses ordinary 56-bit keys with Serial/Cnt/Hdr/Trl. Loading derives the fields
 from Key without applying receive-only framing/serial gates; other bit counts reject.
 KAT does not include FoxFW's shared external Manchester replay plugin.
+BMW/Mini V3 uses ordinary 64-bit keys with Serial/Btn/Cnt. Loading derives fields
+from Key without applying the receive gates; other bit counts reject. KAT's keyed
+CAS3 TX needs ID, UID, key, and full counter and is tracked separately from RX.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

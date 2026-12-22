@@ -47,6 +47,7 @@
 #include "subghz_nissan_v0.h"
 #include "subghz_toyota_foxfw.h"
 #include "subghz_bmw_v2.h"
+#include "subghz_bmw_v3.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -4610,11 +4611,13 @@ static void bmw_v2_test_bits(uint8_t *bits, uint64_t frame, uint8_t count)
         bits[i] = (frame >> (count - 1u - i)) & 1u;
 }
 
-static void bmw_v2_test_frame(const uint8_t *bits, uint8_t count)
+static void bmw_accumulator_test_frame(const uint8_t *bits, uint8_t count,
+                                       uint32_t te_short, uint32_t te_long,
+                                       uint32_t start_gap, uint32_t end_gap)
 {
     pulse_count = 0;
-    emit(false, 2000);
-    emit(true, 500);
+    emit(false, start_gap);
+    emit(true, te_short);
     bool pending = true;
     bool previous = true;
     for (uint8_t index = 0; index < count; index++) {
@@ -4631,7 +4634,7 @@ static void bmw_v2_test_frame(const uint8_t *bits, uint8_t count)
                     sim_previous = !sim_previous;
                     const bool long_pulse = ((combo >> k) & 1u) != 0u;
                     chosen_levels[k] = sim_previous;
-                    chosen_durations[k] = long_pulse ? 1000 : 500;
+                    chosen_durations[k] = long_pulse ? te_long : te_short;
                     used++;
                     if (long_pulse || sim_pending)
                         got = !sim_previous;
@@ -4650,7 +4653,12 @@ static void bmw_v2_test_frame(const uint8_t *bits, uint8_t count)
         }
         TEST_ASSERT_TRUE(found);
     }
-    emit(!previous, 3000);
+    emit(!previous, end_gap);
+}
+
+static void bmw_v2_test_frame(const uint8_t *bits, uint8_t count)
+{
+    bmw_accumulator_test_frame(bits, count, 500, 1000, 2000, 3000);
 }
 
 static uint8_t feed_bmw_v2(SubGhzBmwV2Decoder *decoder, SubGhzBmwV2Signal *last)
@@ -4725,6 +4733,152 @@ static void test_bmw_v2_rejections(void)
     subghz_bmw_v2_init(&decoder);
     bmw_v2_test_frame(bits, 55);
     TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v2(&decoder, &signal));
+}
+
+static uint8_t bmw_v3_test_bits(uint8_t *bits, uint8_t header, uint64_t payload,
+                                uint8_t check, uint8_t check_bits)
+{
+    uint8_t count = 0;
+    for (int8_t i = 7; i >= 0; i--)
+        bits[count++] = (header >> i) & 1u;
+    for (int8_t i = 63; i >= 0; i--)
+        bits[count++] = (payload >> i) & 1u;
+    for (int8_t i = 7; i >= 8 - check_bits; i--)
+        bits[count++] = (check >> i) & 1u;
+    return count;
+}
+
+static uint8_t feed_bmw_v3(SubGhzBmwV3Decoder *decoder, SubGhzBmwV3Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzBmwV3Signal signal;
+        if (subghz_bmw_v3_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_bmw_v3_reference_and_xor(void)
+{
+    const uint64_t payload_a = 0x04ABCD123456789AULL;
+    const uint64_t release = 0x000BFBB766BDD4C3ULL;
+    const uint64_t e60 = 0x080BFBB3760EBAC0ULL;
+    const struct {
+        uint64_t payload;
+        uint8_t check;
+        uint8_t check_bits;
+        bool expected;
+        bool checked;
+    } cases[] = {
+        {payload_a, 0, 0, true, false},
+        {0x1001020304050607ULL, 0, 0, true, false},
+        {0x02FEDCBA98765432ULL, 0, 0, true, false},
+        {0x08F0E1D2C3B4A596ULL, 0, 0, true, false},
+        {0x03ABCD123456789AULL, 0, 0, false, false},
+        {payload_a, 0xF0, 8, true, true},
+        {payload_a, 0xF0, 7, true, true},
+        {payload_a, 0xF0, 6, true, false},
+        {payload_a, 0xF1, 8, true, false},
+        {e60, 0x49, 8, true, true},
+        {release, 0x8B, 8, true, true},
+        {release, 0, 0, false, false},
+        {0x01ABCD123456789AULL, 0xF5, 8, true, true},
+        {0x01ABCD123456789AULL, 0x75, 8, false, false},
+        {0x41ABCD123456789AULL, 0xB5, 8, true, true},
+        {0x21ABCD123456789AULL, 0xD5, 8, false, false},
+    };
+    uint8_t bits[80];
+    SubGhzBmwV3Decoder decoder;
+    SubGhzBmwV3Signal signal;
+    for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        const uint8_t count = bmw_v3_test_bits(bits, 0xCC, cases[i].payload,
+            cases[i].check, cases[i].check_bits);
+        subghz_bmw_v3_init(&decoder);
+        bmw_accumulator_test_frame(bits, count, 95, 190, 500, 500);
+        TEST_ASSERT_EQUAL_UINT8(cases[i].expected, feed_bmw_v3(&decoder, &signal));
+        if (cases[i].expected) {
+            TEST_ASSERT_EQUAL_HEX64(cases[i].payload, signal.data);
+            TEST_ASSERT_EQUAL_HEX32((cases[i].payload >> 40) & 0xFFFFu, signal.serial);
+            TEST_ASSERT_EQUAL_UINT8(cases[i].payload >> 56, signal.button);
+            TEST_ASSERT_EQUAL_UINT8(cases[i].payload & 0xFFu, signal.counter);
+            TEST_ASSERT_EQUAL(cases[i].checked, signal.crc_valid);
+        }
+    }
+}
+
+static void test_bmw_v3_rejections_and_flush(void)
+{
+    const uint64_t payload = 0x1001020304050607ULL;
+    uint8_t bits[110];
+    uint8_t count = 0;
+    SubGhzBmwV3Decoder decoder;
+    SubGhzBmwV3Signal signal;
+    for (uint8_t i = 0; i < 5u; i++)
+        bits[count++] = (0x15u >> (4u - i)) & 1u;
+    count += bmw_v3_test_bits(bits + count, 0xCC, payload, 0, 0);
+    subghz_bmw_v3_init(&decoder);
+    bmw_accumulator_test_frame(bits, count, 95, 190, 500, 500);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_v3(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(payload, signal.data);
+
+    count = bmw_v3_test_bits(bits, 0xCD, payload, 0, 0);
+    subghz_bmw_v3_init(&decoder);
+    bmw_accumulator_test_frame(bits, count, 95, 190, 500, 500);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v3(&decoder, &signal));
+    count = 0;
+    for (uint8_t i = 0; i < 30u; i++)
+        bits[count++] = (i & 1u) == 0u;
+    count += bmw_v3_test_bits(bits + count, 0xCC, payload, 0, 0);
+    subghz_bmw_v3_init(&decoder);
+    bmw_accumulator_test_frame(bits, count, 95, 190, 500, 500);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v3(&decoder, &signal));
+    count = bmw_v3_test_bits(bits, 0xCC, payload >> 1, 0, 0) - 1u;
+    subghz_bmw_v3_init(&decoder);
+    bmw_accumulator_test_frame(bits, count, 95, 190, 500, 500);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v3(&decoder, &signal));
+
+    const uint64_t e60 = 0x080BFBB3760EBAC0ULL;
+    count = bmw_v3_test_bits(bits, 0xCC, e60, 0x49, 7);
+    subghz_bmw_v3_init(&decoder);
+    bmw_accumulator_test_frame(bits, count, 95, 190, 500, 500);
+    pulse_count--;
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v3(&decoder, &signal));
+    TEST_ASSERT_TRUE(subghz_bmw_v3_flush(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(e60, signal.data);
+    TEST_ASSERT_TRUE(signal.crc_valid);
+    TEST_ASSERT_FALSE(subghz_bmw_v3_flush(&decoder, &signal));
+}
+
+static void test_bmw_v3_cas3_counter_primitive(void)
+{
+    const uint8_t key[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+    const uint8_t wrong[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    const uint32_t uid = 0x1A2B3C4D;
+    const uint32_t counter = 0x00010234;
+    const uint32_t auth = 0xCEB1DAFB;
+    TEST_ASSERT_EQUAL_HEX32(auth, subghz_bmw_v3_authenticator(uid, counter, key));
+    uint32_t recovered;
+    TEST_ASSERT_TRUE(subghz_bmw_v3_recover_counter(uid, key, auth, 0x34,
+                                                    counter - 1, &recovered));
+    TEST_ASSERT_EQUAL_HEX32(counter, recovered);
+    TEST_ASSERT_TRUE(subghz_bmw_v3_recover_counter(uid, key, auth, 0x34,
+                                                    counter - 0x300, &recovered));
+    TEST_ASSERT_EQUAL_HEX32(counter, recovered);
+    TEST_ASSERT_FALSE(subghz_bmw_v3_recover_counter(uid, key, auth, 0x34,
+                                                     counter, &recovered));
+    TEST_ASSERT_FALSE(subghz_bmw_v3_recover_counter(uid, key, auth, 0x34,
+                                                     counter - 0x1000, &recovered));
+    TEST_ASSERT_FALSE(subghz_bmw_v3_recover_counter(uid, wrong, auth, 0x34,
+                                                     counter - 1, &recovered));
+    uint8_t check;
+    const uint64_t frame = subghz_bmw_v3_frame_for_counter(0x5A5A, uid, key,
+                                                            0x00ABCD11, 0x08, &check);
+    TEST_ASSERT_EQUAL_HEX32(0xEA698C52, (frame >> 8) & 0xFFFFFFFFu);
+    TEST_ASSERT_EQUAL_UINT8(subghz_bmw_v3_payload_xor(frame), check);
+    TEST_ASSERT_EQUAL_UINT8(0x11, frame & 0xFFu);
 }
 
 static void test_registry_adapters_and_capture_width(void)
@@ -5352,7 +5506,7 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(TOYOTA_FOXFW, 0));
 
     subghz_auto_burst_reset();
-    uint8_t bmw_bits[56];
+    uint8_t bmw_bits[80];
     bmw_v2_test_bits(bmw_bits, 0x00CF9A3C5E7F213AULL, 56);
     bmw_v2_test_frame(bmw_bits, 56);
     memmove(pulses + 1, pulses, pulse_count * sizeof(pulses[0]));
@@ -5365,6 +5519,22 @@ static void test_registry_adapters_and_capture_width(void)
                             subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x9A3C5E, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX16(0x7F21, subghz_decenc_ctl.n32_rollingcode);
+
+    subghz_auto_burst_reset();
+    const uint8_t bmw_v3_len = bmw_v3_test_bits(bmw_bits, 0xCC,
+        0x080BFBB3760EBAC0ULL, 0x49, 8);
+    bmw_accumulator_test_frame(bmw_bits, bmw_v3_len, 95, 190, 500, 500);
+    memmove(pulses + 1, pulses, pulse_count * sizeof(pulses[0]));
+    pulses[0].level = true;
+    pulses[0].duration = 20;
+    pulse_count++;
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_bmw_v3(BMW_V3, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x080BFBB3760EBAC0ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x0BFB, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(0x08, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT8(0xC0, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -5465,6 +5635,9 @@ int main(void)
     RUN_TEST(test_toyota_foxfw_frame_restarts);
     RUN_TEST(test_bmw_v2_reference_frames);
     RUN_TEST(test_bmw_v2_rejections);
+    RUN_TEST(test_bmw_v3_reference_and_xor);
+    RUN_TEST(test_bmw_v3_rejections_and_flush);
+    RUN_TEST(test_bmw_v3_cas3_counter_primitive);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

@@ -48,6 +48,7 @@ static const subghz_group_map_t k_group_map[] = {
     { "Toyota",            GB(SubGhzIgnoreGroupVehicles) },
     { "Toyota (FoxFW)",    GB(SubGhzIgnoreGroupVehicles) },
     { "BMW V2",            GB(SubGhzIgnoreGroupVehicles) },
+    { "BMW/Mini V3",       GB(SubGhzIgnoreGroupVehicles) },
     { "KIA Seed",          GB(SubGhzIgnoreGroupVehicles) },
     { "Revers_RB2",        GB(SubGhzIgnoreGroupVehicles) },
     { "JLR V2",            GB(SubGhzIgnoreGroupVehicles) },
