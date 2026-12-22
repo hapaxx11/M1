@@ -2330,6 +2330,45 @@ void test_renault_arf_file_roundtrip(void)
     }
 }
 
+void test_bmw_v2_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "BMW V2", .bit_count = 56,
+        .key = 0x00CF9A3C5E7F213AULL, .serial = 0x9A3C5E,
+        .counter = 0x7F21, .te = 500,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_bmw_v2.sgh" : "/tmp/test_bmw_v2.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[800];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: BMW V2"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Serial: 10107998"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Cnt: 32545"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Hdr: 207"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Trl: 58"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("BMW V2", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(56, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        remove(path);
+    }
+    const char *path = "/tmp/test_bmw_v2_wrong_bits.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: BMW V2\nBit: 64\nKey: 00 CF 9A 3C 5E 7F 21 3A\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_toyota_foxfw_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t cases[] = {
@@ -3219,6 +3258,7 @@ int main(void)
 	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
+	RUN_TEST(test_bmw_v2_file_roundtrip);
 	RUN_TEST(test_toyota_foxfw_file_roundtrip);
 	RUN_TEST(test_mazda_v1_file_roundtrip);
 	RUN_TEST(test_mazda_v2_file_roundtrip);

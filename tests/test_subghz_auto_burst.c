@@ -46,6 +46,7 @@
 #include "subghz_bmw_fzv.h"
 #include "subghz_nissan_v0.h"
 #include "subghz_toyota_foxfw.h"
+#include "subghz_bmw_v2.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -4603,6 +4604,129 @@ static void test_toyota_foxfw_frame_restarts(void)
     TEST_ASSERT_EQUAL_HEX64(0x1234ABCD0A5C3E1BULL, signal.data);
 }
 
+static void bmw_v2_test_bits(uint8_t *bits, uint64_t frame, uint8_t count)
+{
+    for (uint8_t i = 0; i < count; i++)
+        bits[i] = (frame >> (count - 1u - i)) & 1u;
+}
+
+static void bmw_v2_test_frame(const uint8_t *bits, uint8_t count)
+{
+    pulse_count = 0;
+    emit(false, 2000);
+    emit(true, 500);
+    bool pending = true;
+    bool previous = true;
+    for (uint8_t index = 0; index < count; index++) {
+        bool found = false;
+        for (uint8_t pulses_needed = 1; pulses_needed <= 3u && !found; pulses_needed++) {
+            for (uint8_t combo = 0; combo < (1u << pulses_needed) && !found; combo++) {
+                bool sim_pending = pending;
+                bool sim_previous = previous;
+                bool chosen_levels[3];
+                uint32_t chosen_durations[3];
+                int got = -1;
+                uint8_t used = 0;
+                for (uint8_t k = 0; k < pulses_needed; k++) {
+                    sim_previous = !sim_previous;
+                    const bool long_pulse = ((combo >> k) & 1u) != 0u;
+                    chosen_levels[k] = sim_previous;
+                    chosen_durations[k] = long_pulse ? 1000 : 500;
+                    used++;
+                    if (long_pulse || sim_pending)
+                        got = !sim_previous;
+                    sim_pending = long_pulse ? sim_pending : !sim_pending;
+                    if (got >= 0)
+                        break;
+                }
+                if (got == bits[index]) {
+                    for (uint8_t k = 0; k < used; k++)
+                        emit(chosen_levels[k], chosen_durations[k]);
+                    pending = sim_pending;
+                    previous = sim_previous;
+                    found = true;
+                }
+            }
+        }
+        TEST_ASSERT_TRUE(found);
+    }
+    emit(!previous, 3000);
+}
+
+static uint8_t feed_bmw_v2(SubGhzBmwV2Decoder *decoder, SubGhzBmwV2Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzBmwV2Signal signal;
+        if (subghz_bmw_v2_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_bmw_v2_reference_frames(void)
+{
+    const uint64_t frame_a = 0x00CF9A3C5E7F213AULL;
+    const uint64_t frame_b = 0x00CF01234567893AULL;
+    uint8_t bits[65];
+    SubGhzBmwV2Decoder decoder;
+    SubGhzBmwV2Signal signal;
+    subghz_bmw_v2_init(&decoder);
+    bmw_v2_test_bits(bits, frame_a, 56);
+    bmw_v2_test_frame(bits, 56);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_v2(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(frame_a, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x9A3C5E, signal.serial);
+    TEST_ASSERT_EQUAL_HEX16(0x7F21, signal.counter);
+
+    bmw_v2_test_bits(bits, frame_b, 56);
+    bmw_v2_test_bits(bits + 56, 0xA, 4);
+    subghz_bmw_v2_init(&decoder);
+    bmw_v2_test_frame(bits, 60);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_v2(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(frame_b, signal.data);
+    bmw_v2_test_bits(bits + 56, 0xA5, 8);
+    subghz_bmw_v2_init(&decoder);
+    bmw_v2_test_frame(bits, 64);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_v2(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(frame_b, signal.data);
+}
+
+static void test_bmw_v2_rejections(void)
+{
+    const uint64_t frame_a = 0x00CF9A3C5E7F213AULL;
+    const uint64_t bad[] = {
+        frame_a ^ (1ULL << 48), frame_a ^ 1ULL,
+        0x00CF555555AAAA3AULL, 0x00CFFFFFFF12343AULL,
+        0x00CFAAAAAA12343AULL, 0x00CF00000012343AULL,
+    };
+    uint8_t bits[65];
+    SubGhzBmwV2Decoder decoder;
+    SubGhzBmwV2Signal signal;
+    for (uint8_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+        bmw_v2_test_bits(bits, bad[i], 56);
+        subghz_bmw_v2_init(&decoder);
+        bmw_v2_test_frame(bits, 56);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v2(&decoder, &signal));
+    }
+    bmw_v2_test_bits(bits, frame_a, 56);
+    bmw_v2_test_bits(bits + 56, 0x1A5, 9);
+    subghz_bmw_v2_init(&decoder);
+    bmw_v2_test_frame(bits, 65);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v2(&decoder, &signal));
+    bmw_v2_test_bits(bits, 0xA, 4);
+    bmw_v2_test_bits(bits + 4, frame_a, 56);
+    subghz_bmw_v2_init(&decoder);
+    bmw_v2_test_frame(bits, 60);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v2(&decoder, &signal));
+    bmw_v2_test_bits(bits, frame_a >> 1, 55);
+    subghz_bmw_v2_init(&decoder);
+    bmw_v2_test_frame(bits, 55);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_v2(&decoder, &signal));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -5226,6 +5350,21 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(0x0F, subghz_decenc_ctl.n32_key2);
     TEST_ASSERT_EQUAL_UINT8(2, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(TOYOTA_FOXFW, 0));
+
+    subghz_auto_burst_reset();
+    uint8_t bmw_bits[56];
+    bmw_v2_test_bits(bmw_bits, 0x00CF9A3C5E7F213AULL, 56);
+    bmw_v2_test_frame(bmw_bits, 56);
+    memmove(pulses + 1, pulses, pulse_count * sizeof(pulses[0]));
+    pulses[0].level = true;
+    pulses[0].duration = 20;
+    pulse_count++;
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_bmw_v2(BMW_V2, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x00CF9A3C5E7F213AULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x9A3C5E, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x7F21, subghz_decenc_ctl.n32_rollingcode);
 }
 
 int main(void)
@@ -5324,6 +5463,8 @@ int main(void)
     RUN_TEST(test_toyota_foxfw_reference_variants);
     RUN_TEST(test_toyota_foxfw_rejections);
     RUN_TEST(test_toyota_foxfw_frame_restarts);
+    RUN_TEST(test_bmw_v2_reference_frames);
+    RUN_TEST(test_bmw_v2_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

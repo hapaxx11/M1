@@ -318,5 +318,10 @@
 
 ### Phase 5BE — BMW V2
 - **Description**: Port BMW V2 receive and applicable TX/persistence with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add BMW V2 codec`
+
+### Phase 5BF — BMW/Mini V3
+- **Description**: Port BMW/Mini V3 receive and applicable TX/persistence with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add BMW and Mini V3 codec`

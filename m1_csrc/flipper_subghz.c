@@ -1097,6 +1097,17 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->counter = subghz_toyota_foxfw_variant_of_button(out->button);
 		}
 	}
+	if (result && strcmp(out->protocol, "BMW V2") == 0)
+	{
+		if (out->bit_count != 56u)
+			result = false;
+		else
+		{
+			out->serial = (out->key >> 24) & 0xFFFFFFu;
+			out->button = 0;
+			out->counter = (out->key >> 8) & 0xFFFFu;
+		}
+	}
 	if (result && strcmp(out->protocol, "Mazda V2") == 0)
 	{
 		out->serial = 0;
@@ -2440,6 +2451,12 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 			if (result)
 				result = ff_write_kv_uint32(&ff, "Hdr", capture->key_2 & 0xFFFFu);
 		}
+		if (result && strcmp(capture->protocol, "BMW V2") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Hdr", (capture->key >> 48) & 0xFFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Trl", capture->key & 0xFFu);
+		}
 		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
 		               strcmp(capture->protocol, "Porsche AG") == 0))
 			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);
@@ -2740,6 +2757,12 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 			result = ff_write_kv_uint32(&ff, "ButtonRaw", capture->key_2 >> 8);
 			if (result)
 				result = ff_write_kv_uint32(&ff, "Hdr", capture->key_2 & 0xFFFFu);
+		}
+		if (result && strcmp(capture->protocol, "BMW V2") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Hdr", (capture->key >> 48) & 0xFFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Trl", capture->key & 0xFFu);
 		}
 		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
 		               strcmp(capture->protocol, "Porsche AG") == 0))

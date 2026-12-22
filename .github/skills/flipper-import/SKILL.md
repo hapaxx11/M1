@@ -422,6 +422,9 @@ Toyota (FoxFW) reads and writes FoxFW's `Protocol: Toyota` with 66–68 bits and
 optional decimal `Tail` (zero when absent). Loading derives Serial/Btn and recovers
 the variant from the disjoint button lists; existing 56-bit Toyota keys stay on the
 original decoder. KAT does not include FoxFW's external TX plugin.
+BMW V2 uses ordinary 56-bit keys with Serial/Cnt/Hdr/Trl. Loading derives the fields
+from Key without applying receive-only framing/serial gates; other bit counts reject.
+KAT does not include FoxFW's shared external Manchester replay plugin.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

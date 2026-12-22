@@ -956,6 +956,10 @@ Consequences for agents:
   preserves sync/end-of-frame restarts across registry resets. Its `Toyota` key
   files persist the trailing bits as decimal `Tail`; the external upstream encoder
   is not available. See `tests/test_subghz_auto_burst.c`.
+  BMW V2 receives 56-bit AM frames with `0xCF`/`0x3A` framing, rejects degenerate
+  carved serials, and handles the reference's short/long accumulator and trailing-bit
+  alignment. Keys persist Serial/Cnt/Hdr/Trl; KAT has no built-in encoder. See
+  `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -971,7 +975,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  202 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  203 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

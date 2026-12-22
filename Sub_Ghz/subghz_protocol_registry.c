@@ -2247,6 +2247,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=66 },
         .decode = subghz_decode_toyota_foxfw,
     },
+    [BMW_V2] = {
+        .name   = "BMW V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=150,
+                    .min_count_bit_for_found=56 },
+        .decode = subghz_decode_bmw_v2,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
