@@ -455,6 +455,9 @@ nibble. Both formats reload the complete capture; legacy FoxFW files without Raw
 clear that nibble. Invalid frames and mismatched/malformed Raw values reject.
 CodeAlarm-FRDPC2002 uses ordinary 60-bit keys in both formats, with folded Serial
 and native Btn recovered from the captured row. The protocol is receive-only.
+Astrostart-2000 reads and writes FoxFW `AstroStart 2000` 52-bit keys in both
+formats, validates the inverse byte and ID checksum, and rejects other widths or
+corrupt keys. Replay sends three unchanged inverted-PWM uploads.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

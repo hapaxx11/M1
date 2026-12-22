@@ -2967,6 +2967,51 @@ void test_code_alarm_file_roundtrip(void)
     }
 }
 
+void test_astrostart_foxfw_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 372400000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Astrostart-2000", .bit_count = 52,
+        .key = 0x0002BD41234ABCD8ULL, .serial = 0x1234ABCD,
+        .button = 0x2B, .te = 326,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_astrostart.sgh" : "/tmp/test_astrostart.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[600];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: AstroStart 2000"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ? "Bits: 52" : "Bit: 52"));
+        TEST_ASSERT_NOT_NULL(strstr(text, native ?
+            "Payload: 0x0002BD41234ABCD8" : "Key: 00 02 BD 41 23 4A BC D8"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Astrostart-2000", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(52, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
+        remove(path);
+    }
+
+    const char *path = "/tmp/test_astrostart_invalid.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 372400000\n"
+        "Preset: FuriHalSubGhzPresetOok650Async\nProtocol: AstroStart 2000\n"
+        "Bit: 52\nKey: 00 02 BD 41 23 4A BC D9\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\nFrequency: 372400000\n"
+        "Preset: FuriHalSubGhzPresetOok650Async\nProtocol: AstroStart 2000\n"
+        "Bit: 51\nKey: 00 02 BD 41 23 4A BC D8\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_honda_v9_file_roundtrip(void)
 {
     const uint8_t bytes[17] = {
@@ -3585,6 +3630,7 @@ int main(void)
 	RUN_TEST(test_continental_file_roundtrip);
 	RUN_TEST(test_alps_foxfw_file_roundtrip);
 	RUN_TEST(test_code_alarm_file_roundtrip);
+	RUN_TEST(test_astrostart_foxfw_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);
 	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);

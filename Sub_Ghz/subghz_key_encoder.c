@@ -47,6 +47,7 @@
 #include "subghz_audi_v3.h"
 #include "subghz_bmw_cas3.h"
 #include "subghz_suzuki_ts002.h"
+#include "subghz_astrostart_2000.h"
 #include "subghz_renault_v1_arf.h"
 #include "subghz_datsun_lada.h"
 #include "subghz_opel_rolling.h"
@@ -302,6 +303,8 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Audi V3") == 0 ||
         subghz_ascii_strcasecmp(protocol, "BMW CAS3") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Suzuki TS002") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Astrostart-2000") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "AstroStart 2000") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Mazda Siemens") == 0 ||
         subghz_ascii_strcasecmp(protocol, "MazdaSiemens") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Sheriff CFM") == 0 ||
@@ -502,6 +505,10 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "Suzuki TS002") == 0)
         return subghz_suzuki_ts002_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "Astrostart-2000") == 0 ||
+        subghz_ascii_strcasecmp(params->protocol, "AstroStart 2000") == 0)
+        return subghz_astrostart_encode(params, out, max_pairs, repetitions);
+
     if (subghz_ascii_strcasecmp(params->protocol, "Mazda Siemens") == 0 ||
         subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0)
         return subghz_mazda_siemens_encode(params, out, max_pairs, repetitions);
@@ -595,6 +602,8 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                    subghz_ascii_strcasecmp(params->protocol, "Audi V3") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "BMW CAS3") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Suzuki TS002") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Astrostart-2000") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "AstroStart 2000") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Sheriff CFM") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Mercedes V0") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "GM") == 0 ||
@@ -694,6 +703,10 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "Suzuki TS002") == 0)
         return subghz_suzuki_ts002_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Astrostart-2000") == 0 ||
+        subghz_ascii_strcasecmp(params->protocol, "AstroStart 2000") == 0)
+        return subghz_astrostart_required_pairs(params, repetitions);
 
     if (subghz_ascii_strcasecmp(params->protocol, "Mazda Siemens") == 0 ||
         subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0)

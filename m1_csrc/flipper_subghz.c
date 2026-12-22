@@ -29,6 +29,7 @@
 #include "subghz_audi_v3.h"
 #include "subghz_suzuki_ts002.h"
 #include "subghz_alps_fwb1u545.h"
+#include "subghz_astrostart_2000.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -1112,6 +1113,21 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 		    out->button = signal.button;
 		    out->counter = signal.counter;
 		}
+	    }
+	}
+	if (result &&
+	    (strcmp(out->protocol, "AstroStart 2000") == 0 ||
+	     strcmp(out->protocol, "Astrostart-2000") == 0))
+	{
+	    SubGhzAstrostartSignal signal;
+	    if (out->bit_count != 52u ||
+	        !subghz_astrostart_validate(out->key, &signal))
+		result = false;
+	    else
+	    {
+		strcpy(out->protocol, "Astrostart-2000");
+		out->serial = signal.serial;
+		out->button = signal.button;
 	    }
 	}
 	if (result && strcmp(out->protocol, "Datsun Lada") == 0)
@@ -3020,6 +3036,17 @@ bool flipper_subghz_save_key_capture(
 	    converted.key_2 &= 0x0FFFu;
 	    converted.key_2_len = 0;
 	    converted.raw_len = 10;
+	    capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "AstroStart 2000") == 0 ||
+	     strcmp(capture->protocol, "Astrostart-2000") == 0) &&
+	    capture->bit_count == 52u)
+	{
+	    SubGhzAstrostartSignal signal;
+	    if (!subghz_astrostart_validate(capture->key, &signal))
+		return false;
+	    converted = *capture;
+	    converted.protocol = "AstroStart 2000";
 	    capture = &converted;
 	}
 	const bool is_vag = strcmp(capture->protocol, "VAG") == 0;

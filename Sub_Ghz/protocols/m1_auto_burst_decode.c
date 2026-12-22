@@ -56,6 +56,7 @@
 #include "subghz_siemens_5wy72xx.h"
 #include "subghz_alps_fwb1u545.h"
 #include "subghz_code_alarm_frdpc2002.h"
+#include "subghz_astrostart_2000.h"
 
 #define RENAULT_ONE_BUTTON_TE 473u
 #define ISUZU_STATIC_TE 523u
@@ -125,6 +126,7 @@ static SubGhzOpelMokkaDecoder opel_mokka_decoder;
 static SubGhzSiemens5wy72xxDecoder siemens_5wy72xx_decoder;
 static SubGhzAlpsFwb1u545Decoder alps_fwb1u545_decoder;
 static SubGhzCodeAlarmDecoder code_alarm_decoder;
+static SubGhzAstrostartDecoder astrostart_decoder;
 static bool initialized;
 
 static void auto_burst_init(void)
@@ -193,6 +195,7 @@ static void auto_burst_init(void)
     subghz_siemens_5wy72xx_init(&siemens_5wy72xx_decoder);
     subghz_alps_fwb1u545_init(&alps_fwb1u545_decoder);
     subghz_code_alarm_init(&code_alarm_decoder);
+    subghz_astrostart_init(&astrostart_decoder);
     initialized = true;
 }
 
@@ -260,6 +263,7 @@ void subghz_auto_burst_reset(void)
     subghz_siemens_5wy72xx_init(&siemens_5wy72xx_decoder);
     subghz_alps_fwb1u545_init(&alps_fwb1u545_decoder);
     subghz_code_alarm_init(&code_alarm_decoder);
+    subghz_astrostart_init(&astrostart_decoder);
     initialized = true;
 }
 
@@ -682,6 +686,27 @@ uint8_t subghz_decode_code_alarm(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.n8_buttonid = signal.button;
         subghz_decenc_ctl.ndecodedbitlength = 60;
         subghz_decenc_ctl.ndecodeddelay = 550;
+        subghz_decenc_ctl.ndecodedprotocol = protocol;
+        return 0;
+    }
+    return 1;
+}
+
+uint8_t subghz_decode_astrostart(uint16_t protocol, uint16_t pulse_count)
+{
+    auto_burst_init();
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAstrostartSignal signal;
+        if (!subghz_astrostart_feed(&astrostart_decoder, (i & 1u) == 0u,
+                                    subghz_decenc_ctl.pulse_times[i], &signal))
+            continue;
+        subghz_decenc_ctl.n64_decodedvalue = signal.data;
+        subghz_decenc_ctl.n32_key2 = 0;
+        subghz_decenc_ctl.n32_serialnumber = signal.serial;
+        subghz_decenc_ctl.n32_rollingcode = 0;
+        subghz_decenc_ctl.n8_buttonid = signal.button;
+        subghz_decenc_ctl.ndecodedbitlength = 52;
+        subghz_decenc_ctl.ndecodeddelay = 326;
         subghz_decenc_ctl.ndecodedprotocol = protocol;
         return 0;
     }

@@ -838,6 +838,12 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_EQUAL_UINT32(585, subghz_key_custom_required_pairs(&params, 1));
     params.key2_present = false;
     TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Astrostart-2000", 0x0002BD41234ABCD8ULL, 52, 326);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(159, subghz_key_custom_required_pairs(&params, 1));
+    strcpy(params.protocol, "AstroStart 2000");
+    TEST_ASSERT_EQUAL_UINT32(159, subghz_key_custom_required_pairs(&params, 1));
     params = make_params("Mazda Siemens", 0x1234567820000539ULL, 64, 250);
     params.cnt_present = true;
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));

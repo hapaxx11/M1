@@ -57,6 +57,7 @@
 #include "subghz_siemens_5wy72xx.h"
 #include "subghz_alps_fwb1u545.h"
 #include "subghz_code_alarm_frdpc2002.h"
+#include "subghz_astrostart_2000.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -1961,6 +1962,177 @@ static void test_code_alarm_rejections(void)
     }
     subghz_code_alarm_init(&decoder);
     TEST_ASSERT_EQUAL_UINT8(0, feed_code_alarm(&decoder, &signal));
+}
+
+static uint64_t astrostart_frame(uint8_t button, uint32_t id)
+{
+    uint8_t raw[7] = {button, (uint8_t)~button,
+                      id >> 24, id >> 16, id >> 8, id, 0};
+    uint8_t checksum = 0;
+    for (uint8_t i = 2; i < 6u; i++)
+        checksum = (checksum + (raw[i] >> 4) + (raw[i] & 0x0Fu)) & 0x0Fu;
+    raw[6] = checksum << 4;
+    uint64_t aligned = 0;
+    for (uint8_t i = 0; i < 7u; i++)
+        aligned = (aligned << 8) | raw[i];
+    return aligned >> 4;
+}
+
+static void astrostart_wire(uint64_t data, uint32_t zero, uint32_t one,
+                            uint32_t end, uint32_t pulse)
+{
+    for (int8_t i = 51; i >= 0; i--) {
+        emit(true, pulse);
+        emit(false, ((data >> i) & 1u) ? one : zero);
+    }
+    emit(true, pulse);
+    emit(false, end);
+}
+
+static uint8_t feed_astrostart(SubGhzAstrostartDecoder *decoder,
+                               SubGhzAstrostartSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzAstrostartSignal signal;
+        if (subghz_astrostart_feed(decoder, pulses[i].level,
+                                   pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_astrostart_recorded_frame_and_buttons(void)
+{
+    const uint64_t lock = astrostart_frame(0x2B, 0x3410DE88);
+    TEST_ASSERT_EQUAL_HEX64(0x02BD43410DE883ULL, lock);
+    astrostart_wire(lock, 300, 500, 10000, 100);
+    SubGhzAstrostartDecoder decoder;
+    SubGhzAstrostartSignal signal;
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_astrostart(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(lock, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x3410DE88, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x2B, signal.button);
+
+    static const uint8_t buttons[] = {
+        0x2B, 0x03, 0x27, 0x0F, 0x35, 0x37, 0x1F, 0x0D, 0x25,
+        0x15, 0x2D, 0x13, 0x33, 0x3D, 0x3B, 0x2F, 0x1D, 0x17,
+        0x23, 0x07, 0x0B, 0x3B, 0x3F, 0x00, 0xFF,
+    };
+    for (uint8_t i = 0; i < sizeof(buttons); i++) {
+        const uint64_t data = astrostart_frame(buttons[i], 0x0410DE88);
+        pulse_count = 0;
+        astrostart_wire(data, 326, 526, 20000, 100);
+        subghz_astrostart_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_astrostart(&decoder, &signal));
+        TEST_ASSERT_EQUAL_UINT8(buttons[i], signal.button);
+    }
+}
+
+static void test_astrostart_gap_windows_and_rejections(void)
+{
+    const uint64_t data = astrostart_frame(0x13, 0x3410DE88);
+    SubGhzAstrostartDecoder decoder;
+    SubGhzAstrostartSignal signal;
+    astrostart_wire(data, 247, 447, 10000, 100);
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_astrostart(&decoder, &signal));
+    pulse_count = 0;
+    astrostart_wire(data, 405, 540, 10000, 100);
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_astrostart(&decoder, &signal));
+    pulse_count = 0;
+    astrostart_wire(data, 246, 526, 10000, 100);
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_astrostart(&decoder, &signal));
+    pulse_count = 0;
+    astrostart_wire(data, 326, 446, 10000, 100);
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_astrostart(&decoder, &signal));
+
+    pulse_count = 0;
+    astrostart_wire(data, 326, 526, 10000, 100);
+    for (uint16_t i = pulse_count; i-- > 0u;) {
+        if (!pulses[i].level && pulses[i].duration == 526u) {
+            pulses[i].duration = 560;
+            break;
+        }
+    }
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_astrostart(&decoder, &signal));
+
+    uint64_t bad = data ^ (1ULL << 42);
+    pulse_count = 0;
+    astrostart_wire(bad, 326, 526, 10000, 100);
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_astrostart(&decoder, &signal));
+    bad = data ^ (1ULL << 21);
+    pulse_count = 0;
+    astrostart_wire(bad, 326, 526, 10000, 100);
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_astrostart(&decoder, &signal));
+
+    pulse_count = 0;
+    for (int8_t i = 51; i >= 1; i--) {
+        emit(true, 100);
+        emit(false, ((data >> i) & 1u) ? 526u : 326u);
+    }
+    emit(true, 100);
+    emit(false, 10000);
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_astrostart(&decoder, &signal));
+
+    pulse_count = 0;
+    emit(true, 100);
+    emit(false, 200);
+    astrostart_wire(data, 326, 526, 10000, 100);
+    subghz_astrostart_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_astrostart(&decoder, &signal));
+}
+
+static void test_astrostart_three_copy_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Astrostart-2000");
+    params.bit_count = 52;
+    params.key_value = astrostart_frame(0x13, 0x1234ABCD);
+    TEST_ASSERT_EQUAL_UINT32(159, subghz_astrostart_required_pairs(&params, 1));
+    SubGhzRawPair out[159];
+    TEST_ASSERT_EQUAL_UINT32(159, subghz_astrostart_encode(&params, out, 159, 1));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_astrostart_encode(&params, out, 158, 1));
+    params.key_value ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_astrostart_required_pairs(&params, 1));
+    params.key_value ^= 1u;
+
+    SubGhzAstrostartDecoder decoder;
+    SubGhzAstrostartSignal signal;
+    subghz_astrostart_init(&decoder);
+    uint8_t found = 0;
+    for (uint16_t copy = 0; copy < 3u; copy++) {
+        for (uint16_t i = 0; i < 52u; i++) {
+            const uint16_t pos = copy * 53u + i;
+            TEST_ASSERT_EQUAL_UINT32(326, out[pos].high_us);
+            const bool bit = (params.key_value >> (51 - i)) & 1u;
+            TEST_ASSERT_EQUAL_UINT32(bit ? 526u : 326u, out[pos].low_us);
+            if (subghz_astrostart_feed(&decoder, true, out[pos].high_us, &signal))
+                found++;
+            if (subghz_astrostart_feed(&decoder, false, out[pos].low_us, &signal))
+                found++;
+        }
+        const uint16_t end = copy * 53u + 52u;
+        TEST_ASSERT_EQUAL_UINT32(326, out[end].high_us);
+        TEST_ASSERT_EQUAL_UINT32(2000, out[end].low_us);
+        if (subghz_astrostart_feed(&decoder, true, out[end].high_us, &signal))
+            found++;
+        if (subghz_astrostart_feed(&decoder, false, out[end].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, found);
+    TEST_ASSERT_EQUAL_HEX32(0x1234ABCD, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x13, signal.button);
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -7116,6 +7288,17 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0xB1B988, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(6, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT16(60, subghz_decenc_ctl.ndecodedbitlength);
+
+    pulse_count = 0;
+    astrostart_wire(astrostart_frame(0x2B, 0x3410DE88), 326, 526, 10000, 100);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_astrostart(ASTROSTART_2000, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x02BD43410DE883ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x3410DE88, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(0x2B, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT16(52, subghz_decenc_ctl.ndecodedbitlength);
 }
 
 int main(void)
@@ -7244,6 +7427,9 @@ int main(void)
     RUN_TEST(test_alps_fwb1u545_rejections);
     RUN_TEST(test_code_alarm_recorded_lock_and_buttons);
     RUN_TEST(test_code_alarm_rejections);
+    RUN_TEST(test_astrostart_recorded_frame_and_buttons);
+    RUN_TEST(test_astrostart_gap_windows_and_rejections);
+    RUN_TEST(test_astrostart_three_copy_tx_rx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

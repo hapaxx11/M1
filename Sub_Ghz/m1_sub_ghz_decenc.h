@@ -403,6 +403,7 @@ enum {
 	SIEMENS_5WY72XX,
 	ALPS_FWB1U545,
 	CODE_ALARM_FRDPC2002,
+	ASTROSTART_2000,
 };
 
 /* Weather station decoded data */
@@ -751,6 +752,7 @@ uint8_t subghz_decode_opel_mokka(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_siemens_5wy72xx(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_alps_fwb1u545(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_code_alarm(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_astrostart(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

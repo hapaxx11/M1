@@ -123,7 +123,7 @@ safely on the target.
 | `siemens_5wy72xx` | Siemens-5WY72XX | Ported: OOK zero-bit Manchester RX with bounded 136-bit prefix, ≥113-bit/6001-position/full-payload/XOR/degenerate gates, little-endian ID and button/sequence recovery, four-byte Key_2 persistence; receive-only |
 | `alps_fwb1u545` | Alps-FWB1U545 | Ported: exact 76-bit FSK zero-bit Manchester RX with separate-preamble handling, 55/button-copy/ID gates and timing tolerance; FoxFW Key/Data plus ten-byte Raw round trips in .sub/.sgh, legacy no-Raw import; receive-only |
 | `code_alarm_frdpc2002` | CodeAlarm-FRDPC2002 | Ported: exact 60-bit OOK zero-bit Manchester RX, 100 µs tolerance and row-0 closure semantics, zero-prefix/non-degenerate data gates, folded 24-bit ID and button recovery, ordinary key persistence; receive-only |
-| `astrostart_2000` | Astrostart-2000 | Gap |
+| `astrostart_2000` | Astrostart-2000 | Ported: exact 52-bit PPM RX with exclusive tolerance windows/row gates, inverse+ID checksum, button/ID recovery, 372.4 MHz preset and v4 migration; FoxFW alias keys and three-copy inverted-PWM TX |
 | `chrysler_car_remote` | Chrysler-CarRemote | Gap |
 | `compustar_1wg3r` | Compustar-1WG3R | Gap |
 | `audiovox_pro_oe3b` | Audiovox-PROOE3B | Gap |

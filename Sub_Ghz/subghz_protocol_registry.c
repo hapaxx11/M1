@@ -2356,6 +2356,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=60 },
         .decode = subghz_decode_code_alarm,
     },
+    [ASTROSTART_2000] = {
+        .name   = "Astrostart-2000",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_300 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=326, .te_long=526, .te_delta=80,
+                    .min_count_bit_for_found=52 },
+        .decode = subghz_decode_astrostart,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

@@ -382,9 +382,14 @@
 - **Commit**: `Add CodeAlarm FRDPC2002 codec`
 
 ### Phase 6G — Astrostart-2000
-- **Description**: Port the Astrostart-2000 rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Description**: Port Astrostart-2000 PPM RX, FoxFW persistence, three-copy TX, and the 372.4 MHz preset migration.
+- **Status**: ✅ Complete
 - **Commit**: `Add Astrostart 2000 codec`
+
+### Phase 6H — Chrysler-CarRemote
+- **Description**: Port the Chrysler-CarRemote rtl_433 receive-chain codec with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Chrysler car remote codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

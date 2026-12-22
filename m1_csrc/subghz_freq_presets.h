@@ -41,13 +41,13 @@
 /* ── Preset table dimensions ──────────────────────────────────────────────── */
 
 /** Total number of real frequency presets in the table. */
-#define SUBGHZ_FREQ_PRESET_COUNT    65
+#define SUBGHZ_FREQ_PRESET_COUNT    66
 
 /** Sentinel index representing a user-entered custom frequency (== COUNT). */
-#define SUBGHZ_FREQ_PRESET_CUSTOM   65
+#define SUBGHZ_FREQ_PRESET_CUSTOM   66
 
 /** Index of the factory-default frequency preset (433.92 MHz). */
-#define SUBGHZ_FREQ_DEFAULT_IDX     40
+#define SUBGHZ_FREQ_DEFAULT_IDX     41
 
 #if SUBGHZ_FREQ_PRESET_CUSTOM > 127
 #error "SUBGHZ_FREQ_PRESET_CUSTOM exceeds the two-word frequency mask"

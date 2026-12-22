@@ -854,6 +854,10 @@ Consequences for agents:
   100 µs tolerance. It preserves row 0 across tolerance-driven row closures,
   rejects nonzero prefixes and degenerate data, and recovers the folded 24-bit ID
   and four-bit button. Ordinary keys persist; rtl_433/KAT provide no encoder.
+  Astrostart-2000 receives exact 52-bit PPM rows at 326/526 µs with 80 µs
+  tolerance, validates the inverse button byte and ID-nibble checksum, and
+  preserves the fixed code. FoxFW alias keys load with the same gates. Custom TX
+  emits three 53-pair uploads with 2 ms gaps. The 372.4 MHz preset is selectable.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.
@@ -1022,15 +1026,16 @@ Consequences for agents:
   field recovery and AM/FM coverage. TX uses the custom Magic Code waveform
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
-  serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  207 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  serial mask, not Flipper-ARF's truncated mask. `LEGACY_PROTOCOL_MAX` and
+  `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the
   corresponding pair count. Keep the 51/57-bit encoder→decoder round trips.
-  Settings files marked `subghz_freq_presets_v3=1` use current indices. Older
-  files migrate once through the 434.25 MHz insertion (44–63) and the Elero
-  869.4 MHz insertion (60–64), preserving both legacy and v2 saved indices.
+  Settings files marked `subghz_freq_presets_v4=1` use current indices. Older
+  files migrate once through the 434.25 MHz insertion (44–63), Elero 869.4 MHz
+  insertion (60–64), and Astrostart 372.4 MHz insertion (28–65), preserving
+  legacy, v2, and v3 saved indices. The registry currently has 214 entries.
   HiTag2 key-store replacement also checks `f_error()` after reading so a
   truncated temporary file can never replace the original database.
 - Fiat V2 preserves all 14 bytes in `Raw` and replays the documented
