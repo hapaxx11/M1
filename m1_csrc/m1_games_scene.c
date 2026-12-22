@@ -44,46 +44,6 @@ enum {
 
 /*--- Blocking delegates ---------------------------------------------------*/
 
-static void snake_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_snake_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
-static void tetris_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_tetris_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
-static void trex_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_trex_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
-static void pong_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_pong_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
-static void dice_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_dice_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
 static void music_on_enter(M1SceneApp *app)
 {
     (void)app;
@@ -107,38 +67,6 @@ static void clock_on_enter(M1SceneApp *app)
     m1_scene_pop(app);
 }
 
-static void game_2048_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_2048_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
-static void flappy_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_flappy_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
-static void coin_flip_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_coin_flip_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
-static void rps_on_enter(M1SceneApp *app)
-{
-    (void)app;
-    game_rps_run();
-    app->running = true;
-    m1_scene_pop(app);
-}
-
 static void queens_on_enter(M1SceneApp *app)
 {
     (void)app;
@@ -149,53 +77,26 @@ static void queens_on_enter(M1SceneApp *app)
 
 /*--- Handler tables -------------------------------------------------------*/
 
-static const M1SceneHandlers snake_handlers      = { .on_enter = snake_on_enter      };
-static const M1SceneHandlers tetris_handlers     = { .on_enter = tetris_on_enter     };
-static const M1SceneHandlers trex_handlers       = { .on_enter = trex_on_enter       };
-static const M1SceneHandlers pong_handlers       = { .on_enter = pong_on_enter       };
-static const M1SceneHandlers dice_handlers       = { .on_enter = dice_on_enter       };
 static const M1SceneHandlers music_handlers      = { .on_enter = music_on_enter      };
 static const M1SceneHandlers hex_viewer_handlers = { .on_enter = hex_viewer_on_enter };
 static const M1SceneHandlers clock_handlers      = { .on_enter = clock_on_enter      };
-static const M1SceneHandlers game_2048_handlers  = { .on_enter = game_2048_on_enter  };
-static const M1SceneHandlers flappy_handlers      = { .on_enter = flappy_on_enter      };
-static const M1SceneHandlers coin_flip_handlers   = { .on_enter = coin_flip_on_enter   };
-static const M1SceneHandlers rps_handlers         = { .on_enter = rps_on_enter         };
 static const M1SceneHandlers queens_handlers      = { .on_enter = queens_on_enter      };
 
 /*--- Menu scene -----------------------------------------------------------*/
 
-#define MENU_ITEM_COUNT  13
+#define MENU_ITEM_COUNT  4
 
 static const char *const menu_labels[MENU_ITEM_COUNT] = {
-    "Snake",
-    "Tetris",
-    "T-Rex Runner",
-    "Pong",
-    "Dice Roll",
     "Music Player",
     "Hex Viewer",
     "Clock",
-    "2048",
-    "Flappy Bird",
-    "Coin Flip",
-    "Rock Paper Scissors",
     "Queens",
 };
 
 static const uint8_t menu_targets[MENU_ITEM_COUNT] = {
-    GamesSceneSnake,
-    GamesSceneTetris,
-    GamesSceneTRex,
-    GamesScenePong,
-    GamesSceneDice,
     GamesSceneMusic,
     GamesSceneHexViewer,
     GamesSceneClock,
-    GamesScene2048,
-    GamesSceneFlappy,
-    GamesSceneCoinFlip,
-    GamesSceneRPS,
     GamesSceneQueens,
 };
 
@@ -234,19 +135,10 @@ static const M1SceneHandlers menu_handlers = {
 
 static const M1SceneHandlers *const scene_registry[GamesSceneCount] = {
     [GamesSceneMenu]      = &menu_handlers,
-    [GamesSceneSnake]     = &snake_handlers,
-    [GamesSceneTetris]    = &tetris_handlers,
-    [GamesSceneTRex]      = &trex_handlers,
-    [GamesScenePong]      = &pong_handlers,
-    [GamesSceneDice]      = &dice_handlers,
     [GamesSceneMusic]     = &music_handlers,
     [GamesSceneHexViewer] = &hex_viewer_handlers,
     [GamesSceneClock]     = &clock_handlers,
-    [GamesScene2048]      = &game_2048_handlers,
-    [GamesSceneFlappy]     = &flappy_handlers,
-    [GamesSceneCoinFlip]   = &coin_flip_handlers,
-    [GamesSceneRPS]        = &rps_handlers,
-    [GamesSceneQueens]     = &queens_handlers,
+    [GamesSceneQueens]    = &queens_handlers,
 };
 
 /*--- Entry point ----------------------------------------------------------*/

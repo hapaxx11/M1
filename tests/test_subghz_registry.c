@@ -1095,13 +1095,15 @@ void test_protocol_timing_regressions(void)
 void test_protocol_info_renderers_wired(void)
 {
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_nice_flor_s_info,
-		subghz_protocol_registry[NICE_FLOR_S].get_string);
+		subghz_protocol_get_string_fn(NICE_FLOR_S));
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_came_atomo_info,
-		subghz_protocol_registry[CAME_ATOMO].get_string);
+		subghz_protocol_get_string_fn(CAME_ATOMO));
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_alutech_at_4n_info,
-		subghz_protocol_registry[ALUTECH_AT4N].get_string);
+		subghz_protocol_get_string_fn(ALUTECH_AT4N));
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_phoenix_v2_info,
-		subghz_protocol_registry[PHOENIX_V2].get_string);
+		subghz_protocol_get_string_fn(PHOENIX_V2));
+	TEST_ASSERT_NULL(subghz_protocol_get_string_fn(PRINCETON));
+	TEST_ASSERT_NULL(subghz_protocol_get_string_fn(subghz_protocol_registry_count));
 }
 
 void test_bmw_fzv_precedes_nissan_v0(void)

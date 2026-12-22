@@ -48,9 +48,7 @@ GPIO_TARGETS = (
 GAMES_TARGETS = tuple(
     (f"Games/{label}", (index,), False)
     for index, label in enumerate((
-        "Snake", "Tetris", "T-Rex Runner", "Pong", "Dice Roll",
-        "Music Player", "Hex Viewer", "Clock", "2048", "Flappy Bird",
-        "Coin Flip", "Rock Paper Scissors", "Queens",
+        "Music Player", "Hex Viewer", "Clock", "Queens",
     ))
 )
 

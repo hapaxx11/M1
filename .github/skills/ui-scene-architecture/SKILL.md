@@ -509,7 +509,7 @@ compatibility — **never use it in new code**.
 | **WiFi** | ✅ Submenu model | 51 scene IDs split across 7 files; `HAL_Delay` eliminated; `CMD_WIFI_JOIN` async conversion N/A (SiN360 ESP32 has no async push) |
 | **Bluetooth** | ✅ Submenu model | 32 scene IDs split across 4 files; no hardware blocking |
 | **BadUSB/BadBT** | — Single function | Intentionally no submenus; `osDelay` calls are legitimate script-pacing delays |
-| **Games** | ✅ Submenu model | 8 game delegates from scene-based menu |
+| **Games** | ✅ Submenu model | Queens plus Music Player, Hex Viewer, and Clock delegates; other games excluded from the firmware target for flash headroom |
 | **ESL Tags** | ✅ Submenu model | 2-item menu; IR-based Pricer ESL tag interaction |
 | **Settings** | 🔶 Scene-wrapped | 21 scene IDs split across 5 files |
 

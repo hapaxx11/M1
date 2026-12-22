@@ -6,18 +6,17 @@
  * Polymorphic Info-screen renderers.
  *
  * Each function defined here matches the `SubGhzGetStringFn` signature
- * declared in `subghz_protocol_registry.h` and is installed onto a
- * specific protocol's registry entry via the `.get_string` slot.
+ * declared in `subghz_protocol_registry.h` and is selected by protocol index
+ * through `subghz_protocol_get_string_fn()`.
  *
  * These are pure-logic helpers — they take a `SubGhzSignalView` and a
  * caller-owned buffer, and write a NUL-terminated multi-line string
  * (rows separated by `\n`).  No hardware access, no heap allocation,
  * no file I/O.  Host-testable.
  *
- * The Saved scene's "Signal Info" draw helper consults
- * `proto->get_string` and, when non-NULL, invokes the registered
- * renderer for the file's protocol.  When NULL the scene falls back
- * to the existing generic "Proto / Key / Bits / TE" layout.
+ * The Saved scene's "Signal Info" draw helper invokes the registered renderer
+ * when present.  When absent, the scene falls back to the existing generic
+ * "Proto / Key / Bits / TE" layout.
  *
  * M1 Project — Hapax fork
  */
@@ -53,7 +52,7 @@ extern "C" {
  *   - If @p view->protocol is NULL or is not a recognised KeeLoq-family
  *     name, the renderer falls back to a generic "Proto: <unknown>"
  *     header followed by the raw key — this guards against a registry
- *     mis-wiring (e.g. the get_string slot being installed on a
+ *     mis-wiring (e.g. the KeeLoq renderer being selected for a
  *     non-KeeLoq entry).
  *   - On normal output the buffer always ends with NUL (no trailing
  *     newline); truncation is silent.

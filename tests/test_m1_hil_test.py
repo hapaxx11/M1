@@ -382,13 +382,13 @@ class TestRegistry(unittest.TestCase):
     def test_misc_audit_covers_remaining_non_subghz_menus(self):
         self.assertEqual(17, len(misc_audit.IR_TARGETS))
         self.assertEqual(8, len(misc_audit.GPIO_TARGETS))
-        self.assertEqual(13, len(misc_audit.GAMES_TARGETS))
+        self.assertEqual(4, len(misc_audit.GAMES_TARGETS))
         self.assertEqual(4, len(misc_audit.IR_SAVED_ACTIONS))
         self.assertEqual(3, len(misc_audit.CUSTOM_REMOTE_ACTIONS))
         self.assertEqual(2, len(misc_audit.CUSTOM_BUTTON_ACTIONS))
         for module, count in ((misc_audit.IR_TARGETS, 5),
                               (misc_audit.GPIO_TARGETS, 6),
-                              (misc_audit.GAMES_TARGETS, 13)):
+                              (misc_audit.GAMES_TARGETS, 4)):
             labels = [label for label, _path, _repeat in module]
             self.assertEqual(len(labels), len(set(labels)))
             for _label, path, _repeat in module:

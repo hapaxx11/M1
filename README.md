@@ -156,7 +156,7 @@ project discussion, and related project resources:
 - **Meshtastic** — bundled UART client with broadcast/direct messages, node roster, signal and telemetry views, notifications, and node configuration; see [`apps/meshtastic/README.md`](apps/meshtastic/README.md) for installation and wiring
 
 ### Games & Entertainment
-- Snake, Tetris, T-Rex Runner, Pong, 2048, Dice, Queens — built-in games accessible from the menu
+- **Queens** — Hapax-original built-in game; other game sources remain available for future conversion to external apps
 - **Music Player** — plays Flipper Music Format (`.fmf`) files from `SD:/Music/`
 
 ### WiFi

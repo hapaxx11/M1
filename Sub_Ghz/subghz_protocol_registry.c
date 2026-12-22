@@ -375,7 +375,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=400, .te_long=800, .te_delta=180, .min_count_bit_for_found=64 },
         .decode = subghz_decode_keeloq,
-        .get_string = subghz_signal_format_keeloq_info,
     },
     [OREGON_V2] = {
         .name   = "Oregon2",
@@ -440,7 +439,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=250, .te_long=500, .te_delta=120, .min_count_bit_for_found=64 },
         .decode = subghz_decode_starline,
-        .get_string = subghz_signal_format_keeloq_info,
     },
     [GATE_TX] = {
         .name   = "GateTX",
@@ -565,7 +563,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=600, .te_long=1200, .te_delta=250, .min_count_bit_for_found=62 },
         .decode = subghz_decode_came_atomo,
-        .get_string = subghz_signal_format_came_atomo_info,
     },
     [NICE_FLOR_S] = {
         .name   = "Nice FloR-S",
@@ -574,7 +571,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1000, .te_tolerance_pct=20, .min_count_bit_for_found=52 },
         .decode = subghz_decode_nice_flor_s,
-        .get_string = subghz_signal_format_nice_flor_s_info,
     },
     [ALUTECH_AT4N] = {
         .name   = "Alutech AT-4N",
@@ -583,7 +579,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=400, .te_long=800, .te_delta=140, .min_count_bit_for_found=72 },
         .decode = subghz_decode_alutech,
-        .get_string = subghz_signal_format_alutech_at_4n_info,
     },
     [CENTURION] = {
         .name   = "Centurion",
@@ -883,7 +878,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=427, .te_long=853, .te_delta=100, .min_count_bit_for_found=52 },
         .decode = subghz_decode_phoenix_v2,
-        .get_string = subghz_signal_format_phoenix_v2_info,
     },
     [REVERS_RB2] = {
         .name   = "Revers_RB2",
@@ -1151,7 +1145,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=400, .te_long=800, .te_delta=167,
                     .preamble_bits=12, .min_count_bit_for_found=72 },
         .decode = subghz_decode_jarolift,
-        .get_string = subghz_signal_format_keeloq_info,
     },
     [BENINCA_ARC] = {
         .name   = "Beninca ARC",
@@ -2357,6 +2350,26 @@ const SubGhzProtocolDef* subghz_protocol_get(uint16_t index)
 {
     if (index >= subghz_protocol_registry_count) return NULL;
     return &subghz_protocol_registry[index];
+}
+
+SubGhzGetStringFn subghz_protocol_get_string_fn(uint16_t index)
+{
+    switch (index) {
+    case KEELOQ:
+    case STAR_LINE:
+    case JAROLIFT:
+        return subghz_signal_format_keeloq_info;
+    case CAME_ATOMO:
+        return subghz_signal_format_came_atomo_info;
+    case NICE_FLOR_S:
+        return subghz_signal_format_nice_flor_s_info;
+    case ALUTECH_AT4N:
+        return subghz_signal_format_alutech_at_4n_info;
+    case PHOENIX_V2:
+        return subghz_signal_format_phoenix_v2_info;
+    default:
+        return NULL;
+    }
 }
 
 const char* subghz_protocol_get_name(uint16_t index)

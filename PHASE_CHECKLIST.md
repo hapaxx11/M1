@@ -340,3 +340,8 @@
 - **Description**: Integrate owner-supplied BCM2 car/key IDs and AES key with verified next-counter TX.
 - **Status**: 🔄 In progress
 - **Commit**: `Add Audi V3 keyed TX`
+
+### Phase 5BI-H — Recover registry flash headroom
+- **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.
+- **Status**: ✅ Complete
+- **Commit**: `Recover flash headroom for codec ports`
