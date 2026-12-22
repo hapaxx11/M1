@@ -458,6 +458,8 @@ and native Btn recovered from the captured row. The protocol is receive-only.
 Astrostart-2000 reads and writes FoxFW `AstroStart 2000` 52-bit keys in both
 formats, validates the inverse byte and ID checksum, and rejects other widths or
 corrupt keys. Replay sends three unchanged inverted-PWM uploads.
+Chrysler-CarRemote stores its wire-order 48-bit packet with recovered Serial/Btn
+in ordinary keys. It is receive-only and remains distinct from Chrysler V0.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

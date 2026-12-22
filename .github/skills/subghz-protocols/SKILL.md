@@ -858,6 +858,10 @@ Consequences for agents:
   tolerance, validates the inverse button byte and ID-nibble checksum, and
   preserves the fixed code. FoxFW alias keys load with the same gates. Custom TX
   emits three 53-pair uploads with 2 ms gaps. The 372.4 MHz preset is selectable.
+  Chrysler-CarRemote is distinct from Chrysler V0. It reads 48-bit rows, or drops
+  the trailing delimiter from rows of 49+ bits, then inverts/reverses each byte.
+  Checksum and multi-button consistency are required. Both packets of a press
+  report independently; ordinary keys persist and no upstream encoder exists.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.

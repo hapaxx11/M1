@@ -388,8 +388,13 @@
 
 ### Phase 6H — Chrysler-CarRemote
 - **Description**: Port the Chrysler-CarRemote rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Chrysler car remote codec`
+
+### Phase 6I — Compustar-1WG3R
+- **Description**: Port the Compustar-1WG3R rtl_433 receive-chain codec with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Compustar 1WG3R codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

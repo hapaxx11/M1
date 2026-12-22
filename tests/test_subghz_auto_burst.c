@@ -58,6 +58,7 @@
 #include "subghz_alps_fwb1u545.h"
 #include "subghz_code_alarm_frdpc2002.h"
 #include "subghz_astrostart_2000.h"
+#include "subghz_chrysler_car_remote.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -2133,6 +2134,131 @@ static void test_astrostart_three_copy_tx_rx(void)
     TEST_ASSERT_EQUAL_UINT8(3, found);
     TEST_ASSERT_EQUAL_HEX32(0x1234ABCD, signal.serial);
     TEST_ASSERT_EQUAL_UINT8(0x13, signal.button);
+}
+
+static uint64_t chrysler_car_packet(uint32_t id, uint8_t b4,
+                                    bool bad_checksum)
+{
+    uint8_t raw[6] = {id >> 24, id >> 16, id >> 8, id, b4, 0};
+    for (uint8_t i = 0; i < 5u; i++)
+        raw[5] += raw[i];
+    if (bad_checksum)
+        raw[5] = 0x12;
+    uint64_t wire = 0;
+    for (uint8_t i = 0; i < 6u; i++)
+        wire = (wire << 8) | (uint8_t)~reverse8(raw[i]);
+    return wire;
+}
+
+static void chrysler_car_bit(bool bit)
+{
+    emit(true, bit ? 330u : 650u);
+    emit(false, bit ? 3830u : 3510u);
+}
+
+static void chrysler_car_press(uint64_t first, uint8_t first_bits,
+                               uint64_t second, uint8_t second_bits)
+{
+    emit(true, 7377);
+    emit(false, 4128);
+    for (uint8_t i = 0; i < 25u; i++) {
+        emit(true, 325);
+        emit(false, i == 24u ? 16300u : 3835u);
+    }
+    for (uint8_t i = 0; i < first_bits; i++)
+        chrysler_car_bit(((first >> (47u - i)) & 1u) != 0u);
+    chrysler_car_bit(true);
+    pulses[pulse_count - 1u].duration = 16290;
+    for (uint8_t i = 0; i < second_bits; i++)
+        chrysler_car_bit(((second >> (47u - i)) & 1u) != 0u);
+    pulses[pulse_count - 1u].duration = 80000;
+}
+
+static uint8_t feed_chrysler_car(SubGhzChryslerCarDecoder *decoder,
+                                 SubGhzChryslerCarSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzChryslerCarSignal signal;
+        if (subghz_chrysler_car_feed(decoder, pulses[i].level,
+                                     pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_chrysler_car_recorded_two_packet_press(void)
+{
+    const uint64_t packet = chrysler_car_packet(0x401A7FED, 0x20, false);
+    TEST_ASSERT_EQUAL_HEX64(0xFDA70148FB98ULL, packet);
+    chrysler_car_press(packet, 48, packet, 48);
+    SubGhzChryslerCarDecoder decoder;
+    SubGhzChryslerCarSignal signal;
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(2, feed_chrysler_car(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(packet, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x401A7FED, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+}
+
+static void test_chrysler_car_button_and_multipress_rules(void)
+{
+    static const uint8_t b4[] = {0x10, 0x20, 0x40, 0x34, 0x74,
+                                 0x30, 0x14, 0x00, 0x04, 0x80, 0x9B};
+    static const bool valid[] = {true, true, true, true, true,
+                                 false, false, false, false, false, true};
+    for (uint8_t i = 0; i < sizeof(b4); i++) {
+        const uint64_t packet = chrysler_car_packet(0x40FC4ACD, b4[i], false);
+        pulse_count = 0;
+        chrysler_car_press(packet, 48, packet, 48);
+        SubGhzChryslerCarDecoder decoder;
+        SubGhzChryslerCarSignal signal;
+        subghz_chrysler_car_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(valid[i] ? 2 : 0,
+                                feed_chrysler_car(&decoder, &signal));
+    }
+}
+
+static void test_chrysler_car_rejections_and_row_recovery(void)
+{
+    const uint64_t good = chrysler_car_packet(0x403F7033, 0x40, false);
+    const uint64_t bad = chrysler_car_packet(0x403F7033, 0x40, true);
+    chrysler_car_press(bad, 48, bad, 48);
+    SubGhzChryslerCarDecoder decoder;
+    SubGhzChryslerCarSignal signal;
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_chrysler_car(&decoder, &signal));
+    pulse_count = 0;
+    chrysler_car_press(bad, 48, good, 48);
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_chrysler_car(&decoder, &signal));
+    pulse_count = 0;
+    chrysler_car_press(good, 46, good, 47);
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_chrysler_car(&decoder, &signal));
+
+    pulse_count = 0;
+    chrysler_car_press(good, 48, good, 48);
+    pulses[120].duration = 200;
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_chrysler_car(&decoder, &signal));
+    pulse_count = 0;
+    chrysler_car_press(good, 48, good, 48);
+    pulses[120].duration = 500;
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_chrysler_car(&decoder, &signal));
+    pulse_count = 0;
+    chrysler_car_press(good, 48, good, 48);
+    pulses[149].duration = 17501;
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(2, feed_chrysler_car(&decoder, &signal));
+    pulse_count = 0;
+    chrysler_car_press(good, 48, good, 48);
+    pulses[181].duration = 17501;
+    subghz_chrysler_car_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_chrysler_car(&decoder, &signal));
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -7299,6 +7425,18 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX32(0x3410DE88, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(0x2B, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT16(52, subghz_decenc_ctl.ndecodedbitlength);
+
+    const uint64_t chrysler_packet =
+        chrysler_car_packet(0x401A7FED, 0x20, false);
+    pulse_count = 0;
+    chrysler_car_press(chrysler_packet, 48, chrysler_packet, 48);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_chrysler_car_remote(CHRYSLER_CAR_REMOTE, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(chrysler_packet, subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x401A7FED, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(2, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT16(48, subghz_decenc_ctl.ndecodedbitlength);
 }
 
 int main(void)
@@ -7430,6 +7568,9 @@ int main(void)
     RUN_TEST(test_astrostart_recorded_frame_and_buttons);
     RUN_TEST(test_astrostart_gap_windows_and_rejections);
     RUN_TEST(test_astrostart_three_copy_tx_rx);
+    RUN_TEST(test_chrysler_car_recorded_two_packet_press);
+    RUN_TEST(test_chrysler_car_button_and_multipress_rules);
+    RUN_TEST(test_chrysler_car_rejections_and_row_recovery);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

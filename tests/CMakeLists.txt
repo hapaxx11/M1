@@ -6011,6 +6011,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
     ${M1_ROOT}/Sub_Ghz/subghz_code_alarm_frdpc2002.c
     ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chrysler_car_remote.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c

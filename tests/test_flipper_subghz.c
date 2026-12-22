@@ -3012,6 +3012,29 @@ void test_astrostart_foxfw_file_roundtrip(void)
     remove(path);
 }
 
+void test_chrysler_car_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 315100000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Chrysler-CarRemote", .bit_count = 48,
+        .key = 0xFDA70148FB98ULL, .serial = 0x401A7FED,
+        .button = 2, .te = 350,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_chrysler_car.sgh" : "/tmp/test_chrysler_car.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING(capture.protocol, loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(48, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(2, loaded.button);
+        remove(path);
+    }
+}
+
 void test_honda_v9_file_roundtrip(void)
 {
     const uint8_t bytes[17] = {
@@ -3631,6 +3654,7 @@ int main(void)
 	RUN_TEST(test_alps_foxfw_file_roundtrip);
 	RUN_TEST(test_code_alarm_file_roundtrip);
 	RUN_TEST(test_astrostart_foxfw_file_roundtrip);
+	RUN_TEST(test_chrysler_car_file_roundtrip);
 	RUN_TEST(test_honda_v9_file_roundtrip);
 	RUN_TEST(test_honda_v7_file_roundtrip);
 	RUN_TEST(test_honda_v6_foxfw_file_roundtrip);

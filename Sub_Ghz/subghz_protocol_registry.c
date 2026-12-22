@@ -2367,6 +2367,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=52 },
         .decode = subghz_decode_astrostart,
     },
+    [CHRYSLER_CAR_REMOTE] = {
+        .name   = "Chrysler-CarRemote",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=350, .te_long=700, .te_delta=100,
+                    .min_count_bit_for_found=48 },
+        .decode = subghz_decode_chrysler_car_remote,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
