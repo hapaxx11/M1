@@ -31,6 +31,7 @@
 #include "subghz_bmw_v3.h"
 #include "subghz_audi_v3.h"
 #include "subghz_bmw_cas3.h"
+#include "subghz_suzuki_ts002.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -826,6 +827,15 @@ void test_kat_protocol_custom_encoder_selection(void)
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
     TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
     TEST_ASSERT_EQUAL_UINT32(216, subghz_key_custom_required_pairs(&params, 1));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Suzuki TS002", 0x1401ADE9987DE217ULL, 72, 257);
+    params.key2 = 0xC6;
+    params.key2_present = true;
+    params.btn = 1;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(585, subghz_key_custom_required_pairs(&params, 1));
     params.key2_present = false;
     TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
     params = make_params("Mazda Siemens", 0x1234567820000539ULL, 64, 250);

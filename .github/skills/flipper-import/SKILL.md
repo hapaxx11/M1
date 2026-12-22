@@ -438,6 +438,9 @@ optional generic Lock/Unlock/Trunk mapping. Missing or mismatched car data rejec
 BMW CAS3 uses 64–128-bit keys and eight-byte Data. Above 64 bits, Data is required;
 64-bit legacy keys need no Data. Short Key rows and out-of-range bit counts reject.
 Exact replay sends three unchanged copies.
+Suzuki TS002 uses a 72-bit Key plus one-byte Key_2. Loading validates the counter/
+ID mask and derives Serial/Btn/Cnt; TX emits four next-press copies while preserving
+fixed bits and removing the held flag for non-Lock/Unlock commands.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

@@ -979,6 +979,10 @@ Consequences for agents:
   replays them unchanged three times. Eight-byte Data preserves all bits past Key;
   the post-callback reset retains the tail pulse for the next copy's sync. See
   `tests/test_subghz_auto_burst.c`.
+  Suzuki TS002 receives 72-bit AM frames, recovers the nine-bit counter and rotated
+  ID/mask, and preserves fixed bits. TX emits four next-press copies with Lock/
+  Unlock selection and held-flag removal; malformed masks and degenerate IDs reject.
+  See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -994,7 +998,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  206 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  207 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

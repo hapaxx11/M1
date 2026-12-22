@@ -396,6 +396,7 @@ enum {
 	BMW_V3,
 	AUDI_V3,
 	BMW_CAS3,
+	SUZUKI_TS002,
 };
 
 /* Weather station decoded data */
@@ -465,6 +466,7 @@ static inline bool subghz_psa_capture_needs_bruteforce(uint16_t protocol,
  *  - Renault V1: 3 bytes (frame bytes 8..10), stored in the key2 field.
  *  - Mazda V1: 1 byte (the seven-bit frame tail), stored in key2.
  *  - Toyota FoxFW: 1 byte (up to four trailing bits), stored in key2.
+ *  - Suzuki TS002: 1 byte (the final eight code bits), stored in key2.
  *  - Audi V3: 5 bytes (24-bit counter, check, BCM2 layout flag), stored in key2.
  *  - BMW CAS3: 8 bytes (bits beyond the first 64), stored in key2/Data.
  *  - Chrysler V0: 2 bytes (the 16-bit second wire word), stored in key2.
@@ -493,7 +495,7 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
     if (protocol == (uint16_t)RENAULT_ONE_BUTTON ||
         protocol == (uint16_t)KIA_MOBIS || protocol == (uint16_t)ISUZU_ROLLING ||
         protocol == (uint16_t)DUCATO_V0 || protocol == (uint16_t)MAZDA_V1 ||
-        protocol == (uint16_t)TOYOTA_FOXFW)
+        protocol == (uint16_t)TOYOTA_FOXFW || protocol == (uint16_t)SUZUKI_TS002)
         return 1u;
     if (protocol == (uint16_t)KIA_DENSO || protocol == (uint16_t)MERCEDES_V0 ||
         protocol == (uint16_t)GM || protocol == (uint16_t)CONTINENTAL_KR5V2X ||
@@ -722,6 +724,7 @@ uint8_t subghz_decode_bmw_v2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bmw_v3(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_audi_v3(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bmw_cas3(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_suzuki_ts002(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

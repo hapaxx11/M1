@@ -2331,6 +2331,46 @@ void test_renault_arf_file_roundtrip(void)
     }
 }
 
+void test_suzuki_ts002_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Suzuki TS002", .bit_count = 72,
+        .key = 0x1401ADE9987DE217ULL, .key_2 = 0xC6, .key_2_len = 1,
+        .serial = 0xADE998, .button = 1, .counter = 0x106, .te = 257,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_suzuki_ts002.sgh" :
+                                    "/tmp/test_suzuki_ts002.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        char text[900];
+        read_tmp(path, text, sizeof(text));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Suzuki TS002"));
+        TEST_ASSERT_NOT_NULL(strstr(text, "Key_2: C6"));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Suzuki TS002", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT32(72, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(capture.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(capture.key_2, loaded.key_2);
+        TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(1, loaded.button);
+        TEST_ASSERT_EQUAL_HEX32(0x106, loaded.counter);
+        remove(path);
+    }
+    const char *path = "/tmp/test_suzuki_ts002_invalid.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: Suzuki TS002\nBit: 72\nKey: 14 01 AD E9 98 3D E2 17\n"
+        "Key_2: C6\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    remove(path);
+}
+
 void test_bmw_cas3_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -3399,6 +3439,7 @@ int main(void)
 	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
+	RUN_TEST(test_suzuki_ts002_file_roundtrip);
 	RUN_TEST(test_bmw_cas3_file_roundtrip);
 	RUN_TEST(test_audi_v3_file_roundtrip);
 	RUN_TEST(test_bmw_v3_file_roundtrip);

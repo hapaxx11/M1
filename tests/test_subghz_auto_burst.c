@@ -50,6 +50,7 @@
 #include "subghz_bmw_v3.h"
 #include "subghz_audi_v3.h"
 #include "subghz_bmw_cas3.h"
+#include "subghz_suzuki_ts002.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -5378,6 +5379,134 @@ static void test_bmw_cas3_exact_replay(void)
     TEST_ASSERT_EQUAL_UINT32(198, subghz_bmw_cas3_required_pairs(&params, 1));
 }
 
+static void suzuki_test_cell(bool bit)
+{
+    emit(true, bit ? 514 : 257);
+    emit(false, bit ? 257 : 514);
+}
+
+static void suzuki_test_wire(uint64_t data, uint8_t tail)
+{
+    pulse_count = 0;
+    for (uint8_t i = 0; i < 4u; i++)
+        suzuki_test_cell(false);
+    for (uint8_t copy = 0; copy < 4u; copy++) {
+        emit(true, 1028);
+        emit(false, 1028);
+        for (int8_t i = 63; i >= 0; i--)
+            suzuki_test_cell((data >> i) & 1u);
+        for (int8_t i = 7; i >= 0; i--)
+            suzuki_test_cell((tail >> i) & 1u);
+        for (uint8_t i = 0; i < 72u; i++)
+            suzuki_test_cell(true);
+    }
+    emit(true, 257);
+    emit(false, 10000);
+}
+
+static uint8_t feed_suzuki(SubGhzSuzukiTs002Decoder *decoder,
+                           SubGhzSuzukiTs002Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzSuzukiTs002Signal signal;
+        if (subghz_suzuki_ts002_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_suzuki_ts002_reference_and_skew(void)
+{
+    SubGhzSuzukiTs002Decoder decoder;
+    SubGhzSuzukiTs002Signal signal;
+    subghz_suzuki_ts002_init(&decoder);
+    suzuki_test_wire(0x1401ADE9987DE217ULL, 0xC6);
+    TEST_ASSERT_EQUAL_UINT8(4, feed_suzuki(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x1401ADE9987DE217ULL, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xADE998, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x106, signal.counter);
+    TEST_ASSERT_TRUE(signal.crc_valid);
+    subghz_suzuki_ts002_init(&decoder);
+    suzuki_test_wire(0x1402ADE998A458C2ULL, 0x7B);
+    TEST_ASSERT_EQUAL_UINT8(4, feed_suzuki(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX16(0x09D, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(2, signal.button);
+    subghz_suzuki_ts002_init(&decoder);
+    suzuki_test_wire(0x1401ADE9987DE217ULL, 0xC6);
+    for (uint16_t i = 0; i < pulse_count; i++)
+        pulses[i].duration += pulses[i].level ? -20 : 20;
+    TEST_ASSERT_EQUAL_UINT8(4, feed_suzuki(&decoder, &signal));
+}
+
+static void test_suzuki_ts002_rejections(void)
+{
+    SubGhzSuzukiTs002Decoder decoder;
+    SubGhzSuzukiTs002Signal signal;
+    subghz_suzuki_ts002_init(&decoder);
+    suzuki_test_wire(0x1401ADE9987DE217ULL, 0xC7);
+    TEST_ASSERT_EQUAL_UINT8(4, feed_suzuki(&decoder, &signal));
+    TEST_ASSERT_FALSE(signal.crc_valid);
+    subghz_suzuki_ts002_init(&decoder);
+    suzuki_test_wire(0x1401ADE9983DE217ULL, 0xC6);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_suzuki(&decoder, &signal));
+    subghz_suzuki_ts002_init(&decoder);
+    suzuki_test_wire(0x1401FFFFFF000000ULL, 0);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_suzuki(&decoder, &signal));
+    subghz_suzuki_ts002_init(&decoder);
+    suzuki_test_wire(0x1401ADE9987DE217ULL, 0xC6);
+    pulse_count = 10u + 2u * 71u;
+    TEST_ASSERT_EQUAL_UINT8(0, feed_suzuki(&decoder, &signal));
+}
+
+static void test_suzuki_ts002_next_press_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Suzuki TS002");
+    params.bit_count = 72;
+    params.key_value = 0x1401ADE9987DE217ULL;
+    params.key2 = 0xC6;
+    params.key2_present = true;
+    params.btn = 1;
+    const uint32_t required = subghz_suzuki_ts002_required_pairs(&params, 1);
+    TEST_ASSERT_EQUAL_UINT32(585, required);
+    SubGhzRawPair *out = malloc(required * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    TEST_ASSERT_EQUAL_UINT32(required, subghz_suzuki_ts002_encode(&params, out, required, 1));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        emit(true, out[i].high_us);
+        emit(false, out[i].low_us);
+    }
+    SubGhzSuzukiTs002Decoder decoder;
+    SubGhzSuzukiTs002Signal signal;
+    subghz_suzuki_ts002_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(4, feed_suzuki(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(0x1401ADE9980BEEBFULL, signal.data);
+    TEST_ASSERT_EQUAL_UINT8(0xB8, signal.tail);
+    TEST_ASSERT_EQUAL_HEX16(0x107, signal.counter);
+    TEST_ASSERT_TRUE(signal.crc_valid);
+    params.key_value = 0x1421ADE9987DE217ULL;
+    params.btn = 8;
+    TEST_ASSERT_EQUAL_UINT32(required, subghz_suzuki_ts002_encode(&params, out, required, 1));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        emit(true, out[i].high_us);
+        emit(false, out[i].low_us);
+    }
+    subghz_suzuki_ts002_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(4, feed_suzuki(&decoder, &signal));
+    TEST_ASSERT_EQUAL_UINT8(1, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x107, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_suzuki_ts002_encode(&params, out, required - 1u, 1));
+    free(out);
+    params.bit_count = 64;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_suzuki_ts002_required_pairs(&params, 1));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -6065,6 +6194,18 @@ static void test_registry_adapters_and_capture_width(void)
                             subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0x01234567, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(BMW_CAS3, 0));
+
+    subghz_auto_burst_reset();
+    suzuki_test_wire(0x1401ADE9987DE217ULL, 0xC6);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_suzuki_ts002(SUZUKI_TS002, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x1401ADE9987DE217ULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0xADE998, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_HEX16(0x106, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(SUZUKI_TS002, 0));
 }
 
 int main(void)
@@ -6177,6 +6318,9 @@ int main(void)
     RUN_TEST(test_bmw_cas3_reference_frames);
     RUN_TEST(test_bmw_cas3_rejections);
     RUN_TEST(test_bmw_cas3_exact_replay);
+    RUN_TEST(test_suzuki_ts002_reference_and_skew);
+    RUN_TEST(test_suzuki_ts002_rejections);
+    RUN_TEST(test_suzuki_ts002_next_press_tx_rx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

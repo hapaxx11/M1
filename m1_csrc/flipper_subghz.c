@@ -27,6 +27,7 @@
 #include "subghz_datsun_lada.h"
 #include "subghz_toyota_foxfw.h"
 #include "subghz_audi_v3.h"
+#include "subghz_suzuki_ts002.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -88,7 +89,8 @@ static bool subghz_allow_single_byte_key_2(const char *protocol)
 	        subghz_strcasecmp(protocol, "Renault 1-Button") == 0 ||
 	        subghz_strcasecmp(protocol, "Kia Mobis") == 0 ||
 	        subghz_strcasecmp(protocol, "Isuzu Rolling") == 0 ||
-	        subghz_strcasecmp(protocol, "Mazda V1") == 0);
+	        subghz_strcasecmp(protocol, "Mazda V1") == 0 ||
+	        subghz_strcasecmp(protocol, "Suzuki TS002") == 0);
 }
 
 static bool subghz_parse_key_2(const char *value, uint64_t *key_2,
@@ -1110,6 +1112,19 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->serial = (out->key >> 4) & 0x0FFFFFFFu;
 			out->button = out->key & 0x0Fu;
 			out->counter = subghz_toyota_foxfw_variant_of_button(out->button);
+		}
+	}
+	if (result && strcmp(out->protocol, "Suzuki TS002") == 0)
+	{
+		SubGhzSuzukiTs002Signal signal;
+		if (out->bit_count != 72u || !out->has_key_2 ||
+		    !subghz_suzuki_ts002_read_key(out->key, out->key_2, &signal))
+			result = false;
+		else
+		{
+			out->serial = signal.serial;
+			out->button = signal.button;
+			out->counter = signal.counter;
 		}
 	}
 	if (result && strcmp(out->protocol, "BMW CAS3") == 0)

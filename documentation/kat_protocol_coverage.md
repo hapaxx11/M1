@@ -72,7 +72,7 @@ safely on the target.
 | `gm_rfa` | GM RFA | Ported: skew-corrected Manchester RX, lead/header gates, 3-byte prefix persistence; no upstream encoder |
 | `isuzu_rolling` | Isuzu Rolling | Ported: skew-corrected differential-Manchester RX, 105-cell/repeat gates, trailer persistence; no upstream encoder |
 | `isuzu_static` | Isuzu Static | Ported: Manchester RX, exact-frame/twin-copy gates; no upstream encoder |
-| `suzuki_ts002` | Suzuki TS002 | Gap |
+| `suzuki_ts002` | Suzuki TS002 | Ported: 72-bit AM RX, counter/ID/mask recovery, fixed-bit status, skew tolerance, four-copy next-counter/button TX and key persistence |
 | `opel_rolling` | Opel Rolling | Ported: 60-bit press and 32-bit held AM RX, integrity/skew gates, next-counter/button three-copy TX, key persistence |
 | `renault_one_button` | Renault 1-Button | Ported: Manchester RX, XOR/lead/header gates, Key_2 persistence; no upstream encoder |
 | `volvo_s40` | Volvo S40 | Ported: strict 64-bit AM RX, counter/sum parity transform, preamble/gap/ID gates; no upstream TX or key-file format |

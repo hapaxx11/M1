@@ -2284,6 +2284,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_bmw_cas3,
     },
+    [SUZUKI_TS002] = {
+        .name   = "Suzuki TS002",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=257, .te_long=514, .te_delta=110,
+                    .min_count_bit_for_found=72 },
+        .decode = subghz_decode_suzuki_ts002,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
