@@ -389,6 +389,7 @@ enum {
 	LDV_V0,
 	LEXUS_V0,
 	MAZDA_V1,
+	BMW_FZV,
 };
 
 /* Weather station decoded data */
@@ -704,6 +705,7 @@ uint8_t subghz_decode_psa_two_button(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_vw1(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_ldv_v0(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_lexus_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_bmw_fzv(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);

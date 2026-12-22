@@ -82,7 +82,7 @@ safely on the target.
 | `ldv_v0` | LDV V0 | Ported: 128-bit AM Manchester RX, wide timing tolerance, fixed-field/button-copy gates, serial/counter/hop recovery; receive-only, no upstream key format |
 | `lexus_v0` | Lexus V0 | Ported: 224-bit AM pulse/Manchester RX, serial recovery, complement verification across resets, structural gates; receive-only, no upstream key format |
 | `mazda_v1` | Mazda V1 | Ported: 71-bit half-bit-toggle AM/FM RX, polarity/marker gates, Mazda V2 delegation, seven-bit Key_2 tail persistence, exact three-copy replay |
-| `bmw_fzv` | BMW FZV | Gap |
+| `bmw_fzv` | BMW FZV | Ported: 64-bit differential-Manchester AM RX, sync/two-copy confirmation, duplicate suppression and ID recovery; receive-only, no upstream key format |
 | `nissan_v0` | Nissan V0 | Gap |
 | `toyota_foxfw` | Toyota (FoxFW) | Gap |
 | `bmw_v2` | BMW V2 | Gap |

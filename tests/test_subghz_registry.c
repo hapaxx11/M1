@@ -963,6 +963,8 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Lexus V0",        433920000UL, "Lexus V0 EU remote" },
 	{ "Mazda V1",        315000000UL, "Mazda V1 NA remote" },
 	{ "Mazda V1",        433920000UL, "Mazda V1 EU remote" },
+	{ "BMW FZV",         315000000UL, "BMW FZV NA remote" },
+	{ "BMW FZV",         433920000UL, "BMW FZV EU remote" },
 };
 
 void test_known_protocol_freqs_have_presets(void)

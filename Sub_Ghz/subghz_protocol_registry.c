@@ -2216,6 +2216,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=71 },
         .decode = subghz_decode_mazda_v1,
     },
+    [BMW_FZV] = {
+        .name   = "BMW FZV",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=200,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_bmw_fzv,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

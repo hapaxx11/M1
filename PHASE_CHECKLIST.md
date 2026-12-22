@@ -303,5 +303,10 @@
 
 ### Phase 5BB — BMW FZV
 - **Description**: Port BMW FZV receive and applicable TX/persistence with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add BMW FZV codec`
+
+### Phase 5BC — Nissan V0
+- **Description**: Port Nissan V0 receive and applicable TX/persistence, preserving BMW FZV priority.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Nissan V0 codec`

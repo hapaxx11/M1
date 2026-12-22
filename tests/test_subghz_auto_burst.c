@@ -43,6 +43,7 @@
 #include "subghz_ldv_v0.h"
 #include "subghz_lexus_v0.h"
 #include "subghz_mazda_v1.h"
+#include "subghz_bmw_fzv.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -4284,6 +4285,73 @@ static void test_mazda_v1_replay_and_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_mazda_v1(&decoder, false, &signal));
 }
 
+static void bmw_fzv_test_copy(uint64_t frame)
+{
+    for (uint8_t i = 0; i < 80u; i++) {
+        const bool bit = i < 16u ? (i & 1u) != 0u :
+            ((frame >> (63u - (i - 16u))) & 1u) != 0u;
+        emit(!bit, 500);
+        emit(bit, 500);
+    }
+    emit(!pulses[pulse_count - 1u].level, 2470);
+}
+
+static void bmw_fzv_test_burst(uint64_t frame, uint8_t copies)
+{
+    pulse_count = 0;
+    for (uint8_t i = 0; i < copies; i++)
+        bmw_fzv_test_copy(frame);
+}
+
+static uint8_t feed_bmw_fzv(SubGhzBmwFzvDecoder *decoder,
+                            SubGhzBmwFzvSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzBmwFzvSignal signal;
+        if (subghz_bmw_fzv_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_bmw_fzv_confirmation_and_fields(void)
+{
+    const uint64_t real = 0x30341026DDF240AFULL;
+    SubGhzBmwFzvDecoder decoder;
+    SubGhzBmwFzvSignal signal;
+    subghz_bmw_fzv_init(&decoder);
+    bmw_fzv_test_burst(real, 4);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_fzv(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(real, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x40, signal.serial);
+    bmw_fzv_test_burst(real, 1);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_fzv(&decoder, &signal));
+
+    subghz_bmw_fzv_init(&decoder);
+    bmw_fzv_test_burst(real, 1);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_fzv(&decoder, &signal));
+}
+
+static void test_bmw_fzv_rejections_and_new_press(void)
+{
+    const uint64_t real = 0x30341026DDF240AFULL;
+    const uint64_t second = 0x309956573180406DULL;
+    SubGhzBmwFzvDecoder decoder;
+    SubGhzBmwFzvSignal signal;
+    subghz_bmw_fzv_init(&decoder);
+    bmw_fzv_test_burst(0x31341026DDF240AFULL, 4);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_bmw_fzv(&decoder, &signal));
+    bmw_fzv_test_burst(real, 3);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_fzv(&decoder, &signal));
+    bmw_fzv_test_burst(second, 3);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_fzv(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(second, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x40, signal.serial);
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -4873,6 +4941,15 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(63, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_serialnumber);
     TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_key2);
+
+    subghz_auto_burst_reset();
+    bmw_fzv_test_burst(0x30341026DDF240AFULL, 2);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_bmw_fzv(BMW_FZV, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x30341026DDF240AFULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x40, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(64, subghz_decenc_ctl.ndecodedbitlength);
 }
 
 int main(void)
@@ -4964,6 +5041,8 @@ int main(void)
     RUN_TEST(test_lexus_v0_rejections);
     RUN_TEST(test_mazda_v1_oracle_and_delegation);
     RUN_TEST(test_mazda_v1_replay_and_rejections);
+    RUN_TEST(test_bmw_fzv_confirmation_and_fields);
+    RUN_TEST(test_bmw_fzv_rejections_and_new_press);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
