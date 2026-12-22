@@ -951,6 +951,11 @@ Consequences for agents:
   Nissan V0 receives 64-bit AM differential-Manchester frames with its reference
   six-bit sync/marker and same-frame suppression. BMW FZV precedes this deliberately
   weak structural match. No TX or key-file codec exists upstream.
+  Toyota (FoxFW) selects Tundra's 67-bit NRZ or Prius/Corolla's 66–68-bit PWM
+  from the preamble, applies variant-specific button/plausibility checks, and
+  preserves sync/end-of-frame restarts across registry resets. Its `Toyota` key
+  files persist the trailing bits as decimal `Tail`; the external upstream encoder
+  is not available. See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -966,7 +971,7 @@ Consequences for agents:
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
   serial mask, not Flipper-ARF's truncated mask. The registry currently has
-  201 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  202 entries; `LEGACY_PROTOCOL_MAX` and `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
   capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the

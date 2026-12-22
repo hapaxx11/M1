@@ -313,5 +313,10 @@
 
 ### Phase 5BD — Toyota FoxFW
 - **Description**: Port Toyota FoxFW receive and applicable TX/persistence with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add Toyota FoxFW codec`
+
+### Phase 5BE — BMW V2
+- **Description**: Port BMW V2 receive and applicable TX/persistence with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add BMW V2 codec`

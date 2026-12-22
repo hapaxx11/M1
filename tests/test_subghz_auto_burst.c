@@ -45,6 +45,7 @@
 #include "subghz_mazda_v1.h"
 #include "subghz_bmw_fzv.h"
 #include "subghz_nissan_v0.h"
+#include "subghz_toyota_foxfw.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -4411,6 +4412,197 @@ static void test_nissan_v0_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_nissan_v0(&decoder, &signal));
 }
 
+static uint8_t toyota_test_bits(uint8_t *bits, uint32_t hop, uint32_t serial,
+                                uint8_t button, uint8_t tail, uint8_t tail_len)
+{
+    uint8_t count = 0;
+    for (int8_t i = 31; i >= 0; i--)
+        bits[count++] = (hop >> i) & 1u;
+    for (int8_t i = 27; i >= 0; i--)
+        bits[count++] = (serial >> i) & 1u;
+    for (int8_t i = 3; i >= 0; i--)
+        bits[count++] = (button >> i) & 1u;
+    for (int8_t i = tail_len - 1; i >= 0; i--)
+        bits[count++] = (tail >> i) & 1u;
+    return count;
+}
+
+static void toyota_c_data(const uint8_t *bits, uint8_t count, uint32_t end)
+{
+    for (uint8_t i = 0; i < count; i++) {
+        emit(true, bits[i] ? 800 : 400);
+        emit(false, i + 1u == count ? end : (bits[i] ? 450 : 850));
+    }
+}
+
+static void toyota_c_frame(const uint8_t *bits, uint8_t count, uint8_t preamble,
+                           uint32_t end)
+{
+    pulse_count = 0;
+    emit(false, 10000);
+    for (uint8_t i = 0; i < preamble; i++) {
+        emit(true, 380);
+        emit(false, 440);
+    }
+    emit(true, 380);
+    emit(false, 1250);
+    toyota_c_data(bits, count, end);
+}
+
+static void toyota_b_frame(const uint8_t *bits, uint8_t count, uint8_t preamble)
+{
+    pulse_count = 0;
+    emit(false, 10000);
+    for (uint8_t i = 0; i < preamble; i++) {
+        emit(true, 200);
+        emit(false, 390);
+    }
+    emit(true, 200);
+    emit(false, 1940);
+    for (uint8_t i = 0; i < count; i++)
+        emit((i & 1u) == 0u, bits[i] ? 390 : 200);
+    emit(!pulses[pulse_count - 1u].level, 10000);
+}
+
+static uint8_t feed_toyota_foxfw(SubGhzToyotaFoxfwDecoder *decoder,
+                                 SubGhzToyotaFoxfwSignal *last, bool reset_on_hit)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzToyotaFoxfwSignal signal;
+        if (subghz_toyota_foxfw_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+            if (reset_on_hit)
+                subghz_toyota_foxfw_reset(decoder);
+        }
+    }
+    return found;
+}
+
+static void test_toyota_foxfw_reference_variants(void)
+{
+    static const uint8_t c_buttons[] = {0x0B, 0x0E, 0x0D, 0x07};
+    static const uint8_t b_buttons[] = {0x0A, 0x05, 0x0F, 0x04};
+    uint8_t bits[69];
+    SubGhzToyotaFoxfwDecoder decoder;
+    SubGhzToyotaFoxfwSignal signal;
+    for (uint8_t len = 66; len <= 68u; len++) {
+        const uint8_t tail_len = len - 64u;
+        const uint8_t tail = (1u << tail_len) - 1u;
+        for (uint8_t i = 0; i < sizeof(c_buttons); i++) {
+            TEST_ASSERT_EQUAL_UINT8(len, toyota_test_bits(bits, 0x1234ABCD,
+                0x0A5C3E1, c_buttons[i], tail, tail_len));
+            subghz_toyota_foxfw_init(&decoder);
+            toyota_c_frame(bits, len, 8, 8000);
+            TEST_ASSERT_EQUAL_UINT8(1, feed_toyota_foxfw(&decoder, &signal, true));
+            TEST_ASSERT_EQUAL_HEX64(0x1234ABCD0A5C3E10ULL | c_buttons[i], signal.data);
+            TEST_ASSERT_EQUAL_HEX32(0x0A5C3E1, signal.serial);
+            TEST_ASSERT_EQUAL_UINT8(c_buttons[i], signal.button);
+            TEST_ASSERT_EQUAL_UINT8(tail, signal.tail);
+            TEST_ASSERT_EQUAL_UINT8(2, signal.variant);
+        }
+    }
+    for (uint8_t i = 0; i < sizeof(b_buttons); i++) {
+        TEST_ASSERT_EQUAL_UINT8(67, toyota_test_bits(bits, 0x5EED1234,
+            0x0BEEF42, b_buttons[i], 3, 3));
+        subghz_toyota_foxfw_init(&decoder);
+        toyota_b_frame(bits, 67, 12);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_toyota_foxfw(&decoder, &signal, true));
+        TEST_ASSERT_EQUAL_HEX64(0x5EED12340BEEF420ULL | b_buttons[i], signal.data);
+        TEST_ASSERT_EQUAL_UINT8(3, signal.tail);
+        TEST_ASSERT_EQUAL_UINT8(1, signal.variant);
+    }
+    TEST_ASSERT_EQUAL_UINT8(69, toyota_test_bits(bits, 0x1234ABCD,
+        0x0A5C3E1, 0x0B, 0x16, 5));
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_c_frame(bits, 69, 8, 8000);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_toyota_foxfw(&decoder, &signal, true));
+    TEST_ASSERT_EQUAL_UINT8(68, signal.bit_count);
+    TEST_ASSERT_EQUAL_UINT8(11, signal.tail);
+}
+
+static void test_toyota_foxfw_rejections(void)
+{
+    uint8_t bits[69];
+    SubGhzToyotaFoxfwDecoder decoder;
+    SubGhzToyotaFoxfwSignal signal;
+    const uint32_t hops[] = {0x1234ABCD, 0x1234ABCD, 0xFFFFFFFF};
+    const uint32_t serials[] = {0x0A5C3E1, 0, 0x0A5C3E1};
+    const uint8_t buttons[] = {1, 0x0B, 0x0B};
+    for (uint8_t i = 0; i < 3u; i++) {
+        const uint8_t count = toyota_test_bits(bits, hops[i], serials[i], buttons[i], 11, 4);
+        subghz_toyota_foxfw_init(&decoder);
+        toyota_c_frame(bits, count, 8, 8000);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_toyota_foxfw(&decoder, &signal, false));
+    }
+    uint8_t count = toyota_test_bits(bits, 0x1234ABCD, 0x0A5C3E1, 0x0B, 1, 1);
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_c_frame(bits, count, 8, 8000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_toyota_foxfw(&decoder, &signal, false));
+    count = toyota_test_bits(bits, 0x1234ABCD, 0x0A5C3E1, 0x0B, 11, 4);
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_c_frame(bits, count, 8, 8000);
+    pulses[18].duration = 1600;
+    TEST_ASSERT_EQUAL_UINT8(0, feed_toyota_foxfw(&decoder, &signal, false));
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_c_frame(bits, count, 5, 8000);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_toyota_foxfw(&decoder, &signal, false));
+    count = toyota_test_bits(bits, 0x5EED1234, 0x0BEEF42, 0x0B, 3, 3);
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_b_frame(bits, count, 12);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_toyota_foxfw(&decoder, &signal, false));
+    count = toyota_test_bits(bits, 0x5EED1234, 0x0BEEF42, 0x0A, 3, 2);
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_b_frame(bits, count, 12);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_toyota_foxfw(&decoder, &signal, false));
+}
+
+static void test_toyota_foxfw_frame_restarts(void)
+{
+    uint8_t first[69];
+    uint8_t second[69];
+    uint8_t first_len = toyota_test_bits(first, 0x1234ABCD, 0x0A5C3E1, 0x0B, 11, 4);
+    uint8_t second_len = toyota_test_bits(second, 0x1234ABCD, 0x0A5C3E1, 0x0E, 6, 4);
+    SubGhzToyotaFoxfwDecoder decoder;
+    SubGhzToyotaFoxfwSignal signal;
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_c_frame(first, first_len, 8, 1250);
+    toyota_c_data(second, second_len, 8000);
+    TEST_ASSERT_EQUAL_UINT8(2, feed_toyota_foxfw(&decoder, &signal, true));
+    TEST_ASSERT_EQUAL_HEX64(0x1234ABCD0A5C3E1EULL, signal.data);
+    TEST_ASSERT_EQUAL_UINT8(6, signal.tail);
+
+    first_len = toyota_test_bits(first, 0x1234ABCD, 0x0A5C3E1, 0x0D, 5, 3);
+    second_len = toyota_test_bits(second, 0x1234ABCD, 0x0A5C3E1, 0x07, 5, 3);
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_c_frame(first, first_len, 8, 450);
+    emit(true, 1200);
+    TestPulse first_pulses[400];
+    const uint16_t first_count = pulse_count;
+    memcpy(first_pulses, pulses, first_count * sizeof(first_pulses[0]));
+    toyota_c_frame(second, second_len, 8, 8000);
+    memmove(pulses + first_count, pulses, pulse_count * sizeof(pulses[0]));
+    memcpy(pulses, first_pulses, first_count * sizeof(pulses[0]));
+    pulse_count += first_count;
+    TEST_ASSERT_EQUAL_UINT8(2, feed_toyota_foxfw(&decoder, &signal, true));
+    TEST_ASSERT_EQUAL_HEX64(0x1234ABCD0A5C3E17ULL, signal.data);
+
+    first_len = toyota_test_bits(first, 0x1234ABCD, 0x0A5C3E1, 0x07, 2, 2);
+    second_len = toyota_test_bits(second, 0x1234ABCD, 0x0A5C3E1, 0x0B, 2, 2);
+    subghz_toyota_foxfw_init(&decoder);
+    toyota_c_frame(first, first_len, 8, 1020);
+    for (uint8_t i = 0; i < 6u; i++) {
+        emit(true, i == 0u ? 250 : 380);
+        emit(false, 440);
+    }
+    emit(true, 380);
+    emit(false, 1250);
+    toyota_c_data(second, second_len, 8000);
+    TEST_ASSERT_EQUAL_UINT8(2, feed_toyota_foxfw(&decoder, &signal, true));
+    TEST_ASSERT_EQUAL_HEX64(0x1234ABCD0A5C3E1BULL, signal.data);
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -5017,6 +5209,23 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(nissan_v0_test_payload(),
                             subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_HEX32(0, subghz_decenc_ctl.n32_serialnumber);
+
+    subghz_auto_burst_reset();
+    uint8_t toyota_bits[69];
+    const uint8_t toyota_len = toyota_test_bits(toyota_bits, 0x3F2E5098,
+        0x07231804, 0x0B, 0x0F, 4);
+    toyota_c_frame(toyota_bits, toyota_len, 8, 8000);
+    memmove(pulses, pulses + 1, (pulse_count - 1u) * sizeof(pulses[0]));
+    pulse_count--;
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_toyota_foxfw(TOYOTA_FOXFW, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x3F2E50987231804BULL,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0x07231804, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(0x0F, subghz_decenc_ctl.n32_key2);
+    TEST_ASSERT_EQUAL_UINT8(2, subghz_decenc_ctl.n32_rollingcode);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_capture_key2_len(TOYOTA_FOXFW, 0));
 }
 
 int main(void)
@@ -5112,6 +5321,9 @@ int main(void)
     RUN_TEST(test_bmw_fzv_rejections_and_new_press);
     RUN_TEST(test_nissan_v0_reference_and_dedup);
     RUN_TEST(test_nissan_v0_rejections);
+    RUN_TEST(test_toyota_foxfw_reference_variants);
+    RUN_TEST(test_toyota_foxfw_rejections);
+    RUN_TEST(test_toyota_foxfw_frame_restarts);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

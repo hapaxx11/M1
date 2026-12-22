@@ -2236,6 +2236,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_nissan_v0,
     },
+    [TOYOTA_FOXFW] = {
+        .name   = "Toyota (FoxFW)",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=400, .te_long=800, .te_delta=100,
+                    .min_count_bit_for_found=66 },
+        .decode = subghz_decode_toyota_foxfw,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =

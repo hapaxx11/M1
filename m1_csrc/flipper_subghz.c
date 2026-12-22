@@ -25,6 +25,7 @@
 #include "subghz_continental.h"
 #include "subghz_honda_v10.h"
 #include "subghz_datsun_lada.h"
+#include "subghz_toyota_foxfw.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -518,7 +519,9 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Tail") == 0 &&
 		         (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ||
-		          subghz_strcasecmp(out->protocol, "Honda V10") == 0))
+		          subghz_strcasecmp(out->protocol, "Honda V10") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Toyota") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Toyota (FoxFW)") == 0))
 		{
 			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) &
 			    (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ? 0xFFFFFFu : UINT32_MAX);
@@ -871,7 +874,9 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Tail") == 0 &&
 		         (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ||
-		          subghz_strcasecmp(out->protocol, "Honda V10") == 0))
+		          subghz_strcasecmp(out->protocol, "Honda V10") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Toyota") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Toyota (FoxFW)") == 0))
 		{
 			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) &
 			    (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ? 0xFFFFFFu : UINT32_MAX);
@@ -1075,6 +1080,21 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->button = out->key >> 32;
 			out->counter = (out->key >> 24) & 0xFFu;
 			out->key_2 = (out->key_2 & 0x3FFFFu) | ((uint32_t)out->variant << 24);
+		}
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Toyota") == 0 ||
+	     strcmp(out->protocol, "Toyota (FoxFW)") == 0) &&
+	    out->bit_count != 56u && out->bit_count <= 68u)
+	{
+		if (out->bit_count < 66u)
+			result = false;
+		else
+		{
+			strcpy(out->protocol, "Toyota (FoxFW)");
+			out->serial = (out->key >> 4) & 0x0FFFFFFFu;
+			out->button = out->key & 0x0Fu;
+			out->counter = subghz_toyota_foxfw_variant_of_button(out->button);
 		}
 	}
 	if (result && strcmp(out->protocol, "Mazda V2") == 0)
@@ -2320,6 +2340,11 @@ else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF
 		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
 	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
 	}
+	else if (result && key_2_len > 0 && strcmp(protocol, "Toyota") == 0 &&
+	         bit_count >= 66u && bit_count <= 68u)
+	{
+		result = ff_write_kv_uint32(&ff, "Tail", key_2);
+	}
 	else if (result && key_2_len > 0)
 	{
 		/* Upstream ProtoPirate spells the Renault V0 tail word "Key2". */
@@ -2615,6 +2640,12 @@ else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
 		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
 	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
 	}
+	else if (result && capture->key_2_len > 0 &&
+	         strcmp(capture->protocol, "Toyota") == 0 &&
+	         capture->bit_count >= 66u && capture->bit_count <= 68u)
+	{
+		result = ff_write_kv_uint32(&ff, "Tail", (uint32_t)capture->key_2);
+	}
 	else if (result && capture->key_2_len > 0)
 	{
 		/* Upstream ProtoPirate spells the Renault V0 tail word "Key2". */
@@ -2734,6 +2765,13 @@ bool flipper_subghz_save_key_capture(
 		return false;
 
 	flipper_subghz_key_capture_t converted;
+	if (strcmp(capture->protocol, "Toyota (FoxFW)") == 0 &&
+	    capture->bit_count >= 66u && capture->bit_count <= 68u)
+	{
+		converted = *capture;
+		converted.protocol = "Toyota";
+		capture = &converted;
+	}
 	if (strcmp(capture->protocol, "Honda V6") == 0 && capture->bit_count == 64u)
 	{
 		converted = *capture;

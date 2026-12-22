@@ -418,6 +418,10 @@ BMW FZV is receive-only: its 64-bit encrypted rolling frame has no upstream key-
 representation or encoder, so no synthetic persistence format is added.
 Nissan V0 is likewise receive-only with no upstream key-file representation; its
 registry position after BMW FZV prevents the known BMW misidentification.
+Toyota (FoxFW) reads and writes FoxFW's `Protocol: Toyota` with 66–68 bits and an
+optional decimal `Tail` (zero when absent). Loading derives Serial/Btn and recovers
+the variant from the disjoint button lists; existing 56-bit Toyota keys stay on the
+original decoder. KAT does not include FoxFW's external TX plugin.
 Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
 `Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
 it from the existing HiTag2 layout; replay is exact and ignores requested buttons.

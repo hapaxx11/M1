@@ -2330,6 +2330,75 @@ void test_renault_arf_file_roundtrip(void)
     }
 }
 
+void test_toyota_foxfw_file_roundtrip(void)
+{
+    const flipper_subghz_key_capture_t cases[] = {
+        {
+            .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+            .protocol = "Toyota (FoxFW)", .bit_count = 68,
+            .key = 0x3F2E50987231804BULL, .key_2 = 0x0F, .key_2_len = 1,
+            .serial = 0x07231804, .button = 0x0B, .counter = 2, .te = 400,
+        },
+        {
+            .frequency = 315000000, .preset = "FuriHalSubGhzPresetOok650Async",
+            .protocol = "Toyota (FoxFW)", .bit_count = 67,
+            .key = 0x5EED12340BEEF42AULL, .key_2 = 3, .key_2_len = 1,
+            .serial = 0x0BEEF42, .button = 0x0A, .counter = 1, .te = 200,
+        },
+    };
+    for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        for (uint8_t native = 0; native < 2u; native++) {
+            const char *path = native ? "/tmp/test_toyota_foxfw.sgh" :
+                                        "/tmp/test_toyota_foxfw.sub";
+            TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &cases[i]));
+            char text[900];
+            read_tmp(path, text, sizeof(text));
+            TEST_ASSERT_NOT_NULL(strstr(text, "Protocol: Toyota\n"));
+            TEST_ASSERT_TRUE(strstr(text, native ? "Bits: 67" : "Bit: 67") != NULL ||
+                             strstr(text, native ? "Bits: 68" : "Bit: 68") != NULL);
+            TEST_ASSERT_NOT_NULL(strstr(text, cases[i].key_2 == 0x0F ?
+                                               "Tail: 15" : "Tail: 3"));
+            flipper_subghz_signal_t loaded;
+            memset(&loaded, 0, sizeof(loaded));
+            TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+            TEST_ASSERT_EQUAL_STRING("Toyota (FoxFW)", loaded.protocol);
+            TEST_ASSERT_EQUAL_UINT32(cases[i].bit_count, loaded.bit_count);
+            TEST_ASSERT_EQUAL_HEX64(cases[i].key, loaded.key);
+            TEST_ASSERT_TRUE(loaded.has_key_2);
+            TEST_ASSERT_EQUAL_HEX32(cases[i].key_2, loaded.key_2);
+            TEST_ASSERT_EQUAL_HEX32(cases[i].serial, loaded.serial);
+            TEST_ASSERT_EQUAL_UINT8(cases[i].button, loaded.button);
+            TEST_ASSERT_EQUAL_HEX32(cases[i].counter, loaded.counter);
+            remove(path);
+        }
+    }
+    const char *path = "/tmp/test_toyota_foxfw_missing_tail.sub";
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: Toyota\nBit: 68\nKey: 3F 2E 50 98 72 31 80 4B\n");
+    flipper_subghz_signal_t loaded;
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+    TEST_ASSERT_EQUAL_STRING("Toyota (FoxFW)", loaded.protocol);
+    TEST_ASSERT_FALSE(loaded.has_key_2);
+    TEST_ASSERT_EQUAL_HEX32(2, loaded.counter);
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: Toyota\nBit: 65\nKey: 3F 2E 50 98 72 31 80 4B\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_FALSE(flipper_subghz_load(path, &loaded));
+    write_tmp(path,
+        "Filetype: Flipper SubGhz Key File\nVersion: 1\n"
+        "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+        "Protocol: Toyota\nBit: 96\nKey: 3F 2E 50 98 72 31 80 4B\n");
+    memset(&loaded, 0, sizeof(loaded));
+    TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+    TEST_ASSERT_EQUAL_STRING("Toyota", loaded.protocol);
+    remove(path);
+}
+
 void test_mazda_v1_file_roundtrip(void)
 {
     const flipper_subghz_key_capture_t capture = {
@@ -3150,6 +3219,7 @@ int main(void)
 	RUN_TEST(test_renault_v4_file_roundtrip);
 	RUN_TEST(test_datsun_lada_file_roundtrip);
 	RUN_TEST(test_renault_arf_file_roundtrip);
+	RUN_TEST(test_toyota_foxfw_file_roundtrip);
 	RUN_TEST(test_mazda_v1_file_roundtrip);
 	RUN_TEST(test_mazda_v2_file_roundtrip);
 	RUN_TEST(test_mitsubishi_v1_file_roundtrip);
