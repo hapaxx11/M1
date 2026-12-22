@@ -86,6 +86,7 @@ uint8_t subghz_decode_mic6sc2(uint16_t a, uint16_t b) { (void)a; (void)b; return
 uint8_t subghz_decode_opel_mokka(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_siemens_5wy72xx(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_alps_fwb1u545(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+uint8_t subghz_decode_code_alarm(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_592txr(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_606tx(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }

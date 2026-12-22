@@ -378,8 +378,13 @@
 
 ### Phase 6F — CodeAlarm-FRDPC2002
 - **Description**: Port the CodeAlarm-FRDPC2002 rtl_433 receive-chain codec with reference and damage tests.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add CodeAlarm FRDPC2002 codec`
+
+### Phase 6G — Astrostart-2000
+- **Description**: Port the Astrostart-2000 rtl_433 receive-chain codec with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Astrostart 2000 codec`
 
 ### Phase 5BI-H — Recover registry flash headroom
 - **Description**: Replace per-protocol renderer pointers with an indexed lookup and exclude non-Queens games from the firmware target/menu while retaining their sources.

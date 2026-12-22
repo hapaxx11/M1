@@ -6006,6 +6006,7 @@ add_executable(test_subghz_auto_burst
     ${M1_ROOT}/Sub_Ghz/subghz_opel_mokka.c
     ${M1_ROOT}/Sub_Ghz/subghz_siemens_5wy72xx.c
     ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_code_alarm_frdpc2002.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c

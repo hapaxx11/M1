@@ -122,7 +122,7 @@ safely on the target.
 | `opel_mokka` | Opel-Mokka | Ported: exact 268-bit FSK zero-bit Manchester RX, zero-preamble/twin-ID/nonzero-ID gates, event recovery, first 82-bit packet plus 18-bit Key_2 persistence; receive-only, no independent off-air validation |
 | `siemens_5wy72xx` | Siemens-5WY72XX | Ported: OOK zero-bit Manchester RX with bounded 136-bit prefix, ≥113-bit/6001-position/full-payload/XOR/degenerate gates, little-endian ID and button/sequence recovery, four-byte Key_2 persistence; receive-only |
 | `alps_fwb1u545` | Alps-FWB1U545 | Ported: exact 76-bit FSK zero-bit Manchester RX with separate-preamble handling, 55/button-copy/ID gates and timing tolerance; FoxFW Key/Data plus ten-byte Raw round trips in .sub/.sgh, legacy no-Raw import; receive-only |
-| `code_alarm_frdpc2002` | CodeAlarm-FRDPC2002 | Gap |
+| `code_alarm_frdpc2002` | CodeAlarm-FRDPC2002 | Ported: exact 60-bit OOK zero-bit Manchester RX, 100 µs tolerance and row-0 closure semantics, zero-prefix/non-degenerate data gates, folded 24-bit ID and button recovery, ordinary key persistence; receive-only |
 | `astrostart_2000` | Astrostart-2000 | Gap |
 | `chrysler_car_remote` | Chrysler-CarRemote | Gap |
 | `compustar_1wg3r` | Compustar-1WG3R | Gap |

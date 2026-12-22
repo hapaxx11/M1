@@ -850,6 +850,10 @@ Consequences for agents:
   matching button bytes, and nonzero/non-FFFFFFFF ID. The recording's long preamble
   is handled as a separate message. FoxFW-compatible keys use Key without 55,
   Data, and ten-byte Raw to retain the unknown nibble; no valid KAT TX exists.
+  CodeAlarm-FRDPC2002 decodes exact 60-bit OOK zero-bit rows at 550 µs with
+  100 µs tolerance. It preserves row 0 across tolerance-driven row closures,
+  rejects nonzero prefixes and degenerate data, and recovers the folded 24-bit ID
+  and four-bit button. Ordinary keys persist; rtl_433/KAT provide no encoder.
   Mercedes V0 replays 112 bits with command-only restamping and adds the
   Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window and
   validates standard XTEA with tail `0x05`; key TX remains disabled.

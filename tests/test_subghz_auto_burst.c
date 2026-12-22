@@ -56,6 +56,7 @@
 #include "subghz_opel_mokka.h"
 #include "subghz_siemens_5wy72xx.h"
 #include "subghz_alps_fwb1u545.h"
+#include "subghz_code_alarm_frdpc2002.h"
 #include "bit_util.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
@@ -1856,6 +1857,110 @@ static void test_alps_fwb1u545_rejections(void)
     }
     subghz_alps_fwb1u545_init(&decoder);
     TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
+}
+
+static uint8_t code_alarm_row(uint8_t row[61], uint64_t data, bool last)
+{
+    memset(row, 0, 61u);
+    for (uint8_t i = 0; i < 40u; i++)
+        row[19u + i] = (data >> (39u - i)) & 1u;
+    row[59] = last;
+    return 60;
+}
+
+static void code_alarm_wire(const uint8_t *row, uint8_t bits)
+{
+    emit(true, 550);
+    for (uint8_t i = 1; i < bits; i++)
+        manchester_bit(row[i] != 0u, 550);
+    emit(false, 5000);
+}
+
+static uint8_t feed_code_alarm(SubGhzCodeAlarmDecoder *decoder,
+                               SubGhzCodeAlarmSignal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzCodeAlarmSignal signal;
+        if (subghz_code_alarm_feed(decoder, pulses[i].level,
+                                   pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_code_alarm_recorded_lock_and_buttons(void)
+{
+    const uint64_t lock = 0x657E65FD7CULL;
+    uint8_t row[61];
+    code_alarm_row(row, lock, false);
+    code_alarm_wire(row, 60);
+    SubGhzCodeAlarmDecoder decoder;
+    SubGhzCodeAlarmSignal signal;
+    subghz_code_alarm_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_code_alarm(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(lock << 1, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xB1B988, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(6, signal.button);
+
+    for (uint8_t button = 0; button < 16u; button++) {
+        const uint64_t data = (lock & ~(0xFULL << 36)) | ((uint64_t)button << 36);
+        code_alarm_row(row, data, true);
+        pulse_count = 0;
+        code_alarm_wire(row, 60);
+        subghz_code_alarm_init(&decoder);
+        TEST_ASSERT_EQUAL_UINT8(1, feed_code_alarm(&decoder, &signal));
+        TEST_ASSERT_EQUAL_UINT8(button, signal.button);
+        TEST_ASSERT_EQUAL_HEX64((data << 1) | 1u, signal.data);
+    }
+}
+
+static void test_code_alarm_rejections(void)
+{
+    const uint64_t lock = 0x657E65FD7CULL;
+    uint8_t row[61];
+    code_alarm_row(row, lock, false);
+    SubGhzCodeAlarmDecoder decoder;
+    SubGhzCodeAlarmSignal signal;
+
+    row[9] = 1;
+    code_alarm_wire(row, 60);
+    subghz_code_alarm_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_code_alarm(&decoder, &signal));
+    code_alarm_row(row, 0, false);
+    pulse_count = 0;
+    code_alarm_wire(row, 60);
+    subghz_code_alarm_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_code_alarm(&decoder, &signal));
+    code_alarm_row(row, 0xFFFFFFFFFFULL, true);
+    pulse_count = 0;
+    code_alarm_wire(row, 60);
+    subghz_code_alarm_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_code_alarm(&decoder, &signal));
+
+    code_alarm_row(row, lock, false);
+    pulse_count = 0;
+    code_alarm_wire(row, 59);
+    subghz_code_alarm_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_code_alarm(&decoder, &signal));
+    row[60] = 1;
+    pulse_count = 0;
+    code_alarm_wire(row, 61);
+    subghz_code_alarm_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_code_alarm(&decoder, &signal));
+
+    pulse_count = 0;
+    code_alarm_wire(row, 60);
+    for (uint16_t i = 0; i + 1u < pulse_count; i++) {
+        if (pulses[i].level) {
+            pulses[i].duration = 1300;
+            break;
+        }
+    }
+    subghz_code_alarm_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_code_alarm(&decoder, &signal));
 }
 
 static void test_mercedes_v0_replay_and_unlock_followup(void)
@@ -6998,6 +7103,19 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX16(0x2468, subghz_decenc_ctl.n32_rollingcode);
     TEST_ASSERT_EQUAL_UINT8(0xE, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT8(10, subghz_capture_raw_len(ALPS_FWB1U545));
+
+    uint8_t code_row[61];
+    code_alarm_row(code_row, 0x657E65FD7CULL, false);
+    pulse_count = 0;
+    code_alarm_wire(code_row, 60);
+    copy_to_adapter();
+    TEST_ASSERT_EQUAL_UINT8(0,
+        subghz_decode_code_alarm(CODE_ALARM_FRDPC2002, pulse_count));
+    TEST_ASSERT_EQUAL_HEX64(0x657E65FD7CULL << 1,
+                            subghz_decenc_ctl.n64_decodedvalue);
+    TEST_ASSERT_EQUAL_HEX32(0xB1B988, subghz_decenc_ctl.n32_serialnumber);
+    TEST_ASSERT_EQUAL_UINT8(6, subghz_decenc_ctl.n8_buttonid);
+    TEST_ASSERT_EQUAL_UINT16(60, subghz_decenc_ctl.ndecodedbitlength);
 }
 
 int main(void)
@@ -7124,6 +7242,8 @@ int main(void)
     RUN_TEST(test_siemens_5wy72xx_gates_and_rejections);
     RUN_TEST(test_alps_fwb1u545_buttons_and_timing);
     RUN_TEST(test_alps_fwb1u545_rejections);
+    RUN_TEST(test_code_alarm_recorded_lock_and_buttons);
+    RUN_TEST(test_code_alarm_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }
