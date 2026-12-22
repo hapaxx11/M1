@@ -964,7 +964,10 @@ Consequences for agents:
   the CAS3 XOR with seven or eight check bits, and permits checked release/type
   frames that FoxFW's unchecked whitelist rejects. Serial/Btn/Cnt persist; the
   HITAG2 authenticator and full-counter recovery primitives use the existing
-  byte-oriented cipher. Keyed TX integration is a separate pending phase.
+  byte-oriented cipher. Saved keys can supply `Hitag2 Key`, `Hitag2 UID`, and
+  `Hitag2 Counter`; TX verifies the captured authenticator, recovers a stale full
+  counter within the CAS3 window, and sends four next-code copies. Missing or
+  mismatched credentials reject TX.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real

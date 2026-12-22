@@ -86,7 +86,7 @@ safely on the target.
 | `nissan_v0` | Nissan V0 | Ported: 64-bit differential-Manchester AM RX, sync/marker gates and duplicate suppression; BMW FZV priority is pinned; receive-only, no upstream key format |
 | `toyota_foxfw` | Toyota (FoxFW) | Ported: 67-bit Tundra NRZ and 66–68-bit Prius/Corolla PWM RX, variant/button/plausibility gates, post-callback restarts, Toyota/Tail key persistence; no upstream built-in encoder |
 | `bmw_v2` | BMW V2 | Ported: 56-bit AM Manchester RX, header/trailer/degenerate-serial gates, trailing-bit alignment, Serial/Cnt/Hdr/Trl persistence; no KAT built-in encoder |
-| `bmw_v3` | BMW/Mini V3 | RX/key persistence ported: AM/FM Manchester, 7/8-bit XOR checks, CAS3 type/release gates, flush, Serial/Btn/Cnt; authenticator and counter-recovery primitives tested; keyed TX integration remains a phase |
+| `bmw_v3` | BMW/Mini V3 | Ported: AM/FM Manchester RX, XOR/type/release gates, flush, Serial/Btn/Cnt; verified owner-key counter recovery and four-copy next-code TX through Hitag2 Key/UID/Counter fields |
 | `audi_v3` | Audi V3 | Gap |
 | `bmw_cas3` | BMW CAS3 | Gap |
 

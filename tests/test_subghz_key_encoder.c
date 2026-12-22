@@ -28,6 +28,7 @@
 #include "subghz_proto_pirate.h"
 #include "subghz_mitsubishi_v1.h"
 #include "subghz_renault_v1_arf.h"
+#include "subghz_bmw_v3.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -787,6 +788,20 @@ void test_kat_protocol_custom_encoder_selection(void)
     params = make_params("BMW", 0, 128, 62);
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
     TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("BMW/Mini V3", 0, 64, 95);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    const uint8_t bmw_key[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+    params.key_value = subghz_bmw_v3_frame_for_counter(0x5A5A, 0x1A2B3C4D,
+                                                        bmw_key, 0x70042, 0x08, NULL);
+    memcpy(params.hitag2_key, bmw_key, 6);
+    params.hitag2_key_present = true;
+    params.hitag2_uid = 0x1A2B3C4D;
+    params.hitag2_uid_present = true;
+    params.hitag2_counter = 0x70042;
+    params.hitag2_counter_present = true;
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
     params = make_params("Mazda Siemens", 0x1234567820000539ULL, 64, 250);
     params.cnt_present = true;
     TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));

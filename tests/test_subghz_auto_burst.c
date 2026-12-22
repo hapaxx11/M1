@@ -4881,6 +4881,61 @@ static void test_bmw_v3_cas3_counter_primitive(void)
     TEST_ASSERT_EQUAL_UINT8(0x11, frame & 0xFFu);
 }
 
+static void test_bmw_v3_keyed_tx_rx(void)
+{
+    const uint8_t key[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+    const uint32_t uid = 0x1A2B3C4D;
+    const uint32_t counter = 0x00070042;
+    uint8_t captured_check;
+    const uint64_t captured = subghz_bmw_v3_frame_for_counter(0x5A5A, uid, key,
+                                                               counter, 0x08,
+                                                               &captured_check);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "BMW/Mini V3");
+    params.key_value = captured;
+    params.bit_count = 64;
+    memcpy(params.hitag2_key, key, 6);
+    params.hitag2_key_present = true;
+    params.hitag2_uid = uid;
+    params.hitag2_uid_present = true;
+    params.hitag2_counter = counter - 1u;
+    params.hitag2_counter_present = true;
+    const uint32_t required = subghz_bmw_v3_required_pairs(&params, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    SubGhzRawPair *out = malloc(required * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    TEST_ASSERT_EQUAL_UINT32(required, subghz_bmw_v3_encode(&params, out, required, 1));
+    const uint64_t expected = subghz_bmw_v3_frame_for_counter(0x5A5A, uid, key,
+                                                               counter + 1u,
+                                                               0x08, NULL);
+    SubGhzBmwV3Decoder decoder;
+    SubGhzBmwV3Signal signal;
+    subghz_bmw_v3_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        bool hit = false;
+        if (out[i].high_us)
+            hit = subghz_bmw_v3_feed(&decoder, true, out[i].high_us, &signal);
+        if (out[i].low_us && subghz_bmw_v3_feed(&decoder, false, out[i].low_us, &signal))
+            hit = true;
+        if (hit) {
+            found++;
+            TEST_ASSERT_EQUAL_HEX64(expected, signal.data);
+            TEST_ASSERT_TRUE(signal.crc_valid);
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT8(4, found);
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_v3_encode(&params, out, required - 1u, 1));
+    free(out);
+    params.hitag2_counter_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_v3_required_pairs(&params, 1));
+    params.hitag2_counter_present = true;
+    params.hitag2_key[0] ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_v3_required_pairs(&params, 1));
+    params.hitag2_key[0] ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_bmw_v3_required_pairs(&params, 2));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -5638,6 +5693,7 @@ int main(void)
     RUN_TEST(test_bmw_v3_reference_and_xor);
     RUN_TEST(test_bmw_v3_rejections_and_flush);
     RUN_TEST(test_bmw_v3_cas3_counter_primitive);
+    RUN_TEST(test_bmw_v3_keyed_tx_rx);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

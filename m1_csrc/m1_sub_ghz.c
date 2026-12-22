@@ -2117,6 +2117,10 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint16_t urmet_gap_count = 0;
 	uint8_t hitag2_file_key[6] = {0};
 	uint32_t hitag2_file_epoch = 0;
+	uint32_t hitag2_file_uid = 0;
+	uint32_t hitag2_file_counter = 0;
+	bool hitag2_file_uid_present = false;
+	bool hitag2_file_counter_present = false;
 	bool hitag2_file_key_present = false;
 	/* Optional `CounterMode:` field on KeeLoq-family
 	 * .sub files.  Defaults to INCREMENT for files that omit the
@@ -2557,6 +2561,16 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			hitag2_file_epoch = (uint32_t)strtoul(line_buf + 13, NULL, 0) &
 			                    HITAG2_KEY_EPOCH_MASK;
 		}
+		else if (strncmp(line_buf, "Hitag2 UID:", 11) == 0)
+		{
+			hitag2_file_uid = (uint32_t)strtoul(line_buf + 11, NULL, 0);
+			hitag2_file_uid_present = true;
+		}
+		else if (strncmp(line_buf, "Hitag2 Counter:", 15) == 0)
+		{
+			hitag2_file_counter = (uint32_t)strtoul(line_buf + 15, NULL, 0);
+			hitag2_file_counter_present = true;
+		}
 		else if (strncmp(line_buf, "RAW_Data:", 9) == 0)
 		{
 			/* Parse signed values, write absolute values as Data: lines.
@@ -2679,6 +2693,16 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_extension.gap_count = urmet_gap_count;
 		key_params.extension = &key_extension;
 
+		if (subghz_ascii_strcasecmp(key_protocol, "BMW/Mini V3") == 0)
+		{
+			memcpy(key_params.hitag2_key, hitag2_file_key,
+			       sizeof(key_params.hitag2_key));
+			key_params.hitag2_key_present = hitag2_file_key_present;
+			key_params.hitag2_uid = hitag2_file_uid;
+			key_params.hitag2_uid_present = hitag2_file_uid_present;
+			key_params.hitag2_counter = hitag2_file_counter;
+			key_params.hitag2_counter_present = hitag2_file_counter_present;
+		}
 		const SubGhzProtoPirateId pirate_id =
 		    subghz_proto_pirate_find_by_name(key_params.protocol);
 		if (pirate_id == SubGhzProtoPirate_FiatV1 ||

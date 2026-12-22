@@ -328,5 +328,10 @@
 
 ### Phase 5BG — BMW V3 keyed TX
 - **Description**: Integrate owner-supplied CAS3 ID/UID/key/full-counter state with verified recovery and next-code TX.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Add BMW V3 keyed TX`
+
+### Phase 5BH — Audi V3
+- **Description**: Port Audi V3 receive and applicable TX/persistence with reference and damage tests.
+- **Status**: 🔄 In progress
+- **Commit**: `Add Audi V3 codec`

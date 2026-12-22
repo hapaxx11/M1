@@ -1103,6 +1103,7 @@ add_test(NAME subghz_history COMMAND test_subghz_history)
 add_executable(test_subghz_key_encoder
     test_subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
     ${M1_ROOT}/Sub_Ghz/subghz_vw1.c
     ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
@@ -4836,6 +4837,7 @@ add_test(NAME proto_pirate_timing COMMAND test_proto_pirate_timing)
 add_executable(test_subghz_proto_pirate
     test_subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_v3.c
     ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
     ${M1_ROOT}/Sub_Ghz/subghz_vw1.c
     ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c

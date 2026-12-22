@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -42,5 +43,10 @@ bool subghz_bmw_v3_recover_counter(uint32_t uid, const uint8_t key[6],
 uint64_t subghz_bmw_v3_frame_for_counter(uint16_t id, uint32_t uid,
                                          const uint8_t key[6], uint32_t counter,
                                          uint8_t button, uint8_t *check);
+uint32_t subghz_bmw_v3_required_pairs(const SubGhzKeyParams *params,
+                                      uint8_t repetitions);
+uint32_t subghz_bmw_v3_encode(const SubGhzKeyParams *params,
+                              SubGhzRawPair *out, uint32_t max_pairs,
+                              uint8_t repetitions);
 
 #endif

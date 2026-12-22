@@ -57,6 +57,10 @@ typedef struct {
     uint8_t  extra[16];       /**< Opaque protocol payload bytes (raw packet, key, etc.) */
     uint8_t  hitag2_key[6];   /**< Verified per-UID key in the protocol's cipher order */
     uint32_t hitag2_epoch;    /**< Counter epoch verified against the captured hop */
+    uint32_t hitag2_uid;      /**< BMW CAS3 UID associated with the fob ID */
+    uint32_t hitag2_counter;  /**< BMW CAS3 stored full 32-bit counter */
+    bool     hitag2_uid_present;
+    bool     hitag2_counter_present;
     bool     hitag2_key_present;
     const SubGhzKeyExtension *extension; /**< Bounded caller-owned Raw/Gaps data */
 } SubGhzKeyParams;
