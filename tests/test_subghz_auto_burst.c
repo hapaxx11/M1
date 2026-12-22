@@ -41,6 +41,7 @@
 #include "subghz_psa_two_button.h"
 #include "subghz_vw1.h"
 #include "subghz_ldv_v0.h"
+#include "subghz_lexus_v0.h"
 #include "m1_sub_ghz_decenc.h"
 #include <string.h>
 #include <stdlib.h>
@@ -4016,6 +4017,104 @@ static void test_ldv_v0_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_ldv(&decoder, &signal));
 }
 
+static void lexus_v0_raw_push(bool level, uint32_t duration)
+{
+    TEST_ASSERT_LESS_THAN_UINT16(MAX_PULSES, pulse_count);
+    pulses[pulse_count].level = level;
+    pulses[pulse_count++].duration = duration;
+}
+
+static void lexus_v0_test_wire(uint32_t serial, uint16_t bits_wanted,
+                               uint16_t preamble)
+{
+    static const uint8_t roll[20] = {
+        0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x07, 0x18, 0x29, 0x3A,
+        0x4B, 0x5C, 0x6D, 0x7E, 0x8F, 0x90, 0x01, 0x12, 0x23, 0x34,
+    };
+    uint8_t bits[224];
+    uint16_t count = 0;
+    const uint32_t header = 0x80000001u;
+    for (int8_t i = 31; i >= 0; i--)
+        bits[count++] = (header >> i) & 1u;
+    for (uint8_t i = 0; i < 20u; i++) {
+        for (int8_t j = 7; j >= 0; j--)
+            bits[count++] = (roll[i] >> j) & 1u;
+    }
+    for (int8_t i = 31; i >= 0; i--)
+        bits[count++] = (serial >> i) & 1u;
+    pulse_count = 0;
+    bool level = true;
+    for (uint16_t i = 0; i < preamble; i++) {
+        lexus_v0_raw_push(level, 350);
+        level = !level;
+    }
+    if (bits_wanted > 0u && level == (bits[0] != 0u)) {
+        lexus_v0_raw_push(!level, 350);
+        level = !level;
+    }
+    for (uint16_t i = 0; i < bits_wanted; i++) {
+        const bool bit = bits[i] != 0u;
+        if (bit != level) {
+            lexus_v0_raw_push(bit, 700);
+            level = bit;
+        } else {
+            lexus_v0_raw_push(!bit, 350);
+            lexus_v0_raw_push(bit, 350);
+        }
+    }
+    lexus_v0_raw_push(!level, 2000);
+}
+
+static uint8_t feed_lexus_v0(SubGhzLexusV0Decoder *decoder,
+                             SubGhzLexusV0Signal *last)
+{
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        SubGhzLexusV0Signal signal;
+        if (subghz_lexus_v0_feed(decoder, pulses[i].level, pulses[i].duration, &signal)) {
+            *last = signal;
+            found++;
+        }
+    }
+    return found;
+}
+
+static void test_lexus_v0_reference_and_complement(void)
+{
+    const uint32_t serial = 0x13579BDF;
+    SubGhzLexusV0Decoder decoder;
+    SubGhzLexusV0Signal signal;
+    subghz_lexus_v0_init(&decoder);
+    lexus_v0_test_wire(serial, 224, 40);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_lexus_v0(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(serial, signal.serial);
+    TEST_ASSERT_EQUAL_HEX64(0xA1B2C3D4E5F60718ULL, signal.data);
+    TEST_ASSERT_FALSE(signal.complement);
+    subghz_lexus_v0_reset(&decoder);
+    lexus_v0_test_wire(~serial, 224, 40);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_lexus_v0(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX32(~serial, signal.serial);
+    TEST_ASSERT_TRUE(signal.complement);
+}
+
+static void test_lexus_v0_rejections(void)
+{
+    SubGhzLexusV0Decoder decoder;
+    SubGhzLexusV0Signal signal;
+    const uint32_t serials[] = {0, UINT32_MAX};
+    for (uint8_t i = 0; i < 2u; i++) {
+        subghz_lexus_v0_init(&decoder);
+        lexus_v0_test_wire(serials[i], 224, 40);
+        TEST_ASSERT_EQUAL_UINT8(0, feed_lexus_v0(&decoder, &signal));
+    }
+    subghz_lexus_v0_init(&decoder);
+    lexus_v0_test_wire(0x13579BDF, 223, 40);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_lexus_v0(&decoder, &signal));
+    subghz_lexus_v0_init(&decoder);
+    lexus_v0_test_wire(0x13579BDF, 224, 12);
+    TEST_ASSERT_EQUAL_UINT8(0, feed_lexus_v0(&decoder, &signal));
+}
+
 static void test_registry_adapters_and_capture_width(void)
 {
     renault_copy(0x30A84DCF9013E860ULL, 0x11, 3);
@@ -4668,6 +4767,8 @@ int main(void)
     RUN_TEST(test_vw1_custom_tx_rx);
     RUN_TEST(test_ldv_v0_reference_and_timing);
     RUN_TEST(test_ldv_v0_rejections);
+    RUN_TEST(test_lexus_v0_reference_and_complement);
+    RUN_TEST(test_lexus_v0_rejections);
     RUN_TEST(test_registry_adapters_and_capture_width);
     return UNITY_END();
 }

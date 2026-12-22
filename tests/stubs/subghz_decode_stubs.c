@@ -71,6 +71,7 @@ uint8_t subghz_decode_lexus_ux(uint16_t a, uint16_t b) { (void)a; (void)b; retur
 uint8_t subghz_decode_psa_two_button(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_vw1(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_ldv_v0(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+uint8_t subghz_decode_lexus_v0(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_592txr(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_acurite_606tx(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }

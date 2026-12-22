@@ -290,3 +290,8 @@
 - **Description**: Port LDV V0 receive and applicable TX/persistence with reference and damage tests.
 - **Status**: ✅ Complete
 - **Commit**: `Add LDV V0 codec`
+
+### Phase 5AZ — Lexus V0
+- **Description**: Port Lexus V0 receive and applicable TX/persistence with reference tests and Ford/LDV overlap review.
+- **Status**: ✅ Complete
+- **Commit**: `Add Lexus V0 codec`

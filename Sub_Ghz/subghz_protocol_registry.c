@@ -2195,6 +2195,16 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=128 },
         .decode = subghz_decode_ldv_v0,
     },
+    [LEXUS_V0] = {
+        .name   = "Lexus V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=350, .te_long=700, .te_delta=150,
+                    .min_count_bit_for_found=224 },
+        .decode = subghz_decode_lexus_v0,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
