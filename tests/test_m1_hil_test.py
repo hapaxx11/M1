@@ -1850,7 +1850,7 @@ class TestExternalAppValidation(unittest.TestCase):
             mock.patch.object(hil, "capture_until_title_change", side_effect=title_change),
             mock.patch.object(hil, "capture_until_change", side_effect=app_change),
             mock.patch.object(hil, "title_crc", side_effect=lambda frame: frame),
-            mock.patch.object(hil, "click", side_effect=lambda _client, button: events.append(button)),
+            mock.patch.object(hil, "click", side_effect=lambda _client, button, count=1: events.append(button)),
             mock.patch.object(pathlib.Path, "read_bytes", return_value=b"synthetic-elf"),
         ):
             result = hil.run_external_game_apps(client, pathlib.Path("."))
