@@ -204,6 +204,27 @@ void test_usb_to_uart_dma_stops_and_acknowledges_before_reconfiguration(void) {
     free_repo_file(bridge);
 }
 
+void test_uart_pause_keeps_native_rpc_processing_active(void) {
+    char* content = read_repo_file("m1_csrc/m1_usb_cdc_msc.c");
+    TEST_ASSERT_NOT_NULL(content);
+
+    const char* task = strstr(content, "void vUsb2SerTask(void *pvParameters)");
+    TEST_ASSERT_NOT_NULL(task);
+    task = strstr(task + 1, "void vUsb2SerTask(void *pvParameters)");
+    const char* pause = task ? strstr(task, "if (m1_uart_app_pause_requested)") : NULL;
+    const char* bounded_wait = pause ? strstr(pause, "ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));") : NULL;
+    const char* rpc_feed = pause ? strstr(pause, "m1_rpc_feed(logdb_tx_buffer") : NULL;
+    TEST_ASSERT_NOT_NULL(pause);
+    TEST_ASSERT_NOT_NULL(bounded_wait);
+    TEST_ASSERT_NOT_NULL(rpc_feed);
+    TEST_ASSERT_TRUE(pause < bounded_wait);
+    TEST_ASSERT_TRUE(bounded_wait < rpc_feed);
+    TEST_ASSERT_NULL(strstr(task, "while (m1_uart_app_pause_requested)"));
+    TEST_ASSERT_NOT_NULL(strstr(pause, "else if (m1_uart_app_tx_bridge_paused)"));
+
+    free_repo_file(content);
+}
+
 void test_cdc_defers_host_reconfiguration_during_uart_ownership(void) {
     char* content = read_repo_file("USB/Class/CDC/Src/usbd_cdc_if.c");
     TEST_ASSERT_NOT_NULL(content);
@@ -322,6 +343,7 @@ int main(void) {
     RUN_TEST(test_uart_reconfiguration_requires_a_config_mismatch);
     RUN_TEST(test_uart_task_handles_match_bridge_directions);
     RUN_TEST(test_usb_to_uart_dma_stops_and_acknowledges_before_reconfiguration);
+    RUN_TEST(test_uart_pause_keeps_native_rpc_processing_active);
     RUN_TEST(test_cdc_defers_host_reconfiguration_during_uart_ownership);
     RUN_TEST(test_cdc_cli_notification_uses_isr_safe_api);
     RUN_TEST(test_baud_change_keeps_uart_owned_without_bridge_handoff);
