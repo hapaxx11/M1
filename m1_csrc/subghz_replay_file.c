@@ -1235,4 +1235,3 @@ uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 #undef FLIPPER_SUB_OUT_MAX
 #undef FLIPPER_SUB_MAX_SAMPLES
 } // subghz_replay_flipper_to_tmp
-

@@ -1837,6 +1837,8 @@ class TestExternalAppValidation(unittest.TestCase):
                 return prefix.encode()
             if prefix.startswith("external-return-"):
                 return prefix.replace("external-return-", "external-category-").rsplit("-", 1)[0].encode()
+            if prefix.startswith("external-can-return-"):
+                return b"app"
             return b"root"
 
         def app_change(_client, _artifacts, prefix, _root, _timeout):
@@ -1857,6 +1859,9 @@ class TestExternalAppValidation(unittest.TestCase):
 
         meshtastic = events.index("external-app-2-1")
         self.assertEqual(["info", "back"], events[meshtastic + 1:meshtastic + 3])
+        for prefix in ("external-can-sniffer", "external-can-sniffer-reentry",
+                       "external-can-send", "external-can-saved"):
+            self.assertIn(prefix, events)
         self.assertIn(("write", "0:/apps/_hil_legacy.m1app", b"synthetic-elf"), events)
         self.assertIn(("delete", "0:/apps/_hil_legacy.m1app"), events)
         self.assertIn("legacy root", result)

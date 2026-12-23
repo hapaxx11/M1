@@ -962,6 +962,54 @@ def run_subghz_read_hopper(client: M1Hil, artifacts: Path) -> str:
     return "empty-cache hopper advanced; re-entry passed; original setting restored"
 
 
+def audit_can_children(client: M1Hil, artifacts: Path, menu_frame: bytes) -> None:
+    click(client, "ok")
+    sniffer = capture_until_change(
+        client, artifacts, "external-can-sniffer", menu_frame, 8.0
+    )
+    click(client, "back")
+    returned = capture_until_title_change(
+        client, artifacts, "external-can-return-sniffer", sniffer, 8.0
+    )
+    if title_crc(returned) != title_crc(menu_frame):
+        raise AssertionError("CAN Sniffer did not return to the CAN menu")
+
+    click(client, "ok")
+    reentry = capture_until_change(
+        client, artifacts, "external-can-sniffer-reentry", returned, 8.0
+    )
+    click(client, "back")
+    returned = capture_until_title_change(
+        client, artifacts, "external-can-return-reentry", reentry, 8.0
+    )
+    if title_crc(returned) != title_crc(menu_frame):
+        raise AssertionError("CAN Sniffer re-entry did not return to the CAN menu")
+
+    click(client, "down")
+    click(client, "ok")
+    send = capture_until_change(
+        client, artifacts, "external-can-send", returned, 8.0
+    )
+    click(client, "back")
+    returned = capture_until_title_change(
+        client, artifacts, "external-can-return-send", send, 8.0
+    )
+    if title_crc(returned) != title_crc(menu_frame):
+        raise AssertionError("CAN Send did not return to the CAN menu")
+
+    click(client, "down")
+    click(client, "ok")
+    saved = capture_until_change(
+        client, artifacts, "external-can-saved", returned, 8.0
+    )
+    click(client, "back")
+    returned = capture_until_title_change(
+        client, artifacts, "external-can-return-saved", saved, 8.0
+    )
+    if title_crc(returned) != title_crc(menu_frame):
+        raise AssertionError("CAN Saved did not return to the CAN menu")
+
+
 def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
     client = _reboot_main(client)
     if not _open_apps_menu(client):
@@ -978,6 +1026,8 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
             current = capture_until_change(
                 client, artifacts, f"external-app-{category}-{index}", category_frame, 8.0
             )
+            if category == 2 and index == 0:
+                audit_can_children(client, artifacts, current)
             if category == 2 and index == 1:
                 client.info()
             click(client, "back")
@@ -1036,7 +1086,7 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
 
     click(client, "back")
     client.info()
-    return "all 14 external apps plus legacy root launch passed; RPC remained active in Meshtastic"
+    return "all 14 external apps plus CAN children and legacy root launch passed; RPC remained active in Meshtastic"
 
 
 CASES = (

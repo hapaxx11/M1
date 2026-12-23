@@ -494,4 +494,3 @@ void can_saved(void)
 
     while (game_poll_button(250) != GAME_BTN_BACK) {}
 }
-
