@@ -1803,6 +1803,66 @@ class TestArtifacts(unittest.TestCase):
         self.assertNotIn("example", detail)
 
 
+class TestExternalAppValidation(unittest.TestCase):
+    def test_rpc_file_write_chunks_and_delete(self):
+        client = driver.M1Hil.__new__(driver.M1Hil)
+        client.request = mock.MagicMock()
+        client.write_file("0:/apps/test.m1app", bytes(range(256)) + b"abc", chunk_size=128)
+        client.delete_file("0:/apps/test.m1app")
+
+        calls = client.request.call_args_list
+        self.assertEqual(6, len(calls))
+        self.assertEqual(0x34, calls[0].args[0])
+        self.assertEqual(struct.pack("<I", 259) + b"0:/apps/test.m1app",
+                         calls[0].kwargs["payload"])
+        for index, expected_offset in enumerate((0, 128, 256), start=1):
+            payload = calls[index].kwargs["payload"]
+            self.assertEqual(expected_offset, struct.unpack_from("<I", payload)[0])
+            self.assertEqual(min(128, 259 - expected_offset), len(payload) - 4)
+        self.assertEqual(0x36, calls[4].args[0])
+        self.assertEqual(0x37, calls[5].args[0])
+        self.assertEqual(b"0:/apps/test.m1app", calls[5].kwargs["payload"])
+
+    def test_external_apps_checks_rpc_before_meshtastic_exit_and_legacy_root(self):
+        client = mock.MagicMock()
+        events = []
+        client.info.side_effect = lambda: events.append("info")
+        client.write_file.side_effect = lambda path, data: events.append(("write", path, data))
+        client.delete_file.side_effect = lambda path: events.append(("delete", path))
+
+        def title_change(_client, _artifacts, prefix, _root, _timeout):
+            if prefix in {"external-category-legacy", "external-return-legacy"}:
+                return b"legacy"
+            if prefix.startswith("external-category-"):
+                return prefix.encode()
+            if prefix.startswith("external-return-"):
+                return prefix.replace("external-return-", "external-category-").rsplit("-", 1)[0].encode()
+            return b"root"
+
+        def app_change(_client, _artifacts, prefix, _root, _timeout):
+            events.append(prefix)
+            return b"app"
+
+        with (
+            mock.patch.object(hil, "_reboot_main", return_value=client),
+            mock.patch.object(hil, "_open_apps_menu", return_value=True),
+            mock.patch.object(hil, "capture", return_value=b"root"),
+            mock.patch.object(hil, "capture_until_title_change", side_effect=title_change),
+            mock.patch.object(hil, "capture_until_change", side_effect=app_change),
+            mock.patch.object(hil, "title_crc", side_effect=lambda frame: frame),
+            mock.patch.object(hil, "click", side_effect=lambda _client, button: events.append(button)),
+            mock.patch.object(pathlib.Path, "read_bytes", return_value=b"synthetic-elf"),
+        ):
+            result = hil.run_external_game_apps(client, pathlib.Path("."))
+
+        meshtastic = events.index("external-app-2-0")
+        self.assertEqual(["info", "back"], events[meshtastic + 1:meshtastic + 3])
+        self.assertIn(("write", "0:/apps/_hil_legacy.m1app", b"synthetic-elf"), events)
+        self.assertIn(("delete", "0:/apps/_hil_legacy.m1app"), events)
+        self.assertIn("legacy root", result)
+        self.assertIn("RPC remained active", result)
+
+
 class TestStaging(unittest.TestCase):
     def test_write_bytes_sync_flushes_file_contents(self):
         with tempfile.TemporaryDirectory() as directory:

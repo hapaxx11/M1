@@ -13,8 +13,8 @@
 
 ### Phase 2 — External-app fixes
 - **Description**: Restore root-installed legacy apps and correct shared picker LEFT/RIGHT labeling with regression coverage.
-- **Status**: 🔲 Not started
-- **Commit**: _(pending)_
+- **Status**: ✅ Complete
+- **Commit**: `Restore legacy apps and picker navigation`
 
 ### Phase 3 — Coverage, documentation, and validation
 - **Description**: Extend HIL for legacy apps and in-app Meshtastic RPC, correct documentation, run full validation, and remove this checklist before the final push.

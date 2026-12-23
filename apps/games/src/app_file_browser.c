@@ -68,7 +68,7 @@ static void app_file_draw(const char *dir, const char *name,
     u8g2_DrawStr(&m1_u8g2, 2, 10, dir ? dir : "0:/");
     u8g2_DrawStr(&m1_u8g2, 2, 26, name);
     u8g2_DrawStr(&m1_u8g2, 2, 42, position);
-    m1_button_bar_draw(arrowleft_8x8, "Exit", ok_circle_8x8, "Open",
+    m1_button_bar_draw(arrowleft_8x8, "Prev", ok_circle_8x8, "Open",
                        arrowright_8x8, "Next");
     m1_u8g2_nextpage();
 }

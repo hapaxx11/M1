@@ -978,6 +978,8 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
             current = capture_until_change(
                 client, artifacts, f"external-app-{category}-{index}", category_frame, 8.0
             )
+            if category == 2 and index == 0:
+                client.info()
             click(client, "back")
             returned = capture_until_title_change(
                 client, artifacts, f"external-return-{category}-{index}", current, 8.0
@@ -996,9 +998,37 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
         root = returned_root
         if category + 1 < len(counts):
             click(client, "down")
+
+    legacy_path = "0:/apps/_hil_legacy.m1app"
+    legacy_fixture = Path("build/apps/games/coin_flip.m1app")
+    client.write_file(legacy_path, legacy_fixture.read_bytes())
+    try:
+        click(client, "down")
+        legacy_category = capture_until_title_change(
+            client, artifacts, "external-category-legacy", root, 8.0
+        )
+        click(client, "ok")
+        current = capture_until_change(
+            client, artifacts, "external-app-legacy", legacy_category, 8.0
+        )
+        click(client, "back")
+        returned = capture_until_title_change(
+            client, artifacts, "external-return-legacy", current, 8.0
+        )
+        if title_crc(returned) != title_crc(legacy_category):
+            raise AssertionError("legacy root app did not return to its category")
+        click(client, "back")
+        returned_root = capture_until_title_change(
+            client, artifacts, "external-root-legacy", returned, 8.0
+        )
+        if title_crc(returned_root) != title_crc(root):
+            raise AssertionError("BACK did not leave the legacy category")
+    finally:
+        client.delete_file(legacy_path)
+
     click(client, "back")
     client.info()
-    return "all 13 external apps launched and returned through four categories"
+    return "all 13 external apps plus legacy root launch passed; RPC remained active in Meshtastic"
 
 
 CASES = (

@@ -1,0 +1,1 @@
+**Apps: legacy installations and picker controls** — discover existing root-installed `.m1app` files in a conditional Legacy category while preserving the four standard categories, and label the shared file picker's LEFT navigation as Prev. HIL now checks legacy launch/cleanup and native RPC while Meshtastic remains open.

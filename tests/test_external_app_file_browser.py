@@ -11,6 +11,7 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
         cls.picker = (cls.root / "apps/games/src/app_file_browser.c").read_text()
         cls.dir_api = (cls.root / "m1_csrc/m1_app_dir.c").read_text()
         cls.app_api = (cls.root / "m1_csrc/m1_app_api.c").read_text()
+        cls.app_manager = (cls.root / "m1_csrc/m1_app_manager.c").read_text()
         cls.public_header = (cls.root / "apps/meshtastic/include/m1app.h").read_text()
 
     def test_apps_do_not_enter_main_queue_file_browser(self):
@@ -32,6 +33,20 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
         self.assertIn("APP_FILE_MAX_ENTRIES 256u", self.picker)
         self.assertIn("m1app_dir_read(dir, index++", self.picker)
         self.assertNotIn("main_q_hdl", self.picker)
+    def test_legacy_root_apps_remain_visible(self):
+        self.assertIn("if (apps_any_in_dir(APPS_DIR))", self.app_manager)
+        self.assertIn('"Games", "Media", "Sub-GHz", "Tools", "Legacy"', self.app_manager)
+        self.assertIn("current_category == APPS_CATEGORY_BUILTIN", self.app_manager)
+        self.assertIn("? NULL", self.app_manager)
+
+    def test_picker_left_right_labels_match_navigation(self):
+        self.assertIn('arrowleft_8x8, "Prev"', self.picker)
+        self.assertIn('arrowright_8x8, "Next"', self.picker)
+        self.assertIn("btn == GAME_BTN_DOWN || btn == GAME_BTN_RIGHT", self.picker)
+        self.assertIn("selected = (selected + 1u) % count;", self.picker)
+        self.assertIn("else if (btn == GAME_BTN_LEFT)", self.picker)
+        self.assertIn("selected = selected == 0u ? count - 1u : selected - 1u;", self.picker)
+        self.assertNotIn('arrowleft_8x8, "Exit"', self.picker)
 
 
 if __name__ == "__main__":

@@ -47,10 +47,11 @@
 #define APPS_MAX_FILES        16
 #define APPS_NAME_MAX_LEN     40
 #define APPS_PATH_MAX_LEN     128
-#define APPS_CATEGORY_COUNT   4
+#define APPS_CATEGORY_BUILTIN 4
+#define APPS_CATEGORY_COUNT   (APPS_CATEGORY_BUILTIN + 1)
 
 static const char *const app_categories[APPS_CATEGORY_COUNT] = {
-    "Games", "Media", "Sub-GHz", "Tools"
+    "Games", "Media", "Sub-GHz", "Tools", "Legacy"
 };
 
 #define LIST_VISIBLE_ITEMS    ((uint8_t)m1_menu_max_visible())
@@ -138,9 +139,16 @@ static bool apps_any_in_dir(const char *path)
     return found;
 }
 
+static uint8_t apps_visible_category_count(void)
+{
+    return APPS_CATEGORY_BUILTIN + (apps_any_in_dir(APPS_DIR) ? 1u : 0u);
+}
+
 bool m1_apps_any_available(void)
 {
-    for (uint8_t i = 0; i < APPS_CATEGORY_COUNT; i++)
+    if (apps_any_in_dir(APPS_DIR))
+        return true;
+    for (uint8_t i = 0; i < APPS_CATEGORY_BUILTIN; i++)
     {
         char path[APPS_PATH_MAX_LEN];
         snprintf(path, sizeof(path), "%s/%s", APPS_DIR, app_categories[i]);
@@ -610,14 +618,15 @@ static elf_load_status_t apps_run(const char *path)
 /*============================================================================*/
 static void apps_show_categories(uint16_t selection)
 {
-    for (uint8_t i = 0; i < APPS_CATEGORY_COUNT; i++)
+    const uint8_t count = apps_visible_category_count();
+    for (uint8_t i = 0; i < count; i++)
     {
         strncpy(s_app_list[i].display_name, app_categories[i],
                 APPS_NAME_MAX_LEN - 1);
         s_app_list[i].display_name[APPS_NAME_MAX_LEN - 1] = '\0';
         s_app_list[i].full_path[0] = '\0';
     }
-    apps_draw_list("Apps", APPS_CATEGORY_COUNT, selection);
+    apps_draw_list("Apps", count, selection);
 }
 
 static void apps_wait_back(void)
@@ -647,7 +656,7 @@ void game_apps_browser_run(void)
     int current_category = -1;
     uint16_t category_selection = 0;
     uint16_t selection = 0;
-    uint16_t count = APPS_CATEGORY_COUNT;
+    uint16_t count = apps_visible_category_count();
 
     m1_app_api_init();
     apps_show_categories(selection);
@@ -670,7 +679,7 @@ void game_apps_browser_run(void)
             }
             current_category = -1;
             selection = category_selection;
-            count = APPS_CATEGORY_COUNT;
+            count = apps_visible_category_count();
             apps_show_categories(selection);
         }
         else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
@@ -695,7 +704,10 @@ void game_apps_browser_run(void)
             {
                 category_selection = selection;
                 current_category = (int)category_selection;
-                count = apps_scan_directory(app_categories[current_category]);
+                count = apps_scan_directory(
+                    current_category == APPS_CATEGORY_BUILTIN
+                        ? NULL
+                        : app_categories[current_category]);
                 selection = 0;
                 if (count == 0)
                 {
@@ -703,7 +715,7 @@ void game_apps_browser_run(void)
                     apps_wait_back();
                     current_category = -1;
                     selection = category_selection;
-                    count = APPS_CATEGORY_COUNT;
+                    count = apps_visible_category_count();
                     apps_show_categories(selection);
                 }
                 else
