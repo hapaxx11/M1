@@ -1,0 +1,1 @@
+**Meshtastic: reliable app launch and USB control** — keep native USB RPC responsive while the app owns USART1, bound the bridge handoff, and avoid redundant UART/DMA reinitialization when the active configuration already matches.
