@@ -978,7 +978,7 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
             current = capture_until_change(
                 client, artifacts, f"external-app-{category}-{index}", category_frame, 8.0
             )
-            if category == 2 and index == 0:
+            if category == 2 and index == 1:
                 client.info()
             click(client, "back")
             returned = capture_until_title_change(
@@ -1001,9 +1001,16 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
 
     legacy_path = "0:/apps/_hil_legacy.m1app"
     legacy_fixture = Path("build/apps/games/coin_flip.m1app")
+    print("External apps: uploading legacy fixture", flush=True)
     client.write_file(legacy_path, legacy_fixture.read_bytes())
     try:
-        click(client, "down")
+        print("External apps: reopening categories", flush=True)
+        client = _reboot_main(client)
+        if not _open_apps_menu(client):
+            raise AssertionError("Apps menu did not reopen after legacy upload")
+        print("External apps: opening Legacy", flush=True)
+        click(client, "down", 4)
+        click(client, "ok")
         legacy_category = capture_until_title_change(
             client, artifacts, "external-category-legacy", root, 8.0
         )
@@ -1023,6 +1030,7 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
         )
         if title_crc(returned_root) != title_crc(root):
             raise AssertionError("BACK did not leave the legacy category")
+        print("External apps: legacy return passed", flush=True)
     finally:
         client.delete_file(legacy_path)
 

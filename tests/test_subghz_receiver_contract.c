@@ -339,13 +339,15 @@ void test_guided_retune_discards_only_bounded_stale_rx_events(void)
 
 void test_raw_recording_and_replay_preserve_exact_profile(void)
 {
-    char *content = read_file("m1_csrc/m1_sub_ghz.c");
-    TEST_ASSERT_NOT_NULL(strstr(content, "profile->flipper_name"));
-    TEST_ASSERT_NOT_NULL(strstr(content,
+    char *recording = read_file("m1_csrc/m1_sub_ghz.c");
+    char *replay = read_file("m1_csrc/subghz_replay_file.c");
+    TEST_ASSERT_NOT_NULL(strstr(recording, "profile->flipper_name"));
+    TEST_ASSERT_NOT_NULL(strstr(replay,
         "subghz_modem_profile_find_flipper(preset_name)"));
-    TEST_ASSERT_NOT_NULL(strstr(content,
+    TEST_ASSERT_NOT_NULL(strstr(replay,
         "subghz_scan_config.profile_idx = profile_idx"));
-    free(content);
+    free(replay);
+    free(recording);
 }
 
 void test_modulation_custom_path_decision_covers_all_profiles(void)

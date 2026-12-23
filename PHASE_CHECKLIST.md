@@ -18,7 +18,7 @@
 
 ### Phase 3 — Coverage, documentation, and validation
 - **Description**: Extend HIL for legacy apps and in-app Meshtastic RPC, correct documentation, run full validation, and remove this checklist before the final push.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: _(pending)_
 
 ### Phase 4 — GPIO apps and CAN extraction

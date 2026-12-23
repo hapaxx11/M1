@@ -41,6 +41,10 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
         self.assertIn("current_category == APPS_CATEGORY_BUILTIN", self.app_manager)
         self.assertIn("? NULL", self.app_manager)
 
+    def test_app_manager_sorts_apps_by_display_name(self):
+        self.assertIn("strcmp(s_app_list[i].display_name, s_app_list[j].display_name) > 0", self.app_manager)
+        self.assertIn("const app_list_entry_t tmp = s_app_list[i];", self.app_manager)
+
     def test_can_app_uses_exported_fdcan_and_app_native_input(self):
         self.assertIn("game_poll_button", self.can_app)
         self.assertNotIn("main_q_hdl", self.can_app)

@@ -388,7 +388,7 @@ class TestRegistry(unittest.TestCase):
 
     def test_misc_audit_covers_remaining_non_subghz_menus(self):
         self.assertEqual(17, len(misc_audit.IR_TARGETS))
-        self.assertEqual(8, len(misc_audit.GPIO_TARGETS))
+        self.assertEqual(5, len(misc_audit.GPIO_TARGETS))
         self.assertEqual(0, len(misc_audit.GAMES_TARGETS))
         self.assertEqual(4, len(misc_audit.IR_SAVED_ACTIONS))
         self.assertEqual(3, len(misc_audit.CUSTOM_REMOTE_ACTIONS))
@@ -1855,7 +1855,7 @@ class TestExternalAppValidation(unittest.TestCase):
         ):
             result = hil.run_external_game_apps(client, pathlib.Path("."))
 
-        meshtastic = events.index("external-app-2-0")
+        meshtastic = events.index("external-app-2-1")
         self.assertEqual(["info", "back"], events[meshtastic + 1:meshtastic + 3])
         self.assertIn(("write", "0:/apps/_hil_legacy.m1app", b"synthetic-elf"), events)
         self.assertIn(("delete", "0:/apps/_hil_legacy.m1app"), events)

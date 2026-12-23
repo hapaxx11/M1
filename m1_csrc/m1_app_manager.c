@@ -230,6 +230,19 @@ static uint16_t apps_scan_directory(const char *category)
         count++;
     }
 
+    for (uint16_t i = 0; i < count; i++)
+    {
+        for (uint16_t j = i + 1u; j < count; j++)
+        {
+            if (strcmp(s_app_list[i].display_name, s_app_list[j].display_name) > 0)
+            {
+                const app_list_entry_t tmp = s_app_list[i];
+                s_app_list[i] = s_app_list[j];
+                s_app_list[j] = tmp;
+            }
+        }
+    }
+
     f_closedir(&dir);
     s_app_count = count;
 
