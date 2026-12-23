@@ -19,9 +19,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "stm32h5xx_hal.h"
-#include "m1_compile_cfg.h"
-
-#ifdef M1_APP_CAN_ENABLE
 
 /*============================================================================*/
 /*                         D E F I N E S                                      */
@@ -70,7 +67,5 @@ void menu_can_deinit(void);
 bool m1_can_start(m1_can_baud_t baud);
 void m1_can_stop(void);
 bool m1_can_transmit(uint32_t id, bool extended, const uint8_t *data, uint8_t dlc);
-
-#endif /* M1_APP_CAN_ENABLE */
 
 #endif /* M1_CAN_H_ */

@@ -83,6 +83,7 @@ add_subdirectory(apps/meshtastic)
 add_subdirectory(apps/games)
 add_subdirectory(apps/media)
 add_subdirectory(apps/tools)
+add_subdirectory(apps/can)
 
 add_custom_target(m1_assets ALL
     COMMAND ${Python3_EXECUTABLE}
@@ -90,7 +91,7 @@ add_custom_target(m1_assets ALL
         --repository-root ${CMAKE_SOURCE_DIR}
         --apps-dir ${CMAKE_BINARY_DIR}/apps
         --output ${CMAKE_BINARY_DIR}/m1-assets.zip
-    DEPENDS meshtastic_app games_apps media_apps tools_apps
+    DEPENDS meshtastic_app games_apps media_apps tools_apps can_app
     COMMENT "Bundling SD-card assets"
 )
 

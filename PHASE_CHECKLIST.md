@@ -20,3 +20,8 @@
 - **Description**: Extend HIL for legacy apps and in-app Meshtastic RPC, correct documentation, run full validation, and remove this checklist before the final push.
 - **Status**: 🔲 Not started
 - **Commit**: _(pending)_
+
+### Phase 4 — GPIO apps and CAN extraction
+- **Description**: Move Meshtastic to GPIO and convert CAN Bus into an external GPIO app while removing the built-in implementation.
+- **Status**: ✅ Complete
+- **Commit**: `Move CAN and Meshtastic to GPIO apps`

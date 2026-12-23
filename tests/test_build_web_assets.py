@@ -55,11 +55,15 @@ class TestBuildWebAssets(unittest.TestCase):
             "apps/tools/future/README.md": "future app usage",
             "apps/games/README.md": "game app usage",
             "apps/media/README.md": "media app usage",
+            "apps/can/README.md": "CAN app usage",
+            "apps/can/LICENSE": "CAN app license",
+            "apps/can/THIRD_PARTY_NOTICES.md": "CAN app provenance",
             "build/apps/meshtastic/m1-meshtastic.m1app": make_app(),
             "build/apps/tools/future.m1app": make_app(),
             "build/apps/games/snake.m1app": make_app(),
             "build/apps/games/tetris.m1app": make_app(),
             "build/apps/media/music_player.m1app": make_app(),
+            "build/apps/can/can_bus.m1app": make_app(),
         }
         for name, content in files.items():
             path = root / name
@@ -83,7 +87,7 @@ class TestBuildWebAssets(unittest.TestCase):
             self.assertEqual(first, second)
             self.assertEqual(first["size"], len(first_bytes))
             self.assertEqual(first["sha256"], hashlib.sha256(first_bytes).hexdigest())
-            self.assertEqual(first["fileCount"], 9)
+            self.assertEqual(first["fileCount"], 10)
             with zipfile.ZipFile(output) as archive:
                 names = set(archive.namelist())
                 self.assertTrue(
@@ -96,7 +100,8 @@ class TestBuildWebAssets(unittest.TestCase):
                         "SubGHz/Doorbells/sample.sub",
                         "SubGHz/models_db/models.txt",
                         "SubGHz/playlist/Fans/list.txt",
-                        "apps/Sub-GHz/m1-meshtastic.m1app",
+                        "apps/GPIO/m1-meshtastic.m1app",
+                        "apps/GPIO/can_bus.m1app",
                         "apps/Tools/future.m1app",
                         "apps/Games/snake.m1app",
                         "apps/Games/tetris.m1app",
@@ -116,6 +121,9 @@ class TestBuildWebAssets(unittest.TestCase):
                         "SOURCES/apps/tools/future/README.md",
                         "SOURCES/apps/games/README.md",
                         "SOURCES/apps/media/README.md",
+                        "SOURCES/apps/can/README.md",
+                        "SOURCES/apps/can/LICENSE",
+                        "SOURCES/apps/can/THIRD_PARTY_NOTICES.md",
                     },
                 )
                 self.assertEqual(archive.read("IR/TV/sample.ir"), b"ir remote")

@@ -87,7 +87,7 @@ extern void assert_failed();
 /* #define M1_EXT_IR_FREE_UART1 */
 #define M1_APP_GAMES_ENABLE            /* Enable built-in Games menu */
 #define M1_APP_APPS_ENABLE             /* Enable Apps menu (ELF loader from SD card) */
-#define M1_APP_CAN_ENABLE              /* Enable CAN bus (FDCAN1) on J7 X10 connector */
+#define M1_APP_CAN_ENABLE              /* Enable FDCAN1 for the external CAN app on J7 X10 */
 
 /* Legacy ESP-AT text firmware is excluded. Supported coprocessors use the
  * native Hapax/C3/MtkCore binary RPC or SiN360 binary-SPI transports. */

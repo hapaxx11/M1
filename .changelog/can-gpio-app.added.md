@@ -1,0 +1,1 @@
+**Apps: CAN Bus moved to GPIO** — Meshtastic and CAN Bus now install under `apps/GPIO`; the empty Sub-GHz app category is removed. CAN sniffer, send, and saved screens run as an external app, and the built-in CAN scene is removed to recover firmware flash.

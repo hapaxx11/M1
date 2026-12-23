@@ -309,6 +309,16 @@ void m1_app_api_init(void)
         { "HAL_GPIO_WritePin",     (void *)HAL_GPIO_WritePin },
         { "HAL_GPIO_TogglePin",    (void *)HAL_GPIO_TogglePin },
 
+        /* ===== FDCAN ===== */
+        { "hfdcan1",                    (void *)&hfdcan1 },
+        { "HAL_FDCAN_Start",            (void *)HAL_FDCAN_Start },
+        { "HAL_FDCAN_Stop",             (void *)HAL_FDCAN_Stop },
+        { "HAL_FDCAN_DeInit",           (void *)HAL_FDCAN_DeInit },
+        { "HAL_FDCAN_Init",             (void *)HAL_FDCAN_Init },
+        { "HAL_FDCAN_ConfigGlobalFilter",(void *)HAL_FDCAN_ConfigGlobalFilter },
+        { "HAL_FDCAN_GetRxMessage",     (void *)HAL_FDCAN_GetRxMessage },
+        { "HAL_FDCAN_AddMessageToTxFifoQ",(void *)HAL_FDCAN_AddMessageToTxFifoQ },
+
         /* ===== I2C ===== */
         { "m1_i2c_hal_trans_req",  (void *)m1_i2c_hal_trans_req },
         { "m1_i2c_hal_get_error",  (void *)m1_i2c_hal_get_error },

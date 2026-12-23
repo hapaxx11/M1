@@ -253,7 +253,7 @@ receiver/decode/pass/fail outcomes. Never log or persist station protocol, ID,
 channel, measurements, RSSI, frequency, pulse timings, or raw display data.
 Smart ID handoff and live Honda V1/Kia decoding need an external transmitter
 and must use a bounded guided validation, not an automated single-device case.
-`external-game-apps` launches all thirteen bundled external apps, checks native
+`external-game-apps` launches all fourteen bundled external apps, checks native
 RPC while Meshtastic still owns USART1, then stages a temporary root-installed
 legacy app and verifies its category, launch, BACK, and deletion. It requires
 those bundled app assets on the SD card; `misc-menu-audit` covers the built-in

@@ -44,9 +44,6 @@
 #include "m1_flipper_integration.h"
 #endif
 
-#ifdef M1_APP_CAN_ENABLE
-#include "m1_can.h"
-#endif
 
 /*************************** D E F I N E S ************************************/
 

@@ -967,7 +967,7 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
     if not _open_apps_menu(client):
         raise HILSkip("external apps are not installed")
     root = capture(client, artifacts, "external-app-categories")
-    counts = (10, 1, 1, 1)
+    counts = (10, 1, 2, 1)
     for category, count in enumerate(counts):
         click(client, "ok")
         category_frame = capture_until_title_change(
@@ -1028,7 +1028,7 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
 
     click(client, "back")
     client.info()
-    return "all 13 external apps plus legacy root launch passed; RPC remained active in Meshtastic"
+    return "all 14 external apps plus legacy root launch passed; RPC remained active in Meshtastic"
 
 
 CASES = (

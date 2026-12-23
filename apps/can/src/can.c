@@ -20,22 +20,12 @@
 #include <stdio.h>
 #include <string.h>
 #include "stm32h5xx_hal.h"
-#include "main.h"
-#include "m1_can.h"
-
-#ifdef M1_APP_CAN_ENABLE
-
-#include "m1_display.h"
-#include "m1_lcd.h"
+#include "can.h"
+#include "m1_games.h"
 #include "m1_button_bar.h"
-#include "m1_tasks.h"
-#include "m1_system.h"
-#include "m1_buzzer.h"
-#include "m1_log_debug.h"
+#include "m1app.h"
 
-/*************************** D E F I N E S ************************************/
-
-#define M1_LOGDB_TAG        "CAN"
+#define M1_DISP_MAIN_MENU_FONT_N M1_DISP_SUB_MENU_FONT_N
 
 /* Bit-timing table for a 25 MHz FDCAN clock source.
  * Each row: { prescaler, time_seg1, time_seg2, sjw } → Nominal bit rate
@@ -71,8 +61,6 @@ static m1_can_baud_t    current_baud  = CAN_BAUD_500K;
 static bool             can_running   = false;
 
 extern FDCAN_HandleTypeDef hfdcan1;
-extern QueueHandle_t       main_q_hdl;
-extern QueueHandle_t       button_events_q_hdl;
 
 /*************** F U N C T I O N   P R O T O T Y P E S ***********************/
 
@@ -105,7 +93,6 @@ bool m1_can_start(m1_can_baud_t baud)
 
     if (HAL_FDCAN_Start(&hfdcan1) != HAL_OK)
     {
-        M1_LOG_E(M1_LOGDB_TAG, "FDCAN start failed");
         return false;
     }
 
@@ -115,7 +102,6 @@ bool m1_can_start(m1_can_baud_t baud)
     msg_buf_head  = 0;
     msg_buf_count = 0;
 
-    M1_LOG_I(M1_LOGDB_TAG, "CAN started @ %s", can_baud_table[baud].label);
     return true;
 }
 
@@ -125,7 +111,6 @@ void m1_can_stop(void)
     {
         HAL_FDCAN_Stop(&hfdcan1);
         can_running = false;
-        M1_LOG_I(M1_LOGDB_TAG, "CAN stopped");
     }
 }
 
@@ -148,7 +133,6 @@ bool m1_can_transmit(uint32_t id, bool extended, const uint8_t *data, uint8_t dl
 
     if (HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan1, &tx_hdr, (uint8_t *)data) != HAL_OK)
     {
-        M1_LOG_E(M1_LOGDB_TAG, "TX failed id=0x%lX", (unsigned long)id);
         return false;
     }
     return true;
@@ -318,13 +302,9 @@ void menu_can_deinit(void)
 
 void can_sniffer(void)
 {
-    S_M1_Buttons_Status this_button_status;
-    S_M1_Main_Q_t q_item;
-    BaseType_t ret;
     m1_can_msg_t rx_msg;
     uint16_t scroll_pos = 0;
     bool need_redraw = true;
-    TickType_t poll_ticks = pdMS_TO_TICKS(20);  /* 50 Hz poll rate */
 
     msg_buf_head  = 0;
     msg_buf_count = 0;
@@ -340,18 +320,7 @@ void can_sniffer(void)
         m1_draw_bottom_bar(&m1_u8g2, NULL, NULL, NULL, NULL);
         m1_u8g2_nextpage();
 
-        /* Wait for BACK key, then exit */
-        while (1)
-        {
-            ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-            if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-            {
-                xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-                if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-                    break;
-            }
-        }
-        xQueueReset(main_q_hdl);
+        while (game_poll_button(250) != GAME_BTN_BACK) {}
         return;
     }
 
@@ -380,29 +349,24 @@ void can_sniffer(void)
             need_redraw = false;
         }
 
-        /* Check for button events (non-blocking with short timeout) */
-        ret = xQueueReceive(main_q_hdl, &q_item, poll_ticks);
-        if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
+        const game_button_t btn = game_poll_button(20);
         {
-            xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-
-            if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+            if (btn == GAME_BTN_BACK)
             {
                 m1_can_stop();
-                xQueueReset(main_q_hdl);
-                break;
+                    break;
             }
-            else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
+            else if (btn == GAME_BTN_UP)
             {
                 if (scroll_pos > 0) scroll_pos--;
                 need_redraw = true;
             }
-            else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
+            else if (btn == GAME_BTN_DOWN)
             {
                 if (scroll_pos + 5 < msg_buf_count) scroll_pos++;
                 need_redraw = true;
             }
-            else if (this_button_status.event[BUTTON_LEFT_KP_ID] == BUTTON_EVENT_CLICK)
+            else if (btn == GAME_BTN_LEFT)
             {
                 /* Cycle baud rate down */
                 m1_can_stop();
@@ -412,7 +376,7 @@ void can_sniffer(void)
                 msg_buf_count = 0;
                 need_redraw = true;
             }
-            else if (this_button_status.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK)
+            else if (btn == GAME_BTN_RIGHT)
             {
                 /* Cycle baud rate up */
                 m1_can_stop();
@@ -422,7 +386,7 @@ void can_sniffer(void)
                 msg_buf_count = 0;
                 need_redraw = true;
             }
-            else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
+            else if (btn == GAME_BTN_OK)
             {
                 /* Clear buffer */
                 msg_buf_head = 0;
@@ -440,10 +404,6 @@ void can_sniffer(void)
 
 void can_send(void)
 {
-    S_M1_Buttons_Status this_button_status;
-    S_M1_Main_Q_t q_item;
-    BaseType_t ret;
-
     uint32_t tx_id   = 0x123;
     uint8_t  tx_dlc  = 8;
     uint8_t  tx_data[CAN_DLC_MAX] = {0};
@@ -462,17 +422,7 @@ void can_send(void)
             m1_draw_bottom_bar(&m1_u8g2, NULL, NULL, NULL, NULL);
             m1_u8g2_nextpage();
 
-            while (1)
-            {
-                ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-                if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-                {
-                    xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-                    if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-                        break;
-                }
-            }
-            xQueueReset(main_q_hdl);
+            while (game_poll_button(250) != GAME_BTN_BACK) {}
             return;
         }
     }
@@ -485,18 +435,12 @@ void can_send(void)
             need_redraw = false;
         }
 
-        ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-        if (ret != pdTRUE || q_item.q_evt_type != Q_EVENT_KEYPAD)
-            continue;
-
-        xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-
-        if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+        const game_button_t btn = game_poll_button(250);
+        if (btn == GAME_BTN_BACK)
         {
-            xQueueReset(main_q_hdl);
             break;
         }
-        else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
+        else if (btn == GAME_BTN_UP)
         {
             /* Increment selected field */
             if (cursor == 0) tx_id = (tx_id + 1) & 0x7FF;
@@ -504,30 +448,29 @@ void can_send(void)
             else { /* Increment first data byte */ tx_data[0] = (tx_data[0] + 1) & 0xFF; }
             need_redraw = true;
         }
-        else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
+        else if (btn == GAME_BTN_DOWN)
         {
             if (cursor == 0) tx_id = (tx_id - 1) & 0x7FF;
             else if (cursor == 1) { if (tx_dlc > 0) tx_dlc--; }
             else { tx_data[0] = (tx_data[0] - 1) & 0xFF; }
             need_redraw = true;
         }
-        else if (this_button_status.event[BUTTON_LEFT_KP_ID] == BUTTON_EVENT_CLICK)
+        else if (btn == GAME_BTN_LEFT)
         {
             if (cursor > 0) cursor--;
             need_redraw = true;
         }
-        else if (this_button_status.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK)
+        else if (btn == GAME_BTN_RIGHT)
         {
             if (cursor < 2) cursor++;
             need_redraw = true;
         }
-        else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
+        else if (btn == GAME_BTN_OK)
         {
             /* Send the frame */
             if (m1_can_transmit(tx_id, false, tx_data, tx_dlc))
             {
                 m1_buzzer_notification();
-                M1_LOG_I(M1_LOGDB_TAG, "TX id=0x%03lX dlc=%d", (unsigned long)tx_id, tx_dlc);
             }
             need_redraw = true;
         }
@@ -540,10 +483,6 @@ void can_send(void)
 
 void can_saved(void)
 {
-    S_M1_Buttons_Status this_button_status;
-    S_M1_Main_Q_t q_item;
-    BaseType_t ret;
-
     m1_u8g2_firstpage();
     u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
     u8g2_DrawStr(&m1_u8g2, 10, 25, "Coming soon!");
@@ -553,19 +492,6 @@ void can_saved(void)
     m1_draw_bottom_bar(&m1_u8g2, NULL, NULL, NULL, NULL);
     m1_u8g2_nextpage();
 
-    while (1)
-    {
-        ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-        if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-        {
-            xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-            if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-            {
-                xQueueReset(main_q_hdl);
-                break;
-            }
-        }
-    }
+    while (game_poll_button(250) != GAME_BTN_BACK) {}
 }
 
-#endif /* M1_APP_CAN_ENABLE */

@@ -12,6 +12,8 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
         cls.dir_api = (cls.root / "m1_csrc/m1_app_dir.c").read_text()
         cls.app_api = (cls.root / "m1_csrc/m1_app_api.c").read_text()
         cls.app_manager = (cls.root / "m1_csrc/m1_app_manager.c").read_text()
+        cls.can_app = (cls.root / "apps/can/src/can.c").read_text()
+        cls.can_main = (cls.root / "apps/can/src/main_can.c").read_text()
         cls.public_header = (cls.root / "apps/meshtastic/include/m1app.h").read_text()
 
     def test_apps_do_not_enter_main_queue_file_browser(self):
@@ -35,9 +37,23 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
         self.assertNotIn("main_q_hdl", self.picker)
     def test_legacy_root_apps_remain_visible(self):
         self.assertIn("if (apps_any_in_dir(APPS_DIR))", self.app_manager)
-        self.assertIn('"Games", "Media", "Sub-GHz", "Tools", "Legacy"', self.app_manager)
+        self.assertIn('"Games", "Media", "GPIO", "Tools", "Legacy"', self.app_manager)
         self.assertIn("current_category == APPS_CATEGORY_BUILTIN", self.app_manager)
         self.assertIn("? NULL", self.app_manager)
+
+    def test_can_app_uses_exported_fdcan_and_app_native_input(self):
+        self.assertIn("game_poll_button", self.can_app)
+        self.assertNotIn("main_q_hdl", self.can_app)
+        self.assertNotIn("button_events_q_hdl", self.can_app)
+        self.assertIn('M1_APP_MANIFEST("CAN Bus", 2048)', self.can_main)
+        self.assertIn("can_sniffer();", self.can_main)
+        self.assertIn("can_send();", self.can_main)
+        self.assertIn("can_saved();", self.can_main)
+        for symbol in ("hfdcan1", "HAL_FDCAN_Start", "HAL_FDCAN_Stop",
+                       "HAL_FDCAN_Init", "HAL_FDCAN_DeInit",
+                       "HAL_FDCAN_ConfigGlobalFilter", "HAL_FDCAN_GetRxMessage",
+                       "HAL_FDCAN_AddMessageToTxFifoQ"):
+            self.assertIn(symbol, self.app_api)
 
     def test_picker_left_right_labels_match_navigation(self):
         self.assertIn('arrowleft_8x8, "Prev"', self.picker)

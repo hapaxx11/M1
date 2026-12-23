@@ -20,6 +20,10 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#ifdef USE_HAL_DRIVER
+#include "stm32h5xx_hal.h"
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -264,9 +268,15 @@ extern void ext_power_5V_set(uint8_t set_mode);
 extern void ext_power_3V_set(uint8_t set_mode);
 
 /* HAL GPIO — read/write/toggle any pin */
+#ifdef USE_HAL_DRIVER
+extern GPIO_PinState HAL_GPIO_ReadPin(const GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
+extern void HAL_GPIO_WritePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin, GPIO_PinState PinState);
+extern void HAL_GPIO_TogglePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
+#else
 extern int  HAL_GPIO_ReadPin(M1_GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
 extern void HAL_GPIO_WritePin(M1_GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin, int PinState);
 extern void HAL_GPIO_TogglePin(M1_GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
+#endif
 
 #define M1APP_GPIO_PIN_SET    1
 #define M1APP_GPIO_PIN_RESET  0

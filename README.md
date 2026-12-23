@@ -144,7 +144,7 @@ project discussion, and related project resources:
 - Place `.txt` scripts in `BadUSB/` on the SD card
 
 ### CAN Bus (FDCAN)
-- **CAN Commander** — sniff, send, and analyse CAN bus traffic via the J7 (X10) header
+- **CAN Bus app** — launch from Apps → GPIO to sniff, send, and analyse CAN bus traffic via the J7 (X10) header
 - **Sniffer** — real-time CAN frame display with baud rate cycling (125 k / 250 k / 500 k / 1 Mbps)
 - **Send Frame** — build and transmit arbitrary CAN frames
 - Supports standard 11-bit CAN IDs (Classic CAN)
@@ -157,7 +157,7 @@ project discussion, and related project resources:
 - Browse and launch `.m1app` files from the Apps menu
 - **Meshtastic** — bundled UART client with broadcast/direct messages, node roster, signal and telemetry views, notifications, and node configuration; see [`apps/meshtastic/README.md`](apps/meshtastic/README.md) for installation and wiring
 - **External game apps** — 2048, Coin Flip, Dice, Flappy, Pong, Queens, Rock Paper Scissors, Snake, Tetris, and T-Rex, bundled in `m1-assets.zip` under `apps/Games/`; see [`apps/games/README.md`](apps/games/README.md)
-- **Categorized Apps UI** — Games, Media, Sub-GHz, and Tools folders; Meshtastic is under Sub-GHz, Music Player is under Media, and Hex Viewer is under Tools
+- **Categorized Apps UI** — Games, Media, GPIO, and Tools folders; Meshtastic and CAN Bus are under GPIO, Music Player is under Media, and Hex Viewer is under Tools
 
 ### Games & Entertainment
 - The built-in Games menu has been removed. All ten games, including the Hapax-original Queens puzzle, launch through **Apps → Games**.

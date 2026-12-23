@@ -504,7 +504,7 @@ compatibility — **never use it in new code**.
 | **125KHz RFID** | ✅ Submenu model | Good `lfrfid/` pure-logic separation + tests; 7 blocking `osDelay`/`vTaskDelay` calls |
 | **NFC** | ✅ Submenu model | 8 scene IDs in 1 file; 25 `vTaskDelay`, 40 `while` loops; pure-logic units in `NFC/` and `m1_csrc/nfc_*.c/h` |
 | **Infrared** | ✅ Submenu model | 6 scene IDs in 1 file; 12 `vTaskDelay`, 54 `while`; pure-logic units in `ir_signal_record.c/h`, `ir_button_map.c/h`, `flipper_ir.c/h` |
-| **GPIO** | ✅ Submenu model | 6–9 scene IDs; main + CAN Bus sub-menu; minimal blocking |
+| **GPIO** | ✅ Submenu model | 6 scene IDs; main menu only; CAN Bus is an external app under Apps/GPIO |
 | **WiFi** | ✅ Submenu model | 51 scene IDs split across 7 files; `HAL_Delay` eliminated; `CMD_WIFI_JOIN` async conversion N/A (SiN360 ESP32 has no async push) |
 | **Bluetooth** | ✅ Submenu model | 32 scene IDs split across 4 files; no hardware blocking |
 | **BadUSB/BadBT** | — Single function | Intentionally no submenus; `osDelay` calls are legitimate script-pacing delays |

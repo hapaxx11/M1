@@ -40,9 +40,6 @@ GPIO_TARGETS = (
     ("GPIO/5V power", (2,), True),
     ("GPIO/USB-UART bridge", (3,), False),
     ("GPIO/Signal Gen", (4,), False),
-    ("GPIO/CAN/Sniffer", (5, 0), False),
-    ("GPIO/CAN/Send Frame", (5, 1), False),
-    ("GPIO/CAN/Saved", (5, 2), False),
 )
 
 GAMES_TARGETS = ()

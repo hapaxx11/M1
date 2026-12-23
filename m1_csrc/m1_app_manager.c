@@ -51,7 +51,7 @@
 #define APPS_CATEGORY_COUNT   (APPS_CATEGORY_BUILTIN + 1)
 
 static const char *const app_categories[APPS_CATEGORY_COUNT] = {
-    "Games", "Media", "Sub-GHz", "Tools", "Legacy"
+    "Games", "Media", "GPIO", "Tools", "Legacy"
 };
 
 #define LIST_VISIBLE_ITEMS    ((uint8_t)m1_menu_max_visible())

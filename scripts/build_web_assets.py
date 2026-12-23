@@ -20,8 +20,9 @@ SOURCE_NAMES = {
 APP_CATEGORY_NAMES = {
     "games": "Games",
     "media": "Media",
-    "meshtastic": "Sub-GHz",
+    "meshtastic": "GPIO",
     "tools": "Tools",
+    "can": "GPIO",
 }
 
 
