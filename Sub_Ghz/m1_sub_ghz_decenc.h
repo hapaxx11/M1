@@ -488,6 +488,8 @@ static inline bool subghz_psa_capture_needs_bruteforce(uint16_t protocol,
  *  - Ford V1: 8 bytes (full Key_2), stored in the key2 field.
  *  - Ford V2: 5 bytes (TailRaw), stored in the key2 field.
  *  - JLR V2: 6 bytes (type, flags, folded ID and CRC), stored in key2.
+ *  - LDV V0: 8 bytes (the second 64-bit frame word), stored in key2.
+ *  - PSA 2-Button: 2 bytes (the 12-bit auxiliary word), stored in key2.
  *  - Elero: 8 bytes (the final command/CRC portion), stored in key2.
  *  - Somfy Keytis: 3 bytes (Duration_Counter), stored in the key2 field.
  *  - Fiat V1: 8 bytes (m1_fiat_v1_pack_key2: 6-byte matched Hitag2 key,
@@ -500,7 +502,7 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
     if (subghz_psa_capture_needs_bruteforce(protocol, serial_number))
         return 2u;
     if (protocol == (uint16_t)NIDEC_RKE || protocol == (uint16_t)SANTA_FE ||
-        protocol == (uint16_t)VAG_POLO)
+        protocol == (uint16_t)VAG_POLO || protocol == (uint16_t)PSA_TWO_BUTTON)
         return 2u;
     if (protocol == (uint16_t)RENAULT_V0)
         return 3u;
@@ -544,7 +546,7 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         protocol == (uint16_t)SUBARU_V2 || protocol == (uint16_t)BMW ||
         protocol == (uint16_t)HONDA_V5 || protocol == (uint16_t)MERCEDES_V1 ||
         protocol == (uint16_t)HONDA_V9 || protocol == (uint16_t)BMW_CAS3 ||
-        protocol == (uint16_t)LEXUS_UX)
+        protocol == (uint16_t)LEXUS_UX || protocol == (uint16_t)LDV_V0)
         return 8u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;

@@ -183,6 +183,7 @@ void subghz_fine_sweep_points_ext(uint32_t base_hz, uint8_t start_idx,
                                   uint8_t count, int16_t *out_rssi);
 bool subghz_fine_sweep_refine_ext(uint32_t center_hz, uint32_t *out_center_hz,
                                   int16_t *out_peak_dbm, bool *out_is_am);
+uint8_t subghz_replay_flipper_to_tmp(const char *sub_path);
 uint8_t sub_ghz_replay_flipper_file(const char *sub_path);
 
 /**

@@ -464,11 +464,15 @@ bool subghz_decenc_read(SubGHz_Dec_Info_t *received, bool raw)
             received->key2          = subghz_decenc_ctl.n32_key2;
             received->button_id     = subghz_decenc_ctl.n8_buttonid;
             received->capture_frame_len = 0;
+            const uint8_t expected_frame_len =
+                received->protocol == (uint16_t)HONDA_V5 && received->bit_len == 168u
+                    ? 6u
+                    : subghz_capture_raw_len_for_bits(received->protocol, received->bit_len);
             if ((received->protocol == (uint16_t)URMET &&
                  subghz_decenc_ctl.capture_frame_len >= 16u &&
                  subghz_decenc_ctl.capture_frame_len <= 40u) ||
-                (received->protocol == (uint16_t)HONDA_V5 &&
-                 received->bit_len == 168u && subghz_decenc_ctl.capture_frame_len == 6u))
+                (expected_frame_len > 0u &&
+                 subghz_decenc_ctl.capture_frame_len == expected_frame_len))
             {
                 memcpy(received->capture_frame, subghz_decenc_ctl.capture_frame,
                        subghz_decenc_ctl.capture_frame_len);

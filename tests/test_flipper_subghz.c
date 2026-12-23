@@ -39,6 +39,18 @@
 void setUp(void) {}
 void tearDown(void) {}
 
+static void assert_key_file_fields(const char *path, const char *protocol,
+                                   uint32_t bit_count, uint64_t key, uint64_t key_2)
+{
+    flipper_subghz_key_file_t loaded;
+    TEST_ASSERT_TRUE(flipper_subghz_load_key_file(path, &loaded));
+    TEST_ASSERT_EQUAL_STRING(protocol, loaded.protocol);
+    TEST_ASSERT_EQUAL_UINT32(bit_count, loaded.bit_count);
+    TEST_ASSERT_EQUAL_HEX64(key, loaded.key);
+    TEST_ASSERT_TRUE(loaded.has_key_2);
+    TEST_ASSERT_EQUAL_HEX64(key_2, loaded.key_2);
+}
+
 /* ===================================================================
  * flipper_subghz_preset_to_modulation — case-insensitive matching
  *
@@ -2903,6 +2915,7 @@ void test_audi_v3_file_roundtrip(void)
             TEST_ASSERT_EQUAL_HEX64(cases[i].key_2, loaded.key_2);
             TEST_ASSERT_EQUAL_UINT8(cases[i].button, loaded.button);
             TEST_ASSERT_EQUAL_HEX32(cases[i].counter, loaded.counter);
+            assert_key_file_fields(path, "Audi V3", 96, cases[i].key, cases[i].key_2);
             remove(path);
         }
     }
@@ -3168,6 +3181,7 @@ void test_mitsubishi_v1_file_roundtrip(void)
         TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
         TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
         TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        assert_key_file_fields(path, "Mitsubishi V1", 96, capture.key, capture.key_2);
         remove(path);
     }
     const char *path = "/tmp/test_mitsubishi_v1_bare.sub";
@@ -3215,6 +3229,7 @@ void test_honda_v10_file_roundtrip(void)
         TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
         TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
         TEST_ASSERT_EQUAL_HEX32(capture.counter, loaded.counter);
+        assert_key_file_fields(path, "Honda V10", 96, capture.key, capture.key_2);
         remove(path);
     }
 }
@@ -3261,6 +3276,7 @@ void test_continental_file_roundtrip(void)
         TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
         TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
         TEST_ASSERT_EQUAL_HEX16(capture.counter, loaded.counter);
+        assert_key_file_fields(path, "Continental RKE", 112, key, tail);
         remove(path);
     }
     const flipper_subghz_key_capture_t legacy = {
@@ -3645,6 +3661,7 @@ void test_hitag2_rke_file_roundtrip(void)
         TEST_ASSERT_EQUAL_HEX32(capture.serial, loaded.serial);
         TEST_ASSERT_EQUAL_UINT8(capture.button, loaded.button);
         TEST_ASSERT_EQUAL_HEX16(capture.counter, loaded.counter);
+        assert_key_file_fields(path, "Hitag2", 103, capture.key, capture.key_2);
         remove(path);
     }
 

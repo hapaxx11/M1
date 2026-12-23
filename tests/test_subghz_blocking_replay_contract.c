@@ -195,10 +195,11 @@ void test_prepare_flipper_validates_source_and_output_pointers(void)
 
 void test_flipper_conversion_sets_prepared_replay_path_before_success(void)
 {
-    char *content = read_file("m1_csrc/m1_sub_ghz.c");
+    char *content = read_file("m1_csrc/subghz_replay_file.c");
+    char *scene = read_file("m1_csrc/m1_sub_ghz.c");
     char *converter = slice_between(content,
-                                    "static uint8_t subghz_replay_flipper_to_tmp(",
-                                    "uint8_t sub_ghz_replay_prepare_flipper(");
+                                    "uint8_t subghz_replay_flipper_to_tmp(",
+                                    "#undef FLIPPER_SUB_LINE_MAX");
     char *filename = strstr(converter, "strncpy((char *)datfile_info.dat_filename");
     char *success = strstr(converter, "return 0;");
 
@@ -207,8 +208,27 @@ void test_flipper_conversion_sets_prepared_replay_path_before_success(void)
     TEST_ASSERT_TRUE_MESSAGE(filename < success,
                              "converter must install datfile_info before success");
     TEST_ASSERT_NOT_NULL_MESSAGE(
-        strstr(content, "*out_tmp_path = FLIPPER_SUB_TMP_SGH;"),
+        strstr(scene, "*out_tmp_path = FLIPPER_SUB_TMP_SGH;"),
         "prepare_flipper must return the generated replay path");
+
+    free(converter);
+    free(scene);
+    free(content);
+}
+
+void test_flipper_conversion_uses_validated_key_file_metadata(void)
+{
+    char *content = read_file("m1_csrc/subghz_replay_file.c");
+    char *converter = slice_between(content,
+                                    "uint8_t subghz_replay_flipper_to_tmp(",
+                                    "#undef FLIPPER_SUB_LINE_MAX");
+
+    TEST_ASSERT_NOT_NULL(strstr(converter,
+        "flipper_subghz_load_key_file(sub_path, &key_file)"));
+    TEST_ASSERT_NOT_NULL(strstr(converter, "if (!key_file_loaded)"));
+    TEST_ASSERT_NOT_NULL(strstr(converter, "key2_present = key_file.has_key_2;"));
+    TEST_ASSERT_NOT_NULL(strstr(converter, "key2_wide = key_file.key_2;"));
+    TEST_ASSERT_NOT_NULL(strstr(converter, "memcpy(raw_frame, key_file.raw_tail, raw_frame_len);"));
 
     free(converter);
     free(content);
@@ -244,5 +264,6 @@ int main(void)
     RUN_TEST(test_blocking_wrapper_flushes_main_queue_before_returning);
     RUN_TEST(test_prepare_flipper_validates_source_and_output_pointers);
     RUN_TEST(test_flipper_conversion_sets_prepared_replay_path_before_success);
+    RUN_TEST(test_flipper_conversion_uses_validated_key_file_metadata);
     return UNITY_END();
 }

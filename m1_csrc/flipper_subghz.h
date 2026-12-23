@@ -104,6 +104,34 @@ typedef struct {
 	bool     is_m1_native;
 } flipper_subghz_signal_t;
 
+typedef struct {
+	flipper_subghz_type_t type;
+	uint32_t frequency;
+	char     preset[FLIPPER_SUBGHZ_PRESET_MAX_LEN];
+	char     protocol[FLIPPER_SUBGHZ_PROTO_MAX_LEN];
+	uint32_t bit_count;
+	uint64_t key;
+	uint32_t te;
+	uint32_t serial;
+	uint32_t button;
+	uint32_t counter;
+	char     manufacture[FLIPPER_SUBGHZ_MANUF_MAX_LEN];
+	flipper_subghz_counter_mode_t counter_mode;
+	uint64_t key_2;
+	bool     has_key_2;
+	uint32_t crc;
+	bool     has_crc;
+	uint8_t  raw_len;
+	uint8_t  raw_tail[40];
+	uint8_t  variant;
+	uint32_t protocol_type;
+	bool     has_protocol_type;
+	uint16_t installer_code;
+	bool     has_installer_code;
+	bool     nice_counter_replay;
+	bool     is_m1_native;
+} flipper_subghz_key_file_t;
+
 #define FLIPPER_SUBGHZ_PSA_TEA_TYPE 0x36u
 
 static inline bool flipper_subghz_psa_is_tea_candidate(bool has_key_2,
@@ -134,6 +162,9 @@ bool flipper_subghz_probe(const char *path, flipper_subghz_probe_t *out);
 
 /* Load a .sub file (Flipper format) or M1 native .sgh file */
 bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out);
+
+/* Load only key metadata, bounding the full parser's temporary raw-sample storage. */
+bool flipper_subghz_load_key_file(const char *path, flipper_subghz_key_file_t *out);
 
 /* Save a Flipper-compatible .sub file */
 bool flipper_subghz_save(const char *path, const flipper_subghz_signal_t *sig);

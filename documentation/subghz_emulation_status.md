@@ -523,6 +523,14 @@ remain necessary for independent RF validation.
 | **Elero** | Exact replay with regenerated whitening and CRC-checked frame | Complete de-whitened 29–40-byte Raw required; older valid-width files without Raw stay receive-only |
 | **Somfy-IOHC** | Exact replay with regenerated UART framing | Complete 11–34-byte Raw including AES-MAC required; older files without Raw stay receive-only |
 
+The real Saved→Emulate converter uses `flipper_subghz_load_key_file()` so the
+validated loader's complete auxiliary fields, raw frames, and presence flags
+match these tables. Live decoding forwards the complete frames required by
+Elero, Somfy-IOHC, Lexus V0, and HondaV2&V3 through `subghz_decenc_read()`;
+LDV V0 and PSA 2-Button persist their 8-byte and 2-byte auxiliary words. The
+`subghz_capture_integration` suite covers decoder → live read → save → reload,
+while the codec suites cover save/reload → TX → decoder for both file formats.
+
 For the opaque rolling fields in this table, exact replay is the documented TX
 boundary. A new frame is synthesized only where a validated counter/cipher
 implementation already exists elsewhere in this document. Source-backed cipher

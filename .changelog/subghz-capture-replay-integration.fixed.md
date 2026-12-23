@@ -1,0 +1,1 @@
+**Sub-GHz: live save and replay integration** — use validated key metadata in the actual Saved→Emulate converter, preserve complete Raw frames from live Elero/Somfy-IOHC/Lexus V0/HondaV2&V3 captures, and retain the mandatory LDV V0 and PSA 2-Button auxiliary words. Added production-path decoder→save→reload and TX→decoder integration coverage.

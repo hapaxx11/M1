@@ -1457,6 +1457,50 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 	return result;
 }
 
+bool flipper_subghz_load_key_file(const char *path, flipper_subghz_key_file_t *out)
+{
+	if (out == NULL)
+		return false;
+	memset(out, 0, sizeof(*out));
+
+	/* The full parser owns 16 KiB of raw-sample storage only for this call. */
+	flipper_subghz_signal_t *signal = malloc(sizeof(*signal));
+	if (signal == NULL)
+		return false;
+	const bool result = flipper_subghz_load(path, signal) &&
+	                    signal->type == FLIPPER_SUBGHZ_TYPE_PARSED;
+	if (result)
+	{
+		out->type = signal->type;
+		out->frequency = signal->frequency;
+		strncpy(out->preset, signal->preset, sizeof(out->preset) - 1);
+		strncpy(out->protocol, signal->protocol, sizeof(out->protocol) - 1);
+		out->bit_count = signal->bit_count;
+		out->key = signal->key;
+		out->te = signal->te;
+		out->serial = signal->serial;
+		out->button = signal->button;
+		out->counter = signal->counter;
+		strncpy(out->manufacture, signal->manufacture, sizeof(out->manufacture) - 1);
+		out->counter_mode = signal->counter_mode;
+		out->key_2 = signal->key_2;
+		out->has_key_2 = signal->has_key_2;
+		out->crc = signal->crc;
+		out->has_crc = signal->has_crc;
+		out->raw_len = signal->raw_len;
+		memcpy(out->raw_tail, signal->raw_tail, sizeof(out->raw_tail));
+		out->variant = signal->variant;
+		out->protocol_type = signal->protocol_type;
+		out->has_protocol_type = signal->has_protocol_type;
+		out->installer_code = signal->installer_code;
+		out->has_installer_code = signal->has_installer_code;
+		out->nice_counter_replay = signal->nice_counter_replay;
+		out->is_m1_native = signal->is_m1_native;
+	}
+	free(signal);
+	return result;
+}
+
 /*============================================================================*/
 /**
  * @brief  Test whether header strings indicate an M1 native .sgh file.

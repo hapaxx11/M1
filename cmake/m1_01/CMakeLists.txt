@@ -792,6 +792,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/app_rgb_backlight.c
     ../../m1_csrc/subghz_freq_presets.c
     ../../m1_csrc/m1_sub_ghz.c
+    ../../m1_csrc/subghz_replay_file.c
     # === Generic Scene Framework ===
     ../../m1_csrc/m1_scene.c
     ../../m1_csrc/m1_submenu.c

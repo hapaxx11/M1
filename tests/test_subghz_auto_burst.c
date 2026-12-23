@@ -6801,6 +6801,7 @@ static void test_psa_two_button_reference_and_replay(void)
     params.key_value = code;
     params.key2 = 0xCEC;
     params.key2_present = true;
+    TEST_ASSERT_EQUAL_UINT8(2, subghz_capture_key2_len(PSA_TWO_BUTTON, 0));
     const uint32_t required = subghz_psa_two_button_required_pairs(&params, 1);
     TEST_ASSERT_TRUE(required > 0u && required < 1000u);
     SubGhzRawPair *out = malloc(required * sizeof(*out));
@@ -7034,6 +7035,7 @@ static void test_ldv_v0_exact_tx_rx(void)
         params.key2 = (params.key2 << 8) | raw[8u + i];
     }
     params.key2_present = true;
+    TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(LDV_V0, 0x01020304));
     const uint32_t required = subghz_ldv_v0_required_pairs(&params, 1u);
     TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
     TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);

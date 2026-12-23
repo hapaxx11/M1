@@ -4,6 +4,9 @@
 #include "subghz_elero.h"
 #include "subghz_blocks_math.h"
 #include "m1_sub_ghz_decenc.h"
+#ifdef M1_CAPTURE_INTEGRATION
+#include "flipper_subghz.h"
+#endif
 #include <string.h>
 
 #define MAX_WIRE_PULSES 1024u
@@ -271,6 +274,97 @@ static void test_elero_registry_adapter_commits_capture_fields(void)
     TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(ELERO, 0x654321));
 }
 
+#ifdef M1_CAPTURE_INTEGRATION
+static bool capture_data_ready(void)
+{
+    return subghz_decenc_ctl.n64_decodedvalue != 0u;
+}
+
+static uint64_t capture_value(void)
+{
+    return subghz_decenc_ctl.n64_decodedvalue;
+}
+
+static uint16_t capture_bits(void)
+{
+    return subghz_decenc_ctl.ndecodedbitlength;
+}
+
+static uint16_t capture_delay(void)
+{
+    return subghz_decenc_ctl.ndecodeddelay;
+}
+
+static uint16_t capture_protocol(void)
+{
+    return subghz_decenc_ctl.ndecodedprotocol;
+}
+
+static int16_t capture_rssi(void)
+{
+    return subghz_decenc_ctl.ndecodedrssi;
+}
+
+static void capture_reset(void)
+{
+}
+
+static void test_elero_live_decode_read_save_reload(void)
+{
+    const uint8_t destination[] = {0x11};
+    uint8_t frame[ELERO_MAX_FRAME_BYTES];
+    const uint8_t bytes = make_frame(frame, 9, 0x11, 0x654321,
+                                     destination, 1, 0x40);
+    TestPulse pulses[MAX_WIRE_PULSES];
+    const uint16_t count = make_wire(pulses, frame, bytes, 13, -1);
+    for (uint16_t i = 0; i < count; i++)
+        subghz_decenc_ctl.pulse_times[i] = pulses[i].duration;
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_elero(ELERO, count));
+
+    subghz_decenc_ctl.subghz_data_ready = capture_data_ready;
+    subghz_decenc_ctl.subghz_reset_data = capture_reset;
+    subghz_decenc_ctl.subghz_get_decoded_value = capture_value;
+    subghz_decenc_ctl.subghz_get_decoded_bitlength = capture_bits;
+    subghz_decenc_ctl.subghz_get_decoded_delay = capture_delay;
+    subghz_decenc_ctl.subghz_get_decoded_protocol = capture_protocol;
+    subghz_decenc_ctl.subghz_get_decoded_rssi = capture_rssi;
+    SubGHz_Dec_Info_t info;
+    memset(&info, 0, sizeof(info));
+    TEST_ASSERT_TRUE(subghz_decenc_read(&info, false));
+    TEST_ASSERT_EQUAL_UINT8(bytes, info.capture_frame_len);
+
+    uint8_t raw[ELERO_MAX_FRAME_BYTES];
+    const uint8_t raw_len = subghz_capture_raw_bytes(&info, raw);
+    TEST_ASSERT_EQUAL_UINT8(bytes, raw_len);
+    flipper_subghz_key_capture_t capture = {
+        .frequency = 869400000,
+        .preset = "FuriHalSubGhzPresetMSK99_97KbAsync",
+        .protocol = "Elero",
+        .bit_count = info.bit_len,
+        .key = info.key,
+        .key_2 = info.key2,
+        .key_2_len = subghz_capture_key2_len_for_bits(info.protocol, info.serial_number,
+                                                       info.bit_len),
+        .serial = info.serial_number,
+        .button = info.button_id,
+        .counter = info.rolling_code,
+        .te = info.te,
+        .raw_len = raw_len,
+        .raw_tail = raw,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/test_elero_live.sgh" : "/tmp/test_elero_live.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        flipper_subghz_key_file_t loaded;
+        TEST_ASSERT_TRUE(flipper_subghz_load_key_file(path, &loaded));
+        TEST_ASSERT_EQUAL_UINT8(raw_len, loaded.raw_len);
+        TEST_ASSERT_EQUAL_HEX64(info.key2, loaded.key_2);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, loaded.raw_tail, raw_len);
+        remove(path);
+    }
+}
+#endif
+
 static void test_elero_rejects_crc_sync_length_and_rate_errors(void)
 {
     const uint8_t destination[] = {0x11};
@@ -297,6 +391,9 @@ int main(void)
     RUN_TEST(test_elero_decodes_channels_commands_and_clock_tolerance);
     RUN_TEST(test_elero_exact_tx_rx);
     RUN_TEST(test_elero_registry_adapter_commits_capture_fields);
+#ifdef M1_CAPTURE_INTEGRATION
+    RUN_TEST(test_elero_live_decode_read_save_reload);
+#endif
     RUN_TEST(test_elero_rejects_crc_sync_length_and_rate_errors);
     return UNITY_END();
 }

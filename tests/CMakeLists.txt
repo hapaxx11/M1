@@ -1649,6 +1649,123 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME subghz_elero COMMAND test_subghz_elero)
 
+add_executable(test_subghz_capture_integration
+    test_subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/m1_sub_ghz_decenc.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_elero_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${M1_ROOT}/m1_csrc/flipper_subghz.c
+    ${M1_ROOT}/m1_csrc/flipper_file.c
+    ${M1_ROOT}/m1_csrc/subghz_saved_capture.c
+    ${M1_ROOT}/Sub_Ghz/subghz_modem_profile.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_decoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v6.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v2_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
+    ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
+    ${M1_ROOT}/Sub_Ghz/subghz_saved_match.c
+    ${STUBS_DIR}/fatfs_dir_posix.c
+)
+target_compile_definitions(test_subghz_capture_integration PRIVATE M1_CAPTURE_INTEGRATION)
+target_compile_options(test_subghz_capture_integration PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(test_subghz_capture_integration PRIVATE -Wl,--gc-sections)
+target_include_directories(test_subghz_capture_integration PRIVATE
+    ${STUBS_DIR}/capture_integration
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz ${M1_ROOT}/Sub_Ghz/protocols)
+target_link_libraries(test_subghz_capture_integration PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_capture_integration PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_capture_integration COMMAND test_subghz_capture_integration)
+
+add_executable(test_subghz_replay_integration
+    test_subghz_replay_integration.c
+    ${M1_ROOT}/m1_csrc/subghz_replay_file.c
+    ${M1_ROOT}/m1_csrc/flipper_subghz.c
+    ${M1_ROOT}/m1_csrc/flipper_file.c
+    ${M1_ROOT}/m1_csrc/subghz_saved_capture.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_line_parser.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_pairs_writer.c
+    ${M1_ROOT}/Sub_Ghz/subghz_modem_profile.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_decoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v6.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v2_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
+    ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
+    ${M1_ROOT}/Sub_Ghz/subghz_saved_match.c
+    ${STUBS_DIR}/subghz_replay_integration_stubs.c
+    ${STUBS_DIR}/fatfs_dir_posix.c
+)
+target_compile_definitions(test_subghz_replay_integration PRIVATE
+    SUB_GHZ_FILEPATH="/tmp"
+    FLIPPER_SUB_TMP_SGH="/tmp/test_replay_tmp.sgh"
+)
+target_compile_options(test_subghz_replay_integration PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(test_subghz_replay_integration PRIVATE -Wl,--gc-sections)
+target_include_directories(test_subghz_replay_integration PRIVATE
+    ${STUBS_DIR}/capture_integration
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz ${M1_ROOT}/Sub_Ghz/protocols)
+target_link_libraries(test_subghz_replay_integration PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_replay_integration PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_replay_integration COMMAND test_subghz_replay_integration)
+
 # ------------------------------------------------------------------
 # Module under test: Somfy io-homecontrol FSK UART receiver
 # ------------------------------------------------------------------

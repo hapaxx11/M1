@@ -1115,6 +1115,13 @@ Consequences for agents:
 
 ## Sub-GHz Protocol Coverage Status
 
+Saved→Emulate uses `flipper_subghz_load_key_file()` to preserve the tested
+loader's complete auxiliary fields and raw-frame presence flags. Live Elero,
+Somfy-IOHC, Lexus V0, and HondaV2&V3 captures forward their complete Raw frames
+through `subghz_decenc_read()`; LDV V0 and PSA 2-Button save 8-byte and 2-byte
+auxiliary words. Keep `subghz_capture_integration` and both file-format replay
+suites in the validation set for changes to this path.
+
 The Momentum decoder registry is covered, including Allstar Firefly. Phoenix V2
 counter/button editing is `SUPPORTED` by `subghz_signal_fields_counter_edit_status`.
 Info renderers are wired for KeeLoq, Nice FloR-S, CAME Atomo, Alutech AT-4N,
