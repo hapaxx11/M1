@@ -10,6 +10,8 @@
 #define SUBGHZ_GUIDED_SCAN_MAX_FREQS  RF_SWEEP_MAX_HITS
 #define SUBGHZ_GUIDED_MOD_AM650       1U
 #define SUBGHZ_GUIDED_MOD_FM476       3U
+#define SUBGHZ_GUIDED_MOD_MSK100K     5U
+#define SUBGHZ_GUIDED_MOD_HONDAFM     8U
 
 typedef struct {
     uint32_t freq_hz;

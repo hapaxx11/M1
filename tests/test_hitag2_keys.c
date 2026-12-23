@@ -81,6 +81,8 @@ static void test_epoch_search_and_protocol_mapping(void)
                       subghz_hitag2_key_protocol_order("Fiat V2"));
     TEST_ASSERT_EQUAL(HITAG2_KEY_ORDER_STANDARD,
                       subghz_hitag2_key_protocol_order("Renault V1"));
+    TEST_ASSERT_EQUAL(HITAG2_KEY_ORDER_STANDARD,
+                      subghz_hitag2_key_protocol_order("Hitag2"));
     TEST_ASSERT_EQUAL(HITAG2_KEY_ORDER_UNKNOWN,
                       subghz_hitag2_key_protocol_order("PSA"));
 }

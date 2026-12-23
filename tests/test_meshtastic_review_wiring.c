@@ -3,6 +3,7 @@
 #endif
 
 #include "unity.h"
+#include "m1_uart_app.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -108,6 +109,55 @@ void test_uart_bridge_acknowledges_pause_before_app_claims_stream(void) {
     free_repo_file(bridge);
 }
 
+void test_uart_bridge_pause_wait_is_bounded_before_app_ownership(void) {
+    char* content = read_repo_file("m1_csrc/m1_uart_app.c");
+    TEST_ASSERT_NOT_NULL(content);
+
+    const char* init = strstr(content, "void m1_uart_app_init(uint32_t baud)");
+    const char* elapsed = init ? strstr(init, "uint32_t pause_wait_ms = 0;") : NULL;
+    const char* bound = elapsed ? strstr(elapsed, "pause_wait_ms < 250u") : NULL;
+    const char* wait = bound ? strstr(bound, "ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20));") : NULL;
+    const char* increment = wait ? strstr(wait, "pause_wait_ms += 20u;") : NULL;
+    const char* claim = increment ? strstr(increment, "m1_uart_app_owned = true;") : NULL;
+    TEST_ASSERT_NOT_NULL(elapsed);
+    TEST_ASSERT_NOT_NULL(bound);
+    TEST_ASSERT_NOT_NULL(wait);
+    TEST_ASSERT_NOT_NULL(increment);
+    TEST_ASSERT_NOT_NULL(claim);
+
+    free_repo_file(content);
+}
+
+void test_uart_reconfiguration_requires_a_config_mismatch(void) {
+    m1_uart_app_config_t current = {115200, 0, 0, 8};
+    m1_uart_app_config_t desired = current;
+    TEST_ASSERT_TRUE(m1_uart_app_config_matches(&current, &desired));
+
+    desired.baud = 57600;
+    TEST_ASSERT_FALSE(m1_uart_app_config_matches(&current, &desired));
+    desired = current;
+    desired.stop_bits = 1;
+    TEST_ASSERT_FALSE(m1_uart_app_config_matches(&current, &desired));
+    desired = current;
+    desired.parity = 2;
+    TEST_ASSERT_FALSE(m1_uart_app_config_matches(&current, &desired));
+    desired = current;
+    desired.word_length = 9;
+    TEST_ASSERT_FALSE(m1_uart_app_config_matches(&current, &desired));
+
+    char* content = read_repo_file("m1_csrc/m1_uart_app.c");
+    TEST_ASSERT_NOT_NULL(content);
+    const char* init = strstr(content, "void m1_uart_app_init(uint32_t baud)");
+    const char* owned = init ? strstr(init, "if(m1_uart_app_owned)") : NULL;
+    const char* owned_gate = owned ? strstr(owned, "if(!m1_uart_app_config_matches_current(baud))") : NULL;
+    const char* claim = init ? strstr(init, "m1_uart_app_owned = true;") : NULL;
+    const char* claim_gate = claim ? strstr(claim, "if(!m1_uart_app_config_matches_current(baud))") : NULL;
+    TEST_ASSERT_NOT_NULL(owned_gate);
+    TEST_ASSERT_NOT_NULL(claim_gate);
+    TEST_ASSERT_TRUE(owned_gate < claim);
+    free_repo_file(content);
+}
+
 void test_uart_task_handles_match_bridge_directions(void) {
     char* tasks = read_repo_file("m1_csrc/m1_tasks.c");
     char* bridge = read_repo_file("m1_csrc/m1_usb_cdc_msc.c");
@@ -152,6 +202,27 @@ void test_usb_to_uart_dma_stops_and_acknowledges_before_reconfiguration(void) {
 
     free_repo_file(app_uart);
     free_repo_file(bridge);
+}
+
+void test_uart_pause_keeps_native_rpc_processing_active(void) {
+    char* content = read_repo_file("m1_csrc/m1_usb_cdc_msc.c");
+    TEST_ASSERT_NOT_NULL(content);
+
+    const char* task = strstr(content, "void vUsb2SerTask(void *pvParameters)");
+    TEST_ASSERT_NOT_NULL(task);
+    task = strstr(task + 1, "void vUsb2SerTask(void *pvParameters)");
+    const char* pause = task ? strstr(task, "if (m1_uart_app_pause_requested)") : NULL;
+    const char* bounded_wait = pause ? strstr(pause, "ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));") : NULL;
+    const char* rpc_feed = pause ? strstr(pause, "m1_rpc_feed(logdb_tx_buffer") : NULL;
+    TEST_ASSERT_NOT_NULL(pause);
+    TEST_ASSERT_NOT_NULL(bounded_wait);
+    TEST_ASSERT_NOT_NULL(rpc_feed);
+    TEST_ASSERT_TRUE(pause < bounded_wait);
+    TEST_ASSERT_TRUE(bounded_wait < rpc_feed);
+    TEST_ASSERT_NULL(strstr(task, "while (m1_uart_app_pause_requested)"));
+    TEST_ASSERT_NOT_NULL(strstr(pause, "else if (m1_uart_app_tx_bridge_paused)"));
+
+    free_repo_file(content);
 }
 
 void test_cdc_defers_host_reconfiguration_during_uart_ownership(void) {
@@ -268,8 +339,11 @@ int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_app_manager_releases_uart_before_unloading_elf);
     RUN_TEST(test_uart_bridge_acknowledges_pause_before_app_claims_stream);
+    RUN_TEST(test_uart_bridge_pause_wait_is_bounded_before_app_ownership);
+    RUN_TEST(test_uart_reconfiguration_requires_a_config_mismatch);
     RUN_TEST(test_uart_task_handles_match_bridge_directions);
     RUN_TEST(test_usb_to_uart_dma_stops_and_acknowledges_before_reconfiguration);
+    RUN_TEST(test_uart_pause_keeps_native_rpc_processing_active);
     RUN_TEST(test_cdc_defers_host_reconfiguration_during_uart_ownership);
     RUN_TEST(test_cdc_cli_notification_uses_isr_safe_api);
     RUN_TEST(test_baud_change_keeps_uart_owned_without_bridge_handoff);

@@ -1,0 +1,73 @@
+import unittest
+from pathlib import Path
+
+
+class ExternalAppFileBrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(__file__).resolve().parents[1]
+        cls.music = (cls.root / "apps/media/src/music_player.c").read_text()
+        cls.hex_viewer = (cls.root / "apps/tools/src/app_hex_viewer.c").read_text()
+        cls.picker = (cls.root / "apps/games/src/app_file_browser.c").read_text()
+        cls.dir_api = (cls.root / "m1_csrc/m1_app_dir.c").read_text()
+        cls.app_api = (cls.root / "m1_csrc/m1_app_api.c").read_text()
+        cls.app_manager = (cls.root / "m1_csrc/m1_app_manager.c").read_text()
+        cls.can_app = (cls.root / "apps/can/src/can.c").read_text()
+        cls.can_main = (cls.root / "apps/can/src/main_can.c").read_text()
+        cls.public_header = (cls.root / "apps/meshtastic/include/m1app.h").read_text()
+
+    def test_apps_do_not_enter_main_queue_file_browser(self):
+        for source in (self.music, self.hex_viewer):
+            self.assertNotIn("storage_browse(", source)
+            self.assertIn("app_file_browser_pick(", source)
+
+    def test_safe_directory_api_is_exported_and_closes_directory(self):
+        self.assertIn('"m1app_dir_read"', self.app_api)
+        self.assertIn("extern bool m1app_dir_read", self.public_header)
+        self.assertIn("f_opendir(&dir, path)", self.dir_api)
+        self.assertIn("f_readdir(&dir, &info)", self.dir_api)
+        self.assertIn("f_closedir(&dir);", self.dir_api)
+        self.assertIn("info.fattrib & AM_DIR", self.dir_api)
+
+    def test_picker_uses_bounded_app_native_iteration_and_input(self):
+        self.assertIn("game_poll_button", self.picker)
+        self.assertIn("m1app_dir_read", self.picker)
+        self.assertIn("APP_FILE_MAX_ENTRIES 256u", self.picker)
+        self.assertIn("m1app_dir_read(dir, index++", self.picker)
+        self.assertNotIn("main_q_hdl", self.picker)
+    def test_legacy_root_apps_remain_visible(self):
+        self.assertIn("if (apps_any_in_dir(APPS_DIR))", self.app_manager)
+        self.assertIn('"Games", "Media", "GPIO", "Tools", "Legacy"', self.app_manager)
+        self.assertIn("current_category == APPS_CATEGORY_BUILTIN", self.app_manager)
+        self.assertIn("? NULL", self.app_manager)
+
+    def test_app_manager_sorts_apps_by_display_name(self):
+        self.assertIn("strcmp(s_app_list[i].display_name, s_app_list[j].display_name) > 0", self.app_manager)
+        self.assertIn("const app_list_entry_t tmp = s_app_list[i];", self.app_manager)
+
+    def test_can_app_uses_exported_fdcan_and_app_native_input(self):
+        self.assertIn("game_poll_button", self.can_app)
+        self.assertNotIn("main_q_hdl", self.can_app)
+        self.assertNotIn("button_events_q_hdl", self.can_app)
+        self.assertIn('M1_APP_MANIFEST("CAN Bus", 2048)', self.can_main)
+        self.assertIn("can_sniffer();", self.can_main)
+        self.assertIn("can_send();", self.can_main)
+        self.assertIn("can_saved();", self.can_main)
+        for symbol in ("hfdcan1", "HAL_FDCAN_Start", "HAL_FDCAN_Stop",
+                       "HAL_FDCAN_Init", "HAL_FDCAN_DeInit",
+                       "HAL_FDCAN_ConfigGlobalFilter", "HAL_FDCAN_GetRxMessage",
+                       "HAL_FDCAN_AddMessageToTxFifoQ"):
+            self.assertIn(symbol, self.app_api)
+
+    def test_picker_left_right_labels_match_navigation(self):
+        self.assertIn('arrowleft_8x8, "Prev"', self.picker)
+        self.assertIn('arrowright_8x8, "Next"', self.picker)
+        self.assertIn("btn == GAME_BTN_DOWN || btn == GAME_BTN_RIGHT", self.picker)
+        self.assertIn("selected = (selected + 1u) % count;", self.picker)
+        self.assertIn("else if (btn == GAME_BTN_LEFT)", self.picker)
+        self.assertIn("selected = selected == 0u ? count - 1u : selected - 1u;", self.picker)
+        self.assertNotIn('arrowleft_8x8, "Exit"', self.picker)
+
+
+if __name__ == "__main__":
+    unittest.main()

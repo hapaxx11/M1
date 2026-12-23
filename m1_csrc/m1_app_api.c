@@ -31,6 +31,7 @@
 #include "m1_log_debug.h"
 #include "u8g2.h"
 #include "ff.h"
+#include "m1_app_dir.h"
 #include "m1_buzzer.h"
 #include "m1_gpio.h"
 #include "m1_lp5814.h"
@@ -57,6 +58,7 @@
 #include "m1_badusb.h"
 #include "m1_uart_app.h"
 #include "m1_scene.h"
+#include "m1_storage.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -123,6 +125,11 @@ static void m1app_display_begin(void)
 static u8g2_t *m1app_get_u8g2(void)
 {
     return &m1_u8g2;
+}
+
+static uint32_t m1app_file_size(FIL *file)
+{
+    return f_size(file);
 }
 
 /*
@@ -272,6 +279,10 @@ void m1_app_api_init(void)
         { "m1_buzzer_notification",  (void *)m1_buzzer_notification },
         { "m1_buzzer_notification2", (void *)m1_buzzer_notification2 },
         { "m1_buzzer_set",           (void *)m1_buzzer_set },
+        { "m1_buzzer_tone_start",    (void *)m1_buzzer_tone_start },
+        { "m1_buzzer_tone_stop",     (void *)m1_buzzer_tone_stop },
+        { "m1app_file_size",         (void *)m1app_file_size },
+        { "storage_browse",          (void *)storage_browse },
 
         /* ===== LED (RGB notification LED) ===== */
         { "lp5814_led_on_Red",       (void *)lp5814_led_on_Red },
@@ -297,6 +308,16 @@ void m1_app_api_init(void)
         { "HAL_GPIO_ReadPin",      (void *)HAL_GPIO_ReadPin },
         { "HAL_GPIO_WritePin",     (void *)HAL_GPIO_WritePin },
         { "HAL_GPIO_TogglePin",    (void *)HAL_GPIO_TogglePin },
+
+        /* ===== FDCAN ===== */
+        { "hfdcan1",                    (void *)&hfdcan1 },
+        { "HAL_FDCAN_Start",            (void *)HAL_FDCAN_Start },
+        { "HAL_FDCAN_Stop",             (void *)HAL_FDCAN_Stop },
+        { "HAL_FDCAN_DeInit",           (void *)HAL_FDCAN_DeInit },
+        { "HAL_FDCAN_Init",             (void *)HAL_FDCAN_Init },
+        { "HAL_FDCAN_ConfigGlobalFilter",(void *)HAL_FDCAN_ConfigGlobalFilter },
+        { "HAL_FDCAN_GetRxMessage",     (void *)HAL_FDCAN_GetRxMessage },
+        { "HAL_FDCAN_AddMessageToTxFifoQ",(void *)HAL_FDCAN_AddMessageToTxFifoQ },
 
         /* ===== I2C ===== */
         { "m1_i2c_hal_trans_req",  (void *)m1_i2c_hal_trans_req },
@@ -338,6 +359,7 @@ void m1_app_api_init(void)
         { "f_unlink",   (void *)f_unlink },
         { "f_rename",   (void *)f_rename },
         { "f_stat",     (void *)f_stat },
+        { "m1app_dir_read", (void *)m1app_dir_read },
 
         /* ===== File utilities ===== */
         { "fu_get_filename",             (void *)fu_get_filename },

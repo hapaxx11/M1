@@ -20,6 +20,20 @@
 #include "m1_sub_ghz.h"
 #include "subghz_psa_bruteforce.h"
 #include "subghz_renault_v1_bruteforce.h"
+#include "subghz_honda_v6.h"
+#include "subghz_honda_v9.h"
+#include "subghz_continental.h"
+#include "subghz_honda_v10.h"
+#include "subghz_datsun_lada.h"
+#include "subghz_toyota_foxfw.h"
+#include "subghz_audi_v3.h"
+#include "subghz_suzuki_ts002.h"
+#include "subghz_alps_fwb1u545.h"
+#include "subghz_astrostart_2000.h"
+#include "subghz_compustar_1wg3r.h"
+#include "subghz_audiovox_pro_oe3b.h"
+#include "subghz_urmet.h"
+#include "subghz_hitag2_rke.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -43,10 +57,47 @@
 
 static int subghz_strcasecmp(const char *a, const char *b);
 static bool subghz_parse_raw(flipper_file_t *ctx, flipper_subghz_signal_t *out);
+static void subghz_parse_counter_mode(const char *value,
+                                      flipper_subghz_signal_t *out)
+{
+	const bool nice = subghz_strcasecmp(out->protocol, "Nice FloR-S") == 0;
+	out->nice_counter_replay = false;
+	if (subghz_strcasecmp(value, "Static") == 0)
+	{
+		out->counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_STATIC;
+		out->nice_counter_replay = nice;
+	}
+	else if (nice)
+	{
+		char *end;
+		const unsigned long mode = strtoul(value, &end, 10);
+		out->counter_mode = end != value && *end == '\0' && mode <= 0xFFu
+		                        ? (uint8_t)mode
+		                        : FLIPPER_SUBGHZ_COUNTER_MODE_INCREMENT;
+	}
+	else
+	{
+		out->counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_INCREMENT;
+	}
+}
+
 static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out);
 static bool m1sgh_parse_raw(flipper_file_t *ctx, flipper_subghz_signal_t *out);
 static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out);
 static const char *stristr(const char *haystack, const char *needle);
+
+static bool subghz_allow_single_byte_key_2(const char *protocol)
+{
+	return protocol != NULL &&
+	       (subghz_strcasecmp(protocol, "Alutech AT-4N") == 0 ||
+	        subghz_strcasecmp(protocol, "Microchip-HCS361") == 0 ||
+	        subghz_strcasecmp(protocol, "Microchip-HCS362") == 0 ||
+	        subghz_strcasecmp(protocol, "Renault 1-Button") == 0 ||
+	        subghz_strcasecmp(protocol, "Kia Mobis") == 0 ||
+	        subghz_strcasecmp(protocol, "Isuzu Rolling") == 0 ||
+	        subghz_strcasecmp(protocol, "Mazda V1") == 0 ||
+	        subghz_strcasecmp(protocol, "Suzuki TS002") == 0);
+}
 
 static bool subghz_parse_key_2(const char *value, uint64_t *key_2,
                                bool allow_single_byte)
@@ -88,6 +139,95 @@ static void subghz_format_key_2(char *buf, size_t size, uint64_t key_2,
 			break;
 		n += (uint8_t)w;
 	}
+}
+
+static void subghz_format_key_data(char *buf, size_t size, uint64_t key,
+                                     uint64_t tail, uint8_t bits, bool tail_first)
+{
+	uint8_t n = 0;
+	const uint8_t tail_bytes = (bits - 64u) / 8u;
+	for (uint8_t i = 0; i < (bits + 7u) / 8u; i++)
+	{
+		uint8_t value;
+		if (tail_first)
+			value = i < tail_bytes ? (uint8_t)(tail >> (8u * (tail_bytes - 1u - i)))
+			                       : (uint8_t)(key >> (56u - 8u * (i - tail_bytes)));
+		else
+			value = i < 8u ? (uint8_t)(key >> (56u - 8u * i))
+			               : (uint8_t)(tail >> (bits - 8u * (i + 1u)));
+		int w = snprintf(buf + n, size - n, "%s%02X", i == 0u ? "" : " ", value);
+		if (w <= 0 || (size_t)w >= size - n)
+			break;
+		n += (uint8_t)w;
+	}
+}
+
+static void subghz_format_honda_v9_data(char *buf, size_t size,
+                                             uint64_t key, uint64_t tail,
+                                             uint8_t bits)
+{
+	uint8_t raw[17];
+	for (uint8_t i = 0; i < 8u; i++)
+	{
+		raw[i] = key >> (56u - 8u * i);
+		raw[i + 8u] = tail >> (56u - 8u * i);
+	}
+	raw[16] = subghz_honda_v9_received_crc(key, tail, bits);
+	uint8_t n = 0;
+	for (uint8_t i = 0; i < 17u; i++)
+	{
+		int w = snprintf(buf + n, size - n, "%s%02X", i == 0u ? "" : " ", raw[i]);
+		if (w <= 0 || (size_t)w >= size - n)
+			break;
+		n += (uint8_t)w;
+	}
+}
+
+static bool subghz_write_urmet_capture(flipper_file_t *ff,
+                                       const flipper_subghz_key_capture_t *capture)
+{
+	if (!capture->urmet_raw || capture->urmet_raw_len < 16u ||
+	    capture->urmet_raw_len > URMET_MAX_BYTES)
+		return false;
+	char raw_text[URMET_MAX_BYTES * 3u];
+	int pos = 0;
+	for (uint8_t i = 0; i < capture->urmet_raw_len; i++)
+		pos += snprintf(raw_text + pos, sizeof(raw_text) - (size_t)pos,
+		                i + 1u == capture->urmet_raw_len ? "%02X" : "%02X ",
+		                capture->urmet_raw[i]);
+	if (!ff_write_kv_str(ff, "Raw", raw_text))
+		return false;
+	uint8_t gaps[URMET_MAX_GAPS];
+	const uint16_t gap_count = urmet_build_gaps(capture->urmet_raw,
+	                                            capture->urmet_raw_len, gaps);
+	if (gap_count < 2u)
+		return false;
+	char gap_text[URMET_MAX_GAPS * 3u];
+	pos = 0;
+	for (uint16_t i = 0; i < gap_count; i++)
+		pos += snprintf(gap_text + pos, sizeof(gap_text) - (size_t)pos,
+		                i + 1u == gap_count ? "%02X" : "%02X ", gaps[i]);
+	return ff_write_kv_str(ff, "Gaps", gap_text);
+}
+
+static bool subghz_write_hitag2_capture(flipper_file_t *ff,
+                                        const flipper_subghz_key_capture_t *capture)
+{
+	SubGhzHitag2RkeSignal signal;
+	if (!subghz_hitag2_rke_validate_fields(capture->key,
+	        (uint32_t)capture->key_2, &signal))
+		return false;
+	if (!ff_write_kv_uint32(ff, "Ks", (uint32_t)capture->key_2))
+		return false;
+	uint8_t raw[13];
+	subghz_hitag2_rke_frame_data(signal.serial, signal.button, signal.counter,
+	                             (uint32_t)capture->key_2, raw);
+	char text[40];
+	int pos = 0;
+	for (uint8_t i = 0; i < 13u; i++)
+		pos += snprintf(text + pos, sizeof(text) - (size_t)pos,
+		                i == 12u ? "%02X" : "%02X ", raw[i]);
+	return ff_write_kv_str(ff, "Data", text);
 }
 
 static void subghz_parse_protocol_type(const char *value,
@@ -189,22 +329,80 @@ static bool subghz_parse_raw(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 static bool subghz_parse_raw_frame(const char *value, flipper_subghz_signal_t *out,
                                    uint8_t expected_len)
 {
-    uint8_t raw[14] = {0};
+    uint8_t raw[40] = {0};
     const uint8_t count = ff_parse_hex_bytes(value, raw, expected_len);
     if (count != expected_len)
         return false;
     out->raw_len = expected_len;
     out->key_2 = 0;
-    for (uint8_t i = 8u; i < expected_len; i++)
-        out->key_2 = (out->key_2 << 8) | raw[i];
+    if ((subghz_strcasecmp(out->protocol, "Elero") == 0 ||
+         subghz_strcasecmp(out->protocol, "Somfy-IOHC") == 0) &&
+        expected_len == out->bit_count / 8u)
+    {
+        for (uint8_t i = 0; i < expected_len; i++)
+            out->raw_tail[i] = raw[i];
+        for (uint8_t i = expected_len - 8u; i < expected_len; i++)
+            out->key_2 = (out->key_2 << 8) | raw[i];
+    }
+    else if (subghz_strcasecmp(out->protocol, "HondaV2&V3") == 0 && expected_len == 15u)
+    {
+        for (uint8_t i = 0; i < 15u; i++)
+            out->raw_tail[i] = raw[i];
+        for (uint8_t i = 6; i < 14u; i++)
+            out->key_2 = (out->key_2 << 8) | raw[i];
+    }
+    else if (subghz_strcasecmp(out->protocol, "Lexus V0") == 0 && expected_len == 28u)
+    {
+        for (uint8_t i = 0; i < 28u; i++)
+            out->raw_tail[i] = raw[i];
+    }
+    else if (subghz_strcasecmp(out->protocol, "Honda V5") == 0 && expected_len == 22u)
+    {
+        for (uint8_t i = 8u; i < 16u; i++)
+            out->key_2 = (out->key_2 << 8) | raw[i];
+        for (uint8_t i = 0; i < 6u; i++)
+            out->raw_tail[i] = raw[16u + i];
+    }
+    else
+    {
+        for (uint8_t i = 8u; i < expected_len; i++)
+            out->key_2 = (out->key_2 << 8) | raw[i];
+    }
     out->has_key_2 = true;
-    return true;
+        if (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
+        subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0)
+    {
+        uint64_t raw_key = 0;
+        for (uint8_t i = 0; i < 8u; i++)
+            raw_key = (raw_key << 8) | raw[i];
+        out->has_crc = out->key == raw_key;
+    }
+    else if (subghz_strcasecmp(out->protocol, "Alps FWB1U545") == 0 ||
+             subghz_strcasecmp(out->protocol, "Alps-FWB1U545") == 0)
+    {
+        uint64_t raw_key = 0;
+        for (uint8_t i = 1; i < 9u; i++)
+            raw_key = (raw_key << 8) | raw[i];
+        out->has_crc = out->key == raw_key;
+    }
+return true;
 }
 
 /*============================================================================*/
 /**
  * @brief  Parse a key/parsed Sub-GHz file body after header validation
  */
+static bool subghz_parse_installer_code(const char *value,
+                                        flipper_subghz_signal_t *out)
+{
+	uint8_t bytes[2];
+	if (!value || !out || ff_parse_hex_bytes(value, bytes, 2) != 2)
+		return false;
+	out->installer_code = ((uint16_t)bytes[0] << 8) | bytes[1];
+	out->has_installer_code = true;
+	return true;
+}
+
 static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 {
 	out->type = FLIPPER_SUBGHZ_TYPE_PARSED;
@@ -250,19 +448,164 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 			{
 				out->key = (out->key << 8) | key_bytes[i];
 			}
+			if (subghz_strcasecmp(out->protocol, "BMW CAS3") == 0 && count != 8u)
+				out->bit_count = 0;
+		}
+		else if ((subghz_strcasecmp(ff_get_key(ctx), "Key_2") == 0 ||
+		          subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0) &&
+		         out->bit_count == 82u &&
+		         (subghz_strcasecmp(out->protocol, "Renault V1") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Renault V1 (ARF)") == 0))
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0x3FFFFu;
+			out->has_key_2 = true;
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Key_2") == 0 ||
 		         subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0)
 		{
 			/* Accept 1–8 bytes and retain the complete auxiliary word. */
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
-				                   subghz_strcasecmp(out->protocol, "Alutech AT-4N") == 0))
+				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Ks") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Hitag2") == 0)
+	{
+		out->key_2 = strtoul(ff_get_value(ctx), NULL, 0);
+		out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Fiat Ducato V0") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0x7Fu;
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Hdr") == 0 &&
+		         subghz_strcasecmp(out->protocol, "VAG Polo") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0xFFFFu;
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Extra") == 0 &&
+		         subghz_strcasecmp(out->protocol, "MARELLI") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data2") == 0 &&
+		         (subghz_strcasecmp(out->protocol, "Renault V2") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0))
+		{
+			char *end;
+			const unsigned long tail = strtoul(ff_get_value(ctx), &end, 10);
+			if (end != ff_get_value(ctx) && *end == '\0')
+			{
+				out->key_2 = tail &
+			    (subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0
+			        ? 0xFFFFFFu : 0x3FFFFu);
+				out->has_key_2 = true;
+			}
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0 &&
+		         (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0))
+		{
+			uint8_t raw[14];
+			if (ff_parse_hex_bytes(ff_get_value(ctx), raw, 14) == 14)
+			{
+				uint64_t key = 0;
+				for (uint8_t i = 0; i < 8u; i++)
+					key = (key << 8) | raw[i];
+				out->has_crc = out->key == key;
+				out->key_2 = 0;
+				for (uint8_t i = 8u; i < 14u; i++)
+					out->key_2 = (out->key_2 << 8) | raw[i];
+				out->has_key_2 = true;
+				out->raw_len = 14;
+			}
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Mitsubishi V1") == 0)
+		{
+			(void)ff_get_value(ctx);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V9") == 0)
+		{
+			uint8_t raw[17];
+			if (ff_parse_hex_bytes(ff_get_value(ctx), raw, 17) == 17)
+			{
+				uint64_t key = 0;
+				uint64_t tail = 0;
+				for (uint8_t i = 0; i < 8u; i++)
+				{
+					key = (key << 8) | raw[i];
+					tail = (tail << 8) | raw[i + 8u];
+				}
+				const bool matches = out->key == key;
+				out->key = key;
+				out->key_2 = tail;
+				out->has_key_2 = true;
+				out->crc = raw[16];
+				out->has_crc = matches;
+			}
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0)
+	{
+		if (subghz_strcasecmp(out->protocol, "Nice FloR-S") == 0 && out->bit_count == 72u)
+		{
+			char *end;
+			const uint32_t tail = strtoul(ff_get_value(ctx), &end, 0) & 0xFFFFFu;
+			if (end != ff_get_value(ctx))
+			{
+				out->key = ((out->key & 0xFFFFFFFFFFFFFULL) << 12) | ((tail >> 8) & 0xFFFu);
+				out->key_2 = tail & 0xFFu;
+				out->has_key_2 = true;
+			}
+		}
+		else if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2, false))
+			out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "IC") == 0)
+	{
+		(void)subghz_parse_installer_code(ff_get_value(ctx), out);
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Datsun Lada") == 0)
+	{
+		uint8_t raw[11];
+		if (ff_parse_hex_bytes(ff_get_value(ctx), raw, 11) == 11)
+		{
+			out->key = 0;
+			for (uint8_t i = 0; i < 8u; i++)
+				out->key = (out->key << 8) | raw[10u - i];
+			out->key_2 = ((uint32_t)raw[2] << 16) | ((uint32_t)raw[1] << 8) | raw[0];
+			out->has_key_2 = true;
+			out->raw_len = 11;
+		}
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
 		{
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
-			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u : 0u;
+			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u :
+                                 subghz_strcasecmp(out->protocol, "Somfy-IOHC") == 0 &&
+                                 out->bit_count >= 88u && out->bit_count <= 272u &&
+                                 (out->bit_count & 7u) == 0u ? out->bit_count / 8u :
+                                 subghz_strcasecmp(out->protocol, "Elero") == 0 &&
+                                 out->bit_count >= 232u && out->bit_count <= 320u &&
+                                 (out->bit_count & 7u) == 0u ? out->bit_count / 8u :
+                                 subghz_strcasecmp(out->protocol, "HondaV2&V3") == 0 &&
+                                 out->bit_count == 120u ? 15u :
+                                 subghz_strcasecmp(out->protocol, "Lexus V0") == 0 &&
+                                 out->bit_count == 224u ? 28u :
+                                 subghz_strcasecmp(out->protocol, "Honda V5") == 0 &&
+                                 out->bit_count == 168u ? 22u :
+		                         (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
+		                          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0) ? 14u :
+		                         (subghz_strcasecmp(out->protocol, "Alps FWB1U545") == 0 ||
+		                          subghz_strcasecmp(out->protocol, "Alps-FWB1U545") == 0) ? 10u : 0u;
+			if (expected == 10u)
+				out->raw_len = 0xFFu;
 			if (expected != 0u)
 				(void)subghz_parse_raw_frame(ff_get_value(ctx), out, expected);
 		}
@@ -274,9 +617,76 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		{
 			out->button = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0)
+		else if ((subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0 ||
+		         subghz_strcasecmp(ff_get_key(ctx), "Counter") == 0))
 		{
 			out->counter = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "HopHi") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Mitsubishi V1") == 0)
+		{
+			out->key_2 = (out->key_2 & 0xFFFFFFFFu) |
+			             ((uint64_t)strtoul(ff_get_value(ctx), NULL, 10) << 32);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "HopLo") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Mitsubishi V1") == 0)
+		{
+			out->key_2 = (out->key_2 & 0xFFFFFFFF00000000ULL) |
+			             strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Tail") == 0 &&
+		         (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Honda V10") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Toyota") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Toyota (FoxFW)") == 0))
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) &
+			    (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ? 0xFFFFFFu : UINT32_MAX);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+		         (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Honda V9") == 0))
+		{
+			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_crc = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Chk") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Audi V3") == 0)
+		{
+			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_crc = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "TailHi") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V9") == 0)
+		{
+			out->key_2 = (out->key_2 & 0xFFFFFFFFu) |
+			             ((uint64_t)strtoul(ff_get_value(ctx), NULL, 10) << 32);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "TailLo") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V9") == 0)
+		{
+			out->key_2 = (out->key_2 & 0xFFFFFFFF00000000ULL) |
+			             strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "DataHi") == 0)
+		{
+			uint8_t bytes[8];
+			if (ff_parse_hex_bytes(ff_get_value(ctx), bytes, 8) == 8)
+			{
+				out->key_2 = 0;
+				for (uint8_t i = 0; i < 8u; i++)
+					out->key_2 = (out->key_2 << 8) | bytes[i];
+				out->has_key_2 = true;
+			}
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Preamble") == 0)
+		{
+			out->variant = (uint8_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Variant") == 0)
 		{
@@ -302,17 +712,9 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "CounterMode") == 0)
 		{
-			/* Optional KeeLoq-family replay policy override.
-			 * "Static" → STATIC replay (re-emit captured hop verbatim).
-			 * Anything else (including missing field, empty string, or
-			 * an unknown value such as "Bogus") falls through to the
-			 * INCREMENT default that was already set by memset() at the
-			 * caller — matching the historical behaviour for every
-			 * existing .sub file. */
-			if (subghz_strcasecmp(ff_get_value(ctx), "Static") == 0)
-				out->counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_STATIC;
-			else
-				out->counter_mode = FLIPPER_SUBGHZ_COUNTER_MODE_INCREMENT;
+			/* KeeLoq uses Increment/Static. Nice also accepts KAT's numeric
+			 * counter transitions; Static remains exact-counter replay. */
+			(void)subghz_parse_counter_mode(ff_get_value(ctx), out);
 		}
 	}
 
@@ -429,17 +831,164 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 			/* M1 uses "BT:" (bit time) where Flipper uses "TE:" */
 			out->te = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
+		else if ((subghz_strcasecmp(ff_get_key(ctx), "Key_2") == 0 ||
+		          subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0) &&
+		         out->bit_count == 82u &&
+		         (subghz_strcasecmp(out->protocol, "Renault V1") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Renault V1 (ARF)") == 0))
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0x3FFFFu;
+			out->has_key_2 = true;
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Key_2") == 0 ||
 		         subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0)
 		{
 			if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2,
-				                   subghz_strcasecmp(out->protocol, "Alutech AT-4N") == 0))
+				                   subghz_allow_single_byte_key_2(out->protocol)))
 				out->has_key_2 = true;
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Ks") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Hitag2") == 0)
+	{
+		out->key_2 = strtoul(ff_get_value(ctx), NULL, 0);
+		out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Fiat Ducato V0") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0x7Fu;
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Hdr") == 0 &&
+		         subghz_strcasecmp(out->protocol, "VAG Polo") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) & 0xFFFFu;
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Extra") == 0 &&
+		         subghz_strcasecmp(out->protocol, "MARELLI") == 0)
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data2") == 0 &&
+		         (subghz_strcasecmp(out->protocol, "Renault V2") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0))
+		{
+			char *end;
+			const unsigned long tail = strtoul(ff_get_value(ctx), &end, 10);
+			if (end != ff_get_value(ctx) && *end == '\0')
+			{
+				out->key_2 = tail &
+			    (subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0
+			        ? 0xFFFFFFu : 0x3FFFFu);
+				out->has_key_2 = true;
+			}
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0 &&
+		         (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0))
+		{
+			uint8_t raw[14];
+			if (ff_parse_hex_bytes(ff_get_value(ctx), raw, 14) == 14)
+			{
+				uint64_t key = 0;
+				for (uint8_t i = 0; i < 8u; i++)
+					key = (key << 8) | raw[i];
+				out->has_crc = out->key == key;
+				out->key_2 = 0;
+				for (uint8_t i = 8u; i < 14u; i++)
+					out->key_2 = (out->key_2 << 8) | raw[i];
+				out->has_key_2 = true;
+				out->raw_len = 14;
+			}
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Mitsubishi V1") == 0)
+		{
+			(void)ff_get_value(ctx);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V9") == 0)
+		{
+			uint8_t raw[17];
+			if (ff_parse_hex_bytes(ff_get_value(ctx), raw, 17) == 17)
+			{
+				uint64_t key = 0;
+				uint64_t tail = 0;
+				for (uint8_t i = 0; i < 8u; i++)
+				{
+					key = (key << 8) | raw[i];
+					tail = (tail << 8) | raw[i + 8u];
+				}
+				const bool matches = out->key == key;
+				out->key = key;
+				out->key_2 = tail;
+				out->has_key_2 = true;
+				out->crc = raw[16];
+				out->has_crc = matches;
+			}
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Data") == 0)
+	{
+		if (subghz_strcasecmp(out->protocol, "Nice FloR-S") == 0 && out->bit_count == 72u)
+		{
+			char *end;
+			const uint32_t tail = strtoul(ff_get_value(ctx), &end, 0) & 0xFFFFFu;
+			if (end != ff_get_value(ctx))
+			{
+				out->key = ((out->key & 0xFFFFFFFFFFFFFULL) << 12) | ((tail >> 8) & 0xFFFu);
+				out->key_2 = tail & 0xFFu;
+				out->has_key_2 = true;
+			}
+		}
+		else if (subghz_parse_key_2(ff_get_value(ctx), &out->key_2, false))
+			out->has_key_2 = true;
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "CounterMode") == 0)
+	{
+		(void)subghz_parse_counter_mode(ff_get_value(ctx), out);
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "IC") == 0)
+	{
+		(void)subghz_parse_installer_code(ff_get_value(ctx), out);
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0 &&
+	         subghz_strcasecmp(out->protocol, "Datsun Lada") == 0)
+	{
+		uint8_t raw[11];
+		if (ff_parse_hex_bytes(ff_get_value(ctx), raw, 11) == 11)
+		{
+			out->key = 0;
+			for (uint8_t i = 0; i < 8u; i++)
+				out->key = (out->key << 8) | raw[10u - i];
+			out->key_2 = ((uint32_t)raw[2] << 16) | ((uint32_t)raw[1] << 8) | raw[0];
+			out->has_key_2 = true;
+			out->raw_len = 11;
+		}
+	}
+	else if (subghz_strcasecmp(ff_get_key(ctx), "Raw") == 0)
 		{
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
-			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u : 0u;
+			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u :
+                                 subghz_strcasecmp(out->protocol, "Somfy-IOHC") == 0 &&
+                                 out->bit_count >= 88u && out->bit_count <= 272u &&
+                                 (out->bit_count & 7u) == 0u ? out->bit_count / 8u :
+                                 subghz_strcasecmp(out->protocol, "Elero") == 0 &&
+                                 out->bit_count >= 232u && out->bit_count <= 320u &&
+                                 (out->bit_count & 7u) == 0u ? out->bit_count / 8u :
+                                 subghz_strcasecmp(out->protocol, "HondaV2&V3") == 0 &&
+                                 out->bit_count == 120u ? 15u :
+                                 subghz_strcasecmp(out->protocol, "Lexus V0") == 0 &&
+                                 out->bit_count == 224u ? 28u :
+                                 subghz_strcasecmp(out->protocol, "Honda V5") == 0 &&
+                                 out->bit_count == 168u ? 22u :
+		                         (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
+		                          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0) ? 14u :
+		                         (subghz_strcasecmp(out->protocol, "Alps FWB1U545") == 0 ||
+		                          subghz_strcasecmp(out->protocol, "Alps-FWB1U545") == 0) ? 10u : 0u;
+			if (expected == 10u)
+				out->raw_len = 0xFFu;
 			if (expected != 0u)
 				(void)subghz_parse_raw_frame(ff_get_value(ctx), out, expected);
 		}
@@ -451,9 +1000,76 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		{
 			out->button = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
-		else if (subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0)
+		else if ((subghz_strcasecmp(ff_get_key(ctx), "Cnt") == 0 ||
+		         subghz_strcasecmp(ff_get_key(ctx), "Counter") == 0))
 		{
 			out->counter = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "HopHi") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Mitsubishi V1") == 0)
+		{
+			out->key_2 = (out->key_2 & 0xFFFFFFFFu) |
+			             ((uint64_t)strtoul(ff_get_value(ctx), NULL, 10) << 32);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "HopLo") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Mitsubishi V1") == 0)
+		{
+			out->key_2 = (out->key_2 & 0xFFFFFFFF00000000ULL) |
+			             strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Tail") == 0 &&
+		         (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Honda V10") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Toyota") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Toyota (FoxFW)") == 0))
+		{
+			out->key_2 = strtoul(ff_get_value(ctx), NULL, 10) &
+			    (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ? 0xFFFFFFu : UINT32_MAX);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "CRC") == 0 &&
+		         (subghz_strcasecmp(out->protocol, "Honda V7") == 0 ||
+		          subghz_strcasecmp(out->protocol, "Honda V9") == 0))
+		{
+			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_crc = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Chk") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Audi V3") == 0)
+		{
+			out->crc = strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_crc = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "TailHi") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V9") == 0)
+		{
+			out->key_2 = (out->key_2 & 0xFFFFFFFFu) |
+			             ((uint64_t)strtoul(ff_get_value(ctx), NULL, 10) << 32);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "TailLo") == 0 &&
+		         subghz_strcasecmp(out->protocol, "Honda V9") == 0)
+		{
+			out->key_2 = (out->key_2 & 0xFFFFFFFF00000000ULL) |
+			             strtoul(ff_get_value(ctx), NULL, 10);
+			out->has_key_2 = true;
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "DataHi") == 0)
+		{
+			uint8_t bytes[8];
+			if (ff_parse_hex_bytes(ff_get_value(ctx), bytes, 8) == 8)
+			{
+				out->key_2 = 0;
+				for (uint8_t i = 0; i < 8u; i++)
+					out->key_2 = (out->key_2 << 8) | bytes[i];
+				out->has_key_2 = true;
+			}
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Preamble") == 0)
+		{
+			out->variant = (uint8_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Variant") == 0)
 		{
@@ -493,7 +1109,7 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 	/* Read and check Filetype line */
 	if (!ff_read_line(&ff) || !ff_parse_kv(&ff))
 	{
-		ff_close(&ff);
+	ff_close(&ff);
 		return false;
 	}
 
@@ -549,7 +1165,339 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 			out->is_m1_native = true;
 	}
 
+	if (result && strcmp(out->protocol, "Honda V7") == 0 &&
+	    (!out->has_key_2 || !out->has_crc || out->crc != (out->key_2 >> 16)))
+		result = false;
+	if (result && strcmp(out->protocol, "Honda V9") == 0)
+	{
+		if (!out->has_key_2 || !out->has_crc ||
+		    !subghz_honda_v9_validate_frame(out->key, out->key_2,
+		                                    out->crc, out->bit_count))
+			result = false;
+		else
+		{
+			out->serial = (((out->key >> 48) & 0xFFu) << 12) |
+			              (((out->key >> 40) & 0xFFu) << 4) |
+			              (((out->key >> 32) & 0xFFu) >> 4);
+			out->button = out->key_2 >> 56;
+			out->counter = (out->key_2 >> 16) & 0xFFFFu;
+		}
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Continental RKE") == 0 ||
+	     strcmp(out->protocol, "Continental-KR5V2X") == 0))
+	{
+		out->serial = out->key >> 32;
+		out->button = (out->key >> 20) & 0x0Fu;
+		if (out->raw_len == 14u)
+		{
+			if (!out->has_crc || !subghz_continental_validate_frame(out->key,
+			    out->key_2, &(SubGhzContinentalSignal){0}))
+				result = false;
+			else
+			{
+				out->bit_count = 112;
+				out->counter = ((out->key & 0xFFu) << 8) | (out->key_2 >> 40);
+			}
+		}
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Alps FWB1U545") == 0 ||
+	     strcmp(out->protocol, "Alps-FWB1U545") == 0))
+	{
+	    if (out->bit_count != 76u || (out->raw_len != 0u && out->raw_len != 10u))
+		result = false;
+	    else
+	    {
+		const uint64_t foxfw_key = out->key;
+		uint16_t extra = (foxfw_key & 0xFFu) << 4;
+		if (out->raw_len == 10u)
+		{
+		    if (!out->has_crc || (out->key_2 & 0x0Fu) != 0u)
+			result = false;
+		    extra = out->key_2 >> 4;
+		}
+		SubGhzAlpsFwb1u545Signal signal;
+		if (result && !subghz_alps_fwb1u545_validate(
+		    (0x55ULL << 56) | (foxfw_key >> 8), extra, &signal))
+		    result = false;
+		else if (result)
+		{
+		    strcpy(out->protocol, "Alps-FWB1U545");
+		    out->key = signal.data;
+		    out->key_2 = signal.extra;
+		    out->has_key_2 = true;
+		    out->serial = signal.serial;
+		    out->button = signal.button;
+		    out->counter = signal.counter;
+		}
+	    }
+	}
+	if (result &&
+	    (strcmp(out->protocol, "AstroStart 2000") == 0 ||
+	     strcmp(out->protocol, "Astrostart-2000") == 0))
+	{
+	    SubGhzAstrostartSignal signal;
+	    if (out->bit_count != 52u ||
+	        !subghz_astrostart_validate(out->key, &signal))
+		result = false;
+	    else
+	    {
+		strcpy(out->protocol, "Astrostart-2000");
+		out->serial = signal.serial;
+		out->button = signal.button;
+	    }
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Compustar") == 0 ||
+	     strcmp(out->protocol, "Compustar-1WG3R") == 0))
+	{
+	    SubGhzCompustarSignal signal;
+	    if (out->bit_count != 36u ||
+	        !subghz_compustar_validate_key(out->key, &signal))
+		result = false;
+	    else
+	    {
+		strcpy(out->protocol, "Compustar-1WG3R");
+		out->bit_count = 35;
+		out->key = signal.data;
+		out->key_2 = signal.extra;
+		out->has_key_2 = true;
+		out->serial = signal.serial;
+		out->button = signal.button;
+	    }
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Audiovox PRO") == 0 ||
+	     strcmp(out->protocol, "Audiovox-PROOE3B") == 0))
+	{
+	    SubGhzAudiovoxSignal signal;
+	    if (out->bit_count != 25u || !subghz_audiovox_validate(out->key, &signal))
+		result = false;
+	    else
+	    {
+		strcpy(out->protocol, "Audiovox-PROOE3B");
+		out->serial = signal.serial;
+		out->button = signal.button;
+	    }
+	}
+	if (result && strcmp(out->protocol, "Hitag2") == 0)
+	{
+	    SubGhzHitag2RkeSignal signal;
+	    if (out->bit_count != 103u || !out->has_key_2 ||
+	        !subghz_hitag2_rke_validate_fields(out->key, out->key_2, &signal))
+		result = false;
+	    else
+	    {
+		out->key_2 = signal.extra;
+		out->serial = signal.serial;
+		out->button = signal.button;
+		out->counter = signal.counter;
+	    }
+	}
+	if (result && strcmp(out->protocol, "Datsun Lada") == 0)
+	{
+		SubGhzDatsunLadaSignal signal;
+		if (out->bit_count != 88u || out->raw_len != 11u ||
+		    !subghz_datsun_lada_read_frame(out->key, out->key_2, &signal))
+			result = false;
+		else
+		{
+			out->serial = signal.serial;
+			out->button = signal.button;
+			out->counter = signal.counter;
+		}
+	}
+	if (result && strcmp(out->protocol, "Renault/xHorse V4") == 0)
+	{
+		out->serial = out->key >> 32;
+		out->button = (out->key >> 28) & 0x0Fu;
+		out->counter = (((out->key >> 24) & 3u) << 6) | ((out->key >> 18) & 0x3Fu);
+	}
+	if (result && out->bit_count == 82u &&
+	    (strcmp(out->protocol, "Renault V1") == 0 ||
+	     strcmp(out->protocol, "Renault V1 (ARF)") == 0))
+	{
+		if (!out->has_key_2)
+			result = false;
+		else
+		{
+			strcpy(out->protocol, "Renault V1 (ARF)");
+			out->serial = out->key >> 40;
+			out->button = out->key >> 32;
+			out->counter = (out->key >> 24) & 0xFFu;
+			out->key_2 = (out->key_2 & 0x3FFFFu) | ((uint32_t)out->variant << 24);
+		}
+	}
+	if (result &&
+	    (strcmp(out->protocol, "Toyota") == 0 ||
+	     strcmp(out->protocol, "Toyota (FoxFW)") == 0) &&
+	    out->bit_count != 56u && out->bit_count <= 68u)
+	{
+		if (out->bit_count < 66u)
+			result = false;
+		else
+		{
+			strcpy(out->protocol, "Toyota (FoxFW)");
+			out->serial = (out->key >> 4) & 0x0FFFFFFFu;
+			out->button = out->key & 0x0Fu;
+			out->counter = subghz_toyota_foxfw_variant_of_button(out->button);
+		}
+	}
+	if (result && strcmp(out->protocol, "Suzuki TS002") == 0)
+	{
+		SubGhzSuzukiTs002Signal signal;
+		if (out->bit_count != 72u || !out->has_key_2 ||
+		    !subghz_suzuki_ts002_read_key(out->key, out->key_2, &signal))
+			result = false;
+		else
+		{
+			out->serial = signal.serial;
+			out->button = signal.button;
+			out->counter = signal.counter;
+		}
+	}
+	if (result && strcmp(out->protocol, "BMW CAS3") == 0)
+	{
+		if (out->bit_count < 64u || out->bit_count > 128u ||
+		    (out->bit_count > 64u && !out->has_key_2))
+			result = false;
+		else
+		{
+			out->serial = out->key >> 32;
+			out->button = 0;
+			out->counter = 0;
+		}
+	}
+	if (result && strcmp(out->protocol, "Audi V3") == 0)
+	{
+		if (out->bit_count != 96u)
+			result = false;
+		else
+		{
+			const uint32_t full_counter = out->counter & 0xFFFFFFu;
+			const uint8_t check = out->has_crc ? out->crc : 0;
+			out->key_2 = ((uint64_t)full_counter << 8) | check;
+			if (subghz_audi_v3_bcm2_key_file(out->key, full_counter, check))
+				out->key_2 |= SUBGHZ_AUDI_V3_BCM2_FLAG;
+			out->has_key_2 = true;
+			out->serial = 0;
+			out->button = out->key >> 56;
+			out->counter = full_counter & 0xFFFFu;
+		}
+	}
+	if (result && strcmp(out->protocol, "BMW/Mini V3") == 0)
+	{
+		if (out->bit_count != 64u)
+			result = false;
+		else
+		{
+			out->serial = (out->key >> 40) & 0xFFFFu;
+			out->button = out->key >> 56;
+			out->counter = out->key & 0xFFu;
+		}
+	}
+	if (result && strcmp(out->protocol, "BMW V2") == 0)
+	{
+		if (out->bit_count != 56u)
+			result = false;
+		else
+		{
+			out->serial = (out->key >> 24) & 0xFFFFFFu;
+			out->button = 0;
+			out->counter = (out->key >> 8) & 0xFFFFu;
+		}
+	}
+	if (result && strcmp(out->protocol, "Mazda V2") == 0)
+	{
+		out->serial = 0;
+		out->button = out->key >> 56;
+		out->counter = (out->key >> 19) & 0xFFu;
+		out->key_2 = 0;
+		out->has_key_2 = false;
+	}
+	if (result && strcmp(out->protocol, "Mitsubishi V1") == 0)
+	{
+		out->serial = out->key >> 32;
+		out->button = (out->key >> 20) & 0x0Fu;
+		out->counter = (out->key >> 10) & 0x3FFu;
+	}
+	if (result && strcmp(out->protocol, "Honda V10") == 0)
+	{
+		if (out->bit_count != 96u || !out->has_key_2 ||
+		    !subghz_honda_v10_validate_key(out->key, out->key_2))
+			result = false;
+		else
+		{
+			out->serial = (((out->key >> 56) & 0xFFu) << 16) |
+			              (((out->key >> 48) & 0xFFu) << 8) | ((out->key >> 40) & 0xFFu);
+			out->button = ((out->key >> 32) & 0xFFu) >> 4;
+			out->counter = 0xFFFFFFu ^ ((out->key >> 8) & 0xFFFFFFu);
+		}
+	}
+	if (result && strcmp(out->protocol, "Honda V6") == 0)
+	{
+		uint64_t block;
+		if (!subghz_honda_v6_unpack_key(out->key, out->key_2, out->bit_count,
+		                                out->variant, &block))
+			result = false;
+		else
+		{
+			out->key = block;
+			out->bit_count = 64;
+		}
+	}
+	if (result && strcmp(out->protocol, "MARELLI") == 0)
+	{
+		out->serial = (uint32_t)(out->key >> 16);
+		out->button = (out->key >> 12) & 0x0Fu;
+		out->counter = (out->key >> 3) & 0x1Fu;
+	}
 	ff_close(&ff);
+	return result;
+}
+
+bool flipper_subghz_load_key_file(const char *path, flipper_subghz_key_file_t *out)
+{
+	if (out == NULL)
+		return false;
+	memset(out, 0, sizeof(*out));
+
+	/* The full parser owns 16 KiB of raw-sample storage only for this call. */
+	flipper_subghz_signal_t *signal = malloc(sizeof(*signal));
+	if (signal == NULL)
+		return false;
+	const bool result = flipper_subghz_load(path, signal) &&
+	                    signal->type == FLIPPER_SUBGHZ_TYPE_PARSED;
+	if (result)
+	{
+		out->type = signal->type;
+		out->frequency = signal->frequency;
+		strncpy(out->preset, signal->preset, sizeof(out->preset) - 1);
+		strncpy(out->protocol, signal->protocol, sizeof(out->protocol) - 1);
+		out->bit_count = signal->bit_count;
+		out->key = signal->key;
+		out->te = signal->te;
+		out->serial = signal->serial;
+		out->button = signal->button;
+		out->counter = signal->counter;
+		strncpy(out->manufacture, signal->manufacture, sizeof(out->manufacture) - 1);
+		out->counter_mode = signal->counter_mode;
+		out->key_2 = signal->key_2;
+		out->has_key_2 = signal->has_key_2;
+		out->crc = signal->crc;
+		out->has_crc = signal->has_crc;
+		out->raw_len = signal->raw_len;
+		memcpy(out->raw_tail, signal->raw_tail, sizeof(out->raw_tail));
+		out->variant = signal->variant;
+		out->protocol_type = signal->protocol_type;
+		out->has_protocol_type = signal->has_protocol_type;
+		out->installer_code = signal->installer_code;
+		out->has_installer_code = signal->has_installer_code;
+		out->nice_counter_replay = signal->nice_counter_replay;
+		out->is_m1_native = signal->is_m1_native;
+	}
+	free(signal);
 	return result;
 }
 
@@ -763,12 +1711,39 @@ bool flipper_subghz_save(const char *path, const flipper_subghz_signal_t *sig)
 
 		if (result && sig->raw_len > 0)
 		{
-			uint8_t raw[14];
-			char raw_str[44];
+			uint8_t raw[40] = {0};
+			char raw_str[124];
 			for (uint8_t i = 0; i < 8u; i++)
 				raw[i] = (uint8_t)(sig->key >> (56u - i * 8u));
-			for (uint8_t i = 8u; i < sig->raw_len; i++)
+			if ((strcmp(sig->protocol, "Elero") == 0 ||
+                 strcmp(sig->protocol, "Somfy-IOHC") == 0) &&
+                sig->raw_len == sig->bit_count / 8u)
+            {
+                for (uint8_t i = 0; i < sig->raw_len; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "HondaV2&V3") == 0 && sig->raw_len == 15u)
+            {
+                for (uint8_t i = 0; i < 15u; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "Lexus V0") == 0 && sig->raw_len == 28u)
+            {
+                for (uint8_t i = 0; i < 28u; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "Honda V5") == 0 && sig->raw_len == 22u)
+			{
+				for (uint8_t i = 8u; i < 16u; i++)
+					raw[i] = (uint8_t)(sig->key_2 >> ((15u - i) * 8u));
+				for (uint8_t i = 0; i < 6u; i++)
+					raw[16u + i] = sig->raw_tail[i];
+			}
+			else
+			{
+				for (uint8_t i = 8u; i < sig->raw_len; i++)
 				raw[i] = (uint8_t)(sig->key_2 >> ((sig->raw_len - 1u - i) * 8u));
+			}
 			int pos = 0;
 			for (uint8_t i = 0; i < sig->raw_len; i++)
 				pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
@@ -854,12 +1829,39 @@ bool flipper_subghz_save_m1native(const char *path, const flipper_subghz_signal_
 
 	if (result && sig->raw_len > 0)
 	{
-		uint8_t raw[14];
-		char raw_str[44];
+		uint8_t raw[40] = {0};
+		char raw_str[124];
 		for (uint8_t i = 0; i < 8u; i++)
 		raw[i] = (uint8_t)(sig->key >> (56u - i * 8u));
-		for (uint8_t i = 8u; i < sig->raw_len; i++)
+		if ((strcmp(sig->protocol, "Elero") == 0 ||
+                 strcmp(sig->protocol, "Somfy-IOHC") == 0) &&
+                sig->raw_len == sig->bit_count / 8u)
+            {
+                for (uint8_t i = 0; i < sig->raw_len; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "HondaV2&V3") == 0 && sig->raw_len == 15u)
+            {
+                for (uint8_t i = 0; i < 15u; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "Lexus V0") == 0 && sig->raw_len == 28u)
+            {
+                for (uint8_t i = 0; i < 28u; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "Honda V5") == 0 && sig->raw_len == 22u)
+			{
+				for (uint8_t i = 8u; i < 16u; i++)
+					raw[i] = (uint8_t)(sig->key_2 >> ((15u - i) * 8u));
+				for (uint8_t i = 0; i < 6u; i++)
+					raw[16u + i] = sig->raw_tail[i];
+			}
+			else
+			{
+				for (uint8_t i = 8u; i < sig->raw_len; i++)
 		raw[i] = (uint8_t)(sig->key_2 >> ((sig->raw_len - 1u - i) * 8u));
+			}
 		int pos = 0;
 		for (uint8_t i = 0; i < sig->raw_len; i++)
 		pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
@@ -1042,7 +2044,7 @@ bool flipper_subghz_save_psa_recovered(const char *path,
 {
 	flipper_file_t ff;
 	bool ok = true;
-	char key_str[40];
+	char key_str[32];
 
 	if (path == NULL || result == NULL)
 		return false;
@@ -1138,7 +2140,7 @@ bool flipper_subghz_save_vag(const char *path,
 {
 	flipper_file_t ff;
 	bool result = true;
-	char buf[40];
+	char buf[56];
 
 	if (path == NULL)
 		return false;
@@ -1154,7 +2156,7 @@ bool flipper_subghz_save_vag(const char *path,
 	if (result)
 		result = ff_write_kv_uint32(&ff, "Frequency", frequency);
 
-	if (result && preset && preset[0] != ' ')
+	if (result && preset && preset[0] != '\0')
 		result = ff_write_kv_str(&ff, "Preset", preset);
 
 	if (result)
@@ -1238,7 +2240,7 @@ bool flipper_subghz_save_kia_v6(const char *path,
 	if (result)
 		result = ff_write_kv_uint32(&ff, "Frequency", frequency);
 
-	if (result && preset && preset[0] != ' ')
+	if (result && preset && preset[0] != '\0')
 		result = ff_write_kv_str(&ff, "Preset", preset);
 
 	if (result)
@@ -1308,7 +2310,7 @@ bool flipper_subghz_save_renault_v1_recovered(const char *path,
 {
 	flipper_file_t ff;
 	bool ok = true;
-	char buf[40];
+	char buf[32];
 
 	if (path == NULL)
 		return false;
@@ -1546,6 +2548,25 @@ static uint32_t subghz_ford_v2_tail31(uint64_t tail_raw)
  * @param  te        Timing element (0 to omit)
  * @return true on success
  */
+static bool subghz_write_nice_metadata(flipper_file_t *ff,
+                                       const flipper_subghz_key_capture_t *capture)
+{
+	if (!capture || !capture->protocol ||
+	    strcmp(capture->protocol, "Nice FloR-S") != 0)
+		return true;
+	if (capture->has_installer_code)
+	{
+		char ic[6];
+		snprintf(ic, sizeof(ic), "%04X", capture->installer_code);
+		if (!ff_write_kv_str(ff, "IC", ic))
+			return false;
+	}
+if (capture->nice_counter_replay)
+		return ff_write_kv_str(ff, "CounterMode", "Static");
+	return capture->counter_mode == 0u ||
+	       ff_write_kv_uint32(ff, "CounterMode", capture->counter_mode);
+}
+
 static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
                                       const char *preset, const char *protocol,
                                       uint32_t bit_count, uint64_t key,
@@ -1555,7 +2576,7 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 {
 	flipper_file_t ff;
 	bool result = true;
-	char buf[32];
+	char buf[56];
 	const bool is_vag = capture != NULL && protocol != NULL &&
 	                    strcmp(protocol, "VAG") == 0;
 	const bool is_kia_v6 = capture != NULL && protocol != NULL &&
@@ -1605,23 +2626,82 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 
 	if (result)
 	{
-		snprintf(buf, sizeof(buf), "0x%016llX", (unsigned long long)key);
+		const bool is_nice_one = protocol != NULL &&
+	                             strcmp(protocol, "Nice FloR-S") == 0 && bit_count == 72u;
+		const uint64_t disk_key = is_nice_one ? key >> 12 : key;
+		snprintf(buf, sizeof(buf), "0x%016llX", (unsigned long long)disk_key);
 		result = ff_write_kv_str(&ff, "Payload", buf);
 	}
 
-	if (result && capture != NULL && capture->raw_len > 0)
+	if (result && capture != NULL && capture->urmet_raw_len > 0u)
 	{
-		uint8_t raw[14];
-		char raw_str[44];
+		result = subghz_write_urmet_capture(&ff, capture);
+	}
+	else if (result && capture != NULL && capture->raw_len > 0)
+	{
+		uint8_t raw[40] = {0};
+		char raw_str[124];
 		for (uint8_t i = 0; i < 8u; i++)
 			raw[i] = (uint8_t)(capture->key >> (56u - i * 8u));
-		for (uint8_t i = 8u; i < capture->raw_len; i++)
+		if ((strcmp(capture->protocol, "Elero") == 0 ||
+                 strcmp(capture->protocol, "Somfy-IOHC") == 0) &&
+                capture->raw_len == capture->bit_count / 8u)
+            {
+                for (uint8_t i = 0; i < capture->raw_len; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "HondaV2&V3") == 0 && capture->raw_len == 15u)
+            {
+                for (uint8_t i = 0; i < 15u; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "Lexus V0") == 0 && capture->raw_len == 28u)
+            {
+                for (uint8_t i = 0; i < 28u; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "Honda V5") == 0 && capture->raw_len == 22u)
+			{
+				for (uint8_t i = 8u; i < 16u; i++)
+					raw[i] = (uint8_t)(capture->key_2 >> ((15u - i) * 8u));
+				for (uint8_t i = 0; i < 6u; i++)
+					raw[16u + i] = capture->raw_tail[i];
+			}
+			else
+			{
+				for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+			}
+		if (strcmp(capture->protocol, "Alps FWB1U545") == 0)
+		{
+		    raw[0] = 0x55;
+		    for (uint8_t i = 1; i < 9u; i++)
+			raw[i] = (uint8_t)(capture->key >> (64u - 8u * i));
+		    raw[9] = (capture->key_2 & 0x0Fu) << 4;
+		}
+		if (strcmp(capture->protocol, "Datsun Lada") == 0)
+		{
+			for (uint8_t i = 0; i < capture->raw_len / 2u; i++)
+			{
+				const uint8_t swap = raw[i];
+				raw[i] = raw[capture->raw_len - 1u - i];
+				raw[capture->raw_len - 1u - i] = swap;
+			}
+		}
 		int pos = 0;
 		for (uint8_t i = 0; i < capture->raw_len; i++)
 			pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
 			                i + 1u == capture->raw_len ? "%02X" : "%02X ", raw[i]);
 		result = ff_write_kv_str(&ff, "Raw", raw_str);
+		if (result && strcmp(capture->protocol, "Alps FWB1U545") == 0)
+		{
+		    char data_str[32];
+		    int data_pos = 0;
+		    for (uint8_t i = 0; i < 10u; i++)
+			data_pos += snprintf(data_str + data_pos, sizeof(data_str) - (size_t)data_pos,
+			                     i == 9u ? "%02X" : "%02X ", i == 9u ? 0u : raw[i]);
+		    result = ff_write_kv_str(&ff, "Data", data_str);
+		}
 		if (result && strcmp(capture->protocol, "Ford V3") == 0)
 			result = ff_write_kv_uint32(&ff, "Variant", capture->variant);
 	}
@@ -1651,6 +2731,91 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 			result = ff_write_kv_str(&ff, "TailRaw", buf);
 		}
 	}
+	else if (result && capture != NULL &&
+	         strcmp(capture->protocol, "Nice FloR-S") == 0 && capture->bit_count == 72u)
+	{
+		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
+		result = ff_write_kv_uint32(&ff, "Data", tail);
+	}
+else if (result && capture != NULL && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
+	{
+		result = ff_write_kv_uint32(&ff, "Key2", capture->key_2 & 0x3FFFFu);
+		if (result)
+			result = ff_write_kv_uint32(&ff, "Preamble", (capture->key_2 >> 24) & 0xFFu);
+	}
+	else if (result && capture != NULL && (strcmp(capture->protocol, "Honda V10") == 0 ||
+	          strcmp(capture->protocol, "Mitsubishi V1") == 0))
+	{
+		subghz_format_key_data(buf, sizeof(buf), capture->key, capture->key_2, 96u, false);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "Honda V9") == 0)
+	{
+		subghz_format_honda_v9_data(buf, sizeof(buf), capture->key,
+		                            capture->key_2, capture->bit_count);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
+	else if (result && capture != NULL &&
+	         (strcmp(capture->protocol, "Honda V7") == 0 ||
+	          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
+	{
+		subghz_format_key_data(buf, sizeof(buf), capture->key, capture->key_2, 88u, false);
+		result = ff_write_kv_str(&ff, "Data", buf);
+		if (result && strcmp(capture->protocol, "Renault/xHorse V4") == 0)
+			result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0xFFFFFFu);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "Honda V6") == 0)
+	{
+		subghz_format_key_2(buf, sizeof(buf), capture->key_2, 8u);
+		result = ff_write_kv_str(&ff, "DataHi", buf);
+		if (result)
+			result = ff_write_kv_uint32(&ff, "Variant", 2);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
+	{
+		subghz_format_key_data(buf, sizeof(buf), capture->key,
+		                       (capture->key_2 & 0x7Fu) << 1, 72u, false);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "VAG Polo") == 0)
+	{
+		subghz_format_key_data(buf, sizeof(buf), capture->key, capture->key_2, 80u, true);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "MARELLI") == 0)
+	{
+		result = ff_write_kv_uint32(&ff, "Extra", (uint32_t)capture->key_2);
+		if (result)
+			result = ff_write_kv_uint32(&ff, "Extra_bits",
+			    capture->bit_count > 64u ? capture->bit_count - 64u : 0u);
+	}
+	else if (result && key_2_len > 0 && capture != NULL &&
+	         (strcmp(capture->protocol, "Renault V2") == 0 ||
+	          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
+	{
+		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
+	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
+	}
+	else if (result && key_2_len > 0 && strcmp(protocol, "BMW CAS3") == 0)
+	{
+		subghz_format_key_2(buf, sizeof(buf), key_2, 8u);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
+	else if (result && key_2_len > 0 && strcmp(protocol, "Audi V3") == 0)
+	{
+		subghz_format_key_data(buf, sizeof(buf), key,
+		                       key_2 & 0xFFFFFFFFULL, 96u, false);
+		result = ff_write_kv_str(&ff, "Data", buf);
+	}
+	else if (result && key_2_len > 0 && strcmp(protocol, "Toyota") == 0 &&
+	         bit_count >= 66u && bit_count <= 68u)
+	{
+		result = ff_write_kv_uint32(&ff, "Tail", key_2);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "Hitag2") == 0)
+	{
+		result = subghz_write_hitag2_capture(&ff, capture);
+	}
 	else if (result && key_2_len > 0)
 	{
 		/* Upstream ProtoPirate spells the Renault V0 tail word "Key2". */
@@ -1661,13 +2826,105 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 	if (result && te > 0)
 		result = ff_write_kv_uint32(&ff, "BT", te);
 
-	if (result && capture && (is_vag || capture->serial != 0))
+	if (result && capture && (is_vag || capture->serial != 0 ||
+	                          strcmp(capture->protocol, "Hyundai/Kia RIO") == 0 ||
+                          strcmp(capture->protocol, "SantaFe 13-16") == 0 ||
+                          strcmp(capture->protocol, "MARELLI") == 0 ||
+                          strcmp(capture->protocol, "VAG Polo") == 0 ||
+                          strcmp(capture->protocol, "Fiat Ducato V0") == 0 ||
+                          strcmp(capture->protocol, "Honda V6") == 0 ||
+                          strcmp(capture->protocol, "Honda V7") == 0 ||
+                          strcmp(capture->protocol, "Honda V9") == 0 ||
+                          strcmp(capture->protocol, "Honda V10") == 0 ||
+                          strcmp(capture->protocol, "Mitsubishi V1") == 0 ||
+                          strcmp(capture->protocol, "Mazda V2") == 0 ||
+                          strcmp(capture->protocol, "Audi V3") == 0 ||
+                          strcmp(capture->protocol, "Renault V1 (ARF)") == 0 ||
+                          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 		if (result)
-			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
+			result = ff_write_kv_uint32(&ff, "Cnt",
+	    strcmp(capture->protocol, "Datsun Lada") == 0
+	        ? subghz_datsun_lada_saved_counter(capture->key, capture->key_2)
+	        : strcmp(capture->protocol, "Audi V3") == 0
+	        ? (capture->key_2 >> 8) & 0xFFFFFFu
+	        : capture->counter);
+		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
+			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
+		if (result && strcmp(capture->protocol, "Honda V10") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Flags", (capture->key >> 32) & 0x0Fu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Status", capture->key & 0xFFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Tail", (uint32_t)capture->key_2);
+		}
+		if (result && strcmp(capture->protocol, "Mitsubishi V1") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Fix", (capture->key >> 24) & 0xFFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "HopHi", (capture->key_2 >> 32) & 0x3FFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "HopLo", (uint32_t)capture->key_2);
+		}
+		if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
+			result = ff_write_kv_str(&ff, "Recovered", "00");
+		if (result && strcmp(capture->protocol, "Mazda V2") == 0)
+		{
+			const uint8_t button = capture->button & 0x7Fu;
+			const char *display = button == 4u || button == 6u ? "Mazda V2 - Lock" :
+			    button == 8u || button == 10u ? "Mazda V2 - Unlock" :
+			    button == 16u || button == 14u ? "Mazda V2 - Trunk" : "Mazda V2 - Unknown";
+			result = ff_write_kv_uint32(&ff, "Hdr", (capture->key >> 48) & 0xFFu);
+			if (result)
+				result = ff_write_kv_str(&ff, "Disp", display);
+		}
+		if (result && strcmp(capture->protocol, "Honda V9") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Fingerprint", (uint32_t)capture->key);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC",
+			    subghz_honda_v9_received_crc(capture->key, capture->key_2,
+			                                 capture->bit_count));
+			if (result)
+				result = ff_write_kv_uint32(&ff, "TailHi", capture->key_2 >> 32);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "TailLo", (uint32_t)capture->key_2);
+		}
+		if (result && strcmp(capture->protocol, "Honda V7") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Mode", (capture->key >> 4) & 0x0Fu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC", capture->key_2 >> 16);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Tail", capture->key_2 & 0xFFFFFFu);
+		}
+		if (result && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Hop", (uint32_t)(capture->key >> 32));
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC", capture->key_2 & 0x7Fu);
+		}
+		if (result && strcmp(capture->protocol, "VAG Polo") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "ButtonRaw", capture->key_2 >> 8);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Hdr", capture->key_2 & 0xFFFFu);
+		}
+		if (result && strcmp(capture->protocol, "BMW V2") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Hdr", (capture->key >> 48) & 0xFFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Trl", capture->key & 0xFFu);
+		}
+		if (result && strcmp(capture->protocol, "Audi V3") == 0)
+			result = ff_write_kv_uint32(&ff, "Chk", capture->key_2 & 0xFFu);
+		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
+		               strcmp(capture->protocol, "Porsche AG") == 0))
+			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);
 	}
 	if (result && is_vag)
 		result = ff_write_kv_uint32(&ff, "Type", capture->type);
@@ -1677,6 +2934,9 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 		result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 	if (result && is_kia_v6)
 		result = ff_write_kv_uint32(&ff, "Fx", capture->fx);
+
+	if (result)
+		result = subghz_write_nice_metadata(&ff, capture);
 
 	result = ff_close(&ff) && result;
 	return result;
@@ -1704,12 +2964,14 @@ static bool subghz_save_flipper_key_capture(
 {
 	flipper_file_t ff;
 	bool result = true;
-	char key_str[32];
+	char key_str[56];
 	const bool is_ford_v1 = strcmp(capture->protocol, "Ford V1") == 0;
 	const bool is_ford_v2 = strcmp(capture->protocol, "Ford V2") == 0;
 	const bool is_kia_v0 = strcmp(capture->protocol, "Kia V0") == 0;
 	const bool is_scher = strcmp(capture->protocol, "Scher-Khan") == 0;
 	const bool is_renault_v0 = strcmp(capture->protocol, "Renault V0") == 0;
+	const bool is_cardin = strcmp(capture->protocol, "Cardin S508") == 0;
+	const bool is_belkorn = strcmp(capture->protocol, "BelKorn") == 0;
 
 	if (!ff_open_write(&ff, path))
 		return false;
@@ -1722,36 +2984,97 @@ static bool subghz_save_flipper_key_capture(
 	if (result && capture->preset && capture->preset[0] != '\0')
 		result = ff_write_kv_str(&ff, "Preset", capture->preset);
 	if (result)
-		result = ff_write_kv_str(&ff, "Protocol", capture->protocol);
+		result = ff_write_kv_str(&ff, "Protocol", strcmp(capture->protocol, "Renault V1 (ARF)") == 0
+	    ? "Renault V1" : capture->protocol);
 	if (result)
 		result = ff_write_kv_uint32(&ff, "Bit", capture->bit_count);
+	const bool is_nice_one = strcmp(capture->protocol, "Nice FloR-S") == 0 &&
+	                          capture->bit_count == 72u;
+	const uint64_t disk_key = is_cardin ? capture->key_2 :
+	                          is_nice_one ? capture->key >> 12 : capture->key;
 	if (result)
 	{
 		snprintf(key_str, sizeof(key_str),
 		         "%02X %02X %02X %02X %02X %02X %02X %02X",
-		         (unsigned int)((capture->key >> 56) & 0xFF),
-		         (unsigned int)((capture->key >> 48) & 0xFF),
-		         (unsigned int)((capture->key >> 40) & 0xFF),
-		         (unsigned int)((capture->key >> 32) & 0xFF),
-		         (unsigned int)((capture->key >> 24) & 0xFF),
-		         (unsigned int)((capture->key >> 16) & 0xFF),
-		         (unsigned int)((capture->key >>  8) & 0xFF),
-		         (unsigned int)( capture->key        & 0xFF));
+		         (unsigned int)((disk_key >> 56) & 0xFF),
+		         (unsigned int)((disk_key >> 48) & 0xFF),
+		         (unsigned int)((disk_key >> 40) & 0xFF),
+		         (unsigned int)((disk_key >> 32) & 0xFF),
+		         (unsigned int)((disk_key >> 24) & 0xFF),
+		         (unsigned int)((disk_key >> 16) & 0xFF),
+		         (unsigned int)((disk_key >>  8) & 0xFF),
+		         (unsigned int)( disk_key           & 0xFF));
 		result = ff_write_kv_str(&ff, "Key", key_str);
 	}
-	if (result && capture != NULL && capture->raw_len > 0)
+	if (result && capture != NULL && capture->urmet_raw_len > 0u)
 	{
-		uint8_t raw[14];
-		char raw_str[44];
+		result = subghz_write_urmet_capture(&ff, capture);
+	}
+	else if (result && capture != NULL && capture->raw_len > 0)
+	{
+		uint8_t raw[40] = {0};
+		char raw_str[124];
 		for (uint8_t i = 0; i < 8u; i++)
-			raw[i] = (uint8_t)(capture->key >> (56u - i * 8u));
-		for (uint8_t i = 8u; i < capture->raw_len; i++)
+			raw[i] = (uint8_t)(disk_key >> (56u - i * 8u));
+		if ((strcmp(capture->protocol, "Elero") == 0 ||
+                 strcmp(capture->protocol, "Somfy-IOHC") == 0) &&
+                capture->raw_len == capture->bit_count / 8u)
+            {
+                for (uint8_t i = 0; i < capture->raw_len; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "HondaV2&V3") == 0 && capture->raw_len == 15u)
+            {
+                for (uint8_t i = 0; i < 15u; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "Lexus V0") == 0 && capture->raw_len == 28u)
+            {
+                for (uint8_t i = 0; i < 28u; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "Honda V5") == 0 && capture->raw_len == 22u)
+			{
+				for (uint8_t i = 8u; i < 16u; i++)
+					raw[i] = (uint8_t)(capture->key_2 >> ((15u - i) * 8u));
+				for (uint8_t i = 0; i < 6u; i++)
+					raw[16u + i] = capture->raw_tail[i];
+			}
+			else
+			{
+				for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+			}
+		if (strcmp(capture->protocol, "Alps FWB1U545") == 0)
+		{
+		    raw[0] = 0x55;
+		    for (uint8_t i = 1; i < 9u; i++)
+			raw[i] = (uint8_t)(capture->key >> (64u - 8u * i));
+		    raw[9] = (capture->key_2 & 0x0Fu) << 4;
+		}
+		if (strcmp(capture->protocol, "Datsun Lada") == 0)
+		{
+			for (uint8_t i = 0; i < capture->raw_len / 2u; i++)
+			{
+				const uint8_t swap = raw[i];
+				raw[i] = raw[capture->raw_len - 1u - i];
+				raw[capture->raw_len - 1u - i] = swap;
+			}
+		}
 		int pos = 0;
 		for (uint8_t i = 0; i < capture->raw_len; i++)
 			pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
 			                i + 1u == capture->raw_len ? "%02X" : "%02X ", raw[i]);
 		result = ff_write_kv_str(&ff, "Raw", raw_str);
+		if (result && strcmp(capture->protocol, "Alps FWB1U545") == 0)
+		{
+		    char data_str[32];
+		    int data_pos = 0;
+		    for (uint8_t i = 0; i < 10u; i++)
+			data_pos += snprintf(data_str + data_pos, sizeof(data_str) - (size_t)data_pos,
+			                     i == 9u ? "%02X" : "%02X ", i == 9u ? 0u : raw[i]);
+		    result = ff_write_kv_str(&ff, "Data", data_str);
+		}
 		if (result && strcmp(capture->protocol, "Ford V3") == 0)
 			result = ff_write_kv_uint32(&ff, "Variant", capture->variant);
 	}
@@ -1776,6 +3099,99 @@ static bool subghz_save_flipper_key_capture(
 			result = ff_write_kv_str(&ff, "TailRaw", key_str);
 		}
 	}
+	else if (result && (is_cardin || is_belkorn))
+	{
+		subghz_format_key_2(key_str, sizeof(key_str),
+		                    is_cardin ? capture->key : capture->key_2, 8u);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && capture != NULL &&
+	         strcmp(capture->protocol, "Nice FloR-S") == 0 && capture->bit_count == 72u)
+	{
+		const uint32_t tail = ((capture->key & 0xFFFu) << 8) | (capture->key_2 & 0xFFu);
+		result = ff_write_kv_uint32(&ff, "Data", tail);
+	}
+else if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
+	{
+		result = ff_write_kv_uint32(&ff, "Key2", capture->key_2 & 0x3FFFFu);
+		if (result)
+			result = ff_write_kv_uint32(&ff, "Preamble", (capture->key_2 >> 24) & 0xFFu);
+	}
+	else if (result && (strcmp(capture->protocol, "Honda V10") == 0 ||
+	          strcmp(capture->protocol, "Mitsubishi V1") == 0))
+	{
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key, capture->key_2, 96u, false);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && strcmp(capture->protocol, "Honda V9") == 0)
+	{
+		subghz_format_honda_v9_data(key_str, sizeof(key_str), capture->key,
+		                            capture->key_2, capture->bit_count);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && (strcmp(capture->protocol, "Honda V7") == 0 ||
+	                   strcmp(capture->protocol, "Renault/xHorse V4") == 0))
+	{
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key, capture->key_2, 88u, false);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+		if (result && strcmp(capture->protocol, "Renault/xHorse V4") == 0)
+			result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 & 0xFFFFFFu);
+	}
+	else if (result && strcmp(capture->protocol, "Honda V6") == 0)
+	{
+		subghz_format_key_2(key_str, sizeof(key_str), capture->key_2, 8u);
+		result = ff_write_kv_str(&ff, "DataHi", key_str);
+		if (result)
+			result = ff_write_kv_uint32(&ff, "Variant", 2);
+	}
+	else if (result && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
+	{
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key,
+		                       (capture->key_2 & 0x7Fu) << 1, 72u, false);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && strcmp(capture->protocol, "VAG Polo") == 0)
+	{
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key, capture->key_2, 80u, true);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && strcmp(capture->protocol, "MARELLI") == 0)
+	{
+		result = ff_write_kv_uint32(&ff, "Extra", (uint32_t)capture->key_2);
+		if (result)
+			result = ff_write_kv_uint32(&ff, "Extra_bits",
+			    capture->bit_count > 64u ? capture->bit_count - 64u : 0u);
+	}
+	else if (result && capture->key_2_len > 0 &&
+	         (strcmp(capture->protocol, "Renault V2") == 0 ||
+	          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
+	{
+		result = ff_write_kv_uint32(&ff, "Data2", capture->key_2 &
+	    (strcmp(capture->protocol, "Renault/xHorse V4") == 0 ? 0xFFFFFFu : 0x3FFFFu));
+	}
+	else if (result && capture->key_2_len > 0 &&
+	         strcmp(capture->protocol, "BMW CAS3") == 0)
+	{
+		subghz_format_key_2(key_str, sizeof(key_str), capture->key_2, 8u);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && capture->key_2_len > 0 &&
+	         strcmp(capture->protocol, "Audi V3") == 0)
+	{
+		subghz_format_key_data(key_str, sizeof(key_str), capture->key,
+		                       capture->key_2 & 0xFFFFFFFFULL, 96u, false);
+		result = ff_write_kv_str(&ff, "Data", key_str);
+	}
+	else if (result && capture->key_2_len > 0 &&
+	         strcmp(capture->protocol, "Toyota") == 0 &&
+	         capture->bit_count >= 66u && capture->bit_count <= 68u)
+	{
+		result = ff_write_kv_uint32(&ff, "Tail", (uint32_t)capture->key_2);
+	}
+	else if (result && capture != NULL && strcmp(capture->protocol, "Hitag2") == 0)
+	{
+		result = subghz_write_hitag2_capture(&ff, capture);
+	}
 	else if (result && capture->key_2_len > 0)
 	{
 		/* Upstream ProtoPirate spells the Renault V0 tail word "Key2". */
@@ -1786,18 +3202,113 @@ static bool subghz_save_flipper_key_capture(
 	}
 	if (result && capture->te > 0)
 		result = ff_write_kv_uint32(&ff, "TE", capture->te);
-	if (result && capture->serial != 0)
+	if (result && (capture->serial != 0 ||
+	                  strcmp(capture->protocol, "Hyundai/Kia RIO") == 0 ||
+                          strcmp(capture->protocol, "SantaFe 13-16") == 0 ||
+                          strcmp(capture->protocol, "MARELLI") == 0 ||
+                          strcmp(capture->protocol, "VAG Polo") == 0 ||
+                          strcmp(capture->protocol, "Fiat Ducato V0") == 0 ||
+                          strcmp(capture->protocol, "Honda V6") == 0 ||
+                          strcmp(capture->protocol, "Honda V7") == 0 ||
+                          strcmp(capture->protocol, "Honda V9") == 0 ||
+                          strcmp(capture->protocol, "Honda V10") == 0 ||
+                          strcmp(capture->protocol, "Mitsubishi V1") == 0 ||
+                          strcmp(capture->protocol, "Mazda V2") == 0 ||
+                          strcmp(capture->protocol, "Audi V3") == 0 ||
+                          strcmp(capture->protocol, "Renault V1 (ARF)") == 0 ||
+                          strcmp(capture->protocol, "Renault/xHorse V4") == 0))
 	{
 		result = ff_write_kv_uint32(&ff, "Serial", capture->serial);
 		if (result)
 			result = ff_write_kv_uint32(&ff, "Btn", capture->button);
 		if (result)
-			result = ff_write_kv_uint32(&ff, "Cnt", capture->counter);
+			result = ff_write_kv_uint32(&ff, "Cnt",
+	    strcmp(capture->protocol, "Datsun Lada") == 0
+	        ? subghz_datsun_lada_saved_counter(capture->key, capture->key_2)
+	        : strcmp(capture->protocol, "Audi V3") == 0
+	        ? (capture->key_2 >> 8) & 0xFFFFFFu
+	        : capture->counter);
+		if (result && strcmp(capture->protocol, "SantaFe 13-16") == 0)
+			result = ff_write_kv_uint32(&ff, "Rolling", (uint32_t)(capture->key >> 32));
+		if (result && strcmp(capture->protocol, "Honda V10") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Flags", (capture->key >> 32) & 0x0Fu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Status", capture->key & 0xFFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Tail", (uint32_t)capture->key_2);
+		}
+		if (result && strcmp(capture->protocol, "Mitsubishi V1") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Fix", (capture->key >> 24) & 0xFFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "HopHi", (capture->key_2 >> 32) & 0x3FFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "HopLo", (uint32_t)capture->key_2);
+		}
+		if (result && strcmp(capture->protocol, "Renault V1 (ARF)") == 0)
+			result = ff_write_kv_str(&ff, "Recovered", "00");
+		if (result && strcmp(capture->protocol, "Mazda V2") == 0)
+		{
+			const uint8_t button = capture->button & 0x7Fu;
+			const char *display = button == 4u || button == 6u ? "Mazda V2 - Lock" :
+			    button == 8u || button == 10u ? "Mazda V2 - Unlock" :
+			    button == 16u || button == 14u ? "Mazda V2 - Trunk" : "Mazda V2 - Unknown";
+			result = ff_write_kv_uint32(&ff, "Hdr", (capture->key >> 48) & 0xFFu);
+			if (result)
+				result = ff_write_kv_str(&ff, "Disp", display);
+		}
+		if (result && strcmp(capture->protocol, "Honda V9") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Fingerprint", (uint32_t)capture->key);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC",
+			    subghz_honda_v9_received_crc(capture->key, capture->key_2,
+			                                 capture->bit_count));
+			if (result)
+				result = ff_write_kv_uint32(&ff, "TailHi", capture->key_2 >> 32);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "TailLo", (uint32_t)capture->key_2);
+		}
+		if (result && strcmp(capture->protocol, "Honda V7") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Mode", (capture->key >> 4) & 0x0Fu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC", capture->key_2 >> 16);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Tail", capture->key_2 & 0xFFFFFFu);
+		}
+		if (result && strcmp(capture->protocol, "Fiat Ducato V0") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Hop", (uint32_t)(capture->key >> 32));
+			if (result)
+				result = ff_write_kv_uint32(&ff, "CRC", capture->key_2 & 0x7Fu);
+		}
+		if (result && strcmp(capture->protocol, "VAG Polo") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "ButtonRaw", capture->key_2 >> 8);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Hdr", capture->key_2 & 0xFFFFu);
+		}
+		if (result && strcmp(capture->protocol, "BMW V2") == 0)
+		{
+			result = ff_write_kv_uint32(&ff, "Hdr", (capture->key >> 48) & 0xFFu);
+			if (result)
+				result = ff_write_kv_uint32(&ff, "Trl", capture->key & 0xFFu);
+		}
+		if (result && strcmp(capture->protocol, "Audi V3") == 0)
+			result = ff_write_kv_uint32(&ff, "Chk", capture->key_2 & 0xFFu);
+		if (result && (strcmp(capture->protocol, "Porsche Cayenne") == 0 ||
+		               strcmp(capture->protocol, "Porsche AG") == 0))
+			result = ff_write_kv_uint32(&ff, "Counter", capture->counter);
 	}
 	/* Kia V0 sub-type (1=Kia 2=Suzuki 3=Honda 4=Mitsubishi) rides the
 	 * capture->type channel; persist it under the upstream "Type:" field. */
 	if (result && (is_kia_v0 || is_scher) && capture->type != 0)
 		result = ff_write_kv_uint32(&ff, "Type", capture->type);
+
+	if (result)
+		result = subghz_write_nice_metadata(&ff, capture);
 
 	result = ff_close(&ff) && result;
 	return result;
@@ -1809,7 +3320,110 @@ bool flipper_subghz_save_key_capture(
 {
 	if (path == NULL || capture == NULL || capture->protocol == NULL)
 		return false;
+	if (strcmp(capture->protocol, "Honda V5") == 0 && capture->bit_count == 168u &&
+	    (capture->raw_len != 22u || capture->raw_tail == NULL))
+		return false;
+	if (strcmp(capture->protocol, "Lexus V0") == 0 && capture->bit_count == 224u &&
+	    (capture->raw_len != 28u || capture->raw_tail == NULL))
+		return false;
+	if (strcmp(capture->protocol, "HondaV2&V3") == 0 && capture->bit_count == 120u &&
+	    (capture->raw_len != 15u || capture->raw_tail == NULL))
+		return false;
+	if (strcmp(capture->protocol, "Elero") == 0 &&
+	    capture->bit_count >= 232u && capture->bit_count <= 320u &&
+	    (capture->raw_len != capture->bit_count / 8u || capture->raw_tail == NULL))
+		return false;
+	if (strcmp(capture->protocol, "Somfy-IOHC") == 0 &&
+	    capture->bit_count >= 88u && capture->bit_count <= 272u &&
+	    (capture->raw_len != capture->bit_count / 8u || capture->raw_tail == NULL))
+		return false;
 
+	flipper_subghz_key_capture_t converted;
+	if (strcmp(capture->protocol, "Toyota (FoxFW)") == 0 &&
+	    capture->bit_count >= 66u && capture->bit_count <= 68u)
+	{
+		converted = *capture;
+		converted.protocol = "Toyota";
+		capture = &converted;
+	}
+	if (strcmp(capture->protocol, "Honda V6") == 0 && capture->bit_count == 64u)
+	{
+		converted = *capture;
+		if (!subghz_honda_v6_pack_key(capture->key, &converted.key,
+		                              &converted.key_2, &converted.bit_count))
+			return false;
+		converted.frequency = capture->frequency;
+		converted.preset = capture->preset;
+		converted.protocol = capture->protocol;
+		converted.key_2_len = 8;
+		converted.te = capture->te;
+		converted.serial = (uint32_t)(converted.key >> 32);
+		converted.button = 0;
+		converted.counter = converted.bit_count / 2u;
+		converted.variant = 2;
+		capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "Continental RKE") == 0 ||
+	     strcmp(capture->protocol, "Continental-KR5V2X") == 0) &&
+	    capture->bit_count == 112u)
+	{
+		converted = *capture;
+		converted.protocol = "Continental RKE";
+		converted.bit_count = 64;
+		converted.raw_len = 14;
+		capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "Alps FWB1U545") == 0 ||
+	     strcmp(capture->protocol, "Alps-FWB1U545") == 0) &&
+	    capture->bit_count == 76u)
+	{
+	    SubGhzAlpsFwb1u545Signal signal;
+	    if (!subghz_alps_fwb1u545_validate(capture->key, capture->key_2, &signal))
+		return false;
+	    converted = *capture;
+	    converted.protocol = "Alps FWB1U545";
+	    converted.key = (capture->key << 8) | (capture->key_2 >> 4);
+	    converted.key_2 &= 0x0FFFu;
+	    converted.key_2_len = 0;
+	    converted.raw_len = 10;
+	    capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "AstroStart 2000") == 0 ||
+	     strcmp(capture->protocol, "Astrostart-2000") == 0) &&
+	    capture->bit_count == 52u)
+	{
+	    SubGhzAstrostartSignal signal;
+	    if (!subghz_astrostart_validate(capture->key, &signal))
+		return false;
+	    converted = *capture;
+	    converted.protocol = "AstroStart 2000";
+	    capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "Compustar") == 0 ||
+	     strcmp(capture->protocol, "Compustar-1WG3R") == 0) &&
+	    capture->bit_count == 35u)
+	{
+	    SubGhzCompustarSignal signal;
+	    if (!subghz_compustar_validate(capture->key, &signal))
+		return false;
+	    converted = *capture;
+	    converted.protocol = "Compustar";
+	    converted.bit_count = 36;
+	    converted.key = (capture->key << 1) | (capture->key_2 & 1u);
+	    converted.key_2_len = 0;
+	    capture = &converted;
+	}
+	if ((strcmp(capture->protocol, "Audiovox PRO") == 0 ||
+	     strcmp(capture->protocol, "Audiovox-PROOE3B") == 0) &&
+	    capture->bit_count == 25u)
+	{
+	    SubGhzAudiovoxSignal signal;
+	    if (!subghz_audiovox_validate(capture->key, &signal))
+		return false;
+	    converted = *capture;
+	    converted.protocol = "Audiovox PRO";
+	    capture = &converted;
+	}
 	const bool is_vag = strcmp(capture->protocol, "VAG") == 0;
 	const bool is_kia_v6 = strcmp(capture->protocol, "Kia V6") == 0;
 	if (m1_native)

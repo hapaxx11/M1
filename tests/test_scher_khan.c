@@ -233,6 +233,18 @@ void test_custom_tx_selection_preserves_legacy_magicar(void)
     TEST_ASSERT_FALSE(subghz_key_use_custom_encoder(&params));
 }
 
+void test_compustar_valid_static_frames_are_left_to_compustar(void)
+{
+    const uint64_t compustar = 0x4F5A7F00FULL;
+    const uint64_t mask = (1ULL << 35) - 1u;
+    uint16_t count = build_waveform(~compustar & mask, 34);
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_scher_khan_magic_code(
+        SCHER_KHAN_MAGIC_CODE, count));
+    count = build_waveform(~(compustar ^ 0x100u) & mask, 34);
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_scher_khan_magic_code(
+        SCHER_KHAN_MAGIC_CODE, count));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -246,5 +258,6 @@ int main(void)
     RUN_TEST(test_pro_encoder_decoder_roundtrip);
     RUN_TEST(test_pro_polynomial_selection_is_validated);
     RUN_TEST(test_custom_tx_selection_preserves_legacy_magicar);
+    RUN_TEST(test_compustar_valid_static_frames_are_left_to_compustar);
     return UNITY_END();
 }

@@ -438,7 +438,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_infactory_decode.c
     ../../Sub_Ghz/protocols/m1_schrader_decode.c
     ../../Sub_Ghz/protocols/m1_generic_decode.c
-    ../../Sub_Ghz/protocols/m1_chamberlain_decode.c
+    ../../Sub_Ghz/protocols/m1_secplus_v1_decode.c
     ../../Sub_Ghz/protocols/m1_clemsa_decode.c
     ../../Sub_Ghz/protocols/m1_doitrand_decode.c
     ../../Sub_Ghz/protocols/m1_bett_decode.c
@@ -455,7 +455,6 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_chamberlain_7bit_decode.c
     ../../Sub_Ghz/protocols/m1_chamberlain_8bit_decode.c
     ../../Sub_Ghz/protocols/m1_chamberlain_9bit_decode.c
-    ../../Sub_Ghz/protocols/m1_liftmaster_decode.c
     ../../Sub_Ghz/protocols/m1_dooya_decode.c
     ../../Sub_Ghz/protocols/m1_honeywell_decode.c
     ../../Sub_Ghz/protocols/m1_intertechno_decode.c
@@ -554,6 +553,99 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/protocols/m1_kia_v6_decode.c
     ../../Sub_Ghz/protocols/m1_allstar_firefly_decode.c
     ../../Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
+    ../../Sub_Ghz/subghz_ppa.c
+    ../../Sub_Ghz/protocols/m1_ppa_decode.c
+    ../../Sub_Ghz/subghz_jlr_v2.c
+    ../../Sub_Ghz/protocols/m1_jlr_v2_decode.c
+    ../../Sub_Ghz/subghz_chamberlain_code.c
+    ../../Sub_Ghz/protocols/m1_chamberlain_tristate_decode.c
+    ../../Sub_Ghz/subghz_rogue_fixed.c
+    ../../Sub_Ghz/protocols/m1_rogue_fixed_decode.c
+    ../../Sub_Ghz/subghz_home_fixed.c
+    ../../Sub_Ghz/protocols/m1_home_fixed_decode.c
+    ../../Sub_Ghz/subghz_prastel.c
+    ../../Sub_Ghz/protocols/m1_prastel_decode.c
+    ../../Sub_Ghz/subghz_edge_s508.c
+    ../../Sub_Ghz/protocols/m1_edge_s508_decode.c
+    ../../Sub_Ghz/subghz_belkorn.c
+    ../../Sub_Ghz/protocols/m1_belkorn_decode.c
+    ../../Sub_Ghz/subghz_urmet.c
+    ../../Sub_Ghz/protocols/m1_urmet_decode.c
+    ../../Sub_Ghz/subghz_pcm.c
+    ../../Sub_Ghz/subghz_elero.c
+    ../../Sub_Ghz/protocols/m1_elero_decode.c
+    ../../Sub_Ghz/subghz_somfy_iohc.c
+    ../../Sub_Ghz/protocols/m1_somfy_iohc_decode.c
+    ../../Sub_Ghz/subghz_rojaflex.c
+    ../../Sub_Ghz/protocols/m1_rojaflex_decode.c
+    ../../Sub_Ghz/subghz_nice_variants.c
+    ../../Sub_Ghz/subghz_burst.c
+    ../../Sub_Ghz/subghz_auto_burst.c
+    ../../Sub_Ghz/protocols/m1_auto_burst_decode.c
+    ../../Sub_Ghz/subghz_subaru_v1.c
+    ../../Sub_Ghz/subghz_subaru_v2.c
+    ../../Sub_Ghz/subghz_mitsubishi_v0.c
+    ../../Sub_Ghz/subghz_opel_v0.c
+    ../../Sub_Ghz/subghz_porsche_cayenne.c
+    ../../Sub_Ghz/subghz_bmw.c
+    ../../Sub_Ghz/subghz_mazda_siemens.c
+    ../../Sub_Ghz/subghz_sheriff_cfm.c
+    ../../Sub_Ghz/subghz_honda_v5.c
+    ../../Sub_Ghz/subghz_mercedes_v0.c
+    ../../Sub_Ghz/subghz_opel_v1.c
+    ../../Sub_Ghz/subghz_gm.c
+    ../../Sub_Ghz/subghz_mercedes_v1.c
+    ../../Sub_Ghz/subghz_tesla_charge.c
+    ../../Sub_Ghz/subghz_nidec_rke.c
+    ../../Sub_Ghz/subghz_renault_v2.c
+    ../../Sub_Ghz/subghz_hyundai_kia_rio.c
+    ../../Sub_Ghz/subghz_santa_fe.c
+    ../../Sub_Ghz/subghz_marelli.c
+    ../../Sub_Ghz/subghz_vag_polo.c
+    ../../Sub_Ghz/subghz_ducato_v0.c
+    ../../Sub_Ghz/subghz_honda_v6.c
+    ../../Sub_Ghz/subghz_honda_v4.c
+    ../../Sub_Ghz/subghz_honda_v7.c
+    ../../Sub_Ghz/subghz_honda_v9.c
+    ../../Sub_Ghz/subghz_honda_v2_v3.c
+    ../../Sub_Ghz/subghz_continental.c
+    ../../Sub_Ghz/subghz_honda_v10.c
+    ../../Sub_Ghz/subghz_mitsubishi_v1.c
+    ../../Sub_Ghz/subghz_mazda_v2.c
+    ../../Sub_Ghz/subghz_mazda_v1.c
+    ../../Sub_Ghz/subghz_renault_v1_arf.c
+    ../../Sub_Ghz/subghz_datsun_lada.c
+    ../../Sub_Ghz/subghz_renault_v4.c
+    ../../Sub_Ghz/subghz_opel_rolling.c
+    ../../Sub_Ghz/subghz_volvo_s40.c
+    ../../Sub_Ghz/subghz_lexus_ux.c
+    ../../Sub_Ghz/subghz_psa_two_button.c
+    ../../Sub_Ghz/subghz_vw1.c
+    ../../Sub_Ghz/subghz_x10_encoder.c
+    ../../Sub_Ghz/subghz_ldv_v0.c
+    ../../Sub_Ghz/subghz_lexus_v0.c
+    ../../Sub_Ghz/subghz_bmw_fzv.c
+    ../../Sub_Ghz/subghz_nissan_v0.c
+    ../../Sub_Ghz/subghz_toyota_foxfw.c
+    ../../Sub_Ghz/subghz_bmw_v2.c
+    ../../Sub_Ghz/subghz_bmw_v3.c
+    ../../Sub_Ghz/subghz_audi_v3.c
+    ../../Sub_Ghz/subghz_bmw_cas3.c
+    ../../Sub_Ghz/subghz_suzuki_ts002.c
+    ../../Sub_Ghz/subghz_honda_kr5v2x1x.c
+    ../../Sub_Ghz/subghz_mic6sc2.c
+    ../../Sub_Ghz/subghz_opel_mokka.c
+    ../../Sub_Ghz/subghz_siemens_5wy72xx.c
+    ../../Sub_Ghz/subghz_alps_fwb1u545.c
+    ../../Sub_Ghz/subghz_code_alarm_frdpc2002.c
+    ../../Sub_Ghz/subghz_astrostart_2000.c
+    ../../Sub_Ghz/subghz_chrysler_car_remote.c
+    ../../Sub_Ghz/subghz_compustar_1wg3r.c
+    ../../Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ../../Sub_Ghz/subghz_hitag2_rke.c
+    ../../Sub_Ghz/subghz_hcs.c
+    ../../Sub_Ghz/protocols/m1_hcs361_decode.c
+    ../../Sub_Ghz/protocols/m1_hcs362_decode.c
     ../../USB/Class/CDC/Src/usbd_cdc.c
     ../../USB/Class/CDC/Src/usbd_cdc_if.c
     ../../USB/Class/CompositeBuilder/Src/usbd_composite_builder.c
@@ -641,7 +733,6 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_gpio.c
     ../../m1_csrc/m1_gpio_scene.c
     ../../m1_csrc/m1_gpio_uart.c
-    ../../m1_csrc/m1_can.c
     ../../m1_csrc/m1_i2c.c
     ../../m1_csrc/m1_infrared.c
     ../../m1_csrc/m1_infrared_scene.c
@@ -700,6 +791,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/app_rgb_backlight.c
     ../../m1_csrc/subghz_freq_presets.c
     ../../m1_csrc/m1_sub_ghz.c
+    ../../m1_csrc/subghz_replay_file.c
     # === Generic Scene Framework ===
     ../../m1_csrc/m1_scene.c
     ../../m1_csrc/m1_submenu.c
@@ -857,28 +949,12 @@ target_sources(m1_01 INTERFACE
 
     # === Enhanced firmware: Built-in Games ===
     ../../m1_csrc/m1_games.c
-    ../../m1_csrc/m1_games_scene.c
     ../../m1_csrc/m1_clock_util.c
-    ../../m1_csrc/m1_clock.c
-    ../../m1_csrc/game_snake.c
-    ../../m1_csrc/game_tetris.c
-    ../../m1_csrc/game_trex.c
-    ../../m1_csrc/game_pong.c
-    ../../m1_csrc/game_dice.c
-    ../../m1_csrc/game_2048.c
-    ../../m1_csrc/game_flappy.c
-    ../../m1_csrc/game_coin_flip.c
-    ../../m1_csrc/game_rps.c
-    ../../m1_csrc/game_queens.c
-    ../../m1_csrc/queens_logic.c
-    ../../m1_csrc/music_player.c
-    ../../m1_csrc/music_parser.c
-    ../../m1_csrc/hex_viewer.c
-    ../../m1_csrc/app_hex_viewer.c
     ../../m1_csrc/signal_gen.c
     # === Enhanced firmware: ELF App Loader ===
     ../../m1_csrc/m1_elf_loader.c
     ../../m1_csrc/m1_app_api.c
+    ../../m1_csrc/m1_app_dir.c
     ../../m1_csrc/m1_app_manager.c
     ../../m1_csrc/m1_field_detect.c
     # === Enhanced firmware: WiFi Firmware Download ===

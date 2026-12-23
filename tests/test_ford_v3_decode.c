@@ -216,6 +216,17 @@ void test_decode_eu_rejects_revers_rb2_stream(void)
     TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_ford_v3(FORD_V3, n));
 }
 
+void test_decode_rejects_ldv_overlap_frame(void)
+{
+    const uint8_t raw[FV3_BYTES] = {
+        0x44, 0x43, 0xA8, 0x8F, 0x90, 0x65, 0x68,
+        0x00, 0x00, 0x09, 0x48, 0xED, 0xD7,
+    };
+    uint16_t n = add_ford_v3_preamble(
+        build_manchester_pulses(raw, FV3_BITS, FV3_TE_SHORT, FV3_TE_LONG));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_ford_v3(FORD_V3, n));
+}
+
 void test_decode_rejects_noise(void)
 {
     for (uint16_t i = 0; i < 64; i++)
@@ -236,6 +247,7 @@ int main(void)
     RUN_TEST(test_decode_eu_requires_preamble);
     RUN_TEST(test_decode_us_rejects_frame_with_trailing_byte);
     RUN_TEST(test_decode_eu_rejects_revers_rb2_stream);
+    RUN_TEST(test_decode_rejects_ldv_overlap_frame);
     RUN_TEST(test_decode_rejects_noise);
     return UNITY_END();
 }

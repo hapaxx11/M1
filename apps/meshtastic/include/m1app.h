@@ -20,6 +20,10 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#ifdef USE_HAL_DRIVER
+#include "stm32h5xx_hal.h"
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -214,6 +218,8 @@ extern void  vPortFree(void *ptr);
 extern void m1_buzzer_notification(void);      /* standard notification beep */
 extern void m1_buzzer_notification2(void);     /* alternate notification beep */
 extern void m1_buzzer_set(uint16_t frequency, uint16_t duration_ms);
+extern void m1_buzzer_tone_start(uint16_t frequency);
+extern void m1_buzzer_tone_stop(void);
 
 
 /* ==================================================================
@@ -262,9 +268,15 @@ extern void ext_power_5V_set(uint8_t set_mode);
 extern void ext_power_3V_set(uint8_t set_mode);
 
 /* HAL GPIO — read/write/toggle any pin */
+#ifdef USE_HAL_DRIVER
+extern GPIO_PinState HAL_GPIO_ReadPin(const GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
+extern void HAL_GPIO_WritePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin, GPIO_PinState PinState);
+extern void HAL_GPIO_TogglePin(GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
+#else
 extern int  HAL_GPIO_ReadPin(M1_GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
 extern void HAL_GPIO_WritePin(M1_GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin, int PinState);
 extern void HAL_GPIO_TogglePin(M1_GPIO_TypeDef *GPIOx, uint16_t GPIO_Pin);
+#endif
 
 #define M1APP_GPIO_PIN_SET    1
 #define M1APP_GPIO_PIN_RESET  0
@@ -433,6 +445,10 @@ extern FRESULT f_unlink(const char *path);
 extern FRESULT f_rename(const char *path_old, const char *path_new);
 extern FRESULT f_stat(const char *path, FILINFO *fno);
 
+/* Safe directory iteration without exposing FatFs object layouts. */
+extern bool m1app_dir_read(const char *path, uint16_t index, char *name,
+                           uint16_t name_max, uint8_t *attrib, uint32_t *size);
+
 
 /* ==================================================================
  *  File Utilities
@@ -446,6 +462,16 @@ extern void fu_path_combine(char *out, size_t outSize, const char *path, const c
 extern int  fs_file_exists(const char *path);
 extern int  fs_directory_exists(const char *path);
 extern FRESULT fs_directory_ensure(const char *path);
+
+/* Existing M1 file browser, returned as a borrowed selection record. */
+typedef struct {
+    char *dir_name;
+    char *file_name;
+    bool file_is_selected;
+    int  status;
+} S_M1_file_info;
+extern S_M1_file_info *storage_browse(const char *initial_dir);
+extern uint32_t m1app_file_size(FIL *file);
 
 
 /* ==================================================================

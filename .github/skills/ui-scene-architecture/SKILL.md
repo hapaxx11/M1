@@ -65,12 +65,11 @@ binary when section garbage collection is enabled.
 | `u8g2_font_VCR_OSD_tu` | `M1_DISP_LARGE_FONT_2B` + API | Large uppercase display | 12 | **No** |
 | `u8g2_font_spleen8x16_mf` | `M1_DISP_LARGE_FONT_3B` + API | Large monospace | 11 | Yes |
 | `u8g2_font_Pixellari_tu` | `M1_MAIN_LOGO_FONT_1B` + API | Main logo / heading | 10 | **No** |
-| `u8g2_font_4x6_tr` | API only | BadUSB tiny text | 5 | Yes |
+| `u8g2_font_4x6_tr` | API + external 2048 | BadUSB and external 2048 tiny text | 5 | Yes |
 | `u8g2_font_5x8_tr` | API only | BadUSB small text | 6 | Yes |
 | `u8g2_font_6x10_tr` | API only | BadUSB small readable | 7 | Yes |
 | `u8g2_font_10x20_mr` | API only | BadUSB large monospace | 14 | Yes |
 | `u8g2_font_finderskeepers_tf` | API only | BadUSB game-style | 7 | Yes |
-| `u8g2_font_u8glib_4_tf` | game_2048.c only | Tiny 4px font for 4+ digit tile values in 2048 | 4 | Yes |
 
 **Where the font is bound determines which code files must be updated when
 changing it:**
@@ -505,11 +504,11 @@ compatibility — **never use it in new code**.
 | **125KHz RFID** | ✅ Submenu model | Good `lfrfid/` pure-logic separation + tests; 7 blocking `osDelay`/`vTaskDelay` calls |
 | **NFC** | ✅ Submenu model | 8 scene IDs in 1 file; 25 `vTaskDelay`, 40 `while` loops; pure-logic units in `NFC/` and `m1_csrc/nfc_*.c/h` |
 | **Infrared** | ✅ Submenu model | 6 scene IDs in 1 file; 12 `vTaskDelay`, 54 `while`; pure-logic units in `ir_signal_record.c/h`, `ir_button_map.c/h`, `flipper_ir.c/h` |
-| **GPIO** | ✅ Submenu model | 6–9 scene IDs; main + CAN Bus sub-menu; minimal blocking |
+| **GPIO** | ✅ Submenu model | 6 scene IDs; main menu only; CAN Bus is an external app under Apps/GPIO |
 | **WiFi** | ✅ Submenu model | 51 scene IDs split across 7 files; `HAL_Delay` eliminated; `CMD_WIFI_JOIN` async conversion N/A (SiN360 ESP32 has no async push) |
 | **Bluetooth** | ✅ Submenu model | 32 scene IDs split across 4 files; no hardware blocking |
 | **BadUSB/BadBT** | — Single function | Intentionally no submenus; `osDelay` calls are legitimate script-pacing delays |
-| **Games** | ✅ Submenu model | 8 game delegates from scene-based menu |
+| **Games** | Removed from Main Menu | All ten games are external apps under `apps/games/`; Music Player is in `apps/media/`, Hex Viewer is in `apps/tools/`, Clock removed |
 | **ESL Tags** | ✅ Submenu model | 2-item menu; IR-based Pricer ESL tag interaction |
 | **Settings** | 🔶 Scene-wrapped | 21 scene IDs split across 5 files |
 

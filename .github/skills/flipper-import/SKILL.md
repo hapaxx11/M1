@@ -355,10 +355,11 @@ M1-specific wrappers/adapters derived from the Flipper HAL contract.
 
 Source: `lib/subghz/protocols/` in `flipperzero-firmware` (GPLv3)
 
-The 134 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
-the same RF timing specifications as Flipper (so `.sub` files remain compatible), but the M1
-code is not a copy of Flipper source.  The sole Flipper-direct exception is noted below.  The
-total of 134 comprises 132 named protocol decoders plus utility files.
+The 147 decoder files in `Sub_Ghz/protocols/` were **independently re-implemented** based on
+the same RF timing specifications as Flipper and other documented references (so `.sub` files
+remain compatible), but the M1 code is not a copy of Flipper source. The sole Flipper-direct
+exception is noted below. The registry has 218 named protocols; shared modules
+and utility files are included in the file count.
 
 **Exception — ProtoPirate provenance:** the 23 ProtoPirate automotive decoders
 (`m1_honda_static/v1/v2_decode.c`, `m1_ford_v0/v1/v2_decode.c`, `m1_kia_v0/v1/v2/v3/v4/v5/v6/v7_decode.c`
@@ -372,16 +373,143 @@ rather than as Flipper-origin files.
 **ProtoPirate capture metadata:** preserve `Raw` (14 bytes for Fiat V2, 13 for
 Ford V3), `Key_2`, `Serial`, `Btn`, and `Cnt` through load/edit/save paths.
 Fiat V2 and Renault V1 replay exactly when no verified key is available.
+Renault V2 stores its 18-bit encrypted tail as decimal `Data2` for FoxFW/KAT
+compatibility; both `.sub` and native `.sgh` loaders also accept `Key_2`.
+Hyundai/Kia RIO persists decimal `Serial`/`Btn`; its encoder rebuilds the mask
+and checksum from explicit fields or derives them from the packed key.
+SantaFe 13-16 persists `Key_2` (button/CRC), `Serial`, `Btn`, `Cnt`, and decimal
+`Rolling`; TX honors those fields with the reference's truncation rules.
+MARELLI uses decimal `Extra`, derived `Extra_bits`, and `TE` for replay-only
+saved keys. The loader derives Serial/Btn/Cnt from Key; no live decoder is
+registered because the reference implementation misframes other protocols.
+VAG Polo persists `Serial`, `Btn`, `ButtonRaw`, `Hdr`, and the complete
+ten-byte `Data` frame in both formats, and M1 replays that frame exactly.
+Fiat Ducato V0 persists `CRC`, `Hop`, and nine-byte `Data` (the seven-bit CRC
+left-aligned); its CRC status does not suppress decoded captures.
+Honda V6 accepts FoxFW `Variant: 2` transition-width keys with `DataHi`; the
+loader reconstructs the 64-bit block, and saving packs it back with `Cnt` and
+`Variant`. Other variants and incomplete width lists are rejected.
+Honda V4 uses the standard 51-bit Key plus decimal Serial/Btn/Cnt layout; its
+receiver checks the inverse-button byte and accepts the reference's early end.
+Honda V7 persists `Mode`, `CRC`, `Tail`, and eleven-byte `Data`. Loading requires
+both CRC and Tail with CRC equal to the tail's high byte; the save buffers hold
+the full eleven-byte hexadecimal frame.
+Honda V9 uses 17-byte `Data`, `Fingerprint`, `CRC`, `TailHi`, and `TailLo`.
+The loader validates 134–136-bit frames and reconstructs Serial/Btn/Cnt from
+Key and the 64-bit tail; malformed or mismatched Data is rejected.
+HondaV2&V3 replays V2 from packed fields and fixed/hopping V3 from its complete
+15-byte Raw frame; older V3 files without Raw remain receive-only.
+Continental-KR5V2X writes FoxFW `Continental RKE` 64-bit keys plus all 14 bytes
+in `Raw`; loading validates the key match, sanity fields, and XOR checksum before
+exact replay.
+Legacy 64-bit files without Raw remain accepted with their limited fields.
+Honda V10 persists `Flags`, `Status`, `Tail`, and twelve-byte `Data`; loading
+re-applies the live flags/button/serial gate, reconstructs the inverted counter,
+and replays the complete frame exactly.
+Mitsubishi V1 writes FoxFW `Fix`, `Btn`, `Cnt`, `HopHi`, `HopLo`, and twelve-byte
+`Data`; six-byte native `Key_2` retains all 42 hop bits. Missing hop words load
+as zero, matching KAT/FoxFW, and same-frame TX does not advance encrypted state.
+Mazda V2 uses a left-aligned 63-bit key and derives Serial/Btn/Cnt from it on load,
+ignoring extra writer fields. `Hdr` and `Disp` are saved; TX advances the index and
+rebuilds the hop using the two reference tables.
+Mazda V1 stores the first 64 frame bits in Key and the seven-bit tail in one-byte
+`Key_2`; both Flipper and native files retain Serial/Btn/Cnt. Exact replay restores
+the 71-bit frame and uses Mazda V2's three-copy wire writer without advancing state.
+BMW FZV uses ordinary 64-bit keys and exact four-copy replay; its encrypted
+rolling bytes are preserved without advancement.
+Nissan V0 uses ordinary 64-bit keys and exact replay; its registry position
+after BMW FZV prevents the known BMW misidentification.
+Toyota (FoxFW) reads and writes FoxFW's `Protocol: Toyota` with 66–68 bits and an
+optional decimal `Tail` (zero when absent). Loading derives Serial/Btn and recovers
+the variant from the disjoint button lists; existing 56-bit Toyota keys stay on the
+original decoder. M1 replays both B and C variants exactly.
+BMW V2 uses ordinary 56-bit keys with Serial/Cnt/Hdr/Trl. Loading derives the fields
+from Key without applying receive-only framing/serial gates; other bit counts reject.
+M1 replays the complete 56-bit frame exactly.
+BMW/Mini V3 uses ordinary 64-bit keys with Serial/Btn/Cnt. Loading derives fields
+from Key without applying the receive gates; other bit counts reject. Keyed CAS3 TX
+accepts owner-supplied `Hitag2 Key`, `Hitag2 UID`, and full-width `Hitag2 Counter`
+fields. The captured authenticator is verified or its counter recovered before TX;
+the low-byte Cnt field is never expanded implicitly.
+Audi V3 uses 96-bit keys with Btn, full 24-bit Cnt, Chk, and twelve-byte Data.
+Loading derives the fields and recognizes a sum-valid BCM2 layout while keeping
+0x0C/0x0D FoxFW frames distinct. Keyed TX accepts `Audi Key`, `Audi Car`, and
+`Audi Key ID` byte strings, verifies the captured MAC, and sends counter + 3 with
+optional generic Lock/Unlock/Trunk mapping. Missing or mismatched car data rejects TX.
+BMW CAS3 uses 64–128-bit keys and eight-byte Data. Above 64 bits, Data is required;
+64-bit legacy keys need no Data. Short Key rows and out-of-range bit counts reject.
+Exact replay sends three unchanged copies.
+Suzuki TS002 uses a 72-bit Key plus one-byte Key_2. Loading validates the counter/
+ID mask and derives Serial/Btn/Cnt; TX emits four next-press copies while preserving
+fixed bits and removing the held flag for non-Lock/Unlock commands.
+Honda-KR5V2X1X uses a 120-bit Key plus seven-byte Key_2 in both file formats.
+Serial/Btn/Cnt are recovered from the CRC-validated frame and replayed exactly.
+MIC6SC2-CarRemote accepts 48–88-bit keys. Its tail uses zero bytes through 64 bits,
+then the minimum one-to-three-byte Key_2 needed by the captured row length.
+Opel-Mokka stores the first 82-bit packet as Key plus three-byte Key_2, with
+Serial and Btn recovered from its twin-ID-validated capture and exact replay.
+Siemens-5WY72XX stores its validated 96-bit payload as Key plus four-byte Key_2,
+with Serial/Btn/Cnt recovered from the ID, button flags, and sequence fields.
+Alps-FWB1U545 writes FoxFW `Protocol: Alps FWB1U545`, `Bit: 76`, an eight-byte
+Key excluding the 55 preamble, Data, and ten-byte Raw preserving the unknown
+nibble. Both formats reload the complete capture; legacy FoxFW files without Raw
+clear that nibble. Invalid frames and mismatched/malformed Raw values reject.
+CodeAlarm-FRDPC2002 uses ordinary 60-bit keys in both formats, with folded Serial
+and native Btn recovered from the captured row and exact replay.
+Astrostart-2000 reads and writes FoxFW `AstroStart 2000` 52-bit keys in both
+formats, validates the inverse byte and ID checksum, and rejects other widths or
+corrupt keys. Replay sends three unchanged inverted-PWM uploads.
+Chrysler-CarRemote stores its wire-order 48-bit packet with recovered Serial/Btn
+in ordinary keys. Exact TX sends the documented sync, preamble, two packets,
+and gaps; it remains distinct from Chrysler V0.
+Microchip-HCS361/HCS362 preserve the decoded line variant in Key_2 above the
+VLOW/CRC/queue bits. A manufacturer key identified from the captured hop enables
+next-counter TX with regenerated chip CRC in every supported line mode.
+Compustar-1WG3R reads and writes FoxFW `Compustar` 36-bit keys. Loading validates
+the first 35 bits and preserves bit 35 through the internal auxiliary field;
+captures save with the same key. TX replays three unchanged mark-width uploads.
+Audiovox-PROOE3B reads and writes FoxFW `Audiovox PRO` 25-bit keys in both
+formats, validates wire masks and inverted ID/buttons, and replays three uploads
+with the documented 1368 µs sync pulse.
+Renault V1 (ARF) uses upstream `Protocol: Renault V1` with `Bit: 82`, decimal
+`Key2`, `Preamble`, Serial/Btn/Cnt, and `Recovered: 00`. The bit count separates
+it from the existing HiTag2 layout; replay is exact and ignores requested buttons.
+Datsun Lada requires 88 bits plus an XOR-valid eleven-byte `Raw` frame. Raw is
+authoritative over extra fields and uses `r[0]` through `r[10]`; Key stores the
+first 64 wire bits. Cnt is derived from the recovered state when saving.
+Renault/xHorse V4 uses `Bit: 88`, decimal 24-bit `Data2`, and eleven-byte `Data`.
+Loading derives Serial/Btn/Cnt from Key and, matching FoxFW, does not rerun XOR.
+M1 replays the complete frame exactly.
+Opel Rolling stores its complete 60-bit frame plus Serial/Btn/Cnt in ordinary
+Flipper/native keys. The plain value is recoverable from that frame; held frames
+are receive-only.
+VW-1 persists its complete 60-bit frame and Serial/Btn in ordinary key files.
+The LFSR state and obfuscation mask are recomputed from the frame for TX.
 `Hitag2 Key` in a capture uses standard byte order; the UID database at
 `0:/SUBGHZ/assets/hitag2_keys.txt` uses Fiat cipher order for Fiat records and
-standard order for Renault records. Always verify the key and epoch against the
-captured hop before forward transmission. See the Sub-GHz skill for the
+standard order for Renault and Hitag2 RKE records. Hitag2 RKE key files retain
+`Ks` and the 13-byte low-bit-first `Data` frame in both formats. Always verify
+the key and epoch against the captured hop before forward transmission. See the Sub-GHz skill for the
 two-capture HiTag2 recovery workflow and qDoctor kernel provenance.
 
 | M1 file | Flipper origin | Notes |
 |---------|---------------|-------|
-| `Sub_Ghz/protocols/m1_chamberlain_decode.c` | `lib/subghz/protocols/secplus_v1.c` | Contains direct port of argilo/secplus ternary algorithm; GPLv3 attribution present |
-| All other `Sub_Ghz/protocols/m1_*_decode.c` (101 files) | Various | **Independent ports** — same algorithm, original M1 implementation; no Flipper source copied |
+| `Sub_Ghz/protocols/m1_secplus_v1_decode.c` | `lib/subghz/protocols/secplus_v1.c` | Contains direct port of argilo/secplus ternary algorithm; GPLv3 attribution present |
+| `Sub_Ghz/protocols/m1_ppa_decode.c` | KAT `src/protocols/ppa.rs` | Independent registry adapter for the PPA codec |
+| `Sub_Ghz/protocols/m1_jlr_v2_decode.c` | KAT `src/protocols/jlr_v2.rs` | Independent registry adapter for the JLR V2 codec |
+| `Sub_Ghz/protocols/m1_chamberlain_7bit_decode.c` / `m1_chamberlain_8bit_decode.c` / `m1_chamberlain_9bit_decode.c` | KAT `src/protocols/chamberlain_code.rs` | Independent binary-DIP registry adapters |
+| `Sub_Ghz/protocols/m1_chamberlain_tristate_decode.c` | KAT `src/protocols/chamberlain_code.rs` | Independent tri-state registry adapter |
+| `Sub_Ghz/protocols/m1_rogue_fixed_decode.c` | KAT/RogueMaster `freezer.rs`, `faac_tm.rs`, `proteco.rs` | Independent adapters for Freezer, Faac TM, and Proteco |
+| `Sub_Ghz/protocols/m1_home_fixed_decode.c` | KAT `doorbell32.rs`, `keyfinder2.rs`, `ht680.rs` | Independent gate/home registry adapters |
+| `Sub_Ghz/protocols/m1_prastel_decode.c` | KAT `src/protocols/prastel.rs` | Independent Prastel registry adapter |
+| `Sub_Ghz/protocols/m1_edge_s508_decode.c` | KAT `telcoma_edge.rs`, `cardin_s508.rs` | Independent EDGE and S508 registry adapters |
+| `Sub_Ghz/protocols/m1_belkorn_decode.c` | KAT `src/protocols/belkorn.rs` | Independent BelKorn registry adapter |
+| `Sub_Ghz/protocols/m1_urmet_decode.c` | KAT `src/protocols/urmet.rs` | Independent Urmet registry adapter |
+| `Sub_Ghz/protocols/m1_elero_decode.c` | KAT `src/protocols/elero.rs` | Independent Elero registry adapter |
+| `Sub_Ghz/protocols/m1_somfy_iohc_decode.c` | KAT `src/protocols/somfy_iohc.rs` | Independent Somfy-IOHC registry adapter |
+| `Sub_Ghz/protocols/m1_rojaflex_decode.c` | KAT `src/protocols/rojaflex.rs` | Independent RojaFlex registry adapter |
+| `Sub_Ghz/protocols/m1_hcs361_decode.c` / `m1_hcs362_decode.c` | KAT `microchip_hcs361.rs`, `microchip_hcs362.rs` | Independent Microchip HCS registry adapters |
+| All other `Sub_Ghz/protocols/m1_*_decode.c` | Various | **Independent ports** — same algorithm, original M1 implementation; no Flipper source copied |
 | `Sub_Ghz/protocols/m1_acurite_592txr_decode.c` | `lib/subghz/protocols/acurite_592txr.c` | **Independent port** — 56-bit PWM, sum checksum + parity |
 | `Sub_Ghz/protocols/m1_acurite_986_decode.c` | `lib/subghz/protocols/acurite_986.c` | **Independent port** — 40-bit PWM, CRC-8 poly 0x07, LSB bit reversal |
 | `Sub_Ghz/protocols/m1_tx_8300_decode.c` | `lib/subghz/protocols/tx_8300.c` | **Independent port** — 72-bit OOK, Fletcher-8 checksum, 128-bit decoder |
@@ -391,7 +519,7 @@ two-capture HiTag2 recovery workflow and qDoctor kernel provenance.
 | `Sub_Ghz/protocols/m1_allstar_firefly_decode.c` | `lib/subghz/protocols/allstar_firefly.c` (Momentum) | **Independent port** — 18-bit PWM, 318 MHz gate remote |
 | `Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c` | ProtoPirate / Flipper-ARF `scher_khan.c` | **Independent port** — 35–82-bit Magic Code and PRO1/PRO2 |
 
-**Subtotal:** 1 directly-copied file; 109 independent Flipper-spec ports + 23
+**Subtotal:** 1 directly-copied file; 122 independent reference-spec ports + 23
 ProtoPirate-derived ports (see above) (+ 1 bin_raw utility file)
 
 ---
@@ -432,10 +560,10 @@ documentation and `.sub`/`.rfid`/`.nfc`/`.ir` file samples.
 | Category | Files | Directly copied | Independent ports/writes |
 |----------|-------|-----------------|--------------------------|
 | LF-RFID protocols | 57 | 57 | 0 |
-| Sub-GHz decoders | 134 | 1 | 132 (+ 1 bin_raw) |
+| Sub-GHz decoders | 147 | 1 | 145 (+ 1 bin_raw) |
 | Furi HAL reference (docs) | 45 | 45 | — |
 | Flipper file parsers | 10 | 0 | 10 |
-| **Total** | **246** | **58 compiled + 45 docs** | **142** |
+| **Total** | **259** | **58 compiled + 45 docs** | **155** |
 
 The **directly-copied compiled files** total ~58, comfortably below the 80-file submodule
 threshold.  Continue monitoring this count as new LF-RFID protocols are ported.
@@ -978,17 +1106,17 @@ analysis by comparing Flipper's `lib/subghz/protocols/` against M1's
 #### Security+ 1.0 naming compatibility — RESOLVED
 
 Flipper saves Security+ 1.0 signals as `Protocol: Security+ 1.0`
-(`SUBGHZ_PROTOCOL_SECPLUS_V1_NAME` in `secplus_v1.h`).  The M1 registry now
-has the `LIFTMASTER_10BIT` entry registered under the name `"Security+ 1.0"`
-(matching Flipper exactly).  The registry-based `.sub` file loader resolves
-this name correctly — it looks up `"Security+ 1.0"` in the registry, finds
-it as `SubGhzProtocolTypeDynamic`, and rejects it with "rolling code" (which
-is correct behaviour — Security+ 1.0 uses rolling codes).
+(`SUBGHZ_PROTOCOL_SECPLUS_V1_NAME` in `secplus_v1.h`). The M1 registry maps
+that name to `SECURITY_PLUS_10` and the real ternary decoder in
+`m1_secplus_v1_decode.c`, with `SubGhzProtocolTypeDynamic` metadata. The old
+M1-only `Cham_Code` mapping for that decoder and the generic LiftMaster
+placeholder have been removed.
 
-The base Chamberlain entry remains as `"Cham_Code"` (matching Flipper's
-`SUBGHZ_PROTOCOL_CHAMB_CODE_NAME`).  Cham_Code `.sub` files now load
-correctly via the registry-based lookup and are encoded using the protocol's
-timing ratio from the registry.
+`Cham_Code` remains compatible with Flipper's
+`SUBGHZ_PROTOCOL_CHAMB_CODE_NAME` and resolves to the actual 7/8/9-DIP codec.
+The custom encoder uses the low-first stop/data/stop framing rather than the
+inapplicable generic PWM ratio. `Cham_Tristate` carries ten base-3 digits for
+KAT's three-position-switch extension.
 
 #### `.sub` file interop — registry-based matching
 

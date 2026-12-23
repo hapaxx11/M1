@@ -127,6 +127,9 @@ uint64_t keeloq_learn_magic_xor_type1(uint32_t serial, uint64_t mfr_key);
  * @param  mfr_key  64-bit manufacturer master key
  * @return 64-bit device key
  */
+uint64_t keeloq_learn_magic_serial_type1(uint32_t data, uint64_t mfr_key);
+uint64_t keeloq_learn_magic_serial_type2(uint32_t data, uint64_t mfr_key);
+uint64_t keeloq_learn_magic_serial_type3(uint32_t data, uint64_t mfr_key);
 uint64_t keeloq_learn_faac_slh(uint32_t seed, uint64_t mfr_key);
 
 /*============================================================================*/

@@ -11,6 +11,9 @@ The M1 firmware is organized into the following main components:
 | `Core/` | Application entry, FreeRTOS tasks, HAL configuration |
 | `m1_csrc/` | M1 application logic (display, NFC, RFID, IR, Sub-GHz, CAN, firmware update, scenes) |
 | `apps/meshtastic/` | Bundled Meshtastic external app, nanopb, and generated Meshtastic protocol definitions |
+| `apps/games/` | Ten external game apps and their shared SDK compatibility layer |
+| `apps/media/` | Music Player external app and FMF parser, packaged under `apps/Media/` |
+| `apps/tools/` | Hex Viewer external app, packaged under `apps/Tools/` |
 | `Battery/` | Battery monitoring |
 | `NFC/` | NFC (13.56 MHz) support |
 | `lfrfid/` | LF RFID (125 kHz) support — 26 protocol decoders |

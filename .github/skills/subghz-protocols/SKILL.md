@@ -165,6 +165,8 @@ OOK PWM key encoder can replay.  **Never gate on protocol name strings — use t
 | **Fiat V1** | ✅ Special | HiTag2; verified known/imported key generates fresh frames | ❌ (custom path) |
 | **Fiat V2** | ✅ Special | Exact replay by default; verified known/imported key advances supported layouts; real FCA flags and Maserati are replay-only | ❌ (custom path) |
 | **Renault V1** | ✅ Special | Exact replay, recovered-seed TX, or verified imported-key fresh-frame TX | ❌ (custom path) |
+| **Hitag2 RKE** | ✅ Special | Two-capture UI key recovery; verified stored key generates the next 10-bit counter and keystream | ❌ (custom path) |
+| **Microchip HCS361/HCS362** | ✅ Special | Identified KeeLoq manufacturer key generates the next counter in the captured chip-specific line mode | ❌ (custom path) |
 
 > **¹ KeeLoq note:** The KeeLoq cipher is fully implemented in `Sub_Ghz/subghz_keeloq.c`
 > (528-round NLFSR, Normal Learning, Simple Learning, counter-mode increment).
@@ -398,6 +400,10 @@ the scene manager without rewriting each tool.
   frames are not truncated by the old 200 ms dwell. Named presets honor the
   requested modulation: FSK on low bands and OOK on 915 use the custom
   modem-profile-plus-retune path in `sub_ghz_set_opmode()`.
+- Smart ID's signature database adds Honda V5/V9, JLR V2, Elero, Somfy-IOHC,
+  RojaFlex, Opel V0/V1, Volvo S40, Lexus UX/V0, LDV V0, and BMW FZV. Guided
+  handoff selects MSK100K for Elero's 13 µs FSK and HondaFM for Honda V5's
+  capture-validated Honda1 FSK; other FSK signatures retain FM476.
 - Generic protocol decoding drains at most 64 queued pulses before returning to
   the scene loop. A full batch sleeps for one tick, while a sparse batch reaches
   the next queue receive without a fixed sleep. Decoded results and non-RX events
@@ -704,7 +710,348 @@ Consequences for agents:
 
 ---
 
+## KAT-derived protocol implementation notes
+
+- PPA supports 28-bit static and 56-bit rolling captures at 433.92 MHz. The
+  stateful receiver tracks SLOW/FAST words across capture gaps. The custom
+  encoder sends eight static frames or four SLOW plus three FAST rolling frames,
+  advances the 11-bit counter, and preserves unknown remote masks through the
+  captured origin. Keep the exhaustive counter-inverse and live-gap tests in
+  `tests/test_subghz_ppa.c`.
+- JLR V2 accepts only the capture-backed open `D3 74 54 0E 27` and encrypted
+  `D3 2C F4 0E 24` headers with a valid CRC-16/XMODEM, in either Manchester
+  phase or polarity. Open frames persist their 64-bit payload plus six-byte
+  type/flags/folded-ID/CRC auxiliary word. TX is limited to non-release open
+  frames and advances the unmasked counter before sending flags 0x40 and 0x48.
+  Encrypted frames replay exactly from the persisted 18-byte payload and CRC;
+  only open frames use the next-counter path. See `Sub_Ghz/subghz_jlr_v2.c`.
+- Chamberlain `Cham_Code` uses KAT's low-first 7/8/9-DIP codec and learns each
+  frame's clock (750–1250 µs units) instead of using generic high-first PWM.
+  `Cham_Tristate` stores ten base-3 digits in a 10-bit `Key` and supports exact
+  TX. Binary masks take priority over tri-state interpretation. The real
+  Security+ 1.0 decoder is registered only as `Security+ 1.0` under
+  `SECURITY_PLUS_10`; the old M1 `Cham_Code` mislabel and generic LiftMaster
+  placeholder were removed. See `tests/test_subghz_chamberlain_code.c`.
+- Freezer requires a repeated 24-bit frame and uses split-based symbol windows;
+  Faac TM reports measured Te and preserves it in the capture delay/TE field;
+  Proteco validates its guard against the frame's measured clock and maps the
+  low two bits through the TX3 button table. Their TX encoders live in
+  `subghz_rogue_fixed.c`. Custom protocols obtain their in-file repetition count
+  from `subghz_key_custom_default_repetitions()` (Proteco uses ten; existing
+  protocols retain three). Doorbell32 and Proteco use ten, KeyFinder2 uses five;
+  omitted Doorbell TE defaults to 515 µs while an explicit zero rejects TX.
+  See `tests/test_subghz_rogue_fixed.c`.
+- Doorbell32 requires a repeated 32-bit frame and reports measured Te;
+  KeyFinder2 decodes three wide header bits plus eight narrow bits; HT680 checks
+  its 41-symbol sync/fixed-open bits and replays the validated fixed frame.
+  Prastel unscrambles
+  its 42-bit payload, exposes serial/button/counter, and its custom TX scrambles
+  the next 16-bit counter with the reference button mapping. Their suites are
+  `subghz_home_fixed` and `subghz_prastel`.
+- Telcoma/Cardin EDGE decodes 32/33-half-bit frames with the 0xFF gate and
+  transmits the appropriate channel form six times. Cardin S508 uses the
+  per-level FSK timing bands and validates both 12-bit sync polarities before
+  preserving its opaque 128-bit payload. Exact replay uses the high 64-bit
+  `Data` alongside the low 64-bit `Key`. See `subghz_edge_s508.c` and
+  `tests/test_subghz_edge_s508.c`.
+- BelKorn receives the 118-bit alternating-level frame only with sync 0x801 and
+  a one-hot button. Its TX path solves the per-remote origin from either counter
+  format, advances the 16-bit press counter, and emits nine frames with the
+  documented timing. `Data` preserves the second 54-bit payload word. The suite
+  exhaustively checks all 65,536 counter values (`tests/test_subghz_belkorn.c`).
+- Urmet validates its wake/PPM structure and inverted-USART bytes, including
+  merged HIGH runs on the SI4463 capture path. Key files preserve Raw/Gaps for
+  five-frame TX reconstruction through the bounded scratch-sample extension;
+  no permanent frame buffer is added. See `tests/test_subghz_urmet.c`.
+- Elero receives its variable-length 13 µs FSK PCM frames under MSK100K,
+  including either initial tone and 12/13/14 µs captures. The batch decoder
+  validates the 31-bit sync, IBM PN9 de-whitening, destination bounds and CRC,
+  then recovers source/counter/command plus the first/last eight frame bytes.
+  High-rate live and offline capture uses a 5 µs cutoff only for profiles at or
+  above 50 ksps; other profiles retain 50 µs. Complete de-whitened 29–40-byte
+  `Raw` frames drive exact replay with regenerated whitening; older valid-width
+  files without Raw remain receive-only. Elero has an exact 869.4 MHz preset.
+  See `tests/test_subghz_elero.c`.
+- Somfy-IOHC shares Elero's `subghz_pcm.c` sync extractor and decodes 25/26/27
+  µs FSK UART 8N1 messages. It enforces the 0x57FD99 pattern, message-length
+  bounds, stop bits, and reflected KERMIT CRC residue before exposing source,
+  command, optional one-way counter, and first/last eight bytes. Complete
+  11–34-byte `Raw` messages preserve AES-MAC and drive exact replay with
+  regenerated UART framing; older files without Raw remain receive-only.
+  See `tests/test_subghz_somfy_iohc.c`.
+- RojaFlex reuses `subghz_pcm.c` for 96/100/104 µs FSK frames. The decoder
+  accepts only CRC-valid 88-bit frames or Token-II-valid 72-bit bridge frames,
+  recovers up to 32 trailing carrier-off zero bits, and classifies Remote,
+  Shutter, Bridge, and Other from the command and frame width. M1 replays both
+  variants exactly from Key/Key_2, which already preserve every payload bit.
+  See `tests/test_subghz_rojaflex.c`.
+- Microchip-HCS361 handles all six Sync/No-Sync PWM and PIWM rates, while
+  Microchip-HCS362 handles PWM and merged-run Manchester coding. Both validate
+  their chip-specific CRC, reject near-constant KeeLoq hops and erased serials,
+  and persist the opaque first 64 bits plus VLOW/CRC/queue status and line
+  variant. HCS361 also accepts the documented battery-low CRC variant. A key
+  that identifies the captured hop enables next-counter TX in all six HCS361
+  modes and both HCS362 modes, with chip-specific CRC regeneration. Unknown or
+  mismatched keys reject TX. See `tests/test_subghz_hcs.c`.
+- Nice FloR-S now accepts 52- and 72-bit frames. Nice One validates and regenerates
+  its CRC/tail, while O-Code preserves the installer code and applies per-parcel
+  masks and counter permutation. The custom encoder sends all 16 parcels once;
+  `Key`+decimal `Data` and `IC`/`CounterMode` round-trip in both file formats.
+  Numeric modes implement KAT's increment, `0xFFFE`↔`1`, and nonzero↔zero
+  transitions; the existing `Static` keyword retains exact-counter replay.
+  The built-in rainbow-table requirement is unchanged. See
+  `tests/test_subghz_nice_variants.c`.
+
 ## Automotive protocol implementation notes
+
+- Renault 1-Button and Isuzu Static use the bounded whole-burst Manchester
+  reader in `subghz_burst.c`. Renault enforces its XOR/header/lead gates and
+  persists the check byte as one-byte `Key_2`; Isuzu requires an identical
+  nearby copy and exact 64+2-bit framing. M1 replays both complete frames
+  exactly. Kia Mobis searches both tone polarities for its `0x6AC2` sync;
+  Denso requires two identical 112-bit frames and uses 1,280 half bits of
+  bounded storage; Forte requires a matching nearby 88-bit frame. Their
+  1/6/3-byte prefixes persist as `Key_2` and drive decoder-derived exact replay.
+  GM RFA uses the reader's skew-correcting mode for asymmetric AM pulse
+  distortion, persists its 20-bit head/ID prefix, and replays exactly.
+  Subaru V1 validates its
+  XOR+1 byte and transmits three Manchester copies with a 20-bit counter
+  increment and native button mapping; one custom repetition includes all
+  three copies. Subaru V2 uses a bounded 2,560-half-bit differential-
+  Manchester burst decoder, requiring twin sync runs 128 bits apart and
+  preserving both 64-bit frame words. M1 replays the complete frame exactly.
+  Isuzu Rolling uses skew-corrected differential cells, exact 105-cell
+  framing, and a matching nearby copy before emission; its 9-bit trailer is
+  saved as one `Key_2` byte and replayed exactly.
+  Mitsubishi V0 decodes the 96-bit PWM variant, rejects uniform preambles,
+  preserves the four tail bytes, and replays five raw copies. Its 61-bit
+  namesake delegates to Kia V0 with `Type` preserved.
+  Opel V0 decodes 62–66-bit burst-width frames and left-aligns short frames;
+  Chevrolet V0 uses skew-corrected whole bursts with `0xAAAAAAAB`, 96 data
+  bits plus a 3-bit tail, and rejects nearly alternating preambles. Opel V0
+  preserves all 62–66 bits and replays them with nominal reference timing;
+  Chevrolet V0 replays the complete frame exactly.
+  Porsche Cayenne recovers the full 16-bit
+  rotating-register counter and sends First/Cont/Final/Final frames; its
+  adapter accepts `Porsche AG`, `Counter`, and `Cnt` file conventions.
+  BMW validates its 128-bit sync/button/`0x89` structure and preserves the
+  full 17-bit counter and 47-bit hop in `Key_2`; TX restamps only the button
+  and emits three copies without advancing encrypted state.
+  Mazda Siemens uses the pair-based receiver and KAT's corrected 79-bit
+  completion threshold, reverses the parity-dependent XOR/deinterleave layer,
+  and regenerates the checksum for next-counter/button TX. `MazdaSiemens`
+  aliases to the same custom encoder. Sheriff CFM validates both model-specific
+  KeeLoq transforms using the existing lazy-loaded key store, then transmits
+  three next-counter copies. Its registry descriptor precedes generic KeeLoq;
+  missing key entries disable only the affected model.
+  Honda V5 precedes Honda Static and validates both the 135-bit standard
+  CRC-8/`0x2F` and 168-bit reflected CRC-8/`0x4D` layouts on AM/FM. Exact
+  135-bit replay regenerates CRC. Exact 168-bit replay requires both 64-bit
+  words plus raw[16..21]; older tail-less 168-bit files remain receive-only.
+  Honda-KR5V2X1X uses a bounded rtl_433 FSK zero-bit slicer, accepts only one
+  150–184-bit row containing EC0F62 and a valid CRC-8/0x2F, and persists its
+  120-bit frame as Key plus seven-byte Key_2. Honda V5 retains registry priority.
+  M1 replays the complete frame exactly; independent off-air validation is outstanding.
+  MIC6SC2-CarRemote uses the OOK zero-bit slicer at 250 µs, validates its 55 54
+  preamble and XOR over 48–88-bit rows, and recovers reflected button/sequence
+  fields. Key plus bit-length-aware Key_2 retains every captured row bit. Repeated
+  frames and decoder-derived exact replay are supported.
+  Opel-Mokka uses a 100 µs FSK zero-bit slicer and requires exactly 268 bits,
+  88 leading zeros, and equal nonzero key IDs in both packets. It exposes the
+  event and first 82-bit packet, preserving the final 18 bits as Key_2. M1
+  replays the complete encrypted payload exactly; off-air validation is outstanding.
+  Siemens-5WY72XX is separate from Mazda Siemens. Its 220 µs OOK zero-bit receiver
+  requires at least 113 row bits, 6001 within the first 25 positions, a complete
+  96-bit payload, and XOR/non-degenerate checks. A bounded 136-bit prefix is enough
+  for every accepted frame; trailing bits are ignored. ID/button/sequence and four
+  trailing payload bytes persist, and M1 replays the frame exactly.
+  Alps-FWB1U545 accepts only a 76-bit FSK zero-bit message with 55 preamble,
+  matching button bytes, and nonzero/non-FFFFFFFF ID. The recording's long preamble
+  is handled as a separate message. FoxFW-compatible keys use Key without 55,
+  Data, and ten-byte Raw to retain the unknown nibble; M1 replays the complete
+  frame exactly, while legacy no-Raw import remains supported.
+  CodeAlarm-FRDPC2002 decodes exact 60-bit OOK zero-bit rows at 550 µs with
+  100 µs tolerance. It preserves row 0 across tolerance-driven row closures,
+  rejects nonzero prefixes and degenerate data, and recovers the folded 24-bit ID
+  and four-bit button. Ordinary keys persist, and M1 replays the complete frame exactly.
+  Astrostart-2000 receives exact 52-bit PPM rows at 326/526 µs with 80 µs
+  tolerance, validates the inverse button byte and ID-nibble checksum, and
+  preserves the fixed code. FoxFW alias keys load with the same gates. Custom TX
+  emits three 53-pair uploads with 2 ms gaps. The 372.4 MHz preset is selectable.
+  Chrysler-CarRemote is distinct from Chrysler V0. It reads 48-bit rows, or drops
+  the trailing delimiter from rows of 49+ bits, then inverts/reverses each byte.
+  Checksum and multi-button consistency are required. Both packets of a press
+  report independently; ordinary keys persist. Exact TX reproduces the reference
+  sync, 25-bit preamble, delimiter, both packets, gaps, and closing gap.
+  Compustar-1WG3R validates 35-bit rows with 111 marker, usable ID, and inverse
+  button, rejects bit 39 on longer rows, and suppresses within-message duplicates.
+  Five-bit separators reset secondary-mode batches. FoxFW's 36-bit key retains the
+  extra bit; TX sends three mark-width uploads. Valid inverted Compustar frames
+  are deliberately withheld from Scher-Khan so this decoder can identify them.
+  Audiovox-PROOE3B requires one exact 25-bit OOK PWM row, valid wire-bit masks,
+  and nondegenerate inverted ID/button fields. Packed Lock/Unlock/Option/Trunk
+  flags persist through FoxFW Audiovox PRO keys. TX sends a 1368 µs sync and three
+  25-bit mark-width uploads. Actual rtl_433 recording pulses are host-tested.
+  Mercedes V0 replays 112 bits with command-only restamping and adds the
+  Unlock Follow-up burst. Opel V1 slides a 93-bit Manchester window, validates
+  standard XTEA with tail `0x05`, and replays the complete frame exactly.
+  GM keeps a rolling 112-bit PPM window and validates both additive checks;
+  replay preserves all 14 bytes and inserts a closing HIGH before the 12 ms
+  guard so the last bit is delimited. Mercedes V1 normalizes 122-bit polarity,
+  validates field/check bits, waits for a non-chip to prove exact length, and
+  rejects constant-run preambles. Four-copy TX restamps only the button and
+  preserves counter/hop state. Tesla Charge sends five TE-aware copies of its
+  fixed 50-bit code. Nidec RKE accepts 56–64 mark-width bits with zero-padded
+  truncation and sanity-gates the ID/sequence/security/button fields; M1 replays
+  the complete frame exactly. Renault V2 collects up to 200 Manchester-like bits,
+  accepts 82–86 bits from its first `0x71EA` sync, and persists the first 64 bits
+  plus the 18-bit tail through decimal `Data2` or `Key_2`. Its encrypted frame
+  replays exactly without inventing clear serial/button/counter fields. Hyundai/Kia RIO
+  validates its 64-bit serial/mask/checksum frame and sends three copies; TX
+  rebuilds the mask and checksum from Serial/Btn, with packed-key fallback.
+  Both formats persist Serial/Btn. SantaFe 13-16 receives its 80-bit PWM frame
+  under AM/FM, validates CRC-8/`0x31`, and sends three copies with a rebuilt CRC.
+  `Rolling`, `Serial`, `Cnt`, and `Btn` override packed-key fields; `Key_2`
+  retains button/CRC. See `tests/test_subghz_auto_burst.c`.
+  MARELLI is deliberately file-only: KAT documents the legacy decoder's
+  two-bit-early misidentification of Fiat V1/Ford V3 frames. Saved keys replay
+  three Manchester copies with `Extra`/`TE`, reference long-frame zero filling,
+  and CRC regeneration. The registry has no live callback. See
+  `tests/test_subghz_marelli.c`.
+  VAG Polo accepts 80-bit frames behind `0x3F91` after at least 32 preamble
+  ones. KAT's Atlas extension accepts `0x3FCD` and adds trunk/remote-start
+  button nibbles. The complete header/payload persists as `Hdr`, `ButtonRaw`,
+  and ten-byte `Data`; M1 replays the complete frame exactly. See
+  `tests/test_subghz_auto_burst.c`.
+  Fiat Ducato V0 receives 71 bits after 120 short preamble pulses and an 800 µs
+  sync. It rejects degenerate serials but reports CRC mismatches with invalid
+  status, matching KAT. `CRC`, `Hop`, and left-aligned nine-byte `Data` retain
+  the complete frame, and M1 replays it exactly.
+  Honda V6 decodes its encrypted 64-bit block only after two identical Miller
+  copies and supports 313.85/433.92 MHz FSK. TX sends one OEM-shaped frame
+  without advancing encrypted state. FoxFW variant-2 files pack transition
+  widths into `Key`/`DataHi`; save/load convert them to the captured block.
+  Honda V4 decodes 51 low-width PWM bits after three preamble cycles, checks
+  button versus inverse byte, and permits the reference's 48-bit early end.
+  Serial/Btn/Cnt persist, and M1 replays the complete frame exactly.
+  Honda V7 receives 88 LSB-first PWM bits, reverses each byte, and gates on
+  button/serial/XOR checksum. `Mode`, `CRC`, `Tail`, and eleven-byte `Data`
+  preserve the frame, and M1 replays it exactly.
+  Honda V9 collects up to 512 half-bit samples and accepts 134–136-bit frames
+  in either polarity, validating the available CRC bits and serial/fingerprint.
+  Seventeen-byte `Data`, `Fingerprint`, `CRC`, `TailHi`, and `TailLo` preserve
+  the frame; M1 regenerates CRC for exact replay and rejects zero/max serials
+  and fingerprints.
+  HondaV2&V3 selects V2/V3 timing from the first pulse and collects up to 200
+  Manchester bits. V2 validates sync/button pairs and replays from packed fields.
+  Fixed/hopping V3 frames retain their complete 15-byte `Raw` and folded CRC for
+  exact replay; older V3 files without Raw remain receive-only.
+  Continental-KR5V2X scans bounded half-bit bursts for `0xF0F06` and validates
+  112-bit ID/button/sequence/encrypted frames by sanity and XOR checksum.
+  Complete frames persist as FoxFW `Continental RKE` 64-bit keys plus 14-byte
+  `Raw` and replay exactly; the scanner is shared with Honda V10 suppression.
+  Honda V10 uses a sliding 96-bit Manchester scan with flags/button/serial
+  gates, inverted-counter recovery, and checksum-backed Continental suppression.
+  `Flags`, `Status`, `Tail`, and twelve-byte `Data` persist, and M1 replays the
+  complete frame exactly.
+  Mitsubishi V1 accepts any `0001`-prefixed fob ID with fix `0xE0` and a closing
+  one after at least seven equal preamble bits. Its bounded 200-bit buffer drops
+  old noise at gaps. Four-copy TX repeats the captured frame unchanged; six-byte
+  `Key_2`, `HopHi`/`HopLo`, and twelve-byte `Data` retain all 42 encrypted hop bits.
+  Mazda V2 validates the complete normal/inverted sync behind at least 100 equal
+  preamble samples. Its table-driven TX advances the eight-bit index, restamps
+  native/alt Lock/Unlock/Trunk buttons, and sends three copies. The 63-bit key is
+  authoritative on load; `Hdr` and `Disp` are derived on save. All 160 KAT golden
+  next-key vectors and TX→RX are covered in `tests/test_subghz_auto_burst.c`.
+  Mazda V1 scans bounded 400-bit bursts in either polarity for 71-bit `0xEC`
+  frames, accepts button `0x26`, and delegates its three alternate buttons to
+  Mazda V2. One-byte `Key_2` preserves the seven-bit tail; exact replay sends
+  three copies without advancing encrypted state. See
+  `tests/test_subghz_auto_burst.c`.
+  Renault V1 (ARF) is the separate 82-bit type-table codec on the Renault V0
+  Manchester wire, at 315/433.92/868.35 MHz AM/FM. Typed frames validate their
+  type-specific preamble; Dynamic frames require two identical bursts. Replay
+  preserves data/key2/preamble and emits ten three-burst uploads without advancing
+  state. Legacy `Renault V1` bit-82 keys route to ARF; the HiTag2 88/104-bit path
+  remains unchanged. `Key2`, `Preamble`, and `Recovered: 00` persist.
+  Datsun Lada receives 88-bit FSK frames with XOR and HiTag2-family state checks.
+  Fewer than 64 preamble shorts additionally require state verification, rejecting
+  the Fiat-shaped false positive while accepting damaged genuine preambles. TX
+  requires a learnable anchor, advances the 14-bit counter, maps four buttons,
+  and emits two main frames plus counter tails. Complete eleven-byte `Raw` frames
+  use reference byte order; malformed or unverifiable files cannot transmit.
+  Renault/xHorse V4 uses its own four-state Manchester receiver, accepts 88–92
+  bits after preamble/start, and requires XOR `0xFF`, an allowed button, and pad
+  one. Identical frames are suppressed until reset. Decimal 24-bit `Data2` and
+  eleven-byte `Data` preserve captures, and M1 replays the complete frame exactly.
+  Opel Rolling decodes 60-bit presses and 32-bit held frames from 150 µs units,
+  with nibble checks and skew tolerance. Press TX advances the 12-bit counter and
+  per-press nibble, maps Lock/Unlock, and sends three copies. Held frames remain
+  receive-only. Existing Opel V0/V1 decoders are independent.
+  Volvo S40 receives strict 64-bit AM frames with 16+ preamble pairs, 12–20 ms
+  start and >8 ms closing gaps. It recovers the down-counter and ID through the
+  sum-parity forward/backward transform, rejecting zero/erased IDs and 80-bit
+  Chrysler frames. Ordinary key persistence drives decoder-derived exact replay.
+  Lexus UX uses the skew-correcting burst reader for 256-bit differential-
+  Manchester FSK at 348 µs half bits. It handles either polarity, checks the
+  header, byte markers, closing bits, and CRC-16, and recovers code/ID/button.
+  Buffers are bounded at 2,560 samples and 2,048 pulses. Exact four-copy replay
+  reconstructs the frame and regenerates CRC-16 from the saved fields.
+  PSA 2-Button reads 76-bit skew-tolerant AM Manchester bursts. Its built-in
+  table deciphers and validates the counter; TX generates counter + 1 when that
+  succeeds and replays the captured code otherwise. Three press copies retain
+  the header/button. KAT has no Flipper key layout, so none is synthesized.
+  VW-1 receives 60 LSB-first PWM bits with strict pairs and stop/gap checks. It
+  recovers the UID and 24-bit LFSR state, advances 23 ticks per TX, maps Lock/
+  Unlock, and emits three copies. The complete frame persists in ordinary keys;
+  no linear counter is inferred.
+  LDV V0 receives the complete 128-bit Manchester frame with a 48-bit preamble,
+  131–369/381–619 µs timing, fixed-field checks, and a duplicated-button gate.
+  It recovers the LDV serial, two-bit button, 11-bit counter, and 40-bit hop.
+  Complete Key/Key_2 persistence drives decoder-derived exact replay.
+  Lexus V0 reads 224-bit AM frames with 16+ preamble pulses and custom long/short
+  cells. Degenerate serials are rejected; the previous serial survives reset so
+  the next complement verifies. Complete 28-byte `Raw` frames replay exactly;
+  older files without Raw remain receive-only.
+  BMW FZV receives 64-bit AM differential-Manchester frames at 315/433.92 MHz,
+  requires two identical bursts, suppresses remaining copies, and recovers the
+  cleartext ID byte. Ordinary keys persist and M1 emits four exact copies.
+  See `tests/test_subghz_auto_burst.c`.
+  Nissan V0 receives 64-bit AM differential-Manchester frames with its reference
+  six-bit sync/marker and same-frame suppression. BMW FZV precedes this deliberately
+  weak structural match. Ordinary keys persist and M1 replays the frame exactly.
+  Toyota (FoxFW) selects Tundra's 67-bit NRZ or Prius/Corolla's 66–68-bit PWM
+  from the preamble, applies variant-specific button/plausibility checks, and
+  preserves sync/end-of-frame restarts across registry resets. Its `Toyota` key
+  files persist the trailing bits as decimal `Tail`; M1 replays both B and C
+  variants exactly. See `tests/test_subghz_auto_burst.c`.
+  BMW V2 receives 56-bit AM frames with `0xCF`/`0x3A` framing, rejects degenerate
+  carved serials, and handles the reference's short/long accumulator and trailing-bit
+  alignment. Keys persist Serial/Cnt/Hdr/Trl, and M1 replays the complete frame
+  exactly. See `tests/test_subghz_auto_burst.c`.
+  BMW/Mini V3 receives 64-bit AM/FM Manchester payloads behind `0xCC`, validates
+  the CAS3 XOR with seven or eight check bits, and permits checked release/type
+  frames that FoxFW's unchecked whitelist rejects. Serial/Btn/Cnt persist; the
+  HITAG2 authenticator and full-counter recovery primitives use the existing
+  byte-oriented cipher. Saved keys can supply `Hitag2 Key`, `Hitag2 UID`, and
+  `Hitag2 Counter`; TX verifies the captured authenticator, recovers a stale full
+  counter within the CAS3 window, and sends four next-code copies. Missing or
+  mismatched credentials reject TX.
+  Audi V3 accepts its 96-bit FoxFW layout and the 97-bit sum-checked BCM2 layout
+  on AM/FM, including inverted captures and a final bit supplied by the closing
+  gap. Five auxiliary bytes preserve the 24-bit counter, check, and layout flag;
+  files carry Btn/full Cnt/Chk/Data. Saved captures may add `Audi Key` (16-byte
+  AES-128 key), `Audi Car` (four-byte car value), and `Audi Key ID` (four-byte ID).
+  TX verifies the captured MAC, then emits counter + 3 with a selected button,
+  fresh MAC, and sum. The full counter is recovered from Key and Key_2.
+  BMW CAS3 (the distinct FOBworks PPM format) receives 64–128-bit AM frames and
+  replays them unchanged three times. Eight-byte Data preserves all bits past Key;
+  the post-callback reset retains the tail pulse for the next copy's sync. See
+  `tests/test_subghz_auto_burst.c`.
+  Suzuki TS002 receives 72-bit AM frames, recovers the nine-bit counter and rotated
+  ID/mask, and preserves fixed bits. TX emits four next-press copies with Lock/
+  Unlock selection and held-flag removal; malformed masks and degenerate IDs reject.
+  See `tests/test_subghz_auto_burst.c`.
 
 - Frequency presets use `SubGhzFreqMask`, a two-word bitset supporting up to
   128 indices. Do not reintroduce a `uint64_t` mask: 434.25 MHz pushed the real
@@ -719,13 +1066,16 @@ Consequences for agents:
   field recovery and AM/FM coverage. TX uses the custom Magic Code waveform
   for typed files, advances 51/57-bit counters, and leaves untyped 64-bit
   Magicar/Logicar files on their legacy encoder. Apply KAT's corrected 51-bit
-  serial mask, not Flipper-ARF's truncated mask. `SCHER_KHAN_MAGIC_CODE`,
-  `LEGACY_PROTOCOL_MAX`, and `SUBGHZ_IGNORE_MAX_PROTOCOLS` are all 132.
+  serial mask, not Flipper-ARF's truncated mask. `LEGACY_PROTOCOL_MAX` and
+  `SUBGHZ_IGNORE_MAX_PROTOCOLS` provide
+  capacity for 224 to cover the in-flight KAT union without repeated resizing.
   The Magic Code decoder starts with an implicit zero MSB, so the custom
   encoder emits only the remaining `bit_count - 1` data bits and reserves the
   corresponding pair count. Keep the 51/57-bit encoder→decoder round trips.
-  Settings files marked `subghz_freq_presets_v2=1` use current indices; older
-  files migrate indices 44–63 once to account for the 434.25 MHz insertion.
+  Settings files marked `subghz_freq_presets_v4=1` use current indices. Older
+  files migrate once through the 434.25 MHz insertion (44–63), Elero 869.4 MHz
+  insertion (60–64), and Astrostart 372.4 MHz insertion (28–65), preserving
+  legacy, v2, and v3 saved indices. The registry currently has 218 entries.
   HiTag2 key-store replacement also checks `f_error()` after reading so a
   truncated temporary file can never replace the original database.
 - Fiat V2 preserves all 14 bytes in `Raw` and replays the documented
@@ -741,10 +1091,15 @@ Consequences for agents:
   bytes); Renault keys use standard order. Parsing and both-order verification
   live in `subghz_hitag2_keys.c`; FatFs lookup/upsert lives in
   `m1_csrc/subghz_hitag2_key_store.c`. Never use an imported key until it
-  reproduces the captured hop. Renault verification tries the recorded epoch
-  and the next seven; Fiat V1/V2 use the recorded epoch.
+  reproduces the captured hop. Renault/Hitag2 RKE verification tries the
+  recorded epoch and the next seven; Fiat V1/V2 use the recorded epoch.
+- Hitag2 RKE receives adaptive 90–240 µs AM Manchester frames and persists the
+  complete keystream and FoxFW `Data`. The recovery UI accepts two same-UID,
+  different-keystream captures. A verified stored key generates the next
+  counter/keystream and check byte for TX; TX stops at the 10-bit wrap because
+  a recovered equivalent key must then be re-fit from fresh captures.
 - Proto Pirate Brute Force keeps PSA and Renault seed searches and adds
-  two-capture Fiat V1/V2 HiTag2 recovery. The second capture must have the same
+  two-capture Fiat V1/V2/Hitag2 RKE HiTag2 recovery. The second capture must have the same
   UID and a different hop. `subghz_hitag2_hell.c` streams all 2^19 layer-0
   candidates through the public qDoctor 32-lane CPU kernel, verifies states
   immediately against the second hop, and supports all four Fiat V2 IV readings
@@ -759,6 +1114,13 @@ Consequences for agents:
   recursive Add Manually matrix for localized automotive changes.
 
 ## Sub-GHz Protocol Coverage Status
+
+Saved→Emulate uses `flipper_subghz_load_key_file()` to preserve the tested
+loader's complete auxiliary fields and raw-frame presence flags. Live Elero,
+Somfy-IOHC, Lexus V0, and HondaV2&V3 captures forward their complete Raw frames
+through `subghz_decenc_read()`; LDV V0 and PSA 2-Button save 8-byte and 2-byte
+auxiliary words. Keep `subghz_capture_integration` and both file-format replay
+suites in the validation set for changes to this path.
 
 The Momentum decoder registry is covered, including Allstar Firefly. Phoenix V2
 counter/button editing is `SUPPORTED` by `subghz_signal_fields_counter_edit_status`.

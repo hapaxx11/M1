@@ -40,19 +40,9 @@ GPIO_TARGETS = (
     ("GPIO/5V power", (2,), True),
     ("GPIO/USB-UART bridge", (3,), False),
     ("GPIO/Signal Gen", (4,), False),
-    ("GPIO/CAN/Sniffer", (5, 0), False),
-    ("GPIO/CAN/Send Frame", (5, 1), False),
-    ("GPIO/CAN/Saved", (5, 2), False),
 )
 
-GAMES_TARGETS = tuple(
-    (f"Games/{label}", (index,), False)
-    for index, label in enumerate((
-        "Snake", "Tetris", "T-Rex Runner", "Pong", "Dice Roll",
-        "Music Player", "Hex Viewer", "Clock", "2048", "Flappy Bird",
-        "Coin Flip", "Rock Paper Scissors", "Queens",
-    ))
-)
+GAMES_TARGETS = ()
 
 
 IR_SAVED_ACTIONS = (

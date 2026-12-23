@@ -372,6 +372,65 @@ lifecycle, and stores verified keys in Flipper/doctor-firmware format.
 
 ---
 
+## 13. KAT-derived protocol codecs (BSD-3-Clause)
+
+The KAT-derived protocol codecs are local C adaptations of KAT's protocol
+behavior and validation suites. M1 registry, capture, and TIM1/DMA transmit
+integration are local.
+
+### Related Files
+
+- `Sub_Ghz/subghz_ppa.c` / `subghz_ppa.h`
+- `Sub_Ghz/subghz_jlr_v2.c` / `subghz_jlr_v2.h`
+- `Sub_Ghz/subghz_chamberlain_code.c` / `subghz_chamberlain_code.h`
+- `Sub_Ghz/subghz_rogue_fixed.c` / `subghz_rogue_fixed.h`
+- `Sub_Ghz/subghz_home_fixed.c` / `subghz_home_fixed.h`
+- `Sub_Ghz/subghz_prastel.c` / `subghz_prastel.h`
+- `Sub_Ghz/subghz_edge_s508.c` / `subghz_edge_s508.h`
+- `Sub_Ghz/subghz_belkorn.c` / `subghz_belkorn.h`
+- `Sub_Ghz/subghz_urmet.c` / `subghz_urmet.h`
+- `Sub_Ghz/subghz_elero.c` / `subghz_elero.h`
+- `Sub_Ghz/subghz_somfy_iohc.c` / `subghz_somfy_iohc.h`
+- `Sub_Ghz/subghz_rojaflex.c` / `subghz_rojaflex.h`
+- `Sub_Ghz/subghz_hcs.c` / `subghz_hcs.h`
+- `Sub_Ghz/subghz_nice_variants.c` / `subghz_nice_variants.h`
+- Their registry adapters under `Sub_Ghz/protocols/` and tests under `tests/`
+
+### Reference Project
+
+- https://github.com/KaraZajac/KAT
+
+### License
+
+BSD 3-Clause License
+
+Copyright (c) 2026, .kara
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+---
+
 ## License Copies
 
 Copies of applicable open source licenses are provided in the `LICENSES/` directory:

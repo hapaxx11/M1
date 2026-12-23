@@ -18,6 +18,14 @@
 #include <m1_sub_ghz_decenc.h>
 #include "subghz_protocol_registry.h"
 #include "subghz_protocol_ignore.h"
+#include "subghz_ppa.h"
+#include "subghz_rogue_fixed.h"
+#include "subghz_home_fixed.h"
+#include "subghz_prastel.h"
+#include "subghz_edge_s508.h"
+#include "subghz_belkorn.h"
+#include "subghz_urmet.h"
+#include "subghz_auto_burst.h"
 #include "subghz_pulse_buffer.h"
 #include "subghz_live_capture.h"
 #include "m1_sub_ghz.h"
@@ -46,7 +54,7 @@
  */
 
 /* Max protocols we can hold in the legacy arrays (must be >= registry count) */
-#define LEGACY_PROTOCOL_MAX  132
+#define LEGACY_PROTOCOL_MAX  224
 
 static SubGHz_protocol_t _subghz_protocols_list_storage[LEGACY_PROTOCOL_MAX];
 static const char *_protocol_text_storage[LEGACY_PROTOCOL_MAX];
@@ -313,6 +321,14 @@ void subghz_pulse_handler_reset(void)
     subghz_decenc_ctl.n32_serialnumber = 0;
     subghz_decenc_ctl.n32_rollingcode = 0;
     subghz_decenc_ctl.n8_buttonid = 0;
+    subghz_ppa_reset();
+    subghz_rogue_fixed_reset();
+    subghz_home_fixed_reset();
+    subghz_prastel_reset();
+    subghz_edge_s508_reset();
+    subghz_belkorn_reset();
+    subghz_urmet_reset();
+    subghz_auto_burst_reset();
 }
 
 /*============================================================================*/
@@ -390,9 +406,11 @@ static bool live_capture_decode(uint16_t pulse_count, void *ctx)
 
 uint8_t subghz_pulse_handler(uint16_t duration)
 {
-    uint8_t result = subghz_live_capture_feed(
+    uint8_t result = subghz_live_capture_feed_ext(
         duration, subghz_decenc_ctl.pulse_times, &subghz_decenc_ctl.npulsecount,
-        &pulse_handler_interpacket_gap, decode_weather_only, live_capture_decode, NULL);
+        &pulse_handler_interpacket_gap, decode_weather_only,
+        subghz_modem_profile_min_pulse(subghz_active_modem_profile),
+        live_capture_decode, NULL);
 
     if (subghz_decenc_ctl.npulsecount == PACKET_PULSE_COUNT_MIN / 2)
     {
@@ -445,6 +463,21 @@ bool subghz_decenc_read(SubGHz_Dec_Info_t *received, bool raw)
             received->rolling_code  = subghz_decenc_ctl.n32_rollingcode;
             received->key2          = subghz_decenc_ctl.n32_key2;
             received->button_id     = subghz_decenc_ctl.n8_buttonid;
+            received->capture_frame_len = 0;
+            const uint8_t expected_frame_len =
+                received->protocol == (uint16_t)HONDA_V5 && received->bit_len == 168u
+                    ? 6u
+                    : subghz_capture_raw_len_for_bits(received->protocol, received->bit_len);
+            if ((received->protocol == (uint16_t)URMET &&
+                 subghz_decenc_ctl.capture_frame_len >= 16u &&
+                 subghz_decenc_ctl.capture_frame_len <= 40u) ||
+                (expected_frame_len > 0u &&
+                 subghz_decenc_ctl.capture_frame_len == expected_frame_len))
+            {
+                memcpy(received->capture_frame, subghz_decenc_ctl.capture_frame,
+                       subghz_decenc_ctl.capture_frame_len);
+                received->capture_frame_len = subghz_decenc_ctl.capture_frame_len;
+            }
         } // if (value)
         subghz_decenc_ctl.subghz_reset_data();
         ret = true;

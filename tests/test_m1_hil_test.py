@@ -75,6 +75,11 @@ class TestRegistry(unittest.TestCase):
                      "Games", "BadUSB", "Apps", "WiFi", "Bluetooth", "Settings"):
             self.assertIn(menu, guide)
 
+    def test_external_game_app_case_is_registered(self):
+        case = next(case for case in hil.CASES if case.test_id == "external-game-apps")
+        self.assertEqual("External game app launch and exit lifecycle", case.title)
+        self.assertIs(case.run, hil.run_external_game_apps)
+
     def test_wifi_audit_covers_the_static_scene_tree(self):
         self.assertEqual(49, len(wifi_audit.TOP_LEVEL_TARGETS))
         self.assertEqual(2, len(wifi_audit.TARGET_ACTIONS))
@@ -383,14 +388,14 @@ class TestRegistry(unittest.TestCase):
 
     def test_misc_audit_covers_remaining_non_subghz_menus(self):
         self.assertEqual(17, len(misc_audit.IR_TARGETS))
-        self.assertEqual(8, len(misc_audit.GPIO_TARGETS))
-        self.assertEqual(13, len(misc_audit.GAMES_TARGETS))
+        self.assertEqual(5, len(misc_audit.GPIO_TARGETS))
+        self.assertEqual(0, len(misc_audit.GAMES_TARGETS))
         self.assertEqual(4, len(misc_audit.IR_SAVED_ACTIONS))
         self.assertEqual(3, len(misc_audit.CUSTOM_REMOTE_ACTIONS))
         self.assertEqual(2, len(misc_audit.CUSTOM_BUTTON_ACTIONS))
         for module, count in ((misc_audit.IR_TARGETS, 5),
                               (misc_audit.GPIO_TARGETS, 6),
-                              (misc_audit.GAMES_TARGETS, 13)):
+                              (misc_audit.GAMES_TARGETS, 0)):
             labels = [label for label, _path, _repeat in module]
             self.assertEqual(len(labels), len(set(labels)))
             for _label, path, _repeat in module:
@@ -598,7 +603,7 @@ class TestAuditSafety(unittest.TestCase):
             mock.patch.object(bt_audit, "_wait_change", return_value=b"frame"),
         ):
             self.assertFalse(bt_audit._open_apps_menu(client))
-        click.assert_called_once_with(client, "down", 10)
+        click.assert_called_once_with(client, "down", 9)
 
     def test_settings_skips_conditional_apps_entry(self):
         client = mock.MagicMock()
@@ -885,7 +890,6 @@ class TestResume(unittest.TestCase):
             misc_audit.CUSTOM_REMOTE_ACTIONS,
             misc_audit.CUSTOM_BUTTON_ACTIONS,
             misc_audit.GPIO_TARGETS,
-            misc_audit.GAMES_TARGETS,
         )
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
@@ -1797,6 +1801,71 @@ class TestArtifacts(unittest.TestCase):
         detail = hil.public_error("test", OSError("C:/private/example"))
         self.assertNotIn("private", detail)
         self.assertNotIn("example", detail)
+
+
+class TestExternalAppValidation(unittest.TestCase):
+    def test_rpc_file_write_chunks_and_delete(self):
+        client = driver.M1Hil.__new__(driver.M1Hil)
+        client.request = mock.MagicMock()
+        client.write_file("0:/apps/test.m1app", bytes(range(256)) + b"abc", chunk_size=128)
+        client.delete_file("0:/apps/test.m1app")
+
+        calls = client.request.call_args_list
+        self.assertEqual(6, len(calls))
+        self.assertEqual(0x34, calls[0].args[0])
+        self.assertEqual(struct.pack("<I", 259) + b"0:/apps/test.m1app",
+                         calls[0].kwargs["payload"])
+        for index, expected_offset in enumerate((0, 128, 256), start=1):
+            payload = calls[index].kwargs["payload"]
+            self.assertEqual(expected_offset, struct.unpack_from("<I", payload)[0])
+            self.assertEqual(min(128, 259 - expected_offset), len(payload) - 4)
+        self.assertEqual(0x36, calls[4].args[0])
+        self.assertEqual(0x37, calls[5].args[0])
+        self.assertEqual(b"0:/apps/test.m1app", calls[5].kwargs["payload"])
+
+    def test_external_apps_checks_rpc_before_meshtastic_exit_and_legacy_root(self):
+        client = mock.MagicMock()
+        events = []
+        client.info.side_effect = lambda: events.append("info")
+        client.write_file.side_effect = lambda path, data: events.append(("write", path, data))
+        client.delete_file.side_effect = lambda path: events.append(("delete", path))
+
+        def title_change(_client, _artifacts, prefix, _root, _timeout):
+            if prefix in {"external-category-legacy", "external-return-legacy"}:
+                return b"legacy"
+            if prefix.startswith("external-category-"):
+                return prefix.encode()
+            if prefix.startswith("external-return-"):
+                return prefix.replace("external-return-", "external-category-").rsplit("-", 1)[0].encode()
+            if prefix.startswith("external-can-return-"):
+                return b"app"
+            return b"root"
+
+        def app_change(_client, _artifacts, prefix, _root, _timeout):
+            events.append(prefix)
+            return b"app"
+
+        with (
+            mock.patch.object(hil, "_reboot_main", return_value=client),
+            mock.patch.object(hil, "_open_apps_menu", return_value=True),
+            mock.patch.object(hil, "capture", return_value=b"root"),
+            mock.patch.object(hil, "capture_until_title_change", side_effect=title_change),
+            mock.patch.object(hil, "capture_until_change", side_effect=app_change),
+            mock.patch.object(hil, "title_crc", side_effect=lambda frame: frame),
+            mock.patch.object(hil, "click", side_effect=lambda _client, button, count=1: events.append(button)),
+            mock.patch.object(pathlib.Path, "read_bytes", return_value=b"synthetic-elf"),
+        ):
+            result = hil.run_external_game_apps(client, pathlib.Path("."))
+
+        meshtastic = events.index("external-app-2-1")
+        self.assertEqual(["info", "back"], events[meshtastic + 1:meshtastic + 3])
+        for prefix in ("external-can-sniffer", "external-can-sniffer-reentry",
+                       "external-can-send", "external-can-saved"):
+            self.assertIn(prefix, events)
+        self.assertIn(("write", "0:/apps/_hil_legacy.m1app", b"synthetic-elf"), events)
+        self.assertIn(("delete", "0:/apps/_hil_legacy.m1app"), events)
+        self.assertIn("legacy root", result)
+        self.assertIn("RPC remained active", result)
 
 
 class TestStaging(unittest.TestCase):

@@ -370,14 +370,15 @@ void vUsb2SerTask(void *pvParameters)
         huart_logdb.gState = HAL_UART_STATE_READY;
         tx_cptl_usart1 = 0;
       }
-      m1_uart_app_tx_bridge_paused = true;
-      m1_uart_app_bridge_paused_notify();
-      while (m1_uart_app_pause_requested)
+      if (!m1_uart_app_tx_bridge_paused)
       {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        m1_uart_app_tx_bridge_paused = true;
+        m1_uart_app_bridge_paused_notify();
       }
+    }
+    else if (m1_uart_app_tx_bridge_paused)
+    {
       m1_uart_app_tx_bridge_paused = false;
-      continue;
     }
 #if 0
     /* Wait indefinitely until data arrives */

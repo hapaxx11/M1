@@ -25,6 +25,13 @@
 #include <string.h>
 #include "unity.h"
 #include "subghz_key_encoder.h"
+#include "subghz_proto_pirate.h"
+#include "subghz_mitsubishi_v1.h"
+#include "subghz_renault_v1_arf.h"
+#include "subghz_bmw_v3.h"
+#include "subghz_audi_v3.h"
+#include "subghz_bmw_cas3.h"
+#include "subghz_suzuki_ts002.h"
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -153,6 +160,98 @@ void test_timing_unknown_rejected(void)
 
     uint8_t ret = subghz_key_resolve_timing(&params, &timing);
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_UNSUPPORTED, ret);
+}
+
+void test_timing_isuzu_static_key_resolved(void)
+{
+    SubGhzKeyParams params = make_params("Isuzu Static", 0, 64, 0);
+    SubGhzKeyTiming timing;
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_OK,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Renault 1-Button", 0, 72, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Kia Mobis", 0, 72, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Kia Denso", 0, 112, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Kia Forte", 0, 88, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("GM RFA", 0, 84, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Subaru V2", 0, 128, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("BMW FZV", 0, 64, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Nissan V0", 0, 64, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Isuzu Rolling", 0, 105, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Opel V0", 0, 64, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Chevrolet V0", 0, 96, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Honda V5", 0, 135, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Opel V1", 0, 93, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Nidec RKE", 0, 64, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Renault V2", 0, 82, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("VAG Polo", 0, 80, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Fiat Ducato V0", 0, 71, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Honda V4", 0, 51, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Honda V7", 0, 88, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Honda V9", 0, 136, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("HondaV2&V3", 0, 120, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Continental RKE", 0, 64, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Honda V10", 0, 96, 0);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Renault/xHorse V4", 0, 88, 125);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Volvo S40", 0, 64, 300);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Lexus UX", 0, 256, 348);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("LDV V0", 0, 128, 250);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
+    params = make_params("Lexus V0", 0, 224, 350);
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_KEY_ERR_DYNAMIC,
+        subghz_key_resolve_timing(&params, &timing));
 }
 
 void test_timing_unknown_with_te_fallback(void)
@@ -460,8 +559,73 @@ void test_magellan_has_custom_encoder(void)
     TEST_ASSERT_TRUE(subghz_key_has_custom_encoder("Magellan"));
     TEST_ASSERT_TRUE(subghz_key_has_custom_encoder("magellan"));   /* case-insensitive */
     TEST_ASSERT_TRUE(subghz_key_has_custom_encoder("MAGELLAN"));
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder("Hitag2"));
     TEST_ASSERT_FALSE(subghz_key_has_custom_encoder("Princeton"));
     TEST_ASSERT_FALSE(subghz_key_has_custom_encoder(NULL));
+}
+
+void test_bmw_fzv_nissan_v0_custom_encoder_selection(void)
+{
+    SubGhzKeyParams params = make_params("BMW FZV", 0x30341026DDF240AFULL, 64, 0);
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 4));
+    params = make_params("Nissan V0", 0xC6ABCDEF01230955ULL, 64, 0);
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(3, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 3));
+    params = make_params("Lexus UX", 0xBD58A18FC3D03C6FULL, 256, 348);
+    params.key2 = 0x9DCE65C443419258ULL;
+    params.key2_present = true;
+    params.serial = 0xAFA69C8Bu;
+    params.btn = 2u;
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 4));
+    params = make_params("Lexus V0", 0xA1B2C3D4E5F60718ULL, 224, 350);
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("HondaV2&V3", 0x1234562ADEADBEEFULL, 148, 96);
+    params.key2 = 0x10000417EULL;
+    params.key2_present = true;
+    params.btn = 0x40;
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params.bit_count = 120;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("RojaFlex-Remote", 0, 88, 100);
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Elero", 0, 240, 13);
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Somfy-IOHC", 0, 152, 26);
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Opel V1", 0, 93, 120);
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Opel V0", 0x333885FA2FEA99A9ULL, 64, 830);
+    TEST_ASSERT_TRUE(subghz_key_has_custom_encoder(params.protocol));
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params.bit_count = 66;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
 }
 
 void test_magellan_encode_structure(void)
@@ -636,6 +800,228 @@ void test_custom_required_pairs_unknown_protocol(void)
 {
     SubGhzKeyParams params = make_params("Princeton", 0x12345678ULL, 32, 0);
     TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 3));
+}
+
+void test_kat_protocol_custom_encoder_selection(void)
+{
+    SubGhzKeyParams params = make_params("Cham_Code", 0x165, 9, 1000);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params.bit_count = 40;
+    TEST_ASSERT_FALSE(subghz_key_use_custom_encoder(&params));
+
+    params = make_params("Cham_Tristate", 12345, 10, 1000);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params.bit_count = 9;
+    TEST_ASSERT_FALSE(subghz_key_use_custom_encoder(&params));
+
+    params = make_params("PPA", 0x1234565, 28, 500);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params = make_params("JLR V2", 0x123456789ABCDEF0ULL, 144, 63);
+    params.extra[0] = 0x27;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+
+    TEST_ASSERT_EQUAL_UINT8(3, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Proteco", 0xDF2396, 24, 440);
+    TEST_ASSERT_EQUAL_UINT8(10, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Doorbell32", 1, 32, 515);
+    TEST_ASSERT_EQUAL_UINT8(10, subghz_key_custom_default_repetitions(&params));
+    params = make_params("KeyFinder2", 0x5A6, 11, 350);
+    TEST_ASSERT_EQUAL_UINT8(5, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Telcoma/Cardin EDGE", 0xFF309FC0, 32, 1270);
+    TEST_ASSERT_EQUAL_UINT8(6, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Urmet", 0, 144, 500);
+    TEST_ASSERT_EQUAL_UINT8(5, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Nice FloR-S", 0x1724A7D9A522FULL, 52, 500);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(864, subghz_key_custom_required_pairs(&params, 1));
+    params.bit_count = 72;
+    TEST_ASSERT_EQUAL_UINT32(1184, subghz_key_custom_required_pairs(&params, 1));
+    params.bit_count = 51;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Subaru V1", 0, 56, 122);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Mitsubishi V0", 0, 96, 250);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params.key2_present = true;
+    TEST_ASSERT_EQUAL_UINT32(1455, subghz_key_custom_required_pairs(&params, 1));
+    params.bit_count = 61;
+    SubGhzKeyParams kia = params;
+    strcpy(kia.protocol, "Kia V0");
+    TEST_ASSERT_EQUAL_UINT32(subghz_proto_pirate_required_pairs(&kia, 3),
+                             subghz_key_custom_required_pairs(&params, 3));
+    params = make_params("Porsche Cayenne", 0, 64, 1680);
+    params.cnt_present = true;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(552, subghz_key_custom_required_pairs(&params, 1));
+    strcpy(params.protocol, "Porsche AG");
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params = make_params("BMW", 0, 128, 62);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("BMW/Mini V3", 0, 64, 95);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    const uint8_t bmw_key[6] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+    params.key_value = subghz_bmw_v3_frame_for_counter(0x5A5A, 0x1A2B3C4D,
+                                                        bmw_key, 0x70042, 0x08, NULL);
+    memcpy(params.hitag2_key, bmw_key, 6);
+    params.hitag2_key_present = true;
+    params.hitag2_uid = 0x1A2B3C4D;
+    params.hitag2_uid_present = true;
+    params.hitag2_counter = 0x70042;
+    params.hitag2_counter_present = true;
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Audi V3", 0x1A919AAC5013C800ULL, 96, 383);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params.key2 = SUBGHZ_AUDI_V3_BCM2_FLAG | 0x000001000522ULL;
+    const uint8_t audi_key[16] = {
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+        0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+    };
+    memcpy(params.audi_key, audi_key, 16);
+    params.audi_key_present = true;
+    params.audi_car_value = 0xDEADBEEF;
+    params.audi_car_value_present = true;
+    params.audi_key_id = 0x01020304;
+    params.audi_key_id_present = true;
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("BMW CAS3", 0x3F3755BFFEF82E48ULL, 70, 250);
+    params.key2 = 0x33;
+    params.key2_present = true;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(216, subghz_key_custom_required_pairs(&params, 1));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Suzuki TS002", 0x1401ADE9987DE217ULL, 72, 257);
+    params.key2 = 0xC6;
+    params.key2_present = true;
+    params.btn = 1;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(585, subghz_key_custom_required_pairs(&params, 1));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Astrostart-2000", 0x0002BD41234ABCD8ULL, 52, 326);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(159, subghz_key_custom_required_pairs(&params, 1));
+    strcpy(params.protocol, "AstroStart 2000");
+    TEST_ASSERT_EQUAL_UINT32(159, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Compustar-1WG3R", 0x00000005A3CEF10EULL, 36, 708);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(108, subghz_key_custom_required_pairs(&params, 1));
+    strcpy(params.protocol, "Compustar");
+    TEST_ASSERT_EQUAL_UINT32(108, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Audiovox-PROOE3B", 0x0000000001D95023ULL, 25, 445);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(78, subghz_key_custom_required_pairs(&params, 1));
+    strcpy(params.protocol, "Audiovox PRO");
+    TEST_ASSERT_EQUAL_UINT32(78, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Mazda Siemens", 0x1234567820000539ULL, 64, 250);
+    params.cnt_present = true;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 4));
+    strcpy(params.protocol, "MazdaSiemens");
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    params = make_params("Sheriff CFM", 0, 64, 400);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Mercedes V0", 0, 112, 500);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("GM", 0, 112, 300);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Mercedes V1", 0, 122, 50);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Tesla Charge", 0, 50, 400);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    params = make_params("Hyundai/Kia RIO", 0, 64, 312);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(195, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("SantaFe 13-16", 0, 80, 125);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(243, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("MARELLI", 0xFFFC5A3C96E10F2DULL, 88, 120);
+    params.key2 = 0x0081F0E1;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(519, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Honda V6", 0x49788F639E3A8795ULL, 64, 800);
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Mitsubishi V1", 0x1260F206E02E46F6ULL, 96, 200);
+    params.key2 = 0x2F6CABD5F47ULL;
+    params.key2_present = true;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(subghz_mitsubishi_v1_required_pairs(&params, 1),
+                             subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Mazda V2", 0x0821C13B8C1C4180ULL, 63, 500);
+    params.btn = 8;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Mazda V1", 0xEC26B01579BDE246ULL, 71, 505);
+    params.key2 = 0x45;
+    params.key2_present = true;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Renault V1", 0x560D8304EC7218DEULL, 82, 125);
+    params.key2 = 0x35352;
+    params.key2_present = true;
+    params.variant = 16;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params.bit_count = 88;
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_renault_v1_arf_required_pairs(&params, 1));
+    params = make_params("Datsun Lada", 0x12345678416A2A5CULL, 88, 250);
+    params.key2 = 0xE7A210;
+    params.key2_present = true;
+    params.btn = 1;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Opel Rolling", 0xA71597D768EF12BULL, 60, 150);
+    params.btn = 1;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(251, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("PSA 2-Button", 0xB328FDAEA2033C71ULL, 76, 207);
+    params.key2 = 0xCEC;
+    params.key2_present = true;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("VW-1", 0x025AE2FE837CEF6CULL, 60, 500);
+    params.btn = 1;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_key_custom_default_repetitions(&params));
+    TEST_ASSERT_EQUAL_UINT32(186, subghz_key_custom_required_pairs(&params, 1));
+    params = make_params("Toyota", 0, 64, 400);
+    TEST_ASSERT_FALSE(subghz_key_use_custom_encoder(&params));
+    params.bit_count = 67;
+    TEST_ASSERT_TRUE(subghz_key_use_custom_encoder(&params));
 }
 
 /* ===================================================================
@@ -889,6 +1275,7 @@ int main(void)
     RUN_TEST(test_timing_dynamic_rejected);
     RUN_TEST(test_timing_weather_rejected);
     RUN_TEST(test_timing_unknown_rejected);
+    RUN_TEST(test_timing_isuzu_static_key_resolved);
     RUN_TEST(test_timing_null_params);
 
     /* Encoding — Princeton */
@@ -923,6 +1310,7 @@ int main(void)
 
     /* Magellan custom encoder */
     RUN_TEST(test_magellan_has_custom_encoder);
+    RUN_TEST(test_bmw_fzv_nissan_v0_custom_encoder_selection);
     RUN_TEST(test_magellan_encode_structure);
     RUN_TEST(test_magellan_encode_bit_polarity);
     RUN_TEST(test_magellan_encode_repetitions);
@@ -935,6 +1323,7 @@ int main(void)
     RUN_TEST(test_custom_required_pairs_wrong_bit_count);
     RUN_TEST(test_custom_required_pairs_null_params);
     RUN_TEST(test_custom_required_pairs_unknown_protocol);
+    RUN_TEST(test_kat_protocol_custom_encoder_selection);
 
     /* Rolling-code replay — OOK-PWM-encodable rolling protocols allowed */
     RUN_TEST(test_rolling_came_twee_allowed);

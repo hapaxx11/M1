@@ -4,10 +4,15 @@
 
 ## Overview
 
+> **Current host support:** Legacy ESP-AT text firmware, including CD3-AT and
+> its forks, is excluded from the current STM32 build (`M1_ESP32_AT_ENABLE=0`).
+> Hapax, C3 brain, MtkCore, and SiN360 binary transports remain supported.
+> AT-specific commands and release notes below are retained as historical
+> reference, not as a statement of current host compatibility.
+
 The Monstatek M1 uses an ESP32-C6 coprocessor for WiFi, Bluetooth, BLE, and
-IEEE 802.15.4 (Zigbee/Thread) connectivity.  The STM32H573 host communicates
-with it over SPI at runtime: the preferred native CD3 firmware uses binary
-`M1_RPC`, while legacy firmware variants use AT commands or binary SPI. Firmware
+IEEE 802.15.4 (Zigbee/Thread) connectivity. The STM32H573 host communicates
+with it over SPI at runtime using native binary RPC or binary SPI. Firmware
 flashing uses **UART** (ROM bootloader protocol).
 
 Espressif's stock AT firmware downloads are **UART-only** and will **NOT** work
@@ -50,7 +55,7 @@ with the M1.  A custom SPI-configured build is required.
 
 | Repository | Description |
 |-----------|-------------|
-| [bedge117/esp32-at-monstatek-m1](https://github.com/bedge117/esp32-at-monstatek-m1) | **CD3-AT (legacy AT alternative)** — custom ESP32-C6 SPI AT firmware for M1 |
+| [bedge117/esp32-at-monstatek-m1](https://github.com/bedge117/esp32-at-monstatek-m1) | **CD3-AT (historical, unsupported in the current host build)** — custom ESP32-C6 SPI AT firmware for M1 |
 | [neddy299/esp32-at-monstatek-m1](https://github.com/neddy299/esp32-at-monstatek-m1) | CD3-AT fork with WiFi deauthentication (`AT+DEAUTH`, `AT+STASCAN`) |
 | [dagnazty/esp32-at-monstatek-m1](https://github.com/dagnazty/esp32-at-monstatek-m1) | CD3-AT fork (dag / T-800) — additional AT command extensions |
 | [hapaxx11/esp32-at-monstatek-m1](https://github.com/hapaxx11/esp32-at-monstatek-m1) | CD3-AT fork of neddy299 — adds `CMD_GET_STATUS` binary capability probe (eliminates `AT+CMD?` timeout) |

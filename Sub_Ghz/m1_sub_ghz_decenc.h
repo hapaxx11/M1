@@ -100,6 +100,8 @@ typedef struct
     volatile uint8_t pulse_det_stat; // Updated in interrupt
     volatile uint8_t pulse_det_pol; // Updated in interrupt
     uint16_t pulse_times[PACKET_PULSE_COUNT_MAX];
+    uint8_t capture_frame[40];
+    uint8_t capture_frame_len;
 } SubGHz_DecEnc_t;
 
 typedef struct
@@ -112,6 +114,8 @@ typedef struct
     uint16_t te;
     uint16_t bit_len;
     bool raw;
+    uint8_t capture_frame[40];
+    uint8_t capture_frame_len;
     /* Extended fields — populated by protocol decoders that set them */
     uint32_t serial_number;
     uint32_t rolling_code;
@@ -192,7 +196,7 @@ enum {
 	INFACTORY,
 	SCHRADER_TPMS,
 	/* --- New protocols (added after original 23) --- */
-	CHAMBERLAIN,
+	SECURITY_PLUS_10,
 	CLEMSA,
 	DOITRAND,
 	BETT,
@@ -209,7 +213,6 @@ enum {
 	CHAMBERLAIN_7BIT,
 	CHAMBERLAIN_8BIT,
 	CHAMBERLAIN_9BIT,
-	LIFTMASTER_10BIT,
 	DOOYA,
 	HONEYWELL,
 	INTERTECHNO,
@@ -322,6 +325,93 @@ enum {
 	KIA_V6,       /* 144-bit Manchester AES-128 frame */
 	ALLSTAR_FIREFLY,
 	SCHER_KHAN_MAGIC_CODE,
+	PPA,
+	JLR_V2,
+	CHAM_TRISTATE,
+	FREEZER,
+	FAAC_TM,
+	PROTECO,
+	DOORBELL32,
+	KEYFINDER2,
+	HT680,
+	PRASTEL,
+	TELCOMA_EDGE,
+	CARDIN_S508,
+	BELKORN,
+	URMET,
+	ELERO,
+	SOMFY_IOHC,
+	ROJAFLEX,
+	MICROCHIP_HCS361,
+	MICROCHIP_HCS362,
+	RENAULT_ONE_BUTTON,
+	ISUZU_STATIC,
+	KIA_MOBIS,
+	KIA_DENSO,
+	KIA_FORTE,
+	GM_RFA,
+	SUBARU_V1,
+	SUBARU_V2,
+	ISUZU_ROLLING,
+	MITSUBISHI_V0,
+	OPEL_V0,
+	CHEVROLET_V0,
+	PORSCHE_CAYENNE,
+	BMW,
+	MAZDA_SIEMENS,
+	SHERIFF_CFM,
+	HONDA_V5,
+	MERCEDES_V0,
+	OPEL_V1,
+	GM,
+	MERCEDES_V1,
+	TESLA_CHARGE,
+	NIDEC_RKE,
+	RENAULT_V2,
+	HYUNDAI_KIA_RIO,
+	SANTA_FE,
+	MARELLI,
+	VAG_POLO,
+	DUCATO_V0,
+	HONDA_V6,
+	HONDA_V4,
+	HONDA_V7,
+	HONDA_V9,
+	HONDA_V2_V3,
+	CONTINENTAL_KR5V2X,
+	HONDA_V10,
+	MITSUBISHI_V1,
+	MAZDA_V2,
+	RENAULT_V1_ARF,
+	DATSUN_LADA,
+	RENAULT_V4,
+	OPEL_ROLLING,
+	VOLVO_S40,
+	LEXUS_UX,
+	PSA_TWO_BUTTON,
+	VW_1,
+	LDV_V0,
+	LEXUS_V0,
+	MAZDA_V1,
+	BMW_FZV,
+	NISSAN_V0,
+	TOYOTA_FOXFW,
+	BMW_V2,
+	BMW_V3,
+	AUDI_V3,
+	BMW_CAS3,
+	SUZUKI_TS002,
+	HONDA_KR5V2X1X,
+	MIC6SC2,
+	OPEL_MOKKA,
+	SIEMENS_5WY72XX,
+	ALPS_FWB1U545,
+	CODE_ALARM_FRDPC2002,
+	ASTROSTART_2000,
+	CHRYSLER_CAR_REMOTE,
+	COMPUSTAR_1WG3R,
+	AUDIOVOX_PROOE3B,
+	HITAG2_RKE,
 };
 
 /* Weather station decoded data */
@@ -389,9 +479,18 @@ static inline bool subghz_psa_capture_needs_bruteforce(uint16_t protocol,
  *    rolling_code by the decoder.
  *  - Renault V0: 3 bytes (the 18-bit "Key2" tail word), stored in key2.
  *  - Renault V1: 3 bytes (frame bytes 8..10), stored in the key2 field.
+ *  - Mazda V1: 1 byte (the seven-bit frame tail), stored in key2.
+ *  - Toyota FoxFW: 1 byte (up to four trailing bits), stored in key2.
+ *  - Suzuki TS002: 1 byte (the final eight code bits), stored in key2.
+ *  - Audi V3: 5 bytes (24-bit counter, check, BCM2 layout flag), stored in key2.
+ *  - BMW CAS3: 8 bytes (bits beyond the first 64), stored in key2/Data.
  *  - Chrysler V0: 2 bytes (the 16-bit second wire word), stored in key2.
  *  - Ford V1: 8 bytes (full Key_2), stored in the key2 field.
  *  - Ford V2: 5 bytes (TailRaw), stored in the key2 field.
+ *  - JLR V2: 6 bytes (type, flags, folded ID and CRC), stored in key2.
+ *  - LDV V0: 8 bytes (the second 64-bit frame word), stored in key2.
+ *  - PSA 2-Button: 2 bytes (the 12-bit auxiliary word), stored in key2.
+ *  - Elero: 8 bytes (the final command/CRC portion), stored in key2.
  *  - Somfy Keytis: 3 bytes (Duration_Counter), stored in the key2 field.
  *  - Fiat V1: 8 bytes (m1_fiat_v1_pack_key2: 6-byte matched Hitag2 key,
  *    TE variant, tail bits, known-key-valid flag, frame XOR), stored in
@@ -402,26 +501,80 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
 {
     if (subghz_psa_capture_needs_bruteforce(protocol, serial_number))
         return 2u;
+    if (protocol == (uint16_t)NIDEC_RKE || protocol == (uint16_t)SANTA_FE ||
+        protocol == (uint16_t)VAG_POLO || protocol == (uint16_t)PSA_TWO_BUTTON)
+        return 2u;
     if (protocol == (uint16_t)RENAULT_V0)
         return 3u;
-    if (protocol == (uint16_t)RENAULT_V1)
+    if (protocol == (uint16_t)RENAULT_V1 || protocol == (uint16_t)RENAULT_V2 ||
+        protocol == (uint16_t)RENAULT_V4)
         return 3u;
+    if (protocol == (uint16_t)RENAULT_ONE_BUTTON ||
+        protocol == (uint16_t)KIA_MOBIS || protocol == (uint16_t)ISUZU_ROLLING ||
+        protocol == (uint16_t)DUCATO_V0 || protocol == (uint16_t)MAZDA_V1 ||
+        protocol == (uint16_t)TOYOTA_FOXFW || protocol == (uint16_t)SUZUKI_TS002)
+        return 1u;
+    if (protocol == (uint16_t)HONDA_KR5V2X1X)
+        return 7u;
+    if (protocol == (uint16_t)KIA_DENSO || protocol == (uint16_t)MERCEDES_V0 ||
+        protocol == (uint16_t)GM || protocol == (uint16_t)CONTINENTAL_KR5V2X ||
+        protocol == (uint16_t)MITSUBISHI_V1)
+        return 6u;
+    if (protocol == (uint16_t)KIA_FORTE || protocol == (uint16_t)GM_RFA ||
+        protocol == (uint16_t)HONDA_V7 || protocol == (uint16_t)OPEL_MOKKA)
+        return 3u;
+    if (protocol == (uint16_t)MITSUBISHI_V0 || protocol == (uint16_t)CHEVROLET_V0 ||
+        protocol == (uint16_t)OPEL_V0 || protocol == (uint16_t)OPEL_V1 ||
+        protocol == (uint16_t)HONDA_V10 ||
+        protocol == (uint16_t)RENAULT_V1_ARF ||
+        protocol == (uint16_t)SIEMENS_5WY72XX)
+        return 4u;
     if (protocol == (uint16_t)CHRYSLER_V0)
         return 2u;
     if (protocol == (uint16_t)FIAT_V1)
         return 8u;
     if (protocol == (uint16_t)FORD_V1)
         return 8u;
-    if (protocol == (uint16_t)FORD_V2)
+    if (protocol == (uint16_t)FORD_V2 || protocol == (uint16_t)AUDI_V3 ||
+        protocol == (uint16_t)HITAG2_RKE)
         return 5u;
+    if (protocol == (uint16_t)JLR_V2)
+        return 6u;
+    if (protocol == (uint16_t)CARDIN_S508 ||
+        protocol == (uint16_t)BELKORN || protocol == (uint16_t)ELERO ||
+        protocol == (uint16_t)SOMFY_IOHC || protocol == (uint16_t)ROJAFLEX ||
+        protocol == (uint16_t)SUBARU_V2 || protocol == (uint16_t)BMW ||
+        protocol == (uint16_t)HONDA_V5 || protocol == (uint16_t)MERCEDES_V1 ||
+        protocol == (uint16_t)HONDA_V9 || protocol == (uint16_t)BMW_CAS3 ||
+        protocol == (uint16_t)LEXUS_UX || protocol == (uint16_t)LDV_V0)
+        return 8u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;
-    if (protocol == (uint16_t)ALUTECH_AT4N)
+    if (protocol == (uint16_t)ALUTECH_AT4N ||
+        protocol == (uint16_t)MICROCHIP_HCS361 ||
+        protocol == (uint16_t)MICROCHIP_HCS362 ||
+        protocol == (uint16_t)NICE_FLOR_S)
         return 1u;
     if (protocol == (uint16_t)JAROLIFT || protocol == (uint16_t)BENINCA_ARC ||
         protocol == (uint16_t)HORMANN_BISECUR || protocol == (uint16_t)SECURITY_PLUS_20)
         return 8u;
     return 0u;
+}
+
+static inline uint8_t subghz_capture_key2_len_for_bits(uint16_t protocol,
+                                                       uint32_t serial_number,
+                                                       uint16_t bit_count)
+{
+    if (protocol == (uint16_t)MIC6SC2)
+        return bit_count > 64u ? (bit_count - 64u + 7u) / 8u : 0u;
+    if (protocol == (uint16_t)HONDA_V2_V3) {
+        if (bit_count == 120u)
+            return 8u;
+        if (bit_count == 148u)
+            return 5u;
+        return 0u;
+    }
+    return subghz_capture_key2_len(protocol, serial_number);
 }
 
 /** Complete-wire-frame lengths for protocols that save an upstream Raw field. */
@@ -431,18 +584,72 @@ static inline uint8_t subghz_capture_raw_len(uint16_t protocol)
         return 14u;
     if (protocol == (uint16_t)FORD_V3)
         return 13u;
+    if (protocol == (uint16_t)CONTINENTAL_KR5V2X)
+        return 14u;
+    if (protocol == (uint16_t)DATSUN_LADA)
+        return 11u;
+    if (protocol == (uint16_t)ALPS_FWB1U545)
+        return 10u;
     return 0u;
+}
+
+static inline uint8_t subghz_capture_raw_len_for_bits(uint16_t protocol,
+                                                       uint16_t bit_count)
+{
+    if (protocol == (uint16_t)HONDA_V5 && bit_count == 168u)
+        return 22u;
+    if (protocol == (uint16_t)LEXUS_V0 && bit_count == 224u)
+        return 28u;
+    if (protocol == (uint16_t)HONDA_V2_V3 && bit_count == 120u)
+        return 15u;
+    if (protocol == (uint16_t)ELERO && bit_count >= 232u && bit_count <= 320u &&
+        (bit_count & 7u) == 0u)
+        return bit_count / 8u;
+    if (protocol == (uint16_t)SOMFY_IOHC && bit_count >= 88u && bit_count <= 272u &&
+        (bit_count & 7u) == 0u)
+        return bit_count / 8u;
+    return subghz_capture_raw_len(protocol);
 }
 
 /** Pack complete frames without adding storage to the 50-entry history. */
 static inline uint8_t subghz_capture_raw_bytes(const SubGHz_Dec_Info_t *info,
-                                               uint8_t out[14])
+                                               uint8_t *out)
 {
-    const uint8_t len = subghz_capture_raw_len(info->protocol);
+    const uint8_t len = subghz_capture_raw_len_for_bits(info->protocol, info->bit_len);
     if (len == 0)
         return 0;
+    if (info->protocol == (uint16_t)LEXUS_V0 && info->bit_len == 224u) {
+        if (info->capture_frame_len != 28u)
+            return 0;
+        for (uint8_t i = 0; i < 28u; i++)
+            out[i] = info->capture_frame[i];
+        return len;
+    }
+    if (info->protocol == (uint16_t)HONDA_V2_V3 && info->bit_len == 120u) {
+        if (info->capture_frame_len != 15u)
+            return 0;
+        for (uint8_t i = 0; i < 15u; i++)
+            out[i] = info->capture_frame[i];
+        return len;
+    }
+    if (info->protocol == (uint16_t)ELERO || info->protocol == (uint16_t)SOMFY_IOHC) {
+        if (info->capture_frame_len != len)
+            return 0;
+        for (uint8_t i = 0; i < len; i++)
+            out[i] = info->capture_frame[i];
+        return len;
+    }
     for (uint8_t i = 0; i < 8u; i++)
         out[i] = (uint8_t)(info->key >> (56u - i * 8u));
+    if (info->protocol == (uint16_t)HONDA_V5 && info->bit_len == 168u) {
+        if (info->capture_frame_len != 6u)
+            return 0;
+        for (uint8_t i = 8u; i < 16u; i++)
+            out[i] = (uint8_t)(info->key2 >> ((15u - i) * 8u));
+        for (uint8_t i = 0; i < 6u; i++)
+            out[16u + i] = info->capture_frame[i];
+        return len;
+    }
     for (uint8_t i = 8u; i < len; i++)
         out[i] = (uint8_t)(info->key2 >> ((len - 1u - i) * 8u));
     return len;
@@ -517,7 +724,7 @@ uint8_t subghz_decode_oregon_v1(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_oregon3(uint16_t p, uint16_t pulsecount);
 
 /* New protocol decoders */
-uint8_t subghz_decode_chamberlain(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_security_plus_10(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_clemsa(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_doitrand(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_bett(uint16_t p, uint16_t pulsecount);
@@ -534,7 +741,90 @@ uint8_t subghz_decode_mastercode(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_7bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_8bit(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_chamberlain_9bit(uint16_t p, uint16_t pulsecount);
-uint8_t subghz_decode_liftmaster(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_chamberlain_tristate(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_freezer(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_faac_tm(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_proteco(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_doorbell32(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_keyfinder2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_ht680(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_prastel(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_telcoma_edge(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_cardin_s508(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_belkorn(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_urmet(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_elero(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_somfy_iohc(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_rojaflex(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_hcs361(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_hcs362(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_renault_one_button(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_isuzu_static(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_kia_mobis(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_kia_denso(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_kia_forte(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_gm_rfa(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_subaru_v1(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_subaru_v2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_isuzu_rolling(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mitsubishi_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_opel_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_chevrolet_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_porsche_cayenne(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_bmw(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mazda_siemens(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_sheriff_cfm(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v5(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mercedes_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_opel_v1(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_gm(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mercedes_v1(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_tesla_charge(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_nidec_rke(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_renault_v2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_hyundai_kia_rio(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_santa_fe(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_vag_polo(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_ducato_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v6(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v4(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v7(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v9(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v2_v3(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_continental(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_v10(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mitsubishi_v1(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mazda_v2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mazda_v1(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_renault_v1_arf(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_datsun_lada(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_renault_v4(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_opel_rolling(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_volvo_s40(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_lexus_ux(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_psa_two_button(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_vw1(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_ldv_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_lexus_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_bmw_fzv(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_nissan_v0(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_toyota_foxfw(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_bmw_v2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_bmw_v3(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_audi_v3(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_bmw_cas3(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_suzuki_ts002(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_honda_kr5v2x1x(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_mic6sc2(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_opel_mokka(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_siemens_5wy72xx(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_alps_fwb1u545(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_code_alarm(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_astrostart(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_chrysler_car_remote(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_compustar(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_audiovox(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_hitag2_rke(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_dooya(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_honeywell(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_intertechno(uint16_t p, uint16_t pulsecount);
@@ -549,6 +839,8 @@ uint8_t subghz_decode_thermopro_tx2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_gt_wt03(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_magicar(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_magic_code(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_ppa(uint16_t p, uint16_t pulsecount);
+uint8_t subghz_decode_jlr_v2(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_scher_khan_logicar(uint16_t p, uint16_t pulsecount);
 uint8_t subghz_decode_toyota(uint16_t p, uint16_t pulsecount);
 

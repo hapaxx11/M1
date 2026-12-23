@@ -82,18 +82,55 @@ typedef struct {
 	 * "field absent" from a genuine zero value and is set only by the parser. */
 	uint64_t key_2;
 	bool     has_key_2;
-	/* Complete upstream Raw frame: key holds bytes 0..7 and key_2 the rest. */
+	uint32_t crc;                           /* Optional Honda V7 CRC field */
+	bool     has_crc;
+	/* Complete upstream Raw frame: key holds bytes 0..7 and key_2 the rest.
+	 * Protocol-specific tails are retained here; Lexus V0 keeps the full frame. */
 	uint8_t  raw_len;
+	uint8_t  raw_tail[40];
 	uint8_t  variant;
 	/* Optional PSA frame type, as written by ProtoPirate and in recovered files. */
 	uint32_t protocol_type;
 	bool     has_protocol_type;
+	uint16_t installer_code;            /* Optional Nice O-Code IC field */
+	bool     has_installer_code;
+	/* Nice numeric CounterMode values use counter_mode directly; Static uses
+	 * counter_mode == STATIC plus this flag to distinguish KAT numeric mode 1. */
+	bool     nice_counter_replay;
 	/* Set to true when the file was loaded from an M1 native .sgh format
 	 * (not a Flipper .sub file).  Used to select the direct replay path
 	 * which feeds the original file into the streaming engine without any
 	 * temp-file conversion. */
 	bool     is_m1_native;
 } flipper_subghz_signal_t;
+
+typedef struct {
+	flipper_subghz_type_t type;
+	uint32_t frequency;
+	char     preset[FLIPPER_SUBGHZ_PRESET_MAX_LEN];
+	char     protocol[FLIPPER_SUBGHZ_PROTO_MAX_LEN];
+	uint32_t bit_count;
+	uint64_t key;
+	uint32_t te;
+	uint32_t serial;
+	uint32_t button;
+	uint32_t counter;
+	char     manufacture[FLIPPER_SUBGHZ_MANUF_MAX_LEN];
+	flipper_subghz_counter_mode_t counter_mode;
+	uint64_t key_2;
+	bool     has_key_2;
+	uint32_t crc;
+	bool     has_crc;
+	uint8_t  raw_len;
+	uint8_t  raw_tail[40];
+	uint8_t  variant;
+	uint32_t protocol_type;
+	bool     has_protocol_type;
+	uint16_t installer_code;
+	bool     has_installer_code;
+	bool     nice_counter_replay;
+	bool     is_m1_native;
+} flipper_subghz_key_file_t;
 
 #define FLIPPER_SUBGHZ_PSA_TEA_TYPE 0x36u
 
@@ -125,6 +162,9 @@ bool flipper_subghz_probe(const char *path, flipper_subghz_probe_t *out);
 
 /* Load a .sub file (Flipper format) or M1 native .sgh file */
 bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out);
+
+/* Load only key metadata, bounding the full parser's temporary raw-sample storage. */
+bool flipper_subghz_load_key_file(const char *path, flipper_subghz_key_file_t *out);
 
 /* Save a Flipper-compatible .sub file */
 bool flipper_subghz_save(const char *path, const flipper_subghz_signal_t *sig);
@@ -279,7 +319,14 @@ typedef struct {
     uint8_t type;
     uint8_t fx;
     uint8_t raw_len;
+    const uint8_t *raw_tail;
     uint8_t variant;
+    uint16_t installer_code;
+    bool     has_installer_code;
+    uint8_t  counter_mode;
+    bool     nice_counter_replay;
+    const uint8_t *urmet_raw;
+    uint8_t  urmet_raw_len;
 } flipper_subghz_key_capture_t;
 
 bool flipper_subghz_save_key_capture(const char *path, bool m1_native,

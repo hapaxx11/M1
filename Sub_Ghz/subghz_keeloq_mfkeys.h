@@ -28,6 +28,7 @@
  *   AABBCCDDEEFFAABB:3:ManufacturerName   (Secure Learning)
  *   AABBCCDDEEFFAABB:4:ManufacturerName   (Magic XOR Type 1)
  *   AABBCCDDEEFFAABB:5:ManufacturerName   (FAAC SLH)
+ *   Types 6/7/8 select Magic Serial Type 1/2/3 learning.
  *
  * **RocketGod format** (multi-line, as exported by
  *   RocketGod's SubGHz Toolkit for Flipper Zero):
@@ -61,6 +62,9 @@ typedef enum {
     KEELOQ_LEARN_SECURE          = 3,   /**< Secure learning (seed-based) */
     KEELOQ_LEARN_MAGIC_XOR_TYPE1 = 4,   /**< Magic XOR type 1 (Beninca) */
     KEELOQ_LEARN_FAAC_SLH        = 5,   /**< FAAC SLH seed-based learning */
+    KEELOQ_LEARN_MAGIC_SERIAL_TYPE1 = 6,
+    KEELOQ_LEARN_MAGIC_SERIAL_TYPE2 = 7,
+    KEELOQ_LEARN_MAGIC_SERIAL_TYPE3 = 8,
 } KeeLoqLearnType;
 
 /** One manufacturer key table entry. */

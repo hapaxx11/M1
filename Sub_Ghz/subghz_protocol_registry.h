@@ -183,8 +183,6 @@ typedef struct {
     /* --- Decode (M1 convention) --- */
     SubGhzDecodeFn       decode;    /**< Decoder function (NULL = not implemented) */
 
-    /* --- Info rendering --- */
-    SubGhzGetStringFn    get_string; /**< Polymorphic Info renderer (NULL = generic) */
 } SubGhzProtocolDef;
 
 /*============================================================================*/
@@ -212,6 +210,7 @@ int16_t subghz_protocol_find_by_name(const char *name);
 
 /** Get the protocol descriptor by index.  Returns NULL if out of range. */
 const SubGhzProtocolDef* subghz_protocol_get(uint16_t index);
+SubGhzGetStringFn subghz_protocol_get_string_fn(uint16_t index);
 
 /** Get the protocol name by index (equivalent to old protocol_text[]).  Returns NULL if out of range. */
 const char* subghz_protocol_get_name(uint16_t index);

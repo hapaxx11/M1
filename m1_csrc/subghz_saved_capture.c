@@ -106,15 +106,33 @@ void subghz_saved_capture_from_info(
     out->bit_count = info->bit_len;
     out->key = info->key;
     out->key_2 = subghz_capture_key2_value(info);
-    out->key_2_len = subghz_capture_key2_len(info->protocol, info->serial_number);
+    out->key_2_len = subghz_capture_key2_len_for_bits(
+        info->protocol, info->serial_number, info->bit_len);
     out->te = info->te;
     out->serial = info->serial_number;
     out->button = info->button_id;
     out->counter = info->rolling_code;
     out->type = (uint8_t)((info->key2 >> 16) & 0xFFu);
     out->fx = (uint8_t)(info->key2 & 0xFFu);
-    out->raw_len = subghz_capture_raw_len(info->protocol);
+    out->raw_len = subghz_capture_raw_len_for_bits(info->protocol, info->bit_len);
+    out->raw_tail = NULL;
+    if (info->protocol == (uint16_t)HONDA_V5 && info->bit_len == 168u &&
+        info->capture_frame_len == 6u)
+        out->raw_tail = info->capture_frame;
+    else if (info->protocol == (uint16_t)LEXUS_V0 && info->bit_len == 224u &&
+             info->capture_frame_len == 28u)
+        out->raw_tail = info->capture_frame;
+    else if (info->protocol == (uint16_t)HONDA_V2_V3 && info->bit_len == 120u &&
+             info->capture_frame_len == 15u)
+        out->raw_tail = info->capture_frame;
+    else if ((info->protocol == (uint16_t)ELERO ||
+              info->protocol == (uint16_t)SOMFY_IOHC) &&
+             info->capture_frame_len == out->raw_len)
+        out->raw_tail = info->capture_frame;
     out->variant = subghz_capture_ford_v3_variant(info);
+    out->urmet_raw = info->protocol == (uint16_t)URMET && info->capture_frame_len != 0u
+        ? info->capture_frame : NULL;
+    out->urmet_raw_len = info->protocol == (uint16_t)URMET ? info->capture_frame_len : 0u;
 }
 
 void subghz_saved_capture_from_history(

@@ -75,6 +75,10 @@ uint64_t nice_flor_s_encrypt(uint64_t data, const uint8_t table[NICE_FLOR_S_TABL
  * @return 44-bit plaintext: serial in [43:16], counter in [15:0]
  */
 uint64_t nice_flor_s_decrypt(uint64_t data, const uint8_t table[NICE_FLOR_S_TABLE_SIZE]);
+uint64_t nice_flor_s_encrypt_ic(uint64_t data, uint16_t installer_code,
+                                const uint8_t table[NICE_FLOR_S_TABLE_SIZE]);
+uint64_t nice_flor_s_decrypt_ic(uint64_t data, uint16_t installer_code,
+                                const uint8_t table[NICE_FLOR_S_TABLE_SIZE]);
 
 #ifdef __cplusplus
 }

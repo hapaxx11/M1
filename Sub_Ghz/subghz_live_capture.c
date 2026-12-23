@@ -10,9 +10,19 @@ uint8_t subghz_live_capture_feed(uint16_t duration, uint16_t *pulse_times,
                                  bool weather_only, SubGhzLiveDecodeFn decode,
                                  void *ctx)
 {
+    return subghz_live_capture_feed_ext(duration, pulse_times, pulse_count,
+                                        gap_total, weather_only,
+                                        PACKET_PULSE_TIME_MIN, decode, ctx);
+}
+
+uint8_t subghz_live_capture_feed_ext(uint16_t duration, uint16_t *pulse_times,
+                                     uint16_t *pulse_count, uint32_t *gap_total,
+                                     bool weather_only, uint16_t min_pulse,
+                                     SubGhzLiveDecodeFn decode, void *ctx)
+{
     const uint32_t gap_min = weather_only ? WEATHER_INTERPACKET_GAP_MIN : INTERPACKET_GAP_MIN;
 
-    if (duration < PACKET_PULSE_TIME_MIN)
+    if (duration < min_pulse)
     {
         *pulse_count = 0;
         *gap_total += duration;

@@ -23,22 +23,22 @@
 /*  Standard libc wrappers                                            */
 /* ------------------------------------------------------------------ */
 
-void *__wrap_malloc(size_t size)
+void *__attribute__((used, externally_visible)) __wrap_malloc(size_t size)
 {
     return pvPortMalloc(size);
 }
 
-void __wrap_free(void *ptr)
+void __attribute__((used, externally_visible)) __wrap_free(void *ptr)
 {
     vPortFree(ptr);
 }
 
-void *__wrap_calloc(size_t num, size_t size)
+void *__attribute__((used, externally_visible)) __wrap_calloc(size_t num, size_t size)
 {
     return pvPortCalloc(num, size);
 }
 
-void *__wrap_realloc(void *ptr, size_t size)
+void *__attribute__((used, externally_visible)) __wrap_realloc(void *ptr, size_t size)
 {
     return pvPortRealloc(ptr, size);
 }
@@ -47,25 +47,25 @@ void *__wrap_realloc(void *ptr, size_t size)
 /*  Newlib-nano reentrant (_r) wrappers                               */
 /* ------------------------------------------------------------------ */
 
-void *__wrap__malloc_r(struct _reent *r, size_t size)
+void *__attribute__((used, externally_visible)) __wrap__malloc_r(struct _reent *r, size_t size)
 {
     (void)r;
     return pvPortMalloc(size);
 }
 
-void __wrap__free_r(struct _reent *r, void *ptr)
+void __attribute__((used, externally_visible)) __wrap__free_r(struct _reent *r, void *ptr)
 {
     (void)r;
     vPortFree(ptr);
 }
 
-void *__wrap__calloc_r(struct _reent *r, size_t num, size_t size)
+void *__attribute__((used, externally_visible)) __wrap__calloc_r(struct _reent *r, size_t num, size_t size)
 {
     (void)r;
     return pvPortCalloc(num, size);
 }
 
-void *__wrap__realloc_r(struct _reent *r, void *ptr, size_t size)
+void *__attribute__((used, externally_visible)) __wrap__realloc_r(struct _reent *r, void *ptr, size_t size)
 {
     (void)r;
     return pvPortRealloc(ptr, size);

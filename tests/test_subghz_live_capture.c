@@ -114,6 +114,24 @@ void test_short_noise_and_overflow_reset_capture(void)
     TEST_ASSERT_EQUAL_UINT32(50, gap_total);
 }
 
+void test_high_rate_profile_retains_short_symbols(void)
+{
+    for (uint8_t i = 0; i < 20; i++) {
+        TEST_ASSERT_EQUAL_UINT8(PULSE_DET_NORMAL,
+            subghz_live_capture_feed_ext(13, pulses, &count, &gap_total, false,
+                                         5, decode_packet, NULL));
+        TEST_ASSERT_EQUAL_UINT8(PULSE_DET_NORMAL,
+            subghz_live_capture_feed_ext(13, pulses, &count, &gap_total, false,
+                                         5, decode_packet, NULL));
+    }
+    accept = true;
+    TEST_ASSERT_EQUAL_UINT8(PULSE_DET_EOP,
+        subghz_live_capture_feed_ext(4000, pulses, &count, &gap_total, false,
+                                     5, decode_packet, NULL));
+    TEST_ASSERT_EQUAL_UINT16(41, observed_count);
+    TEST_ASSERT_EQUAL_UINT16(13, observed[0]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -122,5 +140,6 @@ int main(void)
     RUN_TEST(test_megacode_long_data_spaces_stay_in_packet);
     RUN_TEST(test_long_boundary_retains_sync_pair_for_next_packet);
     RUN_TEST(test_short_noise_and_overflow_reset_capture);
+    RUN_TEST(test_high_rate_profile_retains_short_symbols);
     return UNITY_END();
 }

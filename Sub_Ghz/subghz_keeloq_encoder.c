@@ -212,6 +212,18 @@ KeeLoqEncResult keeloq_encode_replay(
     case KEELOQ_LEARN_MAGIC_XOR_TYPE1:
         device_key = keeloq_learn_magic_xor_type1(serial, mfr.key);
         break;
+    case KEELOQ_LEARN_MAGIC_SERIAL_TYPE1:
+        device_key = keeloq_learn_magic_serial_type1(
+            ((uint32_t)button << 28) | serial, mfr.key);
+        break;
+    case KEELOQ_LEARN_MAGIC_SERIAL_TYPE2:
+        device_key = keeloq_learn_magic_serial_type2(
+            ((uint32_t)button << 28) | serial, mfr.key);
+        break;
+    case KEELOQ_LEARN_MAGIC_SERIAL_TYPE3:
+        device_key = keeloq_learn_magic_serial_type3(
+            ((uint32_t)button << 28) | serial, mfr.key);
+        break;
     case KEELOQ_LEARN_FAAC_SLH:
         /* FAAC SLH requires a seed from the captured data that is not
          * available in this encoder path. */

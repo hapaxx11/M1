@@ -84,7 +84,7 @@ extern uint8_t subghz_decode_infactory(uint16_t, uint16_t);
 extern uint8_t subghz_decode_schrader(uint16_t, uint16_t);
 
 /* Community-contributed protocols */
-extern uint8_t subghz_decode_chamberlain(uint16_t, uint16_t);
+extern uint8_t subghz_decode_security_plus_10(uint16_t, uint16_t);
 extern uint8_t subghz_decode_clemsa(uint16_t, uint16_t);
 extern uint8_t subghz_decode_doitrand(uint16_t, uint16_t);
 extern uint8_t subghz_decode_bett(uint16_t, uint16_t);
@@ -101,7 +101,6 @@ extern uint8_t subghz_decode_mastercode(uint16_t, uint16_t);
 extern uint8_t subghz_decode_chamberlain_7bit(uint16_t, uint16_t);
 extern uint8_t subghz_decode_chamberlain_8bit(uint16_t, uint16_t);
 extern uint8_t subghz_decode_chamberlain_9bit(uint16_t, uint16_t);
-extern uint8_t subghz_decode_liftmaster(uint16_t, uint16_t);
 extern uint8_t subghz_decode_dooya(uint16_t, uint16_t);
 extern uint8_t subghz_decode_honeywell(uint16_t, uint16_t);
 extern uint8_t subghz_decode_intertechno(uint16_t, uint16_t);
@@ -215,6 +214,25 @@ extern uint8_t subghz_decode_psa(uint16_t, uint16_t);
 extern uint8_t subghz_decode_ford_v3(uint16_t, uint16_t);
 extern uint8_t subghz_decode_vag(uint16_t, uint16_t);
 extern uint8_t subghz_decode_kia_v6(uint16_t, uint16_t);
+extern uint8_t subghz_decode_ppa(uint16_t, uint16_t);
+extern uint8_t subghz_decode_jlr_v2(uint16_t, uint16_t);
+extern uint8_t subghz_decode_chamberlain_tristate(uint16_t, uint16_t);
+extern uint8_t subghz_decode_freezer(uint16_t, uint16_t);
+extern uint8_t subghz_decode_faac_tm(uint16_t, uint16_t);
+extern uint8_t subghz_decode_proteco(uint16_t, uint16_t);
+extern uint8_t subghz_decode_doorbell32(uint16_t, uint16_t);
+extern uint8_t subghz_decode_keyfinder2(uint16_t, uint16_t);
+extern uint8_t subghz_decode_ht680(uint16_t, uint16_t);
+extern uint8_t subghz_decode_prastel(uint16_t, uint16_t);
+extern uint8_t subghz_decode_telcoma_edge(uint16_t, uint16_t);
+extern uint8_t subghz_decode_cardin_s508(uint16_t, uint16_t);
+extern uint8_t subghz_decode_belkorn(uint16_t, uint16_t);
+extern uint8_t subghz_decode_urmet(uint16_t, uint16_t);
+extern uint8_t subghz_decode_elero(uint16_t, uint16_t);
+extern uint8_t subghz_decode_somfy_iohc(uint16_t, uint16_t);
+extern uint8_t subghz_decode_rojaflex(uint16_t, uint16_t);
+extern uint8_t subghz_decode_hcs361(uint16_t, uint16_t);
+extern uint8_t subghz_decode_hcs362(uint16_t, uint16_t);
 
 /*============================================================================*/
 /* Shorthand flags for common protocol profiles                                */
@@ -339,6 +357,17 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=340, .te_long=1020, .te_tolerance_pct=25, .min_count_bit_for_found=12 },
         .decode = subghz_decode_holtek,
     },
+    [SHERIFF_CFM] = {
+        .name   = "Sheriff CFM",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=400, .te_long=800, .te_delta=140,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_sheriff_cfm,
+    },
     [KEELOQ] = {
         .name   = "KeeLoq",
         .type   = SubGhzProtocolTypeDynamic,
@@ -346,7 +375,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=400, .te_long=800, .te_delta=180, .min_count_bit_for_found=64 },
         .decode = subghz_decode_keeloq,
-        .get_string = subghz_signal_format_keeloq_info,
     },
     [OREGON_V2] = {
         .name   = "Oregon2",
@@ -411,7 +439,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=250, .te_long=500, .te_delta=120, .min_count_bit_for_found=64 },
         .decode = subghz_decode_starline,
-        .get_string = subghz_signal_format_keeloq_info,
     },
     [GATE_TX] = {
         .name   = "GateTX",
@@ -473,13 +500,13 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
 
     /* ── Community-contributed protocols (indices 22..56) ─────────────── */
 
-    [CHAMBERLAIN] = {
-        .name   = "Cham_Code",
-        .type   = SubGhzProtocolTypeStatic,
-        .flags  = F_STATIC_MULTI,
+    [SECURITY_PLUS_10] = {
+        .name   = "Security+ 1.0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1500, .te_tolerance_pct=20, .min_count_bit_for_found=40 },
-        .decode = subghz_decode_chamberlain,
+        .decode = subghz_decode_security_plus_10,
     },
     [CLEMSA] = {
         .name   = "Clemsa",
@@ -536,7 +563,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=600, .te_long=1200, .te_delta=250, .min_count_bit_for_found=62 },
         .decode = subghz_decode_came_atomo,
-        .get_string = subghz_signal_format_came_atomo_info,
     },
     [NICE_FLOR_S] = {
         .name   = "Nice FloR-S",
@@ -545,7 +571,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1000, .te_tolerance_pct=20, .min_count_bit_for_found=52 },
         .decode = subghz_decode_nice_flor_s,
-        .get_string = subghz_signal_format_nice_flor_s_info,
     },
     [ALUTECH_AT4N] = {
         .name   = "Alutech AT-4N",
@@ -554,7 +579,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=400, .te_long=800, .te_delta=140, .min_count_bit_for_found=72 },
         .decode = subghz_decode_alutech,
-        .get_string = subghz_signal_format_alutech_at_4n_info,
     },
     [CENTURION] = {
         .name   = "Centurion",
@@ -593,7 +617,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=2000, .te_long=6000, .te_tolerance_pct=25, .min_count_bit_for_found=7 },
+        .timing = { .te_short=1000, .te_long=3000, .te_delta=200, .min_count_bit_for_found=7 },
         .decode = subghz_decode_chamberlain_7bit,
     },
     [CHAMBERLAIN_8BIT] = {
@@ -601,7 +625,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=2000, .te_long=6000, .te_tolerance_pct=25, .min_count_bit_for_found=8 },
+        .timing = { .te_short=1000, .te_long=3000, .te_delta=200, .min_count_bit_for_found=8 },
         .decode = subghz_decode_chamberlain_8bit,
     },
     [CHAMBERLAIN_9BIT] = {
@@ -609,16 +633,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeStatic,
         .flags  = F_STATIC_MULTI,
         .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=2000, .te_long=6000, .te_tolerance_pct=25, .min_count_bit_for_found=9 },
+        .timing = { .te_short=1000, .te_long=3000, .te_delta=200, .min_count_bit_for_found=9 },
         .decode = subghz_decode_chamberlain_9bit,
-    },
-    [LIFTMASTER_10BIT] = {
-        .name   = "Security+ 1.0",
-        .type   = SubGhzProtocolTypeDynamic,
-        .flags  = F_ROLLING_MULTI,
-        .filter = SubGhzProtocolFilter_Auto,
-        .timing = { .te_short=1000, .te_long=3000, .te_tolerance_pct=25, .min_count_bit_for_found=10 },
-        .decode = subghz_decode_liftmaster,
     },
     [DOOYA] = {
         .name   = "Dooya",
@@ -862,7 +878,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=427, .te_long=853, .te_delta=100, .min_count_bit_for_found=52 },
         .decode = subghz_decode_phoenix_v2,
-        .get_string = subghz_signal_format_phoenix_v2_info,
     },
     [REVERS_RB2] = {
         .name   = "Revers_RB2",
@@ -1024,9 +1039,10 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     },
     [X10] = {
         .name   = "X10",
-        .type   = SubGhzProtocolTypeDynamic,
+        .type   = SubGhzProtocolTypeStatic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=600, .te_long=1800, .te_delta=100, .min_count_bit_for_found=32 },
         .decode = subghz_decode_x10,
@@ -1130,7 +1146,6 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=400, .te_long=800, .te_delta=167,
                     .preamble_bits=12, .min_count_bit_for_found=72 },
         .decode = subghz_decode_jarolift,
-        .get_string = subghz_signal_format_keeloq_info,
     },
     [BENINCA_ARC] = {
         .name   = "Beninca ARC",
@@ -1165,19 +1180,14 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
          * Frequency: 310 MHz (North America) / 433.92 MHz (Europe)
          * Ref: https://github.com/evilpete/flipper_toolbox/raw/refs/heads/main/subghz/firecracker_spec.txt
          *
-         * Note: SubGhzProtocolFlag_Send is intentionally omitted. The generic
-         * static TX path (subghz_encode_ook_pwm) uses standard OOK PWM where
-         * bit-0 = short-HIGH + long-LOW and bit-1 = long-HIGH + short-LOW.
-         * CM17A/X10 requires a constant short HIGH with only the LOW duration
-         * varying (bit-0 = short-LOW, bit-1 = long-LOW). A generic send would
-         * produce an incorrect waveform until a protocol-specific TX encoder
-         * is implemented. FireCracker is decode/save-only for now.
+         * TX uses the dedicated X10/CM17A encoder with constant short HIGH
+         * and bit-dependent LOW durations; generic OOK PWM is incompatible.
          */
         .name   = "FireCracker",
         .type   = SubGhzProtocolTypeStatic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM  | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=562, .te_long=1688, .te_delta=100,
                     .min_count_bit_for_found=40 },
@@ -1230,6 +1240,18 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .timing = { .te_short=250, .te_long=500, .te_delta=100,
                     .min_count_bit_for_found=64 },
         .decode = subghz_decode_mazda_v0,
+    },
+    [HONDA_V5] = {
+        .name   = "Honda V5",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=63, .te_long=126, .te_delta=20,
+                    .min_count_bit_for_found=135 },
+        .decode = subghz_decode_honda_v5,
     },
     [HONDA_STATIC] = {
         .name   = "Honda Static",
@@ -1513,6 +1535,907 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
                     .min_count_bit_for_found=35 },
         .decode = subghz_decode_scher_khan_magic_code,
     },
+    [PPA] = {
+        .name   = "PPA",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=220,
+                    .min_count_bit_for_found=28 },
+        .decode = subghz_decode_ppa,
+    },
+    [JLR_V2] = {
+        .name   = "JLR V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=63, .te_long=127, .te_delta=30,
+                    .min_count_bit_for_found=144 },
+        .decode = subghz_decode_jlr_v2,
+    },
+    [CHAM_TRISTATE] = {
+        .name   = "Cham_Tristate",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_315_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=1000, .te_long=3000, .te_delta=200,
+                    .min_count_bit_for_found=10 },
+        .decode = subghz_decode_chamberlain_tristate,
+    },
+    [FREEZER] = {
+        .name   = "Freezer",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=120,
+                    .min_count_bit_for_found=24 },
+        .decode = subghz_decode_freezer,
+    },
+    [FAAC_TM] = {
+        .name   = "Faac TM",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433 | SubGhzProtocolFlag_868,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=400, .te_long=800, .te_delta=120,
+                    .min_count_bit_for_found=12 },
+        .decode = subghz_decode_faac_tm,
+    },
+    [PROTECO] = {
+        .name   = "Proteco",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=440, .te_long=880, .te_delta=150,
+                    .min_count_bit_for_found=24 },
+        .decode = subghz_decode_proteco,
+    },
+    [DOORBELL32] = {
+        .name   = "Doorbell32",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=515, .te_long=1545, .te_delta=200,
+                    .min_count_bit_for_found=32 },
+        .decode = subghz_decode_doorbell32,
+    },
+    [KEYFINDER2] = {
+        .name   = "KeyFinder2",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=350, .te_long=1020, .te_delta=150,
+                    .min_count_bit_for_found=11 },
+        .decode = subghz_decode_keyfinder2,
+    },
+    [HT680] = {
+        .name   = "HT680",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=600, .te_delta=200,
+                    .min_count_bit_for_found=36 },
+        .decode = subghz_decode_ht680,
+    },
+    [PRASTEL] = {
+        .name   = "Prastel",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=320, .te_long=640, .te_delta=150,
+                    .min_count_bit_for_found=42 },
+        .decode = subghz_decode_prastel,
+    },
+    [TELCOMA_EDGE] = {
+        .name   = "Telcoma/Cardin EDGE",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=1270, .te_long=2540, .te_delta=520,
+                    .min_count_bit_for_found=32 },
+        .decode = subghz_decode_telcoma_edge,
+    },
+    [CARDIN_S508] = {
+        .name   = "Cardin S508",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=100, .te_long=200, .te_delta=50,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_cardin_s508,
+    },
+    [BELKORN] = {
+        .name   = "BelKorn",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=481, .te_long=962, .te_delta=180,
+                    .min_count_bit_for_found=118 },
+        .decode = subghz_decode_belkorn,
+    },
+    [URMET] = {
+        .name   = "Urmet",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=5500, .te_delta=150,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_urmet,
+    },
+    [ELERO] = {
+        .name   = "Elero",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=13, .te_long=13, .te_delta=3,
+                    .min_count_bit_for_found=232 },
+        .decode = subghz_decode_elero,
+    },
+    [SOMFY_IOHC] = {
+        .name   = "Somfy-IOHC",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=26, .te_long=26, .te_delta=6,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_somfy_iohc,
+    },
+    [ROJAFLEX] = {
+        .name   = "RojaFlex-Remote",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=100, .te_long=100, .te_delta=25,
+                    .min_count_bit_for_found=72 },
+        .decode = subghz_decode_rojaflex,
+    },
+    [MICROCHIP_HCS361] = {
+        .name   = "Microchip-HCS361",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=400, .te_delta=140,
+                    .min_count_bit_for_found=67 },
+        .decode = subghz_decode_hcs361,
+    },
+    [MICROCHIP_HCS362] = {
+        .name   = "Microchip-HCS362",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=400, .te_delta=50,
+                    .min_count_bit_for_found=69 },
+        .decode = subghz_decode_hcs362,
+    },
+    [RENAULT_ONE_BUTTON] = {
+        .name   = "Renault 1-Button",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = F_ROLLING_433 | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=473, .te_long=946, .te_delta=120,
+                    .min_count_bit_for_found=72 },
+        .decode = subghz_decode_renault_one_button,
+    },
+    [ISUZU_STATIC] = {
+        .name   = "Isuzu Static",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = F_STATIC_433,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=523, .te_long=1046, .te_delta=120,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_isuzu_static,
+    },
+    [KIA_MOBIS] = {
+        .name   = "Kia Mobis",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=195, .te_long=390, .te_delta=60,
+                    .min_count_bit_for_found=72 },
+        .decode = subghz_decode_kia_mobis,
+    },
+    [KIA_DENSO] = {
+        .name   = "Kia Denso",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=175, .te_long=350, .te_delta=55,
+                    .min_count_bit_for_found=112 },
+        .decode = subghz_decode_kia_denso,
+    },
+    [KIA_FORTE] = {
+        .name   = "Kia Forte",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=490, .te_long=980, .te_delta=150,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_kia_forte,
+    },
+    [GM_RFA] = {
+        .name   = "GM RFA",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=118, .te_long=236, .te_delta=59,
+                    .min_count_bit_for_found=84 },
+        .decode = subghz_decode_gm_rfa,
+    },
+    [SUBARU_V1] = {
+        .name   = "Subaru V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=122, .te_long=244, .te_delta=60,
+                    .min_count_bit_for_found=56 },
+        .decode = subghz_decode_subaru_v1,
+    },
+    [SUBARU_V2] = {
+        .name   = "Subaru V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=700, .te_long=1400, .te_delta=300,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_subaru_v2,
+    },
+    [ISUZU_ROLLING] = {
+        .name   = "Isuzu Rolling",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=406, .te_long=812, .te_delta=203,
+                    .min_count_bit_for_found=105 },
+        .decode = subghz_decode_isuzu_rolling,
+    },
+    [MITSUBISHI_V0] = {
+        .name   = "Mitsubishi V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=100,
+                    .min_count_bit_for_found=96 },
+        .decode = subghz_decode_mitsubishi_v0,
+    },
+    [OPEL_V0] = {
+        .name   = "Opel V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=830, .te_long=5400, .te_delta=300,
+                    .min_count_bit_for_found=62 },
+        .decode = subghz_decode_opel_v0,
+    },
+    [CHEVROLET_V0] = {
+        .name   = "Chevrolet V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=120, .te_long=240, .te_delta=71,
+                    .min_count_bit_for_found=96 },
+        .decode = subghz_decode_chevrolet_v0,
+    },
+    [PORSCHE_CAYENNE] = {
+        .name   = "Porsche Cayenne",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_868 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=1680, .te_long=3370, .te_delta=500,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_porsche_cayenne,
+    },
+    [BMW] = {
+        .name   = "BMW",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=62, .te_long=124, .te_delta=25,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_bmw,
+    },
+    [MAZDA_SIEMENS] = {
+        .name   = "Mazda Siemens",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=100,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_mazda_siemens,
+    },
+    [MERCEDES_V0] = {
+        .name   = "Mercedes V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=150,
+                    .min_count_bit_for_found=112 },
+        .decode = subghz_decode_mercedes_v0,
+    },
+    [OPEL_V1] = {
+        .name   = "Opel V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=120, .te_long=240, .te_delta=70,
+                    .min_count_bit_for_found=93 },
+        .decode = subghz_decode_opel_v1,
+    },
+    [GM] = {
+        .name   = "GM",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=300, .te_long=500, .te_delta=120,
+                    .min_count_bit_for_found=112 },
+        .decode = subghz_decode_gm,
+    },
+    [MERCEDES_V1] = {
+        .name   = "Mercedes V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=50, .te_long=100, .te_delta=30,
+                    .min_count_bit_for_found=122 },
+        .decode = subghz_decode_mercedes_v1,
+    },
+    [TESLA_CHARGE] = {
+        .name   = "Tesla Charge",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=400, .te_long=800, .te_delta=140,
+                    .min_count_bit_for_found=50 },
+        .decode = subghz_decode_tesla_charge,
+    },
+    [NIDEC_RKE] = {
+        .name   = "Nidec RKE",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=120,
+                    .min_count_bit_for_found=56 },
+        .decode = subghz_decode_nidec_rke,
+    },
+    [RENAULT_V2] = {
+        .name   = "Renault V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=230, .te_long=460, .te_delta=60,
+                    .min_count_bit_for_found=82 },
+        .decode = subghz_decode_renault_v2,
+    },
+    [HYUNDAI_KIA_RIO] = {
+        .name   = "Hyundai/Kia RIO",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=312, .te_long=728, .te_delta=150,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_hyundai_kia_rio,
+    },
+    [SANTA_FE] = {
+        .name   = "SantaFe 13-16",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=125, .te_long=375, .te_delta=100,
+                    .min_count_bit_for_found=80 },
+        .decode = subghz_decode_santa_fe,
+    },
+    [MARELLI] = {
+        .name   = "MARELLI",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=260, .te_long=520, .te_delta=80,
+                    .min_count_bit_for_found=80 },
+        .decode = NULL,
+    },
+    [VAG_POLO] = {
+        .name   = "VAG Polo",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=300, .te_long=590, .te_delta=130,
+                    .min_count_bit_for_found=80 },
+        .decode = subghz_decode_vag_polo,
+    },
+    [DUCATO_V0] = {
+        .name   = "Fiat Ducato V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=400, .te_delta=99,
+                    .min_count_bit_for_found=71 },
+        .decode = subghz_decode_ducato_v0,
+    },
+    [HONDA_V6] = {
+        .name   = "Honda V6",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=800, .te_long=1600, .te_delta=170,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_honda_v6,
+    },
+    [HONDA_V4] = {
+        .name   = "Honda V4",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=750, .te_long=1100, .te_delta=200,
+                    .min_count_bit_for_found=51 },
+        .decode = subghz_decode_honda_v4,
+    },
+    [HONDA_V7] = {
+        .name   = "Honda V7",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=480, .te_delta=100,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_honda_v7,
+    },
+    [HONDA_V9] = {
+        .name   = "Honda V9",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=63, .te_long=126, .te_delta=25,
+                    .min_count_bit_for_found=134 },
+        .decode = subghz_decode_honda_v9,
+    },
+    [HONDA_V2_V3] = {
+        .name   = "HondaV2&V3",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=96, .te_long=192, .te_delta=50,
+                    .min_count_bit_for_found=100 },
+        .decode = subghz_decode_honda_v2_v3,
+    },
+    [CONTINENTAL_KR5V2X] = {
+        .name   = "Continental-KR5V2X",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=100, .te_long=200, .te_delta=25,
+                    .min_count_bit_for_found=112 },
+        .decode = subghz_decode_continental,
+    },
+    [HONDA_V10] = {
+        .name   = "Honda V10",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=104, .te_long=208, .te_delta=35,
+                    .min_count_bit_for_found=96 },
+        .decode = subghz_decode_honda_v10,
+    },
+    [MITSUBISHI_V1] = {
+        .name   = "Mitsubishi V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=200, .te_long=400, .te_delta=100,
+                    .min_count_bit_for_found=96 },
+        .decode = subghz_decode_mitsubishi_v1,
+    },
+    [MAZDA_V2] = {
+        .name   = "Mazda V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=250,
+                    .min_count_bit_for_found=63 },
+        .decode = subghz_decode_mazda_v2,
+    },
+    [RENAULT_V1_ARF] = {
+        .name   = "Renault V1 (ARF)",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_868 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=125, .te_long=250, .te_delta=69,
+                    .min_count_bit_for_found=82 },
+        .decode = subghz_decode_renault_v1_arf,
+    },
+    [DATSUN_LADA] = {
+        .name   = "Datsun Lada",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=110,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_datsun_lada,
+    },
+    [RENAULT_V4] = {
+        .name   = "Renault/xHorse V4",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=125, .te_long=250, .te_delta=70,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_renault_v4,
+    },
+    [OPEL_ROLLING] = {
+        .name   = "Opel Rolling",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=300, .te_long=450, .te_delta=60,
+                    .min_count_bit_for_found=32 },
+        .decode = subghz_decode_opel_rolling,
+    },
+    [VOLVO_S40] = {
+        .name   = "Volvo S40",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=300, .te_long=3400, .te_delta=150,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_volvo_s40,
+    },
+    [LEXUS_UX] = {
+        .name   = "Lexus UX",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=348, .te_long=696, .te_delta=174,
+                    .min_count_bit_for_found=256 },
+        .decode = subghz_decode_lexus_ux,
+    },
+    [PSA_TWO_BUTTON] = {
+        .name   = "PSA 2-Button",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=207, .te_long=414, .te_delta=103,
+                    .min_count_bit_for_found=76 },
+        .decode = subghz_decode_psa_two_button,
+    },
+    [VW_1] = {
+        .name   = "VW-1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=250,
+                    .min_count_bit_for_found=60 },
+        .decode = subghz_decode_vw1,
+    },
+    [LDV_V0] = {
+        .name   = "LDV V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=120,
+                    .min_count_bit_for_found=128 },
+        .decode = subghz_decode_ldv_v0,
+    },
+    [LEXUS_V0] = {
+        .name   = "Lexus V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=350, .te_long=700, .te_delta=150,
+                    .min_count_bit_for_found=224 },
+        .decode = subghz_decode_lexus_v0,
+    },
+    [MAZDA_V1] = {
+        .name   = "Mazda V1",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=505, .te_long=1010, .te_delta=200,
+                    .min_count_bit_for_found=71 },
+        .decode = subghz_decode_mazda_v1,
+    },
+    [BMW_FZV] = {
+        .name   = "BMW FZV",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=200,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_bmw_fzv,
+    },
+    [NISSAN_V0] = {
+        .name   = "Nissan V0",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=200,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_nissan_v0,
+    },
+    [TOYOTA_FOXFW] = {
+        .name   = "Toyota (FoxFW)",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=400, .te_long=800, .te_delta=100,
+                    .min_count_bit_for_found=66 },
+        .decode = subghz_decode_toyota_foxfw,
+    },
+    [BMW_V2] = {
+        .name   = "BMW V2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=150,
+                    .min_count_bit_for_found=56 },
+        .decode = subghz_decode_bmw_v2,
+    },
+    [BMW_V3] = {
+        .name   = "BMW/Mini V3",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=95, .te_long=190, .te_delta=40,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_bmw_v3,
+    },
+    [AUDI_V3] = {
+        .name   = "Audi V3",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=383, .te_long=766, .te_delta=180,
+                    .min_count_bit_for_found=96 },
+        .decode = subghz_decode_audi_v3,
+    },
+    [BMW_CAS3] = {
+        .name   = "BMW CAS3",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_868 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=1500, .te_delta=400,
+                    .min_count_bit_for_found=64 },
+        .decode = subghz_decode_bmw_cas3,
+    },
+    [SUZUKI_TS002] = {
+        .name   = "Suzuki TS002",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=257, .te_long=514, .te_delta=110,
+                    .min_count_bit_for_found=72 },
+        .decode = subghz_decode_suzuki_ts002,
+    },
+    [HONDA_KR5V2X1X] = {
+        .name   = "Honda-KR5V2X1X",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=60, .te_long=120, .te_delta=30,
+                    .min_count_bit_for_found=120 },
+        .decode = subghz_decode_honda_kr5v2x1x,
+    },
+    [MIC6SC2] = {
+        .name   = "MIC6SC2-CarRemote",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=250, .te_long=500, .te_delta=125,
+                    .min_count_bit_for_found=48 },
+        .decode = subghz_decode_mic6sc2,
+    },
+    [OPEL_MOKKA] = {
+        .name   = "Opel-Mokka",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=100, .te_long=200, .te_delta=50,
+                    .min_count_bit_for_found=82 },
+        .decode = subghz_decode_opel_mokka,
+    },
+    [SIEMENS_5WY72XX] = {
+        .name   = "Siemens-5WY72XX",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=220, .te_long=440, .te_delta=110,
+                    .min_count_bit_for_found=113 },
+        .decode = subghz_decode_siemens_5wy72xx,
+    },
+    [ALPS_FWB1U545] = {
+        .name   = "Alps-FWB1U545",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=500, .te_long=1000, .te_delta=250,
+                    .min_count_bit_for_found=76 },
+        .decode = subghz_decode_alps_fwb1u545,
+    },
+    [CODE_ALARM_FRDPC2002] = {
+        .name   = "CodeAlarm-FRDPC2002",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=550, .te_long=1100, .te_delta=100,
+                    .min_count_bit_for_found=60 },
+        .decode = subghz_decode_code_alarm,
+    },
+    [ASTROSTART_2000] = {
+        .name   = "Astrostart-2000",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_300 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=326, .te_long=526, .te_delta=80,
+                    .min_count_bit_for_found=52 },
+        .decode = subghz_decode_astrostart,
+    },
+    [CHRYSLER_CAR_REMOTE] = {
+        .name   = "Chrysler-CarRemote",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=350, .te_long=700, .te_delta=100,
+                    .min_count_bit_for_found=48 },
+        .decode = subghz_decode_chrysler_car_remote,
+    },
+    [COMPUSTAR_1WG3R] = {
+        .name   = "Compustar-1WG3R",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=708, .te_long=1076, .te_delta=0,
+                    .min_count_bit_for_found=35 },
+        .decode = subghz_decode_compustar,
+    },
+    [AUDIOVOX_PROOE3B] = {
+        .name   = "Audiovox-PROOE3B",
+        .type   = SubGhzProtocolTypeStatic,
+        .flags  = SubGhzProtocolFlag_300 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=445, .te_long=895, .te_delta=0,
+                    .min_count_bit_for_found=25 },
+        .decode = subghz_decode_audiovox,
+    },
+    [HITAG2_RKE] = {
+        .name   = "Hitag2",
+        .type   = SubGhzProtocolTypeDynamic,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
+        .filter = SubGhzProtocolFilter_Auto,
+        .timing = { .te_short=240, .te_long=480, .te_delta=120,
+                    .min_count_bit_for_found=88 },
+        .decode = subghz_decode_hitag2_rke,
+    },
 };
 
 const uint16_t subghz_protocol_registry_count =
@@ -1520,13 +2443,13 @@ const uint16_t subghz_protocol_registry_count =
 
 /*
  * Build-time check: ensure registry does not exceed legacy array capacity.
- * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 132.
+ * LEGACY_PROTOCOL_MAX is defined in m1_sub_ghz_decenc.c as 224.
  * If the registry grows beyond this, increase LEGACY_PROTOCOL_MAX or remove
  * legacy array support.
  */
 _Static_assert(
-    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 132,
-    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (132) — increase the limit");
+    sizeof(subghz_protocol_registry) / sizeof(subghz_protocol_registry[0]) <= 224,
+    "Protocol registry exceeds LEGACY_PROTOCOL_MAX (224) — increase the limit");
 
 /*============================================================================*/
 /* Registry Lookup Implementations                                             */
@@ -1569,6 +2492,8 @@ int16_t subghz_protocol_find_by_name(const char *name)
         { "LaCrosse_TX141THBv2", "TX141THBv2" },
         { "Oregon v2", "Oregon2" },
         { "Honeywell Sec", "Honeywell" },
+        { "Continental RKE", "Continental-KR5V2X" },
+        { "Continental KR5V2X Car Remote", "Continental-KR5V2X" },
     };
     for (uint32_t a = 0; a < sizeof(aliases) / sizeof(aliases[0]); a++) {
         if (subghz_name_compare_normalized(aliases[a].alias, name) != 0)
@@ -1588,6 +2513,26 @@ const SubGhzProtocolDef* subghz_protocol_get(uint16_t index)
 {
     if (index >= subghz_protocol_registry_count) return NULL;
     return &subghz_protocol_registry[index];
+}
+
+SubGhzGetStringFn subghz_protocol_get_string_fn(uint16_t index)
+{
+    switch (index) {
+    case KEELOQ:
+    case STAR_LINE:
+    case JAROLIFT:
+        return subghz_signal_format_keeloq_info;
+    case CAME_ATOMO:
+        return subghz_signal_format_came_atomo_info;
+    case NICE_FLOR_S:
+        return subghz_signal_format_nice_flor_s_info;
+    case ALUTECH_AT4N:
+        return subghz_signal_format_alutech_at_4n_info;
+    case PHOENIX_V2:
+        return subghz_signal_format_phoenix_v2_info;
+    default:
+        return NULL;
+    }
 }
 
 const char* subghz_protocol_get_name(uint16_t index)

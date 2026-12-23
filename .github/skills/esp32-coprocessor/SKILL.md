@@ -8,13 +8,18 @@ description: ESP32-C6 coprocessor reference: AT vs binary-SPI firmware variants,
 > Extracted from CLAUDE.md. See also documentation/esp32_firmware.md for the
 > full AT-command and firmware reference.
 
+> **Current host policy:** Legacy ESP-AT text firmware is disabled with
+> `M1_ESP32_AT_ENABLE=0` in `m1_csrc/m1_compile_cfg.h`. Hapax, C3 brain,
+> MtkCore, and SiN360 binary transports remain supported. AT sections below
+> are retained only as historical reference.
+
 ## ESP32-C6 Coprocessor
 
 ### Firmware Source
 
 > **Native brain CD3 is the recommended primary firmware** for most M1 users
-> because it provides the broadest integrated feature set. The AT and SiN360
-> variants remain supported alternatives when a specific capability is needed.
+> because it provides the broadest integrated feature set. SiN360 remains a
+> supported alternative when a specific capability is needed.
 
 #### CD3-AT firmware (legacy AT-command alternative — bedge117 / neddy299 / dag)
 - **Source repo**: [`bedge117/esp32-at-monstatek-m1`](https://github.com/bedge117/esp32-at-monstatek-m1) (CD3-AT — not to be confused with the newer CD3 native `m1-esp32-brain` firmware below)
@@ -63,7 +68,7 @@ via `esp32_firmware_transport(cap_bitmap)` (`esp32_feature_map.c`), returning
 | MtkCore (Legacy-SPI compat) | `MTKCORE` host-classifier bit (zero on-wire bitmap + dotted-semver `fw_name`) | `ESP32_TRANSPORT_RPC` |
 | brain CD3 (`m1-esp32-brain`) | `HANDSHAKE && (802154_TX \|\| BLE_SPAM)` | `ESP32_TRANSPORT_RPC` |
 | SiN360 | `BLE_HID && !WIFI_JOIN` | `ESP32_TRANSPORT_BINARY_SPI` |
-| AT builds **incl. legacy CD3-AT** | any other non-zero bitmap | `ESP32_TRANSPORT_AT` |
+| AT builds **incl. legacy CD3-AT** | any other non-zero bitmap | `ESP32_TRANSPORT_NONE` when `M1_ESP32_AT_ENABLE=0` |
 | unknown / not probed | zero bitmap | `ESP32_TRANSPORT_NONE` |
 
 - **MtkCore (`Monstatek/MonstaTek-Esp32-Core`) Legacy-SPI compatibility:** MtkCore's

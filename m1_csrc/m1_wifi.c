@@ -65,7 +65,7 @@
 
 static inline bool wifi_use_at_transport(void)
 {
-	return m1_esp32_active_transport() == ESP32_TRANSPORT_AT;
+	return M1_ESP32_AT_ENABLE && m1_esp32_active_transport() == ESP32_TRANSPORT_AT;
 }
 
 #define M1_LOGDB_TAG	"Wifi"

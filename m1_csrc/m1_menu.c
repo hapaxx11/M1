@@ -44,9 +44,6 @@
 #include "m1_flipper_integration.h"
 #endif
 
-#ifdef M1_APP_CAN_ENABLE
-#include "m1_can.h"
-#endif
 
 /*************************** D E F I N E S ************************************/
 
@@ -134,17 +131,6 @@ S_M1_Menu_t menu_BadUSB =
 };
 #endif /* M1_APP_BADUSB_ENABLE */
 
-/*-------------------------------- > Games -----------------------------------*/
-#ifdef M1_APP_GAMES_ENABLE
-
-extern void games_scene_entry(void);
-
-S_M1_Menu_t menu_Games =
-{
-    "Games", games_scene_entry, NULL, NULL, 0, 0, menu_m1_icon_games, NULL, {0}
-};
-#endif /* M1_APP_GAMES_ENABLE */
-
 /*-------------------------------- > Apps ------------------------------------*/
 #ifdef M1_APP_APPS_ENABLE
 #include "m1_app_manager.h"
@@ -163,14 +149,14 @@ S_M1_Menu_t menu_Apps =
 const S_M1_Menu_t menu_Main =
 {
 #if defined(M1_APP_BADUSB_ENABLE) && defined(M1_APP_GAMES_ENABLE)
-    "Main Menu", NULL, NULL, NULL, 10, 0, NULL, NULL,
-    {&menu_Sub_GHz, &menu_125KHz_RFID, &menu_NFC, &menu_Infrared, &menu_GPIO, &menu_Wifi, &menu_Bluetooth, &menu_BadUSB, &menu_Games, &menu_Settings}
+    "Main Menu", NULL, NULL, NULL, 9, 0, NULL, NULL,
+    {&menu_Sub_GHz, &menu_125KHz_RFID, &menu_NFC, &menu_Infrared, &menu_GPIO, &menu_Wifi, &menu_Bluetooth, &menu_BadUSB, &menu_Settings}
 #elif defined(M1_APP_BADUSB_ENABLE)
     "Main Menu", NULL, NULL, NULL, 9, 0, NULL, NULL,
     {&menu_Sub_GHz, &menu_125KHz_RFID, &menu_NFC, &menu_Infrared, &menu_GPIO, &menu_Wifi, &menu_Bluetooth, &menu_BadUSB, &menu_Settings}
 #elif defined(M1_APP_GAMES_ENABLE)
-    "Main Menu", NULL, NULL, NULL, 9, 0, NULL, NULL,
-    {&menu_Sub_GHz, &menu_125KHz_RFID, &menu_NFC, &menu_Infrared, &menu_GPIO, &menu_Wifi, &menu_Bluetooth, &menu_Games, &menu_Settings}
+    "Main Menu", NULL, NULL, NULL, 8, 0, NULL, NULL,
+    {&menu_Sub_GHz, &menu_125KHz_RFID, &menu_NFC, &menu_Infrared, &menu_GPIO, &menu_Wifi, &menu_Bluetooth, &menu_Settings}
 #else
     "Main Menu", NULL, NULL, NULL, 8, 0, NULL, NULL,
     {&menu_Sub_GHz, &menu_125KHz_RFID, &menu_NFC, &menu_Infrared, &menu_GPIO, &menu_Wifi, &menu_Bluetooth, &menu_Settings}
@@ -255,9 +241,6 @@ static void menu_main_build(void)
     menu_Main_dynamic.submenu[idx++] = &menu_Bluetooth;
 #ifdef M1_APP_BADUSB_ENABLE
     menu_Main_dynamic.submenu[idx++] = &menu_BadUSB;
-#endif
-#ifdef M1_APP_GAMES_ENABLE
-    menu_Main_dynamic.submenu[idx++] = &menu_Games;
 #endif
     if (show_apps)
         menu_Main_dynamic.submenu[idx++] = &menu_Apps;

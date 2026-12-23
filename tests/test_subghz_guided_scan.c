@@ -63,6 +63,32 @@ void test_unknown_hit_modulation_uses_signature_then_safe_am_default(void)
     TEST_ASSERT_EQUAL_UINT8(SUBGHZ_GUIDED_MOD_AM650, entry.mod_idx);
 }
 
+void test_elero_hit_uses_high_rate_modem_and_honda_v5_uses_hondafm(void)
+{
+    rf_protocol_sig_t sig;
+    rf_sweep_hit_t hit;
+    SubGhzGuidedEntry entry;
+    memset(&sig, 0, sizeof(sig));
+    memset(&hit, 0, sizeof(hit));
+    sig.mod = RF_MOD_FSK;
+    sig.registry_index = 145;
+    hit.freq_hz = 869400000UL;
+    hit.mod = RF_MOD_FSK;
+    hit.confirmed_sig = &sig;
+
+    TEST_ASSERT_TRUE(subghz_guided_entry_from_hit(&entry, &hit));
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_GUIDED_MOD_MSK100K, entry.mod_idx);
+
+    sig.registry_index = 166;
+    hit.freq_hz = 433657070UL;
+    TEST_ASSERT_TRUE(subghz_guided_entry_from_hit(&entry, &hit));
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_GUIDED_MOD_HONDAFM, entry.mod_idx);
+
+    sig.registry_index = 146;
+    TEST_ASSERT_TRUE(subghz_guided_entry_from_hit(&entry, &hit));
+    TEST_ASSERT_EQUAL_UINT8(SUBGHZ_GUIDED_MOD_FM476, entry.mod_idx);
+}
+
 void test_invalid_frequency_and_null_inputs_are_rejected(void)
 {
     SubGhzGuidedEntry entry = {0};
@@ -163,6 +189,7 @@ int main(void)
     RUN_TEST(test_honda_style_ook_hit_maps_to_am650_and_exact_frequency);
     RUN_TEST(test_fsk_hit_maps_to_fm476);
     RUN_TEST(test_unknown_hit_modulation_uses_signature_then_safe_am_default);
+    RUN_TEST(test_elero_hit_uses_high_rate_modem_and_honda_v5_uses_hondafm);
     RUN_TEST(test_invalid_frequency_and_null_inputs_are_rejected);
     RUN_TEST(test_report_plan_deduplicates_identical_channels_and_preserves_modulation);
     RUN_TEST(test_decode_confirmed_modulation_is_available_for_handoff);

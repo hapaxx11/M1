@@ -7,7 +7,7 @@ M1 firmware, recording its current emulation capability, the technical reason fo
 any limitation, and where to look for new information that might unlock emulation
 in the future.
 
-**Last reviewed:** 2026-10-17
+**Last reviewed:** 2026-12-22
 
 ---
 
@@ -18,6 +18,7 @@ in the future.
 | ✅ **Replayable** — plain OOK PWM, no cipher | 9 | No key material needed; direct OOK PWM re-encode |
 | 🔑 **Replayable with manufacturer key** | 3 | Keys embedded at build time; SD card fallback supported |
 | 🔒 **Custom path — special encoder** | 1 | Security+ 1.0 ternary brute-force counter mode |
+| 🔁 **Exact replay — decoder-derived/custom frame encoders** | 42 | Complete saved frame fields; no unsupported fresh-code claims |
 | ❌ **Not emulatable** — cipher or protocol barrier | 8 | See per-protocol notes below |
 
 ---
@@ -267,12 +268,15 @@ build-injected keystores do.
 
 `SubGHz/assets/hitag2_keys.txt` accepts Flipper/doctor-firmware `UID KEY EPOCH
 SEED` records. Keys and epochs are used only after reproducing the captured
-hop; Fiat and standard byte orders are both tried. Fiat V1/V2 and Renault V1
-then generate fresh frames through the normal saved-file TX path, while
-unverified Fiat V2 and Renault V1 captures replay their complete frames.
+hop; Fiat and standard byte orders are both tried. Fiat V1/V2, Renault V1, and
+Hitag2 RKE then generate fresh frames through the normal saved-file TX path,
+while unverified Fiat V2 and Renault V1 captures replay their complete frames.
+Hitag2 RKE persists the full 32-bit keystream and FoxFW `Data`; its recovered
+key is stored in standard byte order and TX stops at the 10-bit counter wrap so
+an equivalent key can be re-fit from fresh captures.
 
-The same Brute Force scene also performs two-capture Fiat V1/V2 full-key
-recovery. The second capture must have the same UID and a different hop.
+The same Brute Force scene also performs two-capture Fiat V1/V2 and Hitag2 RKE
+full-key recovery. The second capture must have the same UID and a different hop.
 `Sub_Ghz/subghz_hitag2_hell.c` streams all 2^19 candidates through qDoctor's
 32-lane Hitag2 Hell CPU kernel and verifies each state immediately, avoiding
 multi-megabyte candidate and result arrays. All four Fiat V2 IV interpretations
@@ -280,6 +284,13 @@ are checked. The existing low-priority worker reports progress and BACK cancels;
 a successful key is saved in the UID database for subsequent fresh-frame TX.
 Real FCA button-flag frames and checked Maserati frames remain exact-replay
 only; no unvalidated hop is synthesized.
+
+Microchip HCS361/HCS362 captures retain their decoded line variant and chip
+status. When a keystore entry reproduces the captured button/discriminator and
+counter, the custom encoder advances the counter, regenerates the chip CRC, and
+transmits in all six HCS361 PWM/PIWM modes or HCS362 PWM/Manchester mode.
+Unknown or mismatched keys reject TX. Chrysler-CarRemote additionally has exact
+sync/preamble/two-packet fixed-code TX, and HT680 has validated 41-symbol TX.
 
 ## ProtoPirate TX encoders (PSA / Kia V6 / VAG)
 
@@ -456,7 +467,79 @@ recommended for production builds.
 
 ---
 
-## ❌ Not Emulatable (current state, 2026-04-20)
+## 🔁 Decoder-derived exact replay (reviewed 2026-12-22)
+
+These M1 encoders reproduce a captured frame from persisted fields. An upstream
+"decode-only" annotation is not treated as a replay barrier when the wire format
+is known and every required byte is available. These paths do not infer a fresh
+rolling code; fresh-code TX remains limited to the separately documented keyed
+algorithms. TX→decoder host tests cover each row, but external off-air fixtures
+remain necessary for independent RF validation.
+
+| Protocol | TX decision | Persistence and compatibility |
+|----------|-------------|-------------------------------|
+| **X10** | Exact constant-short-HIGH replay | Existing saved key |
+| **FireCracker** | Exact constant-short-HIGH replay | Existing saved key |
+| **CodeAlarm-FRDPC2002** | Exact replay; folded ID/button retained | Ordinary key persistence |
+| **MIC6SC2-CarRemote** | Exact replay | Bit-length-aware 0–3-byte auxiliary word |
+| **Siemens-5WY72XX** | Exact replay | Four-byte auxiliary word |
+| **Alps-FWB1U545** | Exact replay | Ten-byte Raw plus FoxFW Key/Data; legacy no-Raw import retained |
+| **Cardin S508** | Exact replay | High/low 64-bit Key/Data words |
+| **Renault 1-Button** | Exact replay | Auxiliary word retained |
+| **Isuzu Static** | Exact replay | Existing saved key |
+| **Kia Mobis** | Exact replay | Auxiliary word retained |
+| **Kia Denso** | Exact replay | Six-byte prefix retained |
+| **Kia Forte** | Exact replay | Three-byte prefix retained |
+| **Opel V0** | Exact replay with nominal reference timing | All 62–66 bits and trailing seed retained |
+| **Opel V1** | Exact replay with XTEA tail validation | Complete 93-bit frame and 29-bit auxiliary word |
+| **JLR V2** | Locked/encrypted exact replay; existing open next-counter TX retained | Complete 18-byte payload and CRC retained |
+| **Honda V5** | Exact 135-bit TX with regenerated CRC; exact 168-bit TX | 168-bit TX requires both 64-bit words and raw[16..21]; older tail-less files stay receive-only |
+| **Honda-KR5V2X1X** | Exact replay | Seven-byte auxiliary word |
+| **Opel-Mokka** | Exact replay | First 82-bit packet and 18-bit auxiliary word |
+| **Continental-KR5V2X** | Exact replay | Complete Raw frame; FoxFW Continental RKE alias retained |
+| **Renault V2** | Exact replay | Data2/Key_2 tail retained |
+| **Honda V7** | Exact replay | Mode/CRC/Tail/Data fields retained |
+| **Nidec RKE** | Exact replay | Security auxiliary word retained |
+| **VAG Polo** | Exact replay | Hdr/ButtonRaw/Data fields retained |
+| **Honda V4** | Exact replay | Decoder fields retained |
+| **Fiat Ducato V0** | Exact replay | CRC/Hop/Data fields retained |
+| **BMW V2** | Exact replay | Serial/Cnt/Hdr/Trl fields retained |
+| **GM RFA** | Exact replay | Three-byte prefix retained |
+| **Isuzu Rolling** | Exact replay | Trailer retained |
+| **Chevrolet V0** | Exact replay | Seed retained |
+| **Subaru V2** | Exact replay | Complete 128-bit Key/Key_2 |
+| **Toyota (FoxFW)** | Exact B- and C-variant replay | Toyota/Tail fields retained |
+| **Renault/xHorse V4** | Exact replay | Data2/Data fields retained |
+| **Honda V10** | Exact replay | Flags/Status/Tail/Data fields retained |
+| **Honda V9** | Exact replay with regenerated CRC | Seventeen-byte Data and FoxFW metadata; zero/max serial and fingerprint gates enforced |
+| **LDV V0** | Exact replay | Complete 128-bit Key/Key_2 |
+| **Volvo S40** | Exact replay | Ordinary 64-bit key persistence |
+| **BMW FZV** | Exact four-copy replay | Ordinary 64-bit key persistence; opaque rolling bytes are not advanced |
+| **Nissan V0** | Exact replay | Ordinary 64-bit key persistence; opaque rolling bytes are not advanced |
+| **Lexus UX** | Exact four-copy replay with regenerated CRC-16 | Code/ID/button and auxiliary word retained |
+| **Lexus V0** | Exact replay | Complete 28-byte Raw required; older files without Raw stay receive-only |
+| **HondaV2&V3** | Exact V2 replay from packed fields; exact fixed/hopping V3 replay | V3 requires complete 15-byte Raw; older V3 files without Raw stay receive-only |
+| **RojaFlex-Remote** | Exact 88-bit CRC and 72-bit bridge replay | Key/Key_2 already preserve every payload bit |
+| **Elero** | Exact replay with regenerated whitening and CRC-checked frame | Complete de-whitened 29–40-byte Raw required; older valid-width files without Raw stay receive-only |
+| **Somfy-IOHC** | Exact replay with regenerated UART framing | Complete 11–34-byte Raw including AES-MAC required; older files without Raw stay receive-only |
+
+The real Saved→Emulate converter uses `flipper_subghz_load_key_file()` so the
+validated loader's complete auxiliary fields, raw frames, and presence flags
+match these tables. Live decoding forwards the complete frames required by
+Elero, Somfy-IOHC, Lexus V0, and HondaV2&V3 through `subghz_decenc_read()`;
+LDV V0 and PSA 2-Button persist their 8-byte and 2-byte auxiliary words. The
+`subghz_capture_integration` suite covers decoder → live read → save → reload,
+while the codec suites cover save/reload → TX → decoder for both file formats.
+
+For the opaque rolling fields in this table, exact replay is the documented TX
+boundary. A new frame is synthesized only where a validated counter/cipher
+implementation already exists elsewhere in this document. Source-backed cipher
+barriers remain listed below; incomplete persistence is never filled with
+invented bytes.
+
+---
+
+## ❌ Not Emulatable (current state, 2026-12-22)
 
 ### Security+ 2.0
 - **Modulation:** FSK, 303/315/390 MHz

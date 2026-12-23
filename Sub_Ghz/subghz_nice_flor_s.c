@@ -118,3 +118,59 @@ uint64_t nice_flor_s_decrypt(uint64_t data,
 
     return data;
 }
+
+uint64_t nice_flor_s_encrypt_ic(uint64_t data, uint16_t installer_code,
+                                const uint8_t table[NICE_FLOR_S_TABLE_SIZE])
+{
+    uint8_t *p = (uint8_t *)&data;
+    for (uint8_t round = 0; round < 2u; round++) {
+        uint8_t k = table[p[0] & 0x1Fu];
+        magic_xor(p, k);
+        p[5] &= 0x0Fu;
+        p[0] ^= k & 0xE0u;
+        k = table[p[0] >> 3] + 0x25u;
+        magic_xor(p, k);
+        p[5] &= 0x0Fu;
+        p[0] ^= k & 0x07u;
+        if (round == 0u) {
+            k = p[0]; p[0] = p[1]; p[1] = k;
+        }
+    }
+    p[5] = ~p[5] & 0x0Fu;
+    uint8_t k = ~p[4];
+    p[4] = p[0] ^ (installer_code >> 8);
+    p[0] = ~p[2];
+    p[2] = k;
+    k = p[1] ^ (installer_code & 0xFFu);
+    p[1] = ~p[3];
+    p[3] = k;
+    return data;
+}
+
+uint64_t nice_flor_s_decrypt_ic(uint64_t data, uint16_t installer_code,
+                                const uint8_t table[NICE_FLOR_S_TABLE_SIZE])
+{
+    uint8_t *p = (uint8_t *)&data;
+    uint8_t k = p[4] ^ (installer_code >> 8);
+    p[5] = ~p[5];
+    p[4] = ~p[2];
+    p[2] = ~p[0];
+    p[0] = k;
+    k = p[3] ^ (installer_code & 0xFFu);
+    p[3] = ~p[1];
+    p[1] = k;
+    for (uint8_t round = 0; round < 2u; round++) {
+        k = table[p[0] >> 3] + 0x25u;
+        magic_xor(p, k);
+        p[5] &= 0x0Fu;
+        p[0] ^= k & 0x07u;
+        k = table[p[0] & 0x1Fu];
+        magic_xor(p, k);
+        p[5] &= 0x0Fu;
+        p[0] ^= k & 0xE0u;
+        if (round == 0u) {
+            k = p[0]; p[0] = p[1]; p[1] = k;
+        }
+    }
+    return data;
+}

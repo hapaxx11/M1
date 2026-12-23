@@ -369,9 +369,16 @@ static void ieee802154_scan(char filter_proto)
     char resp_buf[AT_RESP_BUF_SIZE];
     const char *title = (filter_proto == 'Z') ? "Zigbee Scan" : "Thread Scan";
 
-    /* Brain CD3 speaks binary M1_RPC; every other build (incl. legacy CD3-AT)
-     * stays on the AT+ZIGSNIFF text path.  Resolved once per scan. */
+    /* Brain CD3 speaks binary M1_RPC. Legacy ESP-AT scans are disabled with
+     * M1_ESP32_AT_ENABLE=0 and rejected before touching the radio. */
     esp32_transport_t xport = m1_esp32_active_transport();
+#if !M1_ESP32_AT_ENABLE
+    if (xport != ESP32_TRANSPORT_RPC)
+    {
+        show_message(title, "Unsupported firmware", "Use native ESP32", 0);
+        goto wait_exit;
+    }
+#endif
 
     s_device_count = 0;
     memset(s_devices, 0, sizeof(s_devices));

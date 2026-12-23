@@ -5,7 +5,7 @@
  *
  * Security+ 1.0 ternary OOK packet encoder.
  *
- * This is the inverse of m1_chamberlain_decode.c: given a known fixed code
+ * This is the inverse of m1_secplus_v1_decode.c: given a known fixed code
  * and rolling counter, it produces the two-sub-packet ternary OOK signal
  * that a Security+ 1.0 remote would transmit.
  *

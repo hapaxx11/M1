@@ -121,6 +121,23 @@ void test_find_weather_protocol(void)
 	TEST_ASSERT_EQUAL(SubGhzProtocolTypeWeather, proto->type);
 }
 
+void test_security_plus_and_chamberlain_names_are_distinct(void)
+{
+	const int16_t security = subghz_protocol_find_by_name("Security+ 1.0");
+	TEST_ASSERT_EQUAL_INT16(SECURITY_PLUS_10, security);
+	TEST_ASSERT_EQUAL(SubGhzProtocolTypeDynamic,
+		subghz_protocol_get(security)->type);
+	TEST_ASSERT_EQUAL_PTR(subghz_decode_security_plus_10,
+		subghz_protocol_get(security)->decode);
+
+	const int16_t cham = subghz_protocol_find_by_name("Cham_Code");
+	TEST_ASSERT_EQUAL_INT16(CHAMBERLAIN_7BIT, cham);
+	TEST_ASSERT_EQUAL(SubGhzProtocolTypeStatic,
+		subghz_protocol_get(cham)->type);
+	TEST_ASSERT_EQUAL_PTR(subghz_decode_chamberlain_7bit,
+		subghz_protocol_get(cham)->decode);
+}
+
 /* ===================================================================
  * subghz_protocol_is_weather — weather-station classification
  *
@@ -185,6 +202,18 @@ void test_is_tpms_false_for_out_of_range(void)
 {
 	TEST_ASSERT_FALSE(subghz_protocol_is_tpms(subghz_protocol_registry_count));
 	TEST_ASSERT_FALSE(subghz_protocol_is_tpms(0xFFFF));
+}
+
+void test_marelli_is_file_only(void)
+{
+	const int16_t idx = subghz_protocol_find_by_name("MARELLI");
+	TEST_ASSERT_EQUAL_INT16(MARELLI, idx);
+	const SubGhzProtocolDef *proto = subghz_protocol_get(idx);
+	TEST_ASSERT_NOT_NULL(proto);
+	TEST_ASSERT_FALSE(proto->flags & SubGhzProtocolFlag_Decodable);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
+	                      SubGhzProtocolFlag_Send, proto->flags);
+	TEST_ASSERT_NULL(proto->decode);
 }
 
 void test_find_not_found(void)
@@ -289,7 +318,7 @@ void test_registry_consistency(void)
 }
 
 /* Verify no unintentional duplicate names in registry.
- * Known exceptions: Cham_Code has 4 bit-width variants (7/8/9/default),
+ * Known exceptions: Cham_Code has 3 DIP-width variants (7/8/9),
  * Scher-Khan has Magicar/Logicar, all sharing display names. */
 void test_registry_no_unintentional_duplicates(void)
 {
@@ -451,6 +480,17 @@ void test_find_centurion(void)
 	const SubGhzProtocolDef *proto = subghz_protocol_get((uint16_t)idx);
 	TEST_ASSERT_NOT_NULL(proto);
 	TEST_ASSERT_EQUAL(SubGhzProtocolTypeStatic, proto->type);
+}
+
+void test_hitag2_rke_supports_verified_key_tx(void)
+{
+	const int16_t idx = subghz_protocol_find_by_name("Hitag2");
+	TEST_ASSERT_EQUAL_INT16(HITAG2_RKE, idx);
+	const SubGhzProtocolDef *proto = subghz_protocol_get(idx);
+	TEST_ASSERT_NOT_NULL(proto);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+	                      SubGhzProtocolFlag_Send, proto->flags);
+	TEST_ASSERT_BITS_LOW(SubGhzProtocolFlag_PwmKeyReplay, proto->flags);
 }
 
 void test_fiat_v2_is_decode_save_only(void)
@@ -649,13 +689,11 @@ void test_find_firecracker(void)
 	TEST_ASSERT_NOT_NULL(proto);
 	TEST_ASSERT_EQUAL(SubGhzProtocolTypeStatic, proto->type);
 	TEST_ASSERT_EQUAL_UINT16(40, proto->timing.min_count_bit_for_found);
-	/* CM17A/X10 uses constant-short-HIGH PWM; generic encoder is incompatible,
-	 * so Send flag is intentionally absent until a protocol-specific TX encoder
-	 * is implemented. Verify decode/save-only flags are present. */
+	/* CM17A/X10 uses a dedicated constant-short-HIGH encoder. */
 	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_AM,        proto->flags);
 	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Decodable, proto->flags);
-	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Save,      proto->flags);
-	TEST_ASSERT_BITS_LOW(SubGhzProtocolFlag_Send,       proto->flags);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+	                      proto->flags);
 	/* Frequency: 315 and/or 433 MHz */
 	uint32_t freq_flags = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433;
 	TEST_ASSERT_TRUE_MESSAGE((proto->flags & freq_flags) != 0,
@@ -733,6 +771,52 @@ void test_dynamic_protocols_have_no_send_flag(void)
 		const SubGhzProtocolDef *proto = subghz_protocol_get(i);
 		if (!proto) continue;
 		if (proto->type != SubGhzProtocolTypeDynamic) continue;
+		if (!proto->decode && (proto->flags & SubGhzProtocolFlag_Load)) continue;
+		if (strcmp(proto->name, "Honda V6") == 0) continue;
+		/* Dedicated verified-key fresh-frame encoders. */
+		if (strcmp(proto->name, "Hitag2") == 0) continue;
+		if (strcmp(proto->name, "Microchip-HCS361") == 0) continue;
+		if (strcmp(proto->name, "Microchip-HCS362") == 0) continue;
+		if (strcmp(proto->name, "CodeAlarm-FRDPC2002") == 0) continue;
+		if (strcmp(proto->name, "MIC6SC2-CarRemote") == 0) continue;
+		if (strcmp(proto->name, "Siemens-5WY72XX") == 0) continue;
+		if (strcmp(proto->name, "Alps-FWB1U545") == 0) continue;
+		if (strcmp(proto->name, "Cardin S508") == 0) continue;
+		if (strcmp(proto->name, "Renault 1-Button") == 0) continue;
+		if (strcmp(proto->name, "Kia Mobis") == 0) continue;
+		if (strcmp(proto->name, "Kia Denso") == 0) continue;
+		if (strcmp(proto->name, "Kia Forte") == 0) continue;
+		if (strcmp(proto->name, "Honda V5") == 0) continue;
+		if (strcmp(proto->name, "Honda-KR5V2X1X") == 0) continue;
+		if (strcmp(proto->name, "Opel-Mokka") == 0) continue;
+		if (strcmp(proto->name, "Continental-KR5V2X") == 0) continue;
+		if (strcmp(proto->name, "Renault V2") == 0) continue;
+		if (strcmp(proto->name, "Honda V7") == 0) continue;
+		if (strcmp(proto->name, "Nidec RKE") == 0) continue;
+		if (strcmp(proto->name, "VAG Polo") == 0) continue;
+		if (strcmp(proto->name, "Honda V4") == 0) continue;
+		if (strcmp(proto->name, "Fiat Ducato V0") == 0) continue;
+		if (strcmp(proto->name, "BMW V2") == 0) continue;
+		if (strcmp(proto->name, "GM RFA") == 0) continue;
+		if (strcmp(proto->name, "Isuzu Rolling") == 0) continue;
+		if (strcmp(proto->name, "Chevrolet V0") == 0) continue;
+		if (strcmp(proto->name, "Subaru V2") == 0) continue;
+		if (strcmp(proto->name, "Toyota (FoxFW)") == 0) continue;
+		if (strcmp(proto->name, "Renault/xHorse V4") == 0) continue;
+		if (strcmp(proto->name, "Honda V10") == 0) continue;
+		if (strcmp(proto->name, "Honda V9") == 0) continue;
+		if (strcmp(proto->name, "LDV V0") == 0) continue;
+		if (strcmp(proto->name, "Volvo S40") == 0) continue;
+		if (strcmp(proto->name, "BMW FZV") == 0) continue;
+		if (strcmp(proto->name, "Nissan V0") == 0) continue;
+		if (strcmp(proto->name, "Lexus UX") == 0) continue;
+		if (strcmp(proto->name, "Lexus V0") == 0) continue;
+		if (strcmp(proto->name, "HondaV2&V3") == 0) continue;
+		if (strcmp(proto->name, "Elero") == 0) continue;
+		if (strcmp(proto->name, "Somfy-IOHC") == 0) continue;
+		if (strcmp(proto->name, "Opel V1") == 0) continue;
+		if (strcmp(proto->name, "Opel V0") == 0) continue;
+		if (strcmp(proto->name, "JLR V2") == 0) continue;
 
 		char msg[128];
 		snprintf(msg, sizeof(msg),
@@ -848,6 +932,27 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Linear",          300000000UL, "Linear 300 MHz" },
 	/* Nord ICE EU gate/garage */
 	{ "Nord ICE",        433920000UL, "EU gate/garage remote" },
+	{ "PPA",             433920000UL, "PPA gate/garage remote" },
+	{ "Freezer",         433920000UL, "Freezer gate remote" },
+	{ "Faac TM",         433920000UL, "Faac TM EU gate remote" },
+	{ "Faac TM",         868350000UL, "Faac TM 868 MHz gate remote" },
+	{ "Proteco",         433920000UL, "Proteco gate remote" },
+	{ "Doorbell32",      433920000UL, "Doorbell32 fixed-code remote" },
+	{ "KeyFinder2",      433920000UL, "KeyFinder2 remote" },
+	{ "HT680",           433920000UL, "Holtek HT680 remote" },
+	{ "Prastel",         433920000UL, "Prastel rolling-code gate" },
+	{ "Telcoma/Cardin EDGE", 433920000UL, "Telcoma/Cardin EDGE remote" },
+	{ "Cardin S508",     868350000UL, "Cardin S508 rolling-code gate" },
+	{ "BelKorn",         433920000UL, "BelKorn rolling-code gate" },
+	{ "Urmet",           433920000UL, "Urmet PPM-USART remote" },
+	{ "Elero",           869400000UL, "Elero FSK PCM blind remote" },
+	{ "Somfy-IOHC",      868350000UL, "Somfy io-homecontrol remote" },
+	{ "RojaFlex-Remote", 433920000UL, "RojaFlex FSK shutter remote" },
+	{ "Microchip-HCS361", 315000000UL, "HCS361 KeeLoq remote" },
+	{ "Microchip-HCS362", 315000000UL, "HCS362 KeeLoq remote" },
+	{ "Cham_Tristate",   315000000UL, "Chamberlain NA tri-state remote" },
+	{ "Cham_Tristate",   390000000UL, "Chamberlain 390 MHz tri-state remote" },
+	{ "Cham_Tristate",   433920000UL, "Chamberlain EU tri-state remote" },
 	/* ProtoPirate Honda automotive remotes */
 	{ "Honda Static",    315000000UL, "Honda NA remote" },
 	{ "Honda Static",    433920000UL, "Honda EU remote" },
@@ -860,12 +965,73 @@ static const ProtoFreqEntry known_proto_freqs[] = {
 	{ "Ford V0",         433920000UL, "Ford V0 EU remote" },
 	{ "Ford V1",         315000000UL, "Ford V1 NA remote" },
 	{ "Ford V1",         433920000UL, "Ford V1 EU remote" },
+	{ "JLR V2",          315000000UL, "JLR V2 NA remote" },
+	{ "JLR V2",          433920000UL, "JLR V2 EU remote" },
 	{ "Ford V2",         315000000UL, "Ford V2 NA remote" },
 	{ "Ford V2",         433920000UL, "Ford V2 EU remote" },
 	{ "Ford V2",         434250000UL, "Ford V2 EU 434.25 MHz remote" },
 	{ "Ford V3",         315000000UL, "Ford V3 US remote" },
 	{ "Ford V3",         434250000UL, "Ford V3 EU remote" },
 	{ "PSA",             315000000UL, "PSA NA remote" },
+	{ "Renault V2",      315000000UL, "Renault V2 NA remote" },
+	{ "Renault V2",      433920000UL, "Renault V2 EU remote" },
+	{ "Hyundai/Kia RIO", 433920000UL, "Hyundai/Kia RIO reference remote" },
+	{ "SantaFe 13-16",   433920000UL, "SantaFe reference remote" },
+	{ "MARELLI",         433920000UL, "MARELLI saved-key replay" },
+	{ "VAG Polo",        315000000UL, "VW Atlas NA remote" },
+	{ "VAG Polo",        433920000UL, "VW Polo EU remote" },
+	{ "Fiat Ducato V0",  315000000UL, "Ducato NA reference" },
+	{ "Fiat Ducato V0",  433920000UL, "Ducato EU remote" },
+	{ "Honda V6",        313850000UL, "Honda V6 NA remote" },
+	{ "Honda V6",        433920000UL, "Honda V6 EU remote" },
+	{ "Honda V4",        315000000UL, "Honda V4 NA remote" },
+	{ "Honda V4",        433920000UL, "Honda V4 EU remote" },
+	{ "Honda V7",        315000000UL, "Honda V7 NA remote" },
+	{ "Honda V7",        433920000UL, "Honda V7 EU remote" },
+	{ "Honda V9",        315000000UL, "Honda V9 NA remote" },
+	{ "Honda V9",        433920000UL, "Honda V9 EU remote" },
+	{ "HondaV2&V3",     433920000UL, "Honda V2/V3 FSK remote" },
+	{ "Continental-KR5V2X", 313850000UL, "Continental KR5V2X remote" },
+	{ "Continental-KR5V2X", 433920000UL, "Continental capture compatibility" },
+	{ "Honda V10",       315000000UL, "Honda V10 NA remote" },
+	{ "Honda V10",       433920000UL, "Honda V10 EU remote" },
+	{ "Mitsubishi V1",   315000000UL, "Mitsubishi V1 NA remote" },
+	{ "Mitsubishi V1",   433920000UL, "Mitsubishi V1 EU remote" },
+	{ "Mazda V2",        315000000UL, "Mazda V2 NA remote" },
+	{ "Mazda V2",        433920000UL, "Mazda V2 EU remote" },
+	{ "Renault V1 (ARF)", 315000000UL, "Renault ARF NA remote" },
+	{ "Renault V1 (ARF)", 433920000UL, "Renault ARF EU remote" },
+	{ "Renault V1 (ARF)", 868350000UL, "Renault ARF 868 remote" },
+	{ "Datsun Lada",     433920000UL, "Datsun Lada remote" },
+	{ "Renault/xHorse V4", 315000000UL, "xHorse NA remote" },
+	{ "Renault/xHorse V4", 433920000UL, "xHorse EU remote" },
+	{ "Opel Rolling",    433889000UL, "Opel Rolling reference" },
+	{ "Volvo S40",       433920000UL, "Volvo S40 reference" },
+	{ "Lexus UX",        433657070UL, "Lexus UX reference" },
+	{ "PSA 2-Button",    433889000UL, "PSA two-button reference" },
+	{ "VW-1",            433920000UL, "VW-1 reference" },
+	{ "LDV V0",          315000000UL, "LDV NA remote" },
+	{ "LDV V0",          433920000UL, "LDV EU remote" },
+	{ "Lexus V0",        315000000UL, "Lexus V0 NA remote" },
+	{ "Lexus V0",        433920000UL, "Lexus V0 EU remote" },
+	{ "Mazda V1",        315000000UL, "Mazda V1 NA remote" },
+	{ "Mazda V1",        433920000UL, "Mazda V1 EU remote" },
+	{ "BMW FZV",         315000000UL, "BMW FZV NA remote" },
+	{ "BMW FZV",         433920000UL, "BMW FZV EU remote" },
+	{ "Nissan V0",       315000000UL, "Nissan V0 NA remote" },
+	{ "Nissan V0",       433920000UL, "Nissan V0 EU remote" },
+	{ "Toyota (FoxFW)",  315000000UL, "Toyota FoxFW NA remote" },
+	{ "Toyota (FoxFW)",  433920000UL, "Toyota FoxFW EU remote" },
+	{ "BMW V2",          315000000UL, "BMW V2 NA remote" },
+	{ "BMW V2",          433920000UL, "BMW V2 EU remote" },
+	{ "BMW/Mini V3",     315000000UL, "BMW V3 NA remote" },
+	{ "BMW/Mini V3",     433920000UL, "BMW V3 EU remote" },
+	{ "Audi V3",         315000000UL, "Audi V3 NA remote" },
+	{ "Audi V3",         433920000UL, "Audi V3 EU remote" },
+	{ "BMW CAS3",        315000000UL, "BMW CAS3 NA remote" },
+	{ "BMW CAS3",        433920000UL, "BMW CAS3 EU remote" },
+	{ "BMW CAS3",        868350000UL, "BMW CAS3 868 remote" },
+	{ "Suzuki TS002",    433920000UL, "Suzuki TS002 reference" },
 };
 
 void test_known_protocol_freqs_have_presets(void)
@@ -986,13 +1152,40 @@ void test_protocol_timing_regressions(void)
 void test_protocol_info_renderers_wired(void)
 {
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_nice_flor_s_info,
-		subghz_protocol_registry[NICE_FLOR_S].get_string);
+		subghz_protocol_get_string_fn(NICE_FLOR_S));
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_came_atomo_info,
-		subghz_protocol_registry[CAME_ATOMO].get_string);
+		subghz_protocol_get_string_fn(CAME_ATOMO));
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_alutech_at_4n_info,
-		subghz_protocol_registry[ALUTECH_AT4N].get_string);
+		subghz_protocol_get_string_fn(ALUTECH_AT4N));
 	TEST_ASSERT_EQUAL_PTR(subghz_signal_format_phoenix_v2_info,
-		subghz_protocol_registry[PHOENIX_V2].get_string);
+		subghz_protocol_get_string_fn(PHOENIX_V2));
+	TEST_ASSERT_NULL(subghz_protocol_get_string_fn(PRINCETON));
+	TEST_ASSERT_NULL(subghz_protocol_get_string_fn(subghz_protocol_registry_count));
+}
+
+void test_bmw_fzv_precedes_nissan_v0(void)
+{
+	const int16_t bmw = subghz_protocol_find_by_name("BMW FZV");
+	const int16_t nissan = subghz_protocol_find_by_name("Nissan V0");
+	TEST_ASSERT_GREATER_OR_EQUAL_INT(0, bmw);
+	TEST_ASSERT_LESS_THAN_INT(nissan, bmw);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+		subghz_protocol_get((uint16_t)bmw)->flags);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+		subghz_protocol_get((uint16_t)nissan)->flags);
+}
+
+void test_exact_replay_registry_metadata(void)
+{
+	const char *names[] = {"Lexus UX", "Lexus V0", "HondaV2&V3", "RojaFlex-Remote", "Elero", "Somfy-IOHC", "Opel V1", "Opel V0", "JLR V2"};
+	for (uint8_t i = 0; i < 9u; i++) {
+		const int16_t idx = subghz_protocol_find_by_name(names[i]);
+		TEST_ASSERT_GREATER_OR_EQUAL_INT(0, idx);
+		const SubGhzProtocolDef *proto = subghz_protocol_get((uint16_t)idx);
+		TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+		                      SubGhzProtocolFlag_Send, proto->flags);
+		TEST_ASSERT_BITS_LOW(SubGhzProtocolFlag_PwmKeyReplay, proto->flags);
+	}
 }
 
 int main(void)
@@ -1006,6 +1199,7 @@ int main(void)
 	RUN_TEST(test_find_nice_flo);
 	RUN_TEST(test_find_holtek);
 	RUN_TEST(test_find_security_plus);
+	RUN_TEST(test_security_plus_and_chamberlain_names_are_distinct);
 	RUN_TEST(test_find_marantec_exact);
 	RUN_TEST(test_find_weather_protocol);
 	RUN_TEST(test_is_weather_matches_registry_type);
@@ -1014,6 +1208,7 @@ int main(void)
 	RUN_TEST(test_is_weather_false_for_out_of_range);
 	RUN_TEST(test_is_tpms_matches_registry_type);
 	RUN_TEST(test_is_tpms_false_for_out_of_range);
+	RUN_TEST(test_marelli_is_file_only);
 	RUN_TEST(test_find_not_found);
 	RUN_TEST(test_find_null);
 	RUN_TEST(test_find_case_insensitive);
@@ -1044,6 +1239,7 @@ int main(void)
 	RUN_TEST(test_find_marantec24);
 	RUN_TEST(test_find_clemsa);
 	RUN_TEST(test_find_centurion);
+	RUN_TEST(test_hitag2_rke_supports_verified_key_tx);
 	RUN_TEST(test_fiat_v2_is_decode_save_only);
 	RUN_TEST(test_honda_registry_metadata);
 	RUN_TEST(test_ford_registry_metadata);
@@ -1070,6 +1266,8 @@ int main(void)
 
 	/* Protocol-to-freq-preset coverage — prevents "missing frequency" bugs */
 	RUN_TEST(test_known_protocol_freqs_have_presets);
+	RUN_TEST(test_bmw_fzv_precedes_nissan_v0);
+	RUN_TEST(test_exact_replay_registry_metadata);
 	RUN_TEST(test_flipper_and_legacy_protocol_name_aliases);
 	RUN_TEST(test_protocol_info_renderers_wired);
 	RUN_TEST(test_protocol_timing_regressions);

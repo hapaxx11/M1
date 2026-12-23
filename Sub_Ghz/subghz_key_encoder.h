@@ -22,24 +22,54 @@
 /* Key Encoding Parameters                                                     */
 /*============================================================================*/
 
+typedef struct {
+    const uint8_t *raw;
+    uint16_t raw_len;
+    const uint8_t *gaps;
+    uint16_t gap_count;
+} SubGhzKeyExtension;
+
 /** Parsed KEY file fields — input to the encoder */
 typedef struct {
     char     protocol[32];    /**< Protocol name (e.g. "Princeton") */
     uint64_t key_value;       /**< Key data, MSB-first */
     uint32_t bit_count;       /**< Number of bits to encode */
     uint32_t te;              /**< Short pulse duration override (0 = use registry default) */
+    bool     te_present;      /**< Distinguishes an omitted TE/BT field from an explicit zero */
 
     /* Extended fields used by protocol-specific encoders (ProtoPirate, etc.).
      * Callers that do not need them can leave them zero-initialized. */
     uint32_t serial;          /**< Device serial number */
     bool     serial_present;  /**< Distinguishes an explicit Serial: from packed Key */
     uint32_t btn;             /**< Button code */
+    bool     btn_present;     /**< Distinguishes an explicit Btn from packed Key */
     uint32_t cnt;             /**< Rolling counter / tail / epoch */
     bool     cnt_present;     /**< Distinguishes an explicit counter from packed Key */
+    uint32_t rolling;         /**< SantaFe's opaque 32-bit rolling word */
+    bool     rolling_present; /**< Distinguishes explicit Rolling from packed Key */
+    uint8_t  variant;         /**< Honda V6 FoxFW wire-format variant */
+    uint8_t  counter_mode;    /**< Nice KAT mode 0/1/2+, or 0xFF for Static replay */
+    uint16_t installer_code;  /**< Nice O-Code installer code */
+    bool     installer_code_present;
+    uint8_t  nice_one_crc;    /**< Nice One's trailing CRC byte */
+    uint64_t key2;            /**< Auxiliary key word for wide-frame replay */
+    bool     key2_present;
     uint8_t  extra[16];       /**< Opaque protocol payload bytes (raw packet, key, etc.) */
     uint8_t  hitag2_key[6];   /**< Verified per-UID key in the protocol's cipher order */
     uint32_t hitag2_epoch;    /**< Counter epoch verified against the captured hop */
+    uint32_t hitag2_uid;      /**< BMW CAS3 UID associated with the fob ID */
+    uint32_t hitag2_counter;  /**< BMW CAS3 stored full 32-bit counter */
+    bool     hitag2_uid_present;
+    bool     hitag2_counter_present;
     bool     hitag2_key_present;
+    uint8_t  audi_key[16];        /**< BCM2 car's AES-128 key */
+    uint32_t audi_car_value;      /**< BCM2 car value, big-endian in the MAC block */
+    uint32_t audi_key_id;         /**< BCM2 key ID, big-endian in the MAC block */
+    bool     audi_key_present;
+    bool     audi_car_value_present;
+    bool     audi_key_id_present;
+    const SubGhzKeyExtension *extension; /**< Bounded caller-owned Raw/Gaps data */
+    bool     extra_present;   /**< Protocol-specific extra bytes are populated */
 } SubGhzKeyParams;
 
 /** Timing parameters resolved from the registry + fallbacks */
@@ -171,6 +201,8 @@ uint8_t subghz_low_te_calc_reps(uint32_t key_te);
  *
  * Returns 0 if @p params has no custom encoder or has an invalid bit_count.
  */
+uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params);
+
 uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
                                            uint8_t repetitions);
 

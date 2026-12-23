@@ -161,7 +161,7 @@ extern void esp32_main_init(void);
 static inline bool ble_use_at_path(void)
 {
     m1_esp32_ensure_init();
-    return m1_esp32_active_transport() == ESP32_TRANSPORT_AT;
+    return M1_ESP32_AT_ENABLE && m1_esp32_active_transport() == ESP32_TRANSPORT_AT;
 }
 
 /**

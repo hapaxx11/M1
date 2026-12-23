@@ -62,7 +62,7 @@ void test_selectors_use_shared_submenu_model(void)
 
 void test_headers_are_not_inverted(void)
 {
-    char *coin = read_file("m1_csrc/game_coin_flip.c");
+    char *coin = read_file("apps/games/src/game_coin_flip.c");
     assert_absent(coin, "u8g2_DrawBox(&m1_u8g2, 0, 0, 128, 12)");
     assert_contains(coin, "u8g2_DrawHLine(&m1_u8g2, 0, 12, 128)");
     free(coin);
@@ -79,11 +79,11 @@ void test_back_hints_are_removed(void)
         "m1_csrc/m1_bt.c",
         "m1_csrc/m1_ir_custom.c",
         "m1_csrc/m1_sub_ghz.c",
-        "m1_csrc/game_snake.c",
-        "m1_csrc/game_tetris.c",
-        "m1_csrc/game_trex.c",
-        "m1_csrc/game_pong.c",
-        "m1_csrc/game_2048.c",
+        "apps/games/src/game_snake.c",
+        "apps/games/src/game_tetris.c",
+        "apps/games/src/game_trex.c",
+        "apps/games/src/game_pong.c",
+        "apps/games/src/game_2048.c",
         "m1_csrc/m1_rfid.c",
     };
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i)
@@ -145,14 +145,14 @@ void test_selection_lists_have_no_ok_bars(void)
 void test_specialized_action_screens_use_standard_bars(void)
 {
     const char *games[] = {
-        "m1_csrc/game_snake.c",
-        "m1_csrc/game_tetris.c",
-        "m1_csrc/game_trex.c",
-        "m1_csrc/game_rps.c",
-        "m1_csrc/game_dice.c",
-        "m1_csrc/game_pong.c",
-        "m1_csrc/game_2048.c",
-        "m1_csrc/game_queens.c",
+        "apps/games/src/game_snake.c",
+        "apps/games/src/game_tetris.c",
+        "apps/games/src/game_trex.c",
+        "apps/games/src/game_rps.c",
+        "apps/games/src/game_dice.c",
+        "apps/games/src/game_pong.c",
+        "apps/games/src/game_2048.c",
+        "apps/games/src/game_queens.c",
     };
     for (size_t i = 0; i < sizeof(games) / sizeof(games[0]); ++i)
     {
@@ -178,7 +178,7 @@ void test_legacy_action_hints_are_replaced(void)
         "m1_csrc/m1_diag.c",
         "m1_csrc/signal_gen.c",
         "m1_csrc/m1_sub_ghz.c",
-        "m1_csrc/game_queens.c",
+        "apps/games/src/game_queens.c",
         "m1_csrc/m1_subghz_scene_more_raw.c",
     };
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i)
@@ -242,7 +242,7 @@ void test_review_layout_reflow_and_feedback(void)
     assert_contains(download, "ok_circle_8x8, \"Update\"");
     free(download);
 
-    char *dice = read_file("m1_csrc/game_dice.c");
+    char *dice = read_file("apps/games/src/game_dice.c");
     assert_contains(dice, "u8g2_DrawStr(&m1_u8g2, 0, 51, buf);");
     TEST_ASSERT_TRUE(42 < 51 - 6);
     free(dice);
@@ -316,7 +316,7 @@ void test_caption_and_countdown_reflow(void)
     char *esp32 = read_file("m1_csrc/m1_esp32_fw_download.c");
     assert_contains(esp32, "ok_circle_8x8, \"Fetch\"");
     free(esp32);
-    char *game = read_file("m1_csrc/game_2048.c");
+    char *game = read_file("apps/games/src/game_2048.c");
     assert_contains(game, "ok_circle_8x8, \"Next\"");
     free(game);
     char *bind = read_file("m1_csrc/m1_subghz_scene_bind_wizard.c");

@@ -721,6 +721,34 @@ add_executable(test_flipper_subghz
     ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
     ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
     ${M1_ROOT}/Sub_Ghz/subghz_raw_decoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v6.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v2_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
+    ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/Sub_Ghz/subghz_saved_match.c
     ${STUBS_DIR}/fatfs_dir_posix.c
 )
@@ -1087,7 +1115,99 @@ add_test(NAME subghz_history COMMAND test_subghz_history)
 add_executable(test_subghz_key_encoder
     test_subghz_key_encoder.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_x10_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_fzv.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nissan_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_lexus_ux.c
+    ${M1_ROOT}/Sub_Ghz/subghz_rojaflex.c
+    ${M1_ROOT}/Sub_Ghz/subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/subghz_somfy_iohc.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chrysler_car_remote.c
+    ${M1_ROOT}/Sub_Ghz/subghz_code_alarm_frdpc2002.c
+    ${M1_ROOT}/Sub_Ghz/subghz_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_auto_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v5.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_kr5v2x1x.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_mokka.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nidec_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_vag_polo.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ducato_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_subaru_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mic6sc2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_siemens_5wy72xx.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
+    ${M1_ROOT}/Sub_Ghz/subghz_vw1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_lexus_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_burst.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ppa.c
+    ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
+    ${M1_ROOT}/Sub_Ghz/subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
+    ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_variants.c
+    ${M1_ROOT}/Sub_Ghz/subghz_subaru_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_porsche_cayenne.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_siemens.c
+    ${M1_ROOT}/Sub_Ghz/subghz_sheriff_cfm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_gm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_tesla_charge.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hyundai_kia_rio.c
+    ${M1_ROOT}/Sub_Ghz/subghz_marelli.c
+    ${M1_ROOT}/Sub_Ghz/subghz_santa_fe.c
+    ${M1_ROOT}/Sub_Ghz/subghz_vag_polo.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ducato_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v6.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v2_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
+    ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${STUBS_DIR}/subghz_sheriff_test_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
@@ -1232,7 +1352,7 @@ add_executable(test_subghz_custom_waveforms
     ${M1_ROOT}/Sub_Ghz/protocols/m1_smc5326_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_power_smart_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_ido_decode.c
-    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_secplus_v1_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_infactory_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_bin_raw_decode.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_dickert_mahs_decode.c
@@ -1344,6 +1464,420 @@ if(TARGET sanitizers)
     target_link_libraries(test_honda_decode PRIVATE sanitizers)
 endif()
 add_test(NAME honda_decode COMMAND test_honda_decode)
+
+# ------------------------------------------------------------------
+# Module under test: Chamberlain binary DIP and tri-state codec
+# ------------------------------------------------------------------
+add_executable(test_subghz_chamberlain_code
+    test_subghz_chamberlain_code.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
+    ${M1_ROOT}/Sub_Ghz/subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
+    ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_7bit_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_8bit_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_9bit_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_chamberlain_tristate_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_chamberlain_code PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_chamberlain_code PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_chamberlain_code PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_chamberlain_code COMMAND test_subghz_chamberlain_code)
+
+# ------------------------------------------------------------------
+# Module under test: Freezer, Faac TM, and Proteco fixed codecs
+# ------------------------------------------------------------------
+add_executable(test_subghz_rogue_fixed
+    test_subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
+    ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_rogue_fixed_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_rogue_fixed PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_rogue_fixed PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_rogue_fixed PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_rogue_fixed COMMAND test_subghz_rogue_fixed)
+
+# ------------------------------------------------------------------
+# Module under test: Doorbell32, KeyFinder2, and HT680
+# ------------------------------------------------------------------
+add_executable(test_subghz_home_fixed
+    test_subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_home_fixed_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_home_fixed PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_home_fixed PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_home_fixed PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_home_fixed COMMAND test_subghz_home_fixed)
+
+add_executable(test_subghz_prastel
+    test_subghz_prastel.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_prastel_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_prastel PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_prastel PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_prastel PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_prastel COMMAND test_subghz_prastel)
+
+# ------------------------------------------------------------------
+# Module under test: Telcoma/Cardin EDGE and Cardin S508
+# ------------------------------------------------------------------
+add_executable(test_subghz_edge_s508
+    test_subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_edge_s508_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_edge_s508 PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_edge_s508 PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_edge_s508 PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_edge_s508 COMMAND test_subghz_edge_s508)
+
+# ------------------------------------------------------------------
+# Module under test: BelKorn 118-bit rolling-code codec
+# ------------------------------------------------------------------
+add_executable(test_subghz_belkorn
+    test_subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_belkorn_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_belkorn PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_belkorn PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_belkorn PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_belkorn COMMAND test_subghz_belkorn)
+
+# ------------------------------------------------------------------
+# Module under test: Urmet PPM-USART decoder and Raw/Gaps encoder
+# ------------------------------------------------------------------
+add_executable(test_subghz_urmet
+    test_subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_urmet_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_urmet PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_urmet PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_urmet PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_urmet COMMAND test_subghz_urmet)
+
+# ------------------------------------------------------------------
+# Module under test: Elero FSK PCM receiver
+# ------------------------------------------------------------------
+add_executable(test_subghz_elero
+    test_subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_elero_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_elero PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_elero PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_elero PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_elero COMMAND test_subghz_elero)
+
+add_executable(test_subghz_capture_integration
+    test_subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/m1_sub_ghz_decenc.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_elero_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${M1_ROOT}/m1_csrc/flipper_subghz.c
+    ${M1_ROOT}/m1_csrc/flipper_file.c
+    ${M1_ROOT}/m1_csrc/subghz_saved_capture.c
+    ${M1_ROOT}/Sub_Ghz/subghz_modem_profile.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_decoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v6.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v2_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
+    ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
+    ${M1_ROOT}/Sub_Ghz/subghz_saved_match.c
+    ${STUBS_DIR}/fatfs_dir_posix.c
+)
+target_compile_definitions(test_subghz_capture_integration PRIVATE M1_CAPTURE_INTEGRATION)
+target_compile_options(test_subghz_capture_integration PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(test_subghz_capture_integration PRIVATE -Wl,--gc-sections)
+target_include_directories(test_subghz_capture_integration PRIVATE
+    ${STUBS_DIR}/capture_integration
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz ${M1_ROOT}/Sub_Ghz/protocols)
+target_link_libraries(test_subghz_capture_integration PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_capture_integration PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_capture_integration COMMAND test_subghz_capture_integration)
+
+add_executable(test_subghz_replay_integration
+    test_subghz_replay_integration.c
+    ${M1_ROOT}/m1_csrc/subghz_replay_file.c
+    ${M1_ROOT}/m1_csrc/flipper_subghz.c
+    ${M1_ROOT}/m1_csrc/flipper_file.c
+    ${M1_ROOT}/m1_csrc/subghz_saved_capture.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_line_parser.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_pairs_writer.c
+    ${M1_ROOT}/Sub_Ghz/subghz_modem_profile.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_decoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v6.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v2_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
+    ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
+    ${M1_ROOT}/Sub_Ghz/subghz_saved_match.c
+    ${STUBS_DIR}/subghz_replay_integration_stubs.c
+    ${STUBS_DIR}/fatfs_dir_posix.c
+)
+target_compile_definitions(test_subghz_replay_integration PRIVATE
+    SUB_GHZ_FILEPATH="/tmp"
+    FLIPPER_SUB_TMP_SGH="/tmp/test_replay_tmp.sgh"
+)
+target_compile_options(test_subghz_replay_integration PRIVATE -ffunction-sections -fdata-sections)
+target_link_options(test_subghz_replay_integration PRIVATE -Wl,--gc-sections)
+target_include_directories(test_subghz_replay_integration PRIVATE
+    ${STUBS_DIR}/capture_integration
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz ${M1_ROOT}/Sub_Ghz/protocols)
+target_link_libraries(test_subghz_replay_integration PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_replay_integration PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_replay_integration COMMAND test_subghz_replay_integration)
+
+# ------------------------------------------------------------------
+# Module under test: Somfy io-homecontrol FSK UART receiver
+# ------------------------------------------------------------------
+add_executable(test_subghz_somfy_iohc
+    test_subghz_somfy_iohc.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_somfy_iohc.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_somfy_iohc_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_somfy_iohc PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_somfy_iohc PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_somfy_iohc PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_somfy_iohc COMMAND test_subghz_somfy_iohc)
+
+# ------------------------------------------------------------------
+# Module under test: RojaFlex FSK PCM receiver
+# ------------------------------------------------------------------
+add_executable(test_subghz_rojaflex
+    test_subghz_rojaflex.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_rojaflex.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_rojaflex_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_rojaflex PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_rojaflex PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_rojaflex PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_rojaflex COMMAND test_subghz_rojaflex)
+
+# ------------------------------------------------------------------
+# Module under test: Microchip HCS361/HCS362 receivers
+# ------------------------------------------------------------------
+add_executable(test_subghz_hcs
+    test_subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_hcs361_decode.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_hcs362_decode.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_hcs PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_hcs PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_hcs PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_hcs COMMAND test_subghz_hcs)
+
+# ------------------------------------------------------------------
+# Module under test: JLR V2 open/encrypted decoder and open-key encoder
+# ------------------------------------------------------------------
+add_executable(test_subghz_jlr_v2
+    test_subghz_jlr_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_jlr_v2_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_jlr_v2 PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_jlr_v2 PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_jlr_v2 PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_jlr_v2 COMMAND test_subghz_jlr_v2)
+
+# ------------------------------------------------------------------
+# Module under test: PPA static/rolling decoder and next-counter encoder
+# ------------------------------------------------------------------
+add_executable(test_subghz_ppa
+    test_subghz_ppa.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ppa.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_ppa_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_ppa PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+)
+target_link_libraries(test_subghz_ppa PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_ppa PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_ppa COMMAND test_subghz_ppa)
 
 # ------------------------------------------------------------------
 # Module under test: ProtoPirate Ford V0/V1/V2 decoders
@@ -1757,6 +2291,7 @@ add_test(NAME ford_v3_decode COMMAND test_ford_v3_decode)
 add_executable(test_scher_khan
     test_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_scher_khan_magic_code_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${STUBS_DIR}/subghz_decode_impl.c
     ${STUBS_DIR}/subghz_key_encoder_stub.c
@@ -1915,6 +2450,22 @@ if(TARGET sanitizers)
     target_link_libraries(test_firecracker_cm17a PRIVATE sanitizers)
 endif()
 add_test(NAME firecracker_cm17a COMMAND test_firecracker_cm17a)
+
+add_executable(test_x10_encoder
+    test_x10_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_x10_encoder.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_firecracker_cm17a_decode.c
+    ${M1_ROOT}/Sub_Ghz/subghz_block_generic.c
+    ${STUBS_DIR}/subghz_firecracker_test_registry.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_x10_encoder PRIVATE
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz ${M1_ROOT}/Sub_Ghz/protocols)
+target_link_libraries(test_x10_encoder PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_x10_encoder PRIVATE sanitizers)
+endif()
+add_test(NAME x10_encoder COMMAND test_x10_encoder)
 
 
 # Extracted from sub_ghz_replay_flipper_file() — handles signed→absolute
@@ -3087,10 +3638,10 @@ add_test(NAME system_dashboard COMMAND test_system_dashboard)
 # ------------------------------------------------------------------
 add_executable(test_hex_viewer
     test_hex_viewer.c
-    ${M1_ROOT}/m1_csrc/hex_viewer.c
+    ${M1_ROOT}/apps/tools/src/hex_viewer.c
 )
 target_include_directories(test_hex_viewer PRIVATE
-    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/apps/tools/src
 )
 target_link_libraries(test_hex_viewer PRIVATE unity)
 if(TARGET sanitizers)
@@ -3413,6 +3964,34 @@ if(TARGET sanitizers)
     target_link_libraries(test_subghz_nice_flor_s PRIVATE sanitizers)
 endif()
 add_test(NAME subghz_nice_flor_s COMMAND test_subghz_nice_flor_s)
+
+# ------------------------------------------------------------------
+# Module under test: Nice One and O-Code variants
+# ------------------------------------------------------------------
+add_executable(test_subghz_nice_variants
+    test_subghz_nice_variants.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_variants.c
+    ${M1_ROOT}/Sub_Ghz/subghz_subaru_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_porsche_cayenne.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_siemens.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_nice_flor_s_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_nice_variants PRIVATE
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/Sub_Ghz/protocols
+    ${M1_ROOT}/m1_csrc
+    ${STUBS_DIR}
+)
+target_link_libraries(test_subghz_nice_variants PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_nice_variants PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_nice_variants COMMAND test_subghz_nice_variants)
 
 # ------------------------------------------------------------------
 # Module under test: subghz_came_atomo (P4 — CAME Atomo LFSR cipher).
@@ -3955,11 +4534,11 @@ add_test(NAME crypto COMMAND test_crypto)
 # ── Music parser (FMF note parsing) ──
 add_executable(test_music_parser
     test_music_parser.c
-    ${M1_ROOT}/m1_csrc/music_parser.c
+    ${M1_ROOT}/apps/media/src/music_parser.c
 )
 target_include_directories(test_music_parser PRIVATE
     ${STUBS_DIR}
-    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/apps/media/src
 )
 target_link_libraries(test_music_parser PRIVATE unity)
 if(TARGET sanitizers)
@@ -4209,6 +4788,9 @@ add_executable(test_memmgr
 target_include_directories(test_memmgr PRIVATE
     ${M1_ROOT}/Core/Inc
     stubs
+)
+target_compile_definitions(test_memmgr PRIVATE
+    M1_MEMMGR_SOURCE_PATH="${M1_ROOT}/Core/Src/memmgr.c"
 )
 target_link_libraries(test_memmgr PRIVATE unity)
 if(TARGET sanitizers)
@@ -4461,7 +5043,99 @@ add_test(NAME proto_pirate_timing COMMAND test_proto_pirate_timing)
 add_executable(test_subghz_proto_pirate
     test_subghz_proto_pirate.c
     ${M1_ROOT}/Sub_Ghz/subghz_key_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_x10_encoder.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_fzv.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nissan_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_lexus_ux.c
+    ${M1_ROOT}/Sub_Ghz/subghz_rojaflex.c
+    ${M1_ROOT}/Sub_Ghz/subghz_elero.c
+    ${M1_ROOT}/Sub_Ghz/subghz_somfy_iohc.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chrysler_car_remote.c
+    ${M1_ROOT}/Sub_Ghz/subghz_code_alarm_frdpc2002.c
+    ${M1_ROOT}/Sub_Ghz/subghz_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_auto_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v5.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_kr5v2x1x.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_mokka.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nidec_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_vag_polo.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ducato_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_subaru_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mic6sc2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_siemens_5wy72xx.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hcs.c
+    ${M1_ROOT}/Sub_Ghz/subghz_pcm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
+    ${M1_ROOT}/Sub_Ghz/subghz_vw1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_lexus_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_burst.c
     ${M1_ROOT}/Sub_Ghz/subghz_proto_pirate.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ppa.c
+    ${M1_ROOT}/Sub_Ghz/subghz_jlr_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chamberlain_code.c
+    ${M1_ROOT}/Sub_Ghz/subghz_rogue_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_home_fixed.c
+    ${M1_ROOT}/Sub_Ghz/subghz_prastel.c
+    ${M1_ROOT}/Sub_Ghz/subghz_edge_s508.c
+    ${M1_ROOT}/Sub_Ghz/subghz_belkorn.c
+    ${M1_ROOT}/Sub_Ghz/subghz_urmet.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_variants.c
+    ${M1_ROOT}/Sub_Ghz/subghz_subaru_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_porsche_cayenne.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_siemens.c
+    ${M1_ROOT}/Sub_Ghz/subghz_sheriff_cfm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_gm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_tesla_charge.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hyundai_kia_rio.c
+    ${M1_ROOT}/Sub_Ghz/subghz_marelli.c
+    ${M1_ROOT}/Sub_Ghz/subghz_santa_fe.c
+    ${M1_ROOT}/Sub_Ghz/subghz_vag_polo.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ducato_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v6.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v2_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
+    ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${STUBS_DIR}/subghz_sheriff_test_keys.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s_table_builtin.c
     ${M1_ROOT}/Sub_Ghz/subghz_scher_khan.c
     ${M1_ROOT}/Sub_Ghz/subghz_fiat_v2.c
     ${M1_ROOT}/Sub_Ghz/protocols/m1_fiat_v1_decode.c
@@ -5120,10 +5794,10 @@ add_test(NAME tpms_receiver COMMAND test_tpms_receiver)
 # ------------------------------------------------------------------
 add_executable(test_queens_logic
     test_queens_logic.c
-    ${M1_ROOT}/m1_csrc/queens_logic.c
+    ${M1_ROOT}/apps/games/src/queens_logic.c
 )
 target_include_directories(test_queens_logic PRIVATE
-    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/apps/games/src
 )
 target_link_libraries(test_queens_logic PRIVATE unity)
 if(TARGET sanitizers)
@@ -5300,6 +5974,9 @@ add_executable(test_meshtastic_review_wiring
 )
 target_compile_definitions(test_meshtastic_review_wiring PRIVATE
     M1_ROOT="${M1_ROOT}"
+)
+target_include_directories(test_meshtastic_review_wiring PRIVATE
+    ${M1_ROOT}/m1_csrc
 )
 target_link_libraries(test_meshtastic_review_wiring PRIVATE unity)
 if(TARGET sanitizers)
@@ -5508,3 +6185,101 @@ if(TARGET sanitizers)
     target_link_libraries(test_hitag2_key_store PRIVATE sanitizers)
 endif()
 add_test(NAME hitag2_key_store COMMAND test_hitag2_key_store)
+
+
+# ---------- KAT whole-burst Manchester automotive decoders ----------
+add_executable(test_subghz_auto_burst
+    test_subghz_auto_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_auto_burst.c
+    ${M1_ROOT}/Sub_Ghz/subghz_subaru_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_subaru_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_porsche_cayenne.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_siemens.c
+    ${M1_ROOT}/Sub_Ghz/subghz_sheriff_cfm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v5.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_gm.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mercedes_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_tesla_charge.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nidec_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hyundai_kia_rio.c
+    ${M1_ROOT}/Sub_Ghz/subghz_marelli.c
+    ${M1_ROOT}/Sub_Ghz/subghz_santa_fe.c
+    ${M1_ROOT}/Sub_Ghz/subghz_vag_polo.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ducato_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v6.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v7.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v9.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v2_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_continental.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_v10.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mitsubishi_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mazda_v1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_arf.c
+    ${M1_ROOT}/Sub_Ghz/subghz_datsun_lada.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v4.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_rolling.c
+    ${M1_ROOT}/Sub_Ghz/subghz_volvo_s40.c
+    ${M1_ROOT}/Sub_Ghz/subghz_lexus_ux.c
+    ${M1_ROOT}/Sub_Ghz/subghz_psa_two_button.c
+    ${M1_ROOT}/Sub_Ghz/subghz_vw1.c
+    ${M1_ROOT}/Sub_Ghz/subghz_ldv_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_lexus_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_fzv.c
+    ${M1_ROOT}/Sub_Ghz/subghz_nissan_v0.c
+    ${M1_ROOT}/Sub_Ghz/subghz_toyota_foxfw.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_v2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audi_v3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bmw_cas3.c
+    ${M1_ROOT}/Sub_Ghz/subghz_suzuki_ts002.c
+    ${M1_ROOT}/Sub_Ghz/subghz_honda_kr5v2x1x.c
+    ${M1_ROOT}/Sub_Ghz/subghz_mic6sc2.c
+    ${M1_ROOT}/Sub_Ghz/subghz_opel_mokka.c
+    ${M1_ROOT}/Sub_Ghz/subghz_siemens_5wy72xx.c
+    ${M1_ROOT}/Sub_Ghz/subghz_alps_fwb1u545.c
+    ${M1_ROOT}/Sub_Ghz/subghz_code_alarm_frdpc2002.c
+    ${M1_ROOT}/Sub_Ghz/subghz_astrostart_2000.c
+    ${M1_ROOT}/Sub_Ghz/subghz_chrysler_car_remote.c
+    ${M1_ROOT}/Sub_Ghz/subghz_compustar_1wg3r.c
+    ${M1_ROOT}/Sub_Ghz/subghz_audiovox_pro_oe3b.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_rke.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
+    ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
+    ${M1_ROOT}/m1_csrc/bit_util.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
+    ${M1_ROOT}/Sub_Ghz/subghz_renault_v1_bruteforce.c
+    ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c
+    ${STUBS_DIR}/subghz_sheriff_test_keys.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_auto_burst_decode.c
+    ${STUBS_DIR}/subghz_decode_impl.c
+)
+target_include_directories(test_subghz_auto_burst PRIVATE
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz ${M1_ROOT}/Sub_Ghz/protocols)
+target_link_libraries(test_subghz_auto_burst PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_auto_burst PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_auto_burst COMMAND test_subghz_auto_burst)
+
+# ---------- KAT MARELLI saved-key replay ----------
+add_executable(test_subghz_marelli
+    test_subghz_marelli.c
+    ${M1_ROOT}/Sub_Ghz/subghz_marelli.c
+)
+target_include_directories(test_subghz_marelli PRIVATE
+    ${STUBS_DIR} ${M1_ROOT}/m1_csrc ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_subghz_marelli PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_marelli PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_marelli COMMAND test_subghz_marelli)

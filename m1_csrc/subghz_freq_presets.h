@@ -41,13 +41,13 @@
 /* ── Preset table dimensions ──────────────────────────────────────────────── */
 
 /** Total number of real frequency presets in the table. */
-#define SUBGHZ_FREQ_PRESET_COUNT    64
+#define SUBGHZ_FREQ_PRESET_COUNT    66
 
 /** Sentinel index representing a user-entered custom frequency (== COUNT). */
-#define SUBGHZ_FREQ_PRESET_CUSTOM   64
+#define SUBGHZ_FREQ_PRESET_CUSTOM   66
 
 /** Index of the factory-default frequency preset (433.92 MHz). */
-#define SUBGHZ_FREQ_DEFAULT_IDX     40
+#define SUBGHZ_FREQ_DEFAULT_IDX     41
 
 #if SUBGHZ_FREQ_PRESET_CUSTOM > 127
 #error "SUBGHZ_FREQ_PRESET_CUSTOM exceeds the two-word frequency mask"
@@ -79,6 +79,7 @@ typedef struct {
 extern const SubGhzFreqPreset subghz_freq_presets[SUBGHZ_FREQ_PRESET_COUNT];
 
 uint8_t subghz_freq_preset_migrate_index(uint8_t index, bool current_format);
+uint8_t subghz_freq_preset_migrate_index_version(uint8_t index, uint8_t version);
 
 /* ── Frequency hopper tables ────────────────────────────────────────────────── */
 

@@ -11,6 +11,7 @@
 #include <string.h>
 #include "m1_sub_ghz_decenc.h"
 #include "subghz_scher_khan.h"
+#include "subghz_compustar_1wg3r.h"
 
 #define SK_TE_SHORT 750u
 #define SK_TE_LONG 1100u
@@ -132,7 +133,10 @@ uint8_t subghz_decode_scher_khan_magic_code(uint16_t p, uint16_t pulsecount)
             }
             if (duration >= SK_TE_DELTA * 2u + SK_TE_LONG)
             {
-                if (bit_count >= SK_MIN_BITS && bit_count <= 82u &&
+                const bool compustar = bit_count == 35u &&
+                    subghz_compustar_is_valid_frame(
+                        ~data & ((1ULL << 35) - 1u));
+                if (!compustar && bit_count >= SK_MIN_BITS && bit_count <= 82u &&
                     (bit_count != 57u || subghz_scher_khan_pro_decode(
                         data, NULL, NULL, NULL, NULL)))
                 {

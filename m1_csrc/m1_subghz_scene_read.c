@@ -46,6 +46,7 @@
 #include "m1_subghz_button_bar.h"
 #include "flipper_subghz.h"
 #include "subghz_autosave.h"
+#include "subghz_saved_capture.h"
 
 /*============================================================================*/
 /* Extern references to shared radio state (defined in m1_sub_ghz.c)          */
@@ -146,30 +147,17 @@ static void autosave_signal(const SubGHz_History_Entry_t *entry)
             fmt == 1) == 0)
         return;
 
-    const uint8_t k2_len = subghz_capture_key2_len(entry->info.protocol,
-                                                   entry->info.serial_number);
-    const uint64_t k2 = subghz_capture_key2_value(&entry->info);
     const char *preset = "FuriHalSubGhzPresetOok650Async";
     if (entry->info.protocol == FORD_V3 &&
         subghz_scan_config.modulation == MODULATION_FSK)
         preset = "M1SubGhzPresetFordFM24KAsync";
-    flipper_subghz_key_capture_t capture = {
-        .frequency = entry->frequency,
-        .preset = preset,
-        .protocol = protocol_text[entry->info.protocol],
-        .bit_count = entry->info.bit_len,
-        .key = entry->info.key,
-        .key_2 = k2,
-        .key_2_len = k2_len,
-        .te = entry->info.te,
-        .serial = entry->info.serial_number,
-        .button = entry->info.button_id,
-        .counter = entry->info.rolling_code,
-        .type = (uint8_t)((entry->info.key2 >> 16) & 0xFFu),
-        .fx = (uint8_t)(entry->info.key2 & 0xFFu),
-        .raw_len = subghz_capture_raw_len(entry->info.protocol),
-        .variant = subghz_capture_ford_v3_variant(&entry->info),
-    };
+    else if (subghz_active_modem_profile &&
+             (subghz_protocol_get(entry->info.protocol)->flags & SubGhzProtocolFlag_FM))
+        preset = subghz_active_modem_profile->flipper_name;
+    flipper_subghz_key_capture_t capture;
+    subghz_saved_capture_from_info(&entry->info, entry->frequency,
+                                   protocol_text[entry->info.protocol], &capture);
+    capture.preset = preset;
     bool saved = flipper_subghz_save_key_capture(path, fmt == 1, &capture);
 
     /* Only record as "seen" after a successful save */

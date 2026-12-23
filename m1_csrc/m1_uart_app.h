@@ -15,6 +15,21 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+typedef struct {
+    uint32_t baud;
+    uint32_t stop_bits;
+    uint32_t parity;
+    uint32_t word_length;
+} m1_uart_app_config_t;
+
+static inline bool m1_uart_app_config_matches(const m1_uart_app_config_t* current,
+                                               const m1_uart_app_config_t* desired) {
+    return current->baud == desired->baud &&
+           current->stop_bits == desired->stop_bits &&
+           current->parity == desired->parity &&
+           current->word_length == desired->word_length;
+}
+
 /* True while an app owns the header UART; read by the USB-bridge tasks in
  * m1_usb_cdc_msc.c so they stop draining/feeding USART1. */
 extern volatile bool m1_uart_app_owned;

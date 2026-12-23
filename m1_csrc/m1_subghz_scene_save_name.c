@@ -19,7 +19,9 @@
 #include "m1_subghz_scene.h"
 #include "m1_subghz_button_bar.h"
 #include "m1_sub_ghz_decenc.h"
+#include "subghz_protocol_registry.h"
 #include "flipper_subghz.h"
+#include "subghz_saved_capture.h"
 
 extern const char *subghz_freq_labels[];
 extern uint8_t subghz_get_save_fmt_ext(void);
@@ -83,26 +85,13 @@ static void scene_on_enter(SubGhzApp *app)
         return;
     }
 
-    const uint8_t k2_len = subghz_capture_key2_len(e->info.protocol,
-                                                   e->info.serial_number);
-    const uint64_t k2 = subghz_capture_key2_value(&e->info);
-    flipper_subghz_key_capture_t capture = {
-        .frequency = e->frequency,
-        .preset = "FuriHalSubGhzPresetOok650Async",
-        .protocol = protocol_text[e->info.protocol],
-        .bit_count = e->info.bit_len,
-        .key = e->info.key,
-        .key_2 = k2,
-        .key_2_len = k2_len,
-        .te = e->info.te,
-        .serial = e->info.serial_number,
-        .button = e->info.button_id,
-        .counter = e->info.rolling_code,
-        .type = (uint8_t)((e->info.key2 >> 16) & 0xFFu),
-        .fx = (uint8_t)(e->info.key2 & 0xFFu),
-        .raw_len = subghz_capture_raw_len(e->info.protocol),
-        .variant = subghz_capture_ford_v3_variant(&e->info),
-    };
+    flipper_subghz_key_capture_t capture;
+    subghz_saved_capture_from_info(&e->info, e->frequency,
+                                   protocol_text[e->info.protocol], &capture);
+    capture.preset = (subghz_active_modem_profile &&
+                      (subghz_protocol_get(e->info.protocol)->flags & SubGhzProtocolFlag_FM))
+                         ? subghz_active_modem_profile->flipper_name
+                         : "FuriHalSubGhzPresetOok650Async";
     bool saved = flipper_subghz_save_key_capture(
         app->file_path, fmt == 1, &capture);
 

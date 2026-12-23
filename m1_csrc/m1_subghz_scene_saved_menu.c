@@ -369,15 +369,12 @@ static void draw_info_screen(void)
 
     if (saved_signal.type == FLIPPER_SUBGHZ_TYPE_PARSED)
     {
-        /* Consult the protocol's polymorphic get_string vtable
-         * slot when present.  Currently installed only on the KeeLoq family
-         * (KeeLoq / Star Line / Jarolift); all other parsed protocols fall
-         * through to the generic Proto / Key / Bits / TE layout below. */
+        /* Consult the protocol's Info renderer when registered. */
         int16_t proto_idx = subghz_protocol_find_by_name(saved_signal.protocol);
-        const SubGhzProtocolDef *proto =
-            (proto_idx >= 0) ? subghz_protocol_get((uint16_t)proto_idx) : NULL;
+        const SubGhzGetStringFn get_string = (proto_idx >= 0)
+            ? subghz_protocol_get_string_fn((uint16_t)proto_idx) : NULL;
 
-        if (proto && proto->get_string)
+        if (get_string)
         {
             char info[96];
             SubGhzSignalView view = {
@@ -386,7 +383,7 @@ static void draw_info_screen(void)
                 .bit_count = saved_signal.bit_count,
                 .te        = saved_signal.te,
             };
-            proto->get_string(&view, info, sizeof(info));
+            get_string(&view, info, sizeof(info));
 
             /* Render up to 3 newline-separated rows from the formatter
              * output at y=22/30/38, leaving y=46 for Freq and y=54 for Mod. */

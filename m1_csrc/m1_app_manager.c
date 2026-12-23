@@ -47,6 +47,12 @@
 #define APPS_MAX_FILES        16
 #define APPS_NAME_MAX_LEN     40
 #define APPS_PATH_MAX_LEN     128
+#define APPS_CATEGORY_BUILTIN 4
+#define APPS_CATEGORY_COUNT   (APPS_CATEGORY_BUILTIN + 1)
+
+static const char *const app_categories[APPS_CATEGORY_COUNT] = {
+    "Games", "Media", "GPIO", "Tools", "Legacy"
+};
 
 #define LIST_VISIBLE_ITEMS    ((uint8_t)m1_menu_max_visible())
 
@@ -79,7 +85,7 @@ static app_run_ctx_t s_run_ctx;
 
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
-static uint16_t apps_scan_directory(void);
+static uint16_t apps_scan_directory(const char *category);
 static bool apps_read_manifest_name(const char *path, char *name_out, uint16_t name_len);
 static void apps_draw_list(const char *title, uint16_t count, uint16_t selection);
 static void apps_draw_message(const char *line1, const char *line2);
@@ -109,37 +115,46 @@ void m1_app_manager_init(void)
  *         enough to call from menu_main_init() on every menu open.
  */
 /*============================================================================*/
-bool m1_apps_any_available(void)
+static bool apps_any_in_dir(const char *path)
 {
-    DIR     dir;
+    DIR dir;
     FILINFO fno;
-    FRESULT res;
-    uint16_t ext_len = (uint16_t)strlen(APPS_EXTENSION);
-
-    res = f_opendir(&dir, APPS_DIR);
+    FRESULT res = f_opendir(&dir, path);
     if (res != FR_OK)
         return false;
-
-    while (1)
+    const uint16_t ext_len = (uint16_t)strlen(APPS_EXTENSION);
+    bool found = false;
+    while (!found)
     {
         res = f_readdir(&dir, &fno);
         if (res != FR_OK || fno.fname[0] == '\0')
             break;
-
         if (fno.fattrib & AM_DIR)
             continue;
-
-        uint16_t name_len = (uint16_t)strlen(fno.fname);
-
-        if (name_len > ext_len &&
-            strcmp(&fno.fname[name_len - ext_len], APPS_EXTENSION) == 0)
-        {
-            f_closedir(&dir);
-            return true;
-        }
+        const uint16_t name_len = (uint16_t)strlen(fno.fname);
+        found = name_len > ext_len &&
+                strcmp(&fno.fname[name_len - ext_len], APPS_EXTENSION) == 0;
     }
-
     f_closedir(&dir);
+    return found;
+}
+
+static uint8_t apps_visible_category_count(void)
+{
+    return APPS_CATEGORY_BUILTIN + (apps_any_in_dir(APPS_DIR) ? 1u : 0u);
+}
+
+bool m1_apps_any_available(void)
+{
+    if (apps_any_in_dir(APPS_DIR))
+        return true;
+    for (uint8_t i = 0; i < APPS_CATEGORY_BUILTIN; i++)
+    {
+        char path[APPS_PATH_MAX_LEN];
+        snprintf(path, sizeof(path), "%s/%s", APPS_DIR, app_categories[i]);
+        if (apps_any_in_dir(path))
+            return true;
+    }
     return false;
 }
 
@@ -150,22 +165,28 @@ bool m1_apps_any_available(void)
  * @retval uint16_t  Number of apps found
  */
 /*============================================================================*/
-static uint16_t apps_scan_directory(void)
+static uint16_t apps_scan_directory(const char *category)
 {
     DIR dir;
     FILINFO fno;
     FRESULT res;
     uint16_t count = 0;
+    char path[APPS_PATH_MAX_LEN];
 
     s_app_count = 0;
-
-    /* Ensure the apps directory exists */
     f_mkdir(APPS_DIR);
+    if (category != NULL)
+        snprintf(path, sizeof(path), "%s/%s", APPS_DIR, category);
+    else
+        strncpy(path, APPS_DIR, sizeof(path) - 1);
+    path[sizeof(path) - 1] = '\0';
+    if (category != NULL)
+        f_mkdir(path);
 
-    res = f_opendir(&dir, APPS_DIR);
+    res = f_opendir(&dir, path);
     if (res != FR_OK)
     {
-        M1_LOG_W(TAG, "Cannot open %s (err=%u)", APPS_DIR, res);
+        M1_LOG_W(TAG, "Cannot open %s (err=%u)", path, res);
         return 0;
     }
 
@@ -194,7 +215,7 @@ static uint16_t apps_scan_directory(void)
         s_app_list[count].filename[APPS_NAME_MAX_LEN - 1] = '\0';
 
         snprintf(s_app_list[count].full_path, APPS_PATH_MAX_LEN,
-                 "%s/%s", APPS_DIR, fno.fname);
+                 "%s/%s", path, fno.fname);
 
         /* Try to read the display name from the manifest */
         if (!apps_read_manifest_name(s_app_list[count].full_path,
@@ -209,10 +230,23 @@ static uint16_t apps_scan_directory(void)
         count++;
     }
 
+    for (uint16_t i = 0; i < count; i++)
+    {
+        for (uint16_t j = i + 1u; j < count; j++)
+        {
+            if (strcmp(s_app_list[i].display_name, s_app_list[j].display_name) > 0)
+            {
+                const app_list_entry_t tmp = s_app_list[i];
+                s_app_list[i] = s_app_list[j];
+                s_app_list[j] = tmp;
+            }
+        }
+    }
+
     f_closedir(&dir);
     s_app_count = count;
 
-    M1_LOG_I(TAG, "Found %u apps in %s", count, APPS_DIR);
+    M1_LOG_I(TAG, "Found %u apps in %s", count, path);
     return count;
 }
 
@@ -595,86 +629,118 @@ static elf_load_status_t apps_run(const char *path)
  * @brief  Browse and run apps from SD card. Called as a menu sub_func.
  */
 /*============================================================================*/
+static void apps_show_categories(uint16_t selection)
+{
+    const uint8_t count = apps_visible_category_count();
+    for (uint8_t i = 0; i < count; i++)
+    {
+        strncpy(s_app_list[i].display_name, app_categories[i],
+                APPS_NAME_MAX_LEN - 1);
+        s_app_list[i].display_name[APPS_NAME_MAX_LEN - 1] = '\0';
+        s_app_list[i].full_path[0] = '\0';
+    }
+    apps_draw_list("Apps", count, selection);
+}
+
+static void apps_wait_back(void)
+{
+    S_M1_Buttons_Status status;
+    S_M1_Main_Q_t q_item;
+    for (;;)
+    {
+        if (xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY) != pdTRUE)
+            continue;
+        if (q_item.q_evt_type != Q_EVENT_KEYPAD)
+            continue;
+        xQueueReceive(button_events_q_hdl, &status, 0);
+        if (status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+        {
+            xQueueReset(main_q_hdl);
+            return;
+        }
+    }
+}
+
 void game_apps_browser_run(void)
 {
     S_M1_Buttons_Status this_button_status;
     S_M1_Main_Q_t q_item;
     BaseType_t ret;
+    int current_category = -1;
+    uint16_t category_selection = 0;
     uint16_t selection = 0;
-    uint16_t count;
+    uint16_t count = apps_visible_category_count();
 
-    /* Initialize API if not done yet */
     m1_app_api_init();
-
-    /* Scan for apps */
-    apps_draw_message("Scanning...", NULL);
-    count = apps_scan_directory();
-
-    if (count == 0)
-    {
-        apps_draw_message("No apps found", "Put .m1app in /apps/");
-
-        /* Wait for BACK button */
-        while (1)
-        {
-            ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-            if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-            {
-                ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-                if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-                {
-                    xQueueReset(main_q_hdl);
-                    return;
-                }
-            }
-        }
-    }
-
-    /* Draw the initial list */
-    apps_draw_list("Apps", count, selection);
+    apps_show_categories(selection);
 
     while (1)
     {
         ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-        if (ret != pdTRUE)
+        if (ret != pdTRUE || q_item.q_evt_type != Q_EVENT_KEYPAD)
             continue;
-
-        if (q_item.q_evt_type != Q_EVENT_KEYPAD)
-            continue;
-
         ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
         if (ret != pdTRUE)
             continue;
 
         if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
         {
-            xQueueReset(main_q_hdl);
-            break; /* Exit browser */
+            if (current_category < 0)
+            {
+                xQueueReset(main_q_hdl);
+                return;
+            }
+            current_category = -1;
+            selection = category_selection;
+            count = apps_visible_category_count();
+            apps_show_categories(selection);
         }
         else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
         {
-            if (selection > 0)
-                selection--;
+            selection = selection > 0 ? selection - 1 : count - 1;
+            if (current_category < 0)
+                apps_show_categories(selection);
             else
-                selection = count - 1;
-            apps_draw_list("Apps", count, selection);
+                apps_draw_list(app_categories[current_category], count, selection);
         }
         else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
         {
-            if (selection < count - 1)
-                selection++;
+            selection = selection + 1 < count ? selection + 1 : 0;
+            if (current_category < 0)
+                apps_show_categories(selection);
             else
-                selection = 0;
-            apps_draw_list("Apps", count, selection);
+                apps_draw_list(app_categories[current_category], count, selection);
         }
         else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
         {
-            /* Run the selected app */
-            elf_load_status_t result = apps_run(s_app_list[selection].full_path);
+            if (current_category < 0)
+            {
+                category_selection = selection;
+                current_category = (int)category_selection;
+                count = apps_scan_directory(
+                    current_category == APPS_CATEGORY_BUILTIN
+                        ? NULL
+                        : app_categories[current_category]);
+                selection = 0;
+                if (count == 0)
+                {
+                    apps_draw_message("No apps found", app_categories[current_category]);
+                    apps_wait_back();
+                    current_category = -1;
+                    selection = category_selection;
+                    count = apps_visible_category_count();
+                    apps_show_categories(selection);
+                }
+                else
+                {
+                    apps_draw_list(app_categories[current_category], count, selection);
+                }
+                continue;
+            }
 
+            elf_load_status_t result = apps_run(s_app_list[selection].full_path);
             if (result != ELF_OK)
             {
-                /* Show error */
                 const char *err_msg;
                 switch (result)
                 {
@@ -689,23 +755,10 @@ void game_apps_browser_run(void)
                     case ELF_ERR_BUDGET:     err_msg = "App too large";    break;
                     default:                 err_msg = "Unknown error";     break;
                 }
-
                 apps_draw_message("Load Error", err_msg);
-
-                /* Wait for any button to dismiss */
-                while (1)
-                {
-                    ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-                    if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-                    {
-                        xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-                        break;
-                    }
-                }
+                apps_wait_back();
             }
-
-            /* Re-draw list after app returns */
-            apps_draw_list("Apps", count, selection);
+            apps_draw_list(app_categories[current_category], count, selection);
         }
     }
 }
