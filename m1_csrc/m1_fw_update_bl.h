@@ -15,6 +15,7 @@
 
 #include "ff.h"
 #include "ff_gen_drv.h"
+#include "m1_fw_crc_format.h"
 
 #define FW_CONFiG_ADDRESS				0x080FFC00 // FW config, range is 0x080FFC00-0x080FFFFF (1KB)
 #define FW_CONFiG_SIZE					1024 // bytes
@@ -30,6 +31,10 @@
 /* Stock Monstatek firmware reads this to validate after SD-card flashing.   */
 /* FW_CRC_ADDRESS (defined above) already points here: 0x080FFC14.          */
 
+/* C3 images place the same CRC2 layout directly after the 20-byte config. */
+#define FW_CRC_LEGACY_EXT_BASE_OFFSET 20
+#define FW_CRC_LEGACY_EXT_BASE        (FW_CONFIG_RESERVED_ADDRESS + FW_CRC_LEGACY_EXT_BASE_OFFSET)
+
 /* === Extended CRC metadata at FIXED ABSOLUTE ADDRESSES === */
 /* Starts at offset 24, right after the stock CRC compatibility slot.       */
 /* DO NOT use sizeof(S_M1_FW_CONFIG_t) to compute addresses.               */
@@ -39,7 +44,7 @@
 #define FW_CRC_EXT_SIZE_ADDR       (FW_CRC_EXT_BASE + 4)   /* 0x080FFC1C */
 #define FW_CRC_EXT_CRC_ADDR        (FW_CRC_EXT_BASE + 8)   /* 0x080FFC20 */
 
-#define FW_CRC_EXT_MAGIC_VALUE     ((uint32_t)0x43524332)   /* "CRC2" sentinel */
+#define FW_CRC_EXT_MAGIC_VALUE     FW_CRC_HEADER_MAGIC       /* "CRC2" sentinel */
 #define FW_CRC_EXT_ERASED          ((uint32_t)0xFFFFFFFF)   /* Erased flash value */
 
 /* Hapax build metadata — injected by append_crc32.py at offset 36 in the reserved area */
@@ -164,6 +169,7 @@ void fw_gui_progress_update(size_t remainder);
 void boot_recovery_check(void);
 void bl_jump_to_dfu(void);
 bool bl_is_inactive_bank_valid(void);
+bool bl_get_bank_crc_plan(uint32_t bank_base, fw_crc_plan_t *plan);
 bool bl_verify_bank_crc(uint32_t bank_base);
 bool bl_safe_flash_read_u32(uint32_t addr, uint32_t *value);
 

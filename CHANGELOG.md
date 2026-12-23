@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.9.2] - 2026-12-21
+
+### Fixed
+
+- **Firmware Update: C3 image compatibility** — recognize and verify C3's CRC2 header layout so C3 firmware can be flashed and selected for boot; add opt-in HIL coverage that boots C3 and restores Hapax.
+
 ## [0.9.9.1] - 2026-12-18
 
 ### Changed

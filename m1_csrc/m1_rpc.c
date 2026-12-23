@@ -1802,7 +1802,6 @@ static void rpc_handle_fw_info(const S_RPC_Frame *f)
     }
 
     uint32_t cfg_offset     = FW_CONFIG_RESERVED_ADDRESS - FW_START_ADDRESS;  /* 0xFFC00 */
-    uint32_t crc_ext_offset = FW_CRC_EXT_BASE - FW_START_ADDRESS;            /* 0xFFC18 */
 
     /* --- Physical Bank 1 info ---
      * Use ECC-safe reads so a corrupted inactive bank cannot trigger
@@ -1825,27 +1824,21 @@ static void rpc_handle_fw_info(const S_RPC_Frame *f)
                 info.bank1.fw_version_major = (uint8_t)((ver_word >> 24) & 0xFF);
             }
 
-            uint32_t crc_addr = phys_bank1_base + crc_ext_offset;
-            uint32_t crc_magic;
-            if (bl_safe_flash_read_u32(crc_addr + 0, &crc_magic) &&
-                crc_magic == FW_CRC_EXT_MAGIC_VALUE)
+            fw_crc_plan_t crc_plan = {0};
+            bool header_read = bl_get_bank_crc_plan(phys_bank1_base, &crc_plan);
+            fw_crc_verify_action_t action =
+                fw_crc_verify_action(header_read, crc_plan.format);
+            if (action == FW_CRC_VERIFY_RUN)
             {
-                uint32_t img_size, crc_val;
-                if (bl_safe_flash_read_u32(crc_addr + 4, &img_size) &&
-                    bl_safe_flash_read_u32(crc_addr + 8, &crc_val))
-                {
-                    info.bank1.image_size = img_size;
-                    info.bank1.crc32      = crc_val;
-                    m1_wdt_reset();
-                    info.bank1.crc_valid  = bl_verify_bank_crc(phys_bank1_base) ? 1 : 0;
-                }
+                info.bank1.image_size = crc_plan.image_size;
+                info.bank1.crc32      = crc_plan.stored_crc;
+                m1_wdt_reset();
+                info.bank1.crc_valid  = bl_verify_bank_crc(phys_bank1_base) ? 1 : 0;
             }
             else
             {
-                /* Legacy firmware (stock Monstatek / SiN360) — no CRC2 extension.
-                 * We can't verify their CRC without knowing their image size,
-                 * so report as valid since the config struct magic IS present. */
-                info.bank1.crc_valid = 1;
+                /* Only a successfully identified stock image skips CRC validation. */
+                info.bank1.crc_valid = (action == FW_CRC_VERIFY_SKIP) ? 1 : 0;
             }
 
             /* Hapax build metadata at offset 32 */
@@ -1887,25 +1880,21 @@ static void rpc_handle_fw_info(const S_RPC_Frame *f)
                 info.bank2.fw_version_major = (uint8_t)((ver_word >> 24) & 0xFF);
             }
 
-            uint32_t crc_addr = phys_bank2_base + crc_ext_offset;
-            uint32_t crc_magic;
-            if (bl_safe_flash_read_u32(crc_addr + 0, &crc_magic) &&
-                crc_magic == FW_CRC_EXT_MAGIC_VALUE)
+            fw_crc_plan_t crc_plan = {0};
+            bool header_read = bl_get_bank_crc_plan(phys_bank2_base, &crc_plan);
+            fw_crc_verify_action_t action =
+                fw_crc_verify_action(header_read, crc_plan.format);
+            if (action == FW_CRC_VERIFY_RUN)
             {
-                uint32_t img_size, crc_val;
-                if (bl_safe_flash_read_u32(crc_addr + 4, &img_size) &&
-                    bl_safe_flash_read_u32(crc_addr + 8, &crc_val))
-                {
-                    info.bank2.image_size = img_size;
-                    info.bank2.crc32      = crc_val;
-                    m1_wdt_reset();
-                    info.bank2.crc_valid  = bl_verify_bank_crc(phys_bank2_base) ? 1 : 0;
-                }
+                info.bank2.image_size = crc_plan.image_size;
+                info.bank2.crc32      = crc_plan.stored_crc;
+                m1_wdt_reset();
+                info.bank2.crc_valid  = bl_verify_bank_crc(phys_bank2_base) ? 1 : 0;
             }
             else
             {
-                /* Legacy firmware — no CRC2 extension, assume valid */
-                info.bank2.crc_valid = 1;
+                /* Only a successfully identified stock image skips CRC validation. */
+                info.bank2.crc_valid = (action == FW_CRC_VERIFY_SKIP) ? 1 : 0;
             }
 
             /* Hapax build metadata at offset 32 */
@@ -2127,19 +2116,24 @@ static void rpc_handle_fw_update_finish(const S_RPC_Frame *f)
     HAL_FLASH_Lock();
     s_fw_update.active = false;
 
-    /* Verify the written firmware using the CRC extension block embedded
-     * in the binary itself.  Only NACK if CRC extension IS present but
-     * the CRC doesn't match (indicates write corruption).
-     * Firmware without CRC extension (plain .bin) is allowed through
-     * for backward compatibility. */
+    /* Verify recognized CRC2 images, including C3's legacy header layout.
+     * Only a successfully read stock header may skip verification. */
     uint32_t inactive_base = FW_START_ADDRESS + M1_FLASH_BANK_SIZE;
-    uint32_t crc_ext_offset = FW_CRC_EXT_BASE - FW_START_ADDRESS;
-    const S_M1_FW_CRC_EXT_t *crc_ext =
-        (const S_M1_FW_CRC_EXT_t *)(inactive_base + crc_ext_offset);
+    fw_crc_plan_t crc_plan = {0};
+    bool header_read = bl_get_bank_crc_plan(inactive_base, &crc_plan);
+    fw_crc_verify_action_t action =
+        fw_crc_verify_action(header_read, crc_plan.format);
 
-    if (crc_ext->magic == FW_CRC_EXT_MAGIC_VALUE)
+    if (action == FW_CRC_VERIFY_ERROR)
     {
-        /* CRC extension present — verify it */
+        M1_LOG_E(M1_LOGDB_TAG, "FW update: CRC header read FAILED\r\n");
+        if (fw_selfflash_mask_end(&s_fw_update.esp_irq_mask))
+            fw_esp_irqs_unmask();
+        m1_rpc_send_nack(f->seq, RPC_ERR_CRC_MISMATCH);
+        return;
+    }
+    if (action == FW_CRC_VERIFY_RUN)
+    {
         m1_wdt_reset();
         if (!bl_verify_bank_crc(inactive_base))
         {
@@ -2153,7 +2147,7 @@ static void rpc_handle_fw_update_finish(const S_RPC_Frame *f)
     }
     else
     {
-        M1_LOG_I(M1_LOGDB_TAG, "FW update: no CRC extension, skipping verification\r\n");
+        M1_LOG_I(M1_LOGDB_TAG, "FW update: stock CRC header, skipping CRC2 verification\r\n");
     }
 
     /* Session done — re-enable the ESP IRQ lines that were masked since
@@ -2176,16 +2170,20 @@ static void rpc_handle_fw_bank_swap(const S_RPC_Frame *f)
         return;
     }
 
-    /* Verify CRC of the inactive bank before allowing swap.
-     * Only refuse if CRC extension IS present but doesn't match.
-     * Banks without CRC extension (legacy firmware) are allowed through. */
+    /* Verify Hapax and C3 CRC2 images before allowing the swap. */
     {
         uint32_t inactive_base = FW_START_ADDRESS + M1_FLASH_BANK_SIZE;
-        uint32_t crc_ext_offset = FW_CRC_EXT_BASE - FW_START_ADDRESS;
-        const S_M1_FW_CRC_EXT_t *crc_ext =
-            (const S_M1_FW_CRC_EXT_t *)(inactive_base + crc_ext_offset);
+        fw_crc_plan_t crc_plan = {0};
+        bool header_read = bl_get_bank_crc_plan(inactive_base, &crc_plan);
+        fw_crc_verify_action_t action =
+            fw_crc_verify_action(header_read, crc_plan.format);
 
-        if (crc_ext->magic == FW_CRC_EXT_MAGIC_VALUE) {
+        if (action == FW_CRC_VERIFY_ERROR) {
+            M1_LOG_E(M1_LOGDB_TAG, "Bank swap refused: inactive bank CRC header read failed\r\n");
+            m1_rpc_send_nack(f->seq, RPC_ERR_CRC_MISMATCH);
+            return;
+        }
+        if (action == FW_CRC_VERIFY_RUN) {
             m1_wdt_reset();
             if (!bl_verify_bank_crc(inactive_base)) {
                 M1_LOG_E(M1_LOGDB_TAG, "Bank swap refused: inactive bank CRC mismatch\r\n");
