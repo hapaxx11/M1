@@ -64,9 +64,12 @@ void m1_uart_app_init(uint32_t baud) {
     if(usb2ser_task_hdl) {
         xTaskNotifyGive(usb2ser_task_hdl);
     }
-    while((ser2usb_task_hdl && !m1_uart_app_bridge_paused) ||
-          (usb2ser_task_hdl && !m1_uart_app_tx_bridge_paused)) {
+    uint32_t pause_wait_ms = 0;
+    while(((ser2usb_task_hdl && !m1_uart_app_bridge_paused) ||
+           (usb2ser_task_hdl && !m1_uart_app_tx_bridge_paused)) &&
+          pause_wait_ms < 250u) {
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20));
+        pause_wait_ms += 20u;
     }
 
     m1_uart_app_owned = true;

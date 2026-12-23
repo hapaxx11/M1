@@ -108,6 +108,25 @@ void test_uart_bridge_acknowledges_pause_before_app_claims_stream(void) {
     free_repo_file(bridge);
 }
 
+void test_uart_bridge_pause_wait_is_bounded_before_app_ownership(void) {
+    char* content = read_repo_file("m1_csrc/m1_uart_app.c");
+    TEST_ASSERT_NOT_NULL(content);
+
+    const char* init = strstr(content, "void m1_uart_app_init(uint32_t baud)");
+    const char* elapsed = init ? strstr(init, "uint32_t pause_wait_ms = 0;") : NULL;
+    const char* bound = elapsed ? strstr(elapsed, "pause_wait_ms < 250u") : NULL;
+    const char* wait = bound ? strstr(bound, "ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20));") : NULL;
+    const char* increment = wait ? strstr(wait, "pause_wait_ms += 20u;") : NULL;
+    const char* claim = increment ? strstr(increment, "m1_uart_app_owned = true;") : NULL;
+    TEST_ASSERT_NOT_NULL(elapsed);
+    TEST_ASSERT_NOT_NULL(bound);
+    TEST_ASSERT_NOT_NULL(wait);
+    TEST_ASSERT_NOT_NULL(increment);
+    TEST_ASSERT_NOT_NULL(claim);
+
+    free_repo_file(content);
+}
+
 void test_uart_task_handles_match_bridge_directions(void) {
     char* tasks = read_repo_file("m1_csrc/m1_tasks.c");
     char* bridge = read_repo_file("m1_csrc/m1_usb_cdc_msc.c");
@@ -268,6 +287,7 @@ int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_app_manager_releases_uart_before_unloading_elf);
     RUN_TEST(test_uart_bridge_acknowledges_pause_before_app_claims_stream);
+    RUN_TEST(test_uart_bridge_pause_wait_is_bounded_before_app_ownership);
     RUN_TEST(test_uart_task_handles_match_bridge_directions);
     RUN_TEST(test_usb_to_uart_dma_stops_and_acknowledges_before_reconfiguration);
     RUN_TEST(test_cdc_defers_host_reconfiguration_during_uart_ownership);
