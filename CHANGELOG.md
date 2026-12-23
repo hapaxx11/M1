@@ -228,6 +228,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sub-GHz: Security+ 1.0 and Chamberlain registry identities** — register the real ternary Security+ 1.0 decoder under its upstream name, remove the generic LiftMaster placeholder, and route `Cham_Code` files exclusively to the actual DIP codec.
 - **Sub-GHz: live save and replay integration** — use validated key metadata in the actual Saved→Emulate converter, preserve complete Raw frames from live Elero/Somfy-IOHC/Lexus V0/HondaV2&V3 captures, and retain the mandatory LDV V0 and PSA 2-Button auxiliary words. Added production-path decoder→save→reload and TX→decoder integration coverage.
 - **Sub-GHz: raw capture serialization** — Non-Urmet decoded frames now use their protocol-specific Raw serializer instead of the Urmet writer, and the Read/Save Name scenes share one capture mapper for consistent persistence. Also restored four embedded NUL bytes in `flipper_subghz.c` to explicit `'\0'` character literals, removing source-text corruption and compiler warnings.
+- **Build: release flash headroom** — removed the double-precision power-library dependency from float formatting and compacted protocol descriptors so release firmware with embedded key data fits in flash.
 
 ### Removed
 

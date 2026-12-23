@@ -43,7 +43,6 @@ void m1_test2_gpio_toggle(void);
 static void m1_gpio_toggle(GPIO_TypeDef *port, uint32_t pin, uint8_t set_reset);
 void m1_strtolower(char *str);
 void m1_strtoupper(char *str);
-void m1_float_to_string(char *out_str, float in_val, uint8_t in_fraction);
 float m1_float_convert(uint8_t value, float factor, float offset);
 void m1_text_enable(char* out, uint8_t value, uint8_t mask);
 int m1_strtob_with_base(const char *str, uint8_t *out, int max_len, int base);
@@ -219,35 +218,6 @@ void m1_strtoupper(char *str)
 	} // while ( str[i]!='\0' )
 } // void m1_strtoupper(char *str)
 
-
-
-/*============================================================================*/
-/**
-  * @brief  Convert a real number to a string
-  * @param
-  * @retval
-  */
-/*============================================================================*/
-void m1_float_to_string(char *out_str, float in_val, uint8_t in_fraction)
-{
-	uint8_t 	fraction[5]; // '.xxx' plus End of String
-	uint8_t 	format[7];
-	uint32_t 	integer;
-
-	if (in_val >= 1)
-	{
-		sprintf(out_str, "%lu", (uint32_t)in_val);
-		integer = in_val; // Take the integer part
-		in_val -= integer; // Take the fractional part
-	} // if (in_val >= 1)
-	else
-		strcpy(out_str, "0");
-	in_val *= pow(10, in_fraction);
-	sprintf(format, ".%%0%dlu", in_fraction);
-	sprintf(fraction, format, (uint32_t)in_val);
-
-	strcat(out_str, (char *)fraction);
-} // void m1_float_to_string(char *out_str, float in_val, uint8_t in_fraction)
 
 
 /*============================================================================*/

@@ -745,6 +745,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_led_color.c
     ../../m1_csrc/m1_led_indicator.c
     ../../m1_csrc/m1_lib.c
+    ../../m1_csrc/m1_float_format.c
     ../../m1_csrc/m1_log_debug.c
     ../../m1_csrc/m1_low_power.c
     ../../m1_csrc/m1_lp5814.c
