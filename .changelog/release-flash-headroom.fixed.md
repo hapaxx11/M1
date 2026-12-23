@@ -1,0 +1,1 @@
+**Build: release flash headroom** — removed the double-precision power-library dependency from float formatting and compacted protocol descriptors so release firmware with embedded key data fits in flash.

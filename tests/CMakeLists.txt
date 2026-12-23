@@ -65,6 +65,18 @@ if(TARGET sanitizers)
     target_link_libraries(test_bit_util PRIVATE sanitizers)
 endif()
 
+add_executable(test_m1_float_format
+    test_m1_float_format.c
+    ${M1_ROOT}/m1_csrc/m1_float_format.c
+)
+target_include_directories(test_m1_float_format PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_m1_float_format PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_m1_float_format PRIVATE sanitizers)
+endif()
+
 # ------------------------------------------------------------------
 # Module under test: m1_logdb_growth (header-only pure-logic buffer-growth
 # decision extracted from m1_log_debug.c's m1_logdb_dyn_vsprintf())
@@ -85,6 +97,7 @@ endif()
 # ------------------------------------------------------------------
 enable_testing()
 add_test(NAME bit_util COMMAND test_bit_util)
+add_test(NAME m1_float_format COMMAND test_m1_float_format)
 add_test(NAME logdb_growth COMMAND test_logdb_growth)
 
 # ------------------------------------------------------------------

@@ -173,15 +173,16 @@ typedef void (*SubGhzGetStringFn)(const SubGhzSignalView *view,
 typedef struct {
     /* --- Identity (Flipper-compatible) --- */
     const char          *name;      /**< Flipper SUBGHZ_PROTOCOL_*_NAME constant */
-    SubGhzProtocolType   type;      /**< Static / Dynamic / RAW / Weather / TPMS */
     uint32_t             flags;     /**< SubGhzProtocolFlag bitmask */
-    SubGhzProtocolFilter filter;    /**< Category filter */
+
+    /* --- Decode (M1 convention) --- */
+    SubGhzDecodeFn       decode;    /**< Decoder function (NULL = not implemented) */
 
     /* --- Timing (M1 + Flipper hybrid) --- */
     SubGhzBlockConst     timing;    /**< Pulse timing parameters */
 
-    /* --- Decode (M1 convention) --- */
-    SubGhzDecodeFn       decode;    /**< Decoder function (NULL = not implemented) */
+    SubGhzProtocolType   type;      /**< Static / Dynamic / RAW / Weather / TPMS */
+    SubGhzProtocolFilter filter;    /**< Category filter */
 
 } SubGhzProtocolDef;
 
