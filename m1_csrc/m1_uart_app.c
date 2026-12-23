@@ -48,9 +48,27 @@ void m1_uart_app_bridge_paused_notify(void) {
     }
 }
 
+static bool m1_uart_app_config_matches_current(uint32_t baud) {
+    const m1_uart_app_config_t current = {
+        huart_logdb.Init.BaudRate,
+        huart_logdb.Init.StopBits,
+        huart_logdb.Init.Parity,
+        huart_logdb.Init.WordLength,
+    };
+    const m1_uart_app_config_t desired = {
+        baud,
+        UART_STOPBITS_1,
+        UART_PARITY_NONE,
+        UART_WORDLENGTH_8B,
+    };
+    return m1_uart_app_config_matches(&current, &desired);
+}
+
 void m1_uart_app_init(uint32_t baud) {
     if(m1_uart_app_owned) {
-        m1_usb_cdc_app_comconfig(baud);
+        if(!m1_uart_app_config_matches_current(baud)) {
+            m1_usb_cdc_app_comconfig(baud);
+        }
         return;
     }
 
@@ -73,7 +91,9 @@ void m1_uart_app_init(uint32_t baud) {
     }
 
     m1_uart_app_owned = true;
-    m1_usb_cdc_app_comconfig(baud);
+    if(!m1_uart_app_config_matches_current(baud)) {
+        m1_usb_cdc_app_comconfig(baud);
+    }
 
     /* Drop anything already buffered (RPC/log noise) so the app starts clean. */
     if(h_uart_rx_streambuf) {

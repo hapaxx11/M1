@@ -3,6 +3,7 @@
 #endif
 
 #include "unity.h"
+#include "m1_uart_app.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -124,6 +125,36 @@ void test_uart_bridge_pause_wait_is_bounded_before_app_ownership(void) {
     TEST_ASSERT_NOT_NULL(increment);
     TEST_ASSERT_NOT_NULL(claim);
 
+    free_repo_file(content);
+}
+
+void test_uart_reconfiguration_requires_a_config_mismatch(void) {
+    m1_uart_app_config_t current = {115200, 0, 0, 8};
+    m1_uart_app_config_t desired = current;
+    TEST_ASSERT_TRUE(m1_uart_app_config_matches(&current, &desired));
+
+    desired.baud = 57600;
+    TEST_ASSERT_FALSE(m1_uart_app_config_matches(&current, &desired));
+    desired = current;
+    desired.stop_bits = 1;
+    TEST_ASSERT_FALSE(m1_uart_app_config_matches(&current, &desired));
+    desired = current;
+    desired.parity = 2;
+    TEST_ASSERT_FALSE(m1_uart_app_config_matches(&current, &desired));
+    desired = current;
+    desired.word_length = 9;
+    TEST_ASSERT_FALSE(m1_uart_app_config_matches(&current, &desired));
+
+    char* content = read_repo_file("m1_csrc/m1_uart_app.c");
+    TEST_ASSERT_NOT_NULL(content);
+    const char* init = strstr(content, "void m1_uart_app_init(uint32_t baud)");
+    const char* owned = init ? strstr(init, "if(m1_uart_app_owned)") : NULL;
+    const char* owned_gate = owned ? strstr(owned, "if(!m1_uart_app_config_matches_current(baud))") : NULL;
+    const char* claim = init ? strstr(init, "m1_uart_app_owned = true;") : NULL;
+    const char* claim_gate = claim ? strstr(claim, "if(!m1_uart_app_config_matches_current(baud))") : NULL;
+    TEST_ASSERT_NOT_NULL(owned_gate);
+    TEST_ASSERT_NOT_NULL(claim_gate);
+    TEST_ASSERT_TRUE(owned_gate < claim);
     free_repo_file(content);
 }
 
@@ -288,6 +319,7 @@ int main(void) {
     RUN_TEST(test_app_manager_releases_uart_before_unloading_elf);
     RUN_TEST(test_uart_bridge_acknowledges_pause_before_app_claims_stream);
     RUN_TEST(test_uart_bridge_pause_wait_is_bounded_before_app_ownership);
+    RUN_TEST(test_uart_reconfiguration_requires_a_config_mismatch);
     RUN_TEST(test_uart_task_handles_match_bridge_directions);
     RUN_TEST(test_usb_to_uart_dma_stops_and_acknowledges_before_reconfiguration);
     RUN_TEST(test_cdc_defers_host_reconfiguration_during_uart_ownership);

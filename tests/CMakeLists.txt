@@ -5858,6 +5858,9 @@ add_executable(test_meshtastic_review_wiring
 target_compile_definitions(test_meshtastic_review_wiring PRIVATE
     M1_ROOT="${M1_ROOT}"
 )
+target_include_directories(test_meshtastic_review_wiring PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
 target_link_libraries(test_meshtastic_review_wiring PRIVATE unity)
 if(TARGET sanitizers)
     target_link_libraries(test_meshtastic_review_wiring PRIVATE sanitizers)
