@@ -1,1 +1,0 @@
-**Sub-GHz: Security+ 1.0 and Chamberlain registry identities** — register the real ternary Security+ 1.0 decoder under its upstream name, remove the generic LiftMaster placeholder, and route `Cham_Code` files exclusively to the actual DIP codec.

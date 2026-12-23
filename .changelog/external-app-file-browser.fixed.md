@@ -1,1 +1,0 @@
-**Apps: native file browsing** — Music Player and Hex Viewer now use an app-native FatFs picker instead of the firmware main-queue browser that could leave external apps unresponsive. Added a layout-safe directory-read API, bounded navigation, and launch/BACK regression coverage.

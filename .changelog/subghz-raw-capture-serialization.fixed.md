@@ -1,1 +1,0 @@
-**Sub-GHz: raw capture serialization** — Non-Urmet decoded frames now use their protocol-specific Raw serializer instead of the Urmet writer, and the Read/Save Name scenes share one capture mapper for consistent persistence. Also restored four embedded NUL bytes in `flipper_subghz.c` to explicit `'\0'` character literals, removing source-text corruption and compiler warnings.

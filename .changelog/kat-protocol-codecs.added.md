@@ -1,1 +1,0 @@
-**Sub-GHz: KAT-derived PPA, JLR V2, and Chamberlain codecs** — add PPA static/rolling reception and next-counter TX, JLR V2 open/encrypted reception with open-key next-press TX, and clock-tolerant Chamberlain 7/8/9-DIP plus tri-state reception and TX, with host waveform coverage.

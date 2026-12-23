@@ -1,1 +1,0 @@
-**Sub-GHz: Telcoma/Cardin EDGE and Cardin S508** — add channel-aware EDGE reception/transmission and S508 128-bit FSK reception with both sync polarities, level-biased timing, and `Key`/`Data` persistence.

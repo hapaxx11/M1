@@ -1,1 +1,0 @@
-**Sub-GHz: Hitag2 RKE and additional keyed/fixed-code TX** — add adaptive Hitag2 RKE reception, complete keystream persistence, two-capture UI key recovery, and verified-key next-counter TX; identified-key HCS361/HCS362 fresh-frame TX in every decoded line variant; and exact two-packet Chrysler-CarRemote transmission.

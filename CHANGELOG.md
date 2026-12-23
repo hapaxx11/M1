@@ -9,6 +9,232 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.10.0] - 2026-12-23
+
+### Added
+
+- **Sub-GHz: Alps FWB1U545** — add 433.92 MHz FSK Manchester reception with
+  preamble/button/ID validation and timing tolerance. Save FoxFW-compatible keys
+  with complete Raw frames, and import legacy FoxFW keys without Raw.
+- **Sub-GHz: Astrostart 2000** — add 372.4 MHz PPM reception with inverse-byte
+  and ID-checksum validation, FoxFW-compatible saved keys, and three-copy replay.
+  Add the 372.40 MHz preset with legacy settings-index migration.
+- **Sub-GHz: Audi V3 keyed TX** — verify owner-supplied BCM2 AES key, car value,
+  and key ID against captures, then transmit counter + 3 frames with button selection,
+  fresh MAC, and checksum.
+- **Sub-GHz: Audi V3** — add FoxFW and BCM2 AM/FM reception with sum validation,
+  inverted/lost-final-bit recovery, and `Btn`/`Cnt`/`Chk`/`Data` key persistence.
+- **Sub-GHz: Audiovox PRO-OE3B** — add 303 MHz OOK PWM reception with inverted
+  ID/button validation, FoxFW-compatible saved keys, and three-copy sync-aware
+  replay. Host tests include actual rtl_433 recording pulses.
+- **Sub-GHz: Renault 1-Button and Isuzu Static** — add capture-validated
+  Manchester reception, XOR/header/lead and repeated-frame timing gates, and
+  Renault's auxiliary check-byte persistence in Flipper/native captures.
+- **Sub-GHz: BelKorn rolling-code codec** — add validated 118-bit reception, per-remote origin recovery, next-counter and one-hot-button TX, and wide `Data` persistence with exhaustive counter tests.
+- **Sub-GHz: BMW CAS3 PPM** — add variable-length 64–128-bit AM reception and
+  exact three-copy replay with `Key`/`Data` persistence and tail-aware frame sync.
+- **Sub-GHz: BMW** — add 128-bit Manchester reception with sync/button/fixed
+  field validation, full auxiliary-word persistence, and three-copy TX that
+  restamps buttons while preserving the 17-bit counter and encrypted hop.
+- **Sub-GHz: BMW FZV** — add 64-bit AM reception with differential-Manchester
+  recovery, two-copy confirmation, duplicate suppression, and cleartext ID output.
+- **Sub-GHz: BMW/Mini V3** — add AM/FM Manchester reception with sliding header
+  recovery, CAS3 XOR validation, release/type handling, and 64-bit key persistence.
+- **Sub-GHz: BMW V2** — add 56-bit AM Manchester reception with framing and
+  rolling-field validation, plus `Serial`/`Cnt`/`Hdr`/`Trl` key persistence.
+- **Sub-GHz: BMW/Mini V3 keyed TX** — verify owner-supplied CAS3 credentials,
+  recover stale full counters, and transmit four next-code frames using `Hitag2 Key`,
+  `Hitag2 UID`, and `Hitag2 Counter` fields.
+- **Apps: CAN Bus moved to GPIO** — Meshtastic and CAN Bus now install under `apps/GPIO`; the empty Sub-GHz app category is removed. CAN sniffer, send, and saved screens run as an external app, and the built-in CAN scene is removed to recover firmware flash. HIL covers sniffer start/stop/re-entry and Send Frame/Saved lifecycle without transmitting.
+- **Sub-GHz: Chrysler Car Remote** — add 315 MHz row-wise PWM reception with
+  checksum and multi-button validation, two-packet press reporting, ID recovery,
+  and saved-capture support. This air format is separate from Chrysler V0.
+- **Sub-GHz: Code Alarm FRDPC2002** — add OOK Manchester reception with exact
+  60-bit framing, tolerance-aware row handling, folded 24-bit remote IDs, native
+  button codes, and saved-capture support.
+- **Sub-GHz: Compustar 1WG3R** — add row-aware OOK PWM reception with inverse-byte
+  validation, duplicate suppression, secondary-mode batches, FoxFW-compatible
+  36-bit keys, and three-copy replay. Valid Compustar frames now bypass the
+  overlapping Scher-Khan static decode.
+- **Sub-GHz: Continental-KR5V2X** — add checksum-gated 112-bit FSK Manchester
+  reception with sequence/button recovery, complete Raw persistence, and FoxFW
+  Continental RKE key compatibility.
+- **Sub-GHz: Datsun Lada** — add verified 88-bit FSK reception, rolling
+  next-counter/button transmission with counter tails, and complete Raw key files.
+- **Sub-GHz: Fiat Ducato V0** — add 71-bit Manchester reception with preamble,
+  serial, and CRC-status handling plus CRC/Hop/full-frame Data persistence in
+  native and Flipper formats.
+- **Sub-GHz: Telcoma/Cardin EDGE and Cardin S508** — add channel-aware EDGE reception/transmission and S508 128-bit FSK reception with both sync polarities, level-biased timing, and `Key`/`Data` persistence.
+- **Sub-GHz: Elero receiver** — decode variable-length FSK PCM blind/awning
+  remote frames with PN9 de-whitening, CRC validation, command/counter recovery,
+  high-rate capture support, and an exact 869.4 MHz preset.
+- **Apps: categorized external games, media, and tools** — bundle ten games, Music Player, Hex Viewer, and CAN Bus as relocatable `.m1app` files in Games, Media, GPIO, and Tools folders, with Meshtastic and CAN in GPIO. The Apps UI now browses categories, and the main Games and built-in CAN menus are removed. External apps compile without LTO, and asset packaging rejects empty or malformed app ELFs and deduplicates shared source notices.
+- **Sub-GHz: GM PPM remote** — add rolling 112-bit reception with both
+  additive integrity checks, field recovery, full-tail persistence, and exact
+  raw replay with a closing pulse before the guard gap.
+- **Sub-GHz: GM RFA and Subaru V1** — add skew-corrected GM Manchester
+  reception with prefix persistence, plus Subaru V1 checksum-validated RX and
+  three-copy TX with 20-bit counter advancement and button mapping.
+- **Sub-GHz: Microchip HCS361/HCS362 receivers** — support all six HCS361
+  PWM/PIWM variants and HCS362 PWM/Manchester frames with CRC, KeeLoq field,
+  noise-gate, and status-bit persistence.
+- **Sub-GHz: Honda KR5V2X/1X** — add CRC-validated FSK Manchester reception for
+  313.55/314.15/433.66/434.18 MHz remotes, with event, ID, counter, rolling-code,
+  and complete-frame persistence. Honda V5 retains decode priority.
+- **Sub-GHz: Honda V10** — add sliding 96-bit AM/FM Manchester reception with
+  structural gates, Continental checksum suppression, and Flags/Status/Tail/
+  full-frame Data persistence.
+- **Sub-GHz: HondaV2&V3** — add runtime-selected V2/V3 Manchester reception with
+  V2 sync/button gates and fixed/hopping V3 folded-CRC validation.
+- **Sub-GHz: Honda V4** — add 51-bit low-width PWM reception with preamble and
+  inverse-button integrity gates, 48-bit early completion, and Serial/Btn/Cnt
+  persistence.
+- **Sub-GHz: Honda V5** — add 135/168-bit AM/FM Manchester reception with
+  standard and reflected CRC gates, field/auxiliary persistence, and priority
+  over the legacy Honda Static interpretation.
+- **Sub-GHz: Honda V6** — add matched-copy Miller reception, same-block OEM-frame
+  transmission, and FoxFW variant-2 Key/DataHi conversion with native/Flipper
+  persistence and malformed-stream tests.
+- **Sub-GHz: Honda V7** — add 88-bit LSB-first PWM reception with byte reversal,
+  integrity gates, and Mode/CRC/Tail/full-frame Data persistence in native and
+  Flipper formats.
+- **Sub-GHz: Honda V9** — add 134–136-bit burst Manchester reception with
+  polarity, CRC, serial, and fingerprint gates plus 17-byte Data and FoxFW
+  metadata persistence.
+- **Sub-GHz: Hyundai/Kia RIO** — add checksum-validated 64-bit reception and
+  three-copy transmission with Serial/Btn field overrides, packed-key fallback,
+  and native/Flipper persistence.
+- **Sub-GHz: Isuzu Rolling** — add skew-corrected differential-Manchester
+  reception with exact 105-cell framing, matching-copy timing, field recovery,
+  and trailer persistence in Flipper/native captures.
+- **Sub-GHz: Hitag2 RKE and additional keyed/fixed-code TX** — add adaptive Hitag2 RKE reception, complete keystream persistence, two-capture UI key recovery, and verified-key next-counter TX; identified-key HCS361/HCS362 fresh-frame TX in every decoded line variant; and exact two-packet Chrysler-CarRemote transmission.
+- **Sub-GHz: Doorbell32, KeyFinder2, HT680, and Prastel** — add measured-TE doorbell RX/TX, mixed-width key-finder RX/TX, validated HT680 reception/TX, and Prastel rolling-code reception with next-counter/button-aware TX.
+- **Sub-GHz: KAT-derived PPA, JLR V2, and Chamberlain codecs** — add PPA static/rolling reception and next-counter TX, JLR V2 open/encrypted reception with open-key next-press TX, and clock-tolerant Chamberlain 7/8/9-DIP plus tri-state reception and TX, with host waveform coverage.
+- **Sub-GHz: Kia Mobis, Denso, and Forte** — add polarity-tolerant FSK
+  Manchester reception with KAT's sync, repeated-frame, and timing gates;
+  recover serial/button/counter fields and preserve auxiliary frame prefixes
+  in Flipper/native captures.
+- **Sub-GHz: LDV V0** — add wide-timing 128-bit AM Manchester reception with
+  fixed-field/button validation and serial, counter, and hop recovery.
+- **Sub-GHz: Lexus UX** — add 256-bit differential-Manchester FSK reception with
+  skew/polarity recovery, CRC-16 validation, and code/ID/button extraction.
+- **Sub-GHz: Lexus V0** — add 224-bit AM reception with serial recovery,
+  structural gates, and complement verification preserved across decoder resets.
+- **Sub-GHz: MARELLI saved-key replay** — load and transmit existing MARELLI
+  captures as three Manchester copies with Extra/TE persistence, key-derived
+  fields, reference long-frame rebuilding, and CRC regeneration.
+- **Sub-GHz: Mazda Siemens** — add pair-based Manchester reception with
+  Siemens XOR/deinterleave and additive-checksum recovery, plus four-copy
+  next-counter/button TX and the `MazdaSiemens` key-file alias.
+- **Sub-GHz: Mazda V1** — add polarity-tolerant 71-bit AM/FM reception, Mazda V2
+  delegation, complete-frame persistence, and exact three-copy replay.
+- **Sub-GHz: Mazda V2** — add strict normal/inverted reception, table-driven
+  next-counter/button transmission, and Flipper/native `Hdr`/`Disp` persistence.
+- **Sub-GHz: Mercedes V0 and Opel V1** — add Mercedes 112-bit FM Manchester
+  command replay with Unlock follow-up and tail persistence, plus Opel's
+  sliding 93-bit XTEA-validated receive decoder and frame persistence.
+- **Sub-GHz: Mercedes V1** — add 122-bit FM Manchester reception with
+  polarity, field, exact-length, and constant-run gates, plus four-copy TX
+  that restamps only the button while preserving counter and hop state.
+- **Sub-GHz: MIC 6SC2 car remotes** — add 315 MHz OOK Manchester reception with
+  preamble/checksum validation, reflected button and sequence recovery, repeated
+  frames, and complete 48–88-bit capture persistence.
+- **Sub-GHz: Mitsubishi V0** — add 96-bit PWM reception with field recovery,
+  complete raw-frame persistence and five-copy replay; delegate 61-bit files
+  to the existing Kia V0 encoder with frame-type metadata intact.
+- **Sub-GHz: Mitsubishi V1** — add generalized 96-bit AM/FM reception, four-copy
+  same-frame replay, and complete 42-bit hop persistence in Flipper/native key files.
+- **Sub-GHz: Nice One and O-Code** — add 72-bit CRC/tail reception and
+  16-parcel transmission, installer-code masking, counter permutation, and
+  Flipper/native persistence for `Data`, `IC`, and KAT's numeric
+  `CounterMode` transitions, with exact-counter `Static` replay retained.
+- **Sub-GHz: Nissan V0** — add 64-bit AM differential-Manchester reception with
+  structural validation and same-frame suppression; BMW FZV retains decode priority.
+- **Sub-GHz: Opel V0 and Chevrolet V0** — add Opel burst-width reception
+  with 62–66-bit framing and Chevrolet skew-corrected Manchester reception
+  with preamble/tail and anti-preamble gates plus seed persistence.
+- **Sub-GHz: Opel Mokka** — add FSK Manchester reception with exact 268-bit
+  framing, twin key-ID validation, event recovery, and complete first-packet
+  persistence for encrypted HITAG-AES-style remotes.
+- **Sub-GHz: Opel Rolling** — add press and held-frame reception, integrity
+  checks, and three-copy next-counter/button transmission with key persistence.
+- **Sub-GHz: Porsche Cayenne** — add 64-bit PWM reception, full 16-bit
+  counter recovery, and four-frame VAG transmission with button mapping;
+  accept `Porsche AG` and both `Counter`/`Cnt` key-file conventions.
+- **Sub-GHz: PSA 2-Button** — add validated 76-bit AM reception, next-counter
+  transmission with the built-in cipher table, and raw replay fallback.
+- **Sub-GHz: Renault V1 (ARF)** — add typed and confirmed Dynamic 82-bit reception,
+  exact ten-upload replay, and ARF key persistence while retaining HiTag2 Renault V1.
+- **Sub-GHz: Renault V2** — add the sync-gated 82-bit Manchester-like receiver
+  with full encrypted-frame persistence through KAT/FoxFW `Data2` and M1
+  `Key_2` fields; key-file transmission remains disabled.
+- **Sub-GHz: Renault/xHorse V4** — add validated 88-bit AM Manchester reception,
+  duplicate suppression, and complete `Data2`/`Data` capture persistence.
+- **Sub-GHz: Freezer, Faac TM, and Proteco** — add KAT/RogueMaster-derived fixed-code reception and transmission with repeat validation, measured Faac timing, Proteco guard validation and button mapping, and protocol-specific TX repeat defaults.
+- **Sub-GHz: RojaFlex receiver** — decode CRC-checked remote/shutter frames and
+  Token-II-checked bridge frames, including FSK carrier-off zero-tail recovery.
+- **Sub-GHz: SantaFe 13-16** — add CRC-gated 80-bit AM/FM reception and
+  three-copy transmission with Rolling/Serial/Cnt/Btn overrides and complete
+  native/Flipper capture persistence.
+- **Sub-GHz: Sheriff CFM** — add validated KeeLoq reception and rolling TX
+  for ZX-750/ZX-930 models, using the existing manufacturer-key store and
+  taking priority over generic KeeLoq when a model validates.
+- **Sub-GHz: Siemens 5WY72XX** — add 315 MHz OOK Manchester reception for
+  DaimlerChrysler remotes with sync-position, complete-payload, and checksum gates,
+  plus ID, button flags, sequence, and encrypted-frame persistence.
+- **Smart ID: expanded protocol fingerprints** — Added 13 signature rows for Honda V5/V9, JLR V2, Elero, Somfy-IOHC, RojaFlex, Opel V0/V1, Volvo S40, Lexus UX/V0, LDV V0, and BMW FZV. Guided handoff now selects MSK100K for Elero's high-rate FSK and HondaFM for Honda V5's capture-validated Honda1 FSK; other FSK signatures retain FM476.
+- **Sub-GHz: Somfy-IOHC receiver** — decode FSK UART io-homecontrol messages
+  with stop-bit and KERMIT CRC validation, source/command/counter recovery, and
+  shared high-rate PCM capture infrastructure.
+- **Sub-GHz: Subaru V2** — add bounded differential-Manchester reception
+  with KAT's twin-sync framing gate, key-ID recovery, and complete 128-bit
+  frame persistence across `Key` and `Key_2`.
+- **Sub-GHz: 42 exact-replay paths** — Added decoder-derived/custom TX for X10/FireCracker, additional Opel, JLR, Honda, Lexus, Kia, BMW, Renault, Toyota, gate, home, and fixed-code formats, including RojaFlex, Elero, and Somfy-IOHC. Complete saved frames drive waveform regeneration with TX→decoder and file round-trip coverage; opaque rolling fields are replayed without inventing fresh codes. Honda V5 168-bit, Lexus V0, Honda V3, Elero, and Somfy-IOHC require complete Raw persistence, while older incomplete captures remain receive-only.
+- **Sub-GHz: Suzuki TS002** — add 72-bit reception with counter/ID mask recovery,
+  fixed-bit status, and four-copy next-press TX with Lock/Unlock and held-button handling.
+- **Sub-GHz: Tesla Charge and Nidec RKE** — add Tesla's fixed-code five-copy
+  TX/RX and Nidec's FSK mark-width reception with truncated-frame padding,
+  sanity gates, and security-word persistence.
+- **Sub-GHz: Toyota FoxFW** — add Tundra NRZ and Prius/Corolla PWM reception,
+  variant-specific validation, frame restart handling, and `Toyota`/`Tail` key persistence.
+- **Sub-GHz: Urmet codec** — receive wake/PPM frames with inverted-USART
+  validation and transmit saved captures using their persisted Raw/Gaps timing.
+- **Sub-GHz: VAG Polo and VW Atlas** — add 80-bit Manchester reception with
+  Polo/Atlas sync and button gates plus Serial/Hdr/ButtonRaw/full-frame Data
+  persistence in native and Flipper formats.
+- **Sub-GHz: Volvo S40** — add strict 64-bit AM reception with down-counter,
+  sum/parity recovery, and preamble/gap/ID validation; receive-only as upstream.
+- **Sub-GHz: VW-1** — add strict 60-bit PWM reception, UID/LFSR recovery, and
+  three-copy next-state/button transmission with ordinary key persistence.
+
+### Changed
+
+- **Documentation: KAT coverage** — record Cardin-S466's 27.195 MHz hardware
+  exception against the SI4463's 300 MHz minimum supported frequency.
+- **Firmware: codec flash headroom** — replace per-protocol Info renderer pointers
+  with an indexed lookup. Exclude Snake, Tetris, T-Rex Runner, Pong, Dice, 2048,
+  Flappy Bird, Coin Flip, and Rock Paper Scissors from the firmware target and Games
+  menu while retaining their sources for future external-app conversion. Queens,
+  Music Player, Hex Viewer, and Clock remain available.
+- **Build: link-time optimization** — release firmware now uses GCC LTO,
+  reducing flash usage from 99.78% to 93.42%. Heap wrappers are explicitly
+  preserved so malloc/free/calloc/realloc redirection remains intact.
+
+### Fixed
+
+- **Apps: native file browsing** — Music Player and Hex Viewer now use an app-native FatFs picker instead of the firmware main-queue browser that could leave external apps unresponsive. Added a layout-safe directory-read API, bounded navigation, and launch/BACK regression coverage.
+- **Apps: legacy installations and picker controls** — discover existing root-installed `.m1app` files in a conditional Legacy category while preserving the four standard categories, and label the shared file picker's LEFT navigation as Prev. HIL now checks legacy launch/cleanup and native RPC while Meshtastic remains open.
+- **Meshtastic: reliable app launch and USB control** — keep native USB RPC responsive while the app owns USART1, bound the bridge handoff, and avoid redundant UART/DMA reinitialization when the active configuration already matches.
+- **Sub-GHz: Security+ 1.0 and Chamberlain registry identities** — register the real ternary Security+ 1.0 decoder under its upstream name, remove the generic LiftMaster placeholder, and route `Cham_Code` files exclusively to the actual DIP codec.
+- **Sub-GHz: live save and replay integration** — use validated key metadata in the actual Saved→Emulate converter, preserve complete Raw frames from live Elero/Somfy-IOHC/Lexus V0/HondaV2&V3 captures, and retain the mandatory LDV V0 and PSA 2-Button auxiliary words. Added production-path decoder→save→reload and TX→decoder integration coverage.
+- **Sub-GHz: raw capture serialization** — Non-Urmet decoded frames now use their protocol-specific Raw serializer instead of the Urmet writer, and the Read/Save Name scenes share one capture mapper for consistent persistence. Also restored four embedded NUL bytes in `flipper_subghz.c` to explicit `'\0'` character literals, removing source-text corruption and compiler warnings.
+
+### Removed
+
+- **Games: Clock removed** — remove the Clock utility and its Games-menu delegate. Music Player, Hex Viewer, and Queens are external apps.
+- **ESP32: legacy ESP-AT text firmware support** — removed from the STM32 build with `M1_ESP32_AT_ENABLE=0`, recovering flash and RAM for protocol work. Hapax, C3 brain, MtkCore, and SiN360 binary transports remain supported, and the firmware guide and agent instructions now document the policy.
+- **Games: main Games menu removed** — all ten games now launch through Apps → Games; Music Player is in Apps → Media and Hex Viewer is in Apps → Tools.
+
 ## [0.9.9.2] - 2026-12-21
 
 ### Fixed
