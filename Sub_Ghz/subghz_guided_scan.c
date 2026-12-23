@@ -17,6 +17,12 @@ static uint8_t guided_mod_from_hit(const rf_sweep_hit_t *hit)
 
     if (mod == RF_MOD_UNKNOWN && sig != NULL)
         mod = sig->mod;
+    if (mod == RF_MOD_FSK && sig != NULL) {
+        if (sig->registry_index == 145)
+            return SUBGHZ_GUIDED_MOD_MSK100K;
+        if (sig->registry_index == 166)
+            return SUBGHZ_GUIDED_MOD_HONDAFM;
+    }
     return mod == RF_MOD_FSK ? SUBGHZ_GUIDED_MOD_FM476 : SUBGHZ_GUIDED_MOD_AM650;
 }
 

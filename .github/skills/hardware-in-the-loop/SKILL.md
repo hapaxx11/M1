@@ -250,6 +250,10 @@ receiver/decode/pass/fail outcomes. Never log or persist station protocol, ID,
 channel, measurements, RSSI, frequency, pulse timings, or raw display data.
 Smart ID handoff and live Honda V1/Kia decoding need an external transmitter
 and must use a bounded guided validation, not an automated single-device case.
+`external-game-apps` launches all thirteen bundled external apps and verifies
+BACK to the Apps browser. It requires those bundled app assets on the SD card;
+`misc-menu-audit` covers the built-in Games and Apps entries without executing
+user scripts or apps.
 
 PR descriptions carry specific unchecked cases between `M1_HIL_RESULTS`
 markers. Before marking a draft ready/non-draft, strongly recommend running only

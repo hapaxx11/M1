@@ -21,7 +21,7 @@ import m1_resume
 import m1_ux_audit
 from m1_hil import BUTTONS, HILSkip, M1Hil, connect, write_png
 from m1_bt_menu_audit import run as run_bt_menu_tree
-from m1_bt_menu_audit import _audit_path, _reboot_menu
+from m1_bt_menu_audit import _audit_path, _reboot_menu, _open_apps_menu, _reboot_main
 from m1_misc_menu_audit import run as run_misc_menu_tree
 from m1_nfc_menu_audit import run as run_nfc_menu_tree
 from m1_rfid_menu_audit import run as run_rfid_menu_tree
@@ -908,6 +908,45 @@ def run_subghz_read_hopper(client: M1Hil, artifacts: Path) -> str:
     return "empty-cache hopper advanced; re-entry passed; original setting restored"
 
 
+def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
+    client = _reboot_main(client)
+    if not _open_apps_menu(client):
+        raise HILSkip("external apps are not installed")
+    root = capture(client, artifacts, "external-app-categories")
+    counts = (10, 1, 1, 1)
+    for category, count in enumerate(counts):
+        click(client, "ok")
+        category_frame = capture_until_title_change(
+            client, artifacts, f"external-category-{category}", root, 8.0
+        )
+        for index in range(count):
+            click(client, "ok")
+            current = capture_until_change(
+                client, artifacts, f"external-app-{category}-{index}", category_frame, 8.0
+            )
+            click(client, "back")
+            returned = capture_until_title_change(
+                client, artifacts, f"external-return-{category}-{index}", current, 8.0
+            )
+            if title_crc(returned) != title_crc(category_frame):
+                raise AssertionError("external app did not return to its category")
+            category_frame = returned
+            if index + 1 < count:
+                click(client, "down")
+        click(client, "back")
+        returned_root = capture_until_title_change(
+            client, artifacts, f"external-root-{category}", category_frame, 8.0
+        )
+        if title_crc(returned_root) != title_crc(root):
+            raise AssertionError("BACK did not return to app categories")
+        root = returned_root
+        if category + 1 < len(counts):
+            click(client, "down")
+    click(client, "back")
+    client.info()
+    return "all 13 external apps launched and returned through four categories"
+
+
 CASES = (
     HilCase("subghz-read-raw-start", "Sub-GHz Read Raw startup lifecycle", run_subghz_read_raw_start),
     HilCase("subghz-fsk-tuner-stability", "Sub-GHz FM238 Timing Tuner stability", run_subghz_fsk_tuner_stability),
@@ -938,6 +977,7 @@ CASES = (
     HilCase("settings-menu-audit", "Recursive Settings menu responsiveness", run_settings_menu_audit),
     HilCase("settings-show-keys", "Settings Show Keys lifecycle", run_settings_show_keys),
     HilCase("settings-text-scroll", "Settings Text Scroll lifecycle", run_settings_text_scroll),
+    HilCase("external-game-apps", "External game app launch and exit lifecycle", run_external_game_apps),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
     HilCase("subghz-menu-audit", "Recursive SubGhz menu responsiveness", run_subghz_menu_audit),
     HilCase("tx-menu-audit", "Authorized transmit-scene UX audit", run_tx_menu_audit),

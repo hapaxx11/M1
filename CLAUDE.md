@@ -250,6 +250,7 @@ rules live in the skills (see the Skill Index).
 
 - **S_M1_FW_CONFIG_t** struct is EXACTLY 20 bytes — NEVER modify it
 - **ESP32 WiFi/Bluetooth scene lifecycle**: native RPC must not start the legacy AT task; every ESP32-backed scene must acquire foreground ownership before init and release it only after deinit. Follow and update `tests/test_esp32_scene_lifecycle.c` and the [`hardware-state-mgmt`](.github/skills/hardware-state-mgmt/SKILL.md) skill.
+- **ESP32 firmware support**: legacy ESP-AT text firmware is disabled with `M1_ESP32_AT_ENABLE=0` in `m1_csrc/m1_compile_cfg.h`. Hapax, C3 brain, MtkCore, and SiN360 binary transports remain supported. Keep `README.md`, `documentation/esp32_firmware.md`, and the ESP32 skill synchronized when changing this policy.
 - CRC extension data lives at fixed offsets AFTER the struct (offset 20+)
 - All Flipper file parsers use stack allocation (avoid heap where possible)
 - FreeRTOS headers must be included before stream_buffer.h / queue.h

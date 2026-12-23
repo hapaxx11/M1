@@ -10,7 +10,6 @@
 #include "hex_viewer.h"
 
 #include <stdio.h>
-#include <ctype.h>
 
 void hex_viewer_format_row(const uint8_t *buf, uint16_t len,
                            uint32_t row_offset,
@@ -73,7 +72,7 @@ void hex_viewer_ascii_preview(const uint8_t *buf, uint16_t len,
     count = (len < (uint16_t)(out_len - 1U)) ? len : (uint16_t)(out_len - 1U);
     for (uint16_t i = 0U; i < count; i++)
     {
-        out[i] = isprint((int)buf[i]) ? (char)buf[i] : '.';
+        out[i] = (buf[i] >= 32u && buf[i] <= 126u) ? (char)buf[i] : '.';
     }
     out[count] = '\0';
 }

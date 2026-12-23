@@ -4,6 +4,7 @@
 
 #include "subghz_honda_v10.h"
 #include "subghz_continental.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 void subghz_honda_v10_init(SubGhzHondaV10Decoder *decoder)
@@ -122,4 +123,71 @@ bool subghz_honda_v10_feed(SubGhzHondaV10Decoder *decoder, bool level,
     }
     decoder->count = 0;
     return found;
+}
+
+static bool honda_v10_row(const SubGhzKeyParams *params, uint8_t row[15])
+{
+    if (!params || params->bit_count != 96u || !params->key2_present ||
+        params->key2 > 0xFFFFFFFFULL ||
+        !subghz_honda_v10_validate_key(params->key_value, params->key2))
+        return false;
+    memset(row, 0, 15u);
+    for (uint8_t i = 0; i < 96u; i++) {
+        const bool value = i < 64u
+            ? ((params->key_value >> (63u - i)) & 1u) != 0u
+            : ((params->key2 >> (95u - i)) & 1u) != 0u;
+        if (value)
+            row[i / 8u] |= 0x80u >> (i % 8u);
+    }
+    return true;
+}
+
+static uint32_t honda_v10_write(const uint8_t row[15], SubGhzRawPair *out,
+                                uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 96u; i++) {
+            const bool bit = ((row[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, !bit, 104u);
+            subghz_manchester_row_add(out, &pos, &low, bit, 104u);
+        }
+        subghz_manchester_row_add(out, &pos, &low, true, 104u);
+        subghz_manchester_row_add(out, &pos, &low, false, 9000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_honda_v10_required_pairs(const SubGhzKeyParams *params,
+                                         uint8_t repetitions)
+{
+    uint8_t row[15];
+    if (!honda_v10_row(params, row) || repetitions == 0u)
+        return 0u;
+    const uint32_t frame = honda_v10_write(row, NULL, 1u);
+    return (30u + frame) * repetitions;
+}
+
+uint32_t subghz_honda_v10_encode(const SubGhzKeyParams *params,
+                                 SubGhzRawPair *out, uint32_t max_pairs,
+                                 uint8_t repetitions)
+{
+    uint8_t row[15];
+    const uint32_t required = subghz_honda_v10_required_pairs(params, repetitions);
+    if (!honda_v10_row(params, row) || !out || required == 0u || required > max_pairs)
+        return 0u;
+    uint32_t pos = 0;
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 30u; i++) {
+            out[pos].high_us = 104u;
+            out[pos++].low_us = 104u;
+        }
+        pos += honda_v10_write(row, out + pos, 1u);
+    }
+    return pos;
 }

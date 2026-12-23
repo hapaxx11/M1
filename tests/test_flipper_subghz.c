@@ -2155,6 +2155,7 @@ void test_multiword_capture_widths_roundtrip(void)
         {NIDEC_RKE, "Nidec RKE", 2},
         {RENAULT_V2, "Renault V2", 3},
         {MITSUBISHI_V1, "Mitsubishi V1", 6},
+        {LEXUS_UX, "Lexus UX", 8},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
@@ -2183,6 +2184,329 @@ void test_multiword_capture_widths_roundtrip(void)
     }
 }
 
+void test_bmw_fzv_nissan_v0_file_roundtrip(void)
+{
+    const struct {
+        uint16_t protocol;
+        const char *name;
+        uint64_t key;
+    } cases[] = {
+        {BMW_FZV, "BMW FZV", 0x30341026DDF240AFULL},
+        {NISSAN_V0, "Nissan V0", 0xC6ABCDEF01230955ULL},
+    };
+    for (uint8_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        SubGHz_Dec_Info_t info = {
+            .protocol = cases[i].protocol, .key = cases[i].key,
+            .bit_len = 64, .te = 500, .serial_number = i == 0 ? 0x40 : 0,
+        };
+        flipper_subghz_key_capture_t capture;
+        subghz_saved_capture_from_info(&info, 433920000, cases[i].name, &capture);
+        const char *path = i == 0 ? "/tmp/test_diff_replay.sub" : "/tmp/test_diff_replay.sgh";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, i != 0, &capture));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING(cases[i].name, loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT16(64, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(cases[i].key, loaded.key);
+        TEST_ASSERT_EQUAL_UINT32(500, loaded.te);
+        remove(path);
+    }
+}
+
+void test_lexus_v0_raw_frame_roundtrip(void)
+{
+    static const uint8_t raw[28] = {
+        0x80, 0x00, 0x00, 0x01,
+        0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x07, 0x18, 0x29, 0x3A,
+        0x4B, 0x5C, 0x6D, 0x7E, 0x8F, 0x90, 0x01, 0x12, 0x23, 0x34,
+        0x13, 0x57, 0x9B, 0xDF,
+    };
+    SubGHz_Dec_Info_t info = {
+        .protocol = LEXUS_V0, .key = 0xA1B2C3D4E5F60718ULL,
+        .bit_len = 224, .te = 350, .serial_number = 0x13579BDF,
+        .capture_frame_len = 28,
+    };
+    memcpy(info.capture_frame, raw, sizeof(raw));
+    for (uint8_t native = 0; native < 2u; native++) {
+        flipper_subghz_key_capture_t capture;
+        subghz_saved_capture_from_info(&info, 433920000, "Lexus V0", &capture);
+        TEST_ASSERT_EQUAL_UINT8(28, capture.raw_len);
+        TEST_ASSERT_NOT_NULL(capture.raw_tail);
+        uint8_t packed[40];
+        TEST_ASSERT_EQUAL_UINT8(28, subghz_capture_raw_bytes(&info, packed));
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, packed, sizeof(raw));
+        const char *path = native ? "/tmp/test_lexus_v0.sgh" : "/tmp/test_lexus_v0.sub";
+        const char *second = native ? "/tmp/test_lexus_v0_second.sgh" :
+                                      "/tmp/test_lexus_v0_second.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Lexus V0", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT16(224, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX32(info.serial_number, loaded.serial);
+        TEST_ASSERT_EQUAL_UINT8(28, loaded.raw_len);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, loaded.raw_tail, sizeof(raw));
+        TEST_ASSERT_TRUE(native ? flipper_subghz_save_m1native(second, &loaded) :
+                                  flipper_subghz_save(second, &loaded));
+        flipper_subghz_signal_t reloaded;
+        memset(&reloaded, 0, sizeof(reloaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(second, &reloaded));
+        TEST_ASSERT_EQUAL_UINT8(28, reloaded.raw_len);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, reloaded.raw_tail, sizeof(raw));
+        remove(path);
+        remove(second);
+    }
+    info.capture_frame_len = 0;
+    flipper_subghz_key_capture_t legacy;
+    subghz_saved_capture_from_info(&info, 433920000, "Lexus V0", &legacy);
+    TEST_ASSERT_FALSE(flipper_subghz_save_key_capture("/tmp/test_lexus_v0_legacy.sub",
+                                                       false, &legacy));
+}
+
+void test_honda_v2_v3_file_roundtrip(void)
+{
+    static const uint8_t raw[15] = {
+        0x6A, 0x3D, 0xAB, 0xCD, 0x8C, 0x82,
+        1, 2, 3, 4, 5, 6, 7, 8, 0x55,
+    };
+    for (uint8_t variant = 0; variant < 2u; variant++) {
+        SubGHz_Dec_Info_t info = {
+            .protocol = HONDA_V2_V3,
+            .key = variant == 0 ? 0x1234562ADEADBEEFULL : 0xABCD8C3D55000000ULL,
+            .key2 = variant == 0 ? 0x10000417EULL : 0x0102030405060708ULL,
+            .bit_len = variant == 0 ? 148 : 120,
+            .te = variant == 0 ? 96 : 250,
+            .serial_number = variant == 0 ? 0x123456 : 0xABCD,
+            .rolling_code = variant == 0 ? 0x2A : 0x3D >> 2,
+            .button_id = variant == 0 ? 0x40 : 0x8C,
+        };
+        if (variant != 0) {
+            info.capture_frame_len = sizeof(raw);
+            memcpy(info.capture_frame, raw, sizeof(raw));
+            uint8_t packed[40];
+            TEST_ASSERT_EQUAL_UINT8(15, subghz_capture_raw_bytes(&info, packed));
+            TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, packed, sizeof(raw));
+        }
+        for (uint8_t native = 0; native < 2u; native++) {
+            flipper_subghz_key_capture_t capture;
+            subghz_saved_capture_from_info(&info, 433920000, "HondaV2&V3", &capture);
+            TEST_ASSERT_EQUAL_UINT8(variant == 0 ? 5 : 8, capture.key_2_len);
+            TEST_ASSERT_EQUAL_UINT8(variant == 0 ? 0 : 15, capture.raw_len);
+            const char *path = native ? "/tmp/test_honda_v2_v3.sgh" :
+                                        "/tmp/test_honda_v2_v3.sub";
+            TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+            flipper_subghz_signal_t loaded;
+            memset(&loaded, 0, sizeof(loaded));
+            TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+            TEST_ASSERT_EQUAL_STRING("HondaV2&V3", loaded.protocol);
+            TEST_ASSERT_EQUAL_UINT16(info.bit_len, loaded.bit_count);
+            TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
+            TEST_ASSERT_EQUAL_HEX64(info.key2, loaded.key_2);
+            TEST_ASSERT_EQUAL_HEX32(info.serial_number, loaded.serial);
+            TEST_ASSERT_EQUAL_HEX32(info.rolling_code, loaded.counter);
+            TEST_ASSERT_EQUAL_UINT8(info.button_id, loaded.button);
+            if (variant != 0) {
+                TEST_ASSERT_EQUAL_UINT8(15, loaded.raw_len);
+                TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, loaded.raw_tail, sizeof(raw));
+                const char *second = native ? "/tmp/test_honda_v3_second.sgh" :
+                                              "/tmp/test_honda_v3_second.sub";
+                TEST_ASSERT_TRUE(native ? flipper_subghz_save_m1native(second, &loaded) :
+                                          flipper_subghz_save(second, &loaded));
+                flipper_subghz_signal_t reloaded;
+                memset(&reloaded, 0, sizeof(reloaded));
+                TEST_ASSERT_TRUE(flipper_subghz_load(second, &reloaded));
+                TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, reloaded.raw_tail, sizeof(raw));
+                remove(second);
+            }
+            remove(path);
+        }
+    }
+    SubGHz_Dec_Info_t legacy = {
+        .protocol = HONDA_V2_V3, .key = 0xABCD8C3D55000000ULL,
+        .key2 = 0x0102030405060708ULL, .bit_len = 120, .te = 250,
+    };
+    flipper_subghz_key_capture_t capture;
+    subghz_saved_capture_from_info(&legacy, 433920000, "HondaV2&V3", &capture);
+    TEST_ASSERT_FALSE(flipper_subghz_save_key_capture("/tmp/test_honda_v3_legacy.sub",
+                                                       false, &capture));
+}
+
+void test_rojaflex_file_roundtrip(void)
+{
+    for (uint8_t variant = 0; variant < 2u; variant++) {
+        SubGHz_Dec_Info_t info = {
+            .protocol = ROJAFLEX, .key = 0x0123456789ABCDEFULL,
+            .key2 = variant == 0 ? 0xA1ULL : 0xA1B2C3ULL,
+            .bit_len = variant == 0 ? 72 : 88, .te = 100,
+            .serial_number = 0x0123456, .button_id = 0x1A,
+        };
+        for (uint8_t native = 0; native < 2u; native++) {
+            flipper_subghz_key_capture_t capture;
+            subghz_saved_capture_from_info(&info, 433920000, "RojaFlex-Remote", &capture);
+            const char *path = native ? "/tmp/test_rojaflex.sgh" : "/tmp/test_rojaflex.sub";
+            TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+            flipper_subghz_signal_t loaded;
+            memset(&loaded, 0, sizeof(loaded));
+            TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+            TEST_ASSERT_EQUAL_STRING("RojaFlex-Remote", loaded.protocol);
+            TEST_ASSERT_EQUAL_UINT16(info.bit_len, loaded.bit_count);
+            TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
+            TEST_ASSERT_EQUAL_HEX64(info.key2, loaded.key_2);
+            TEST_ASSERT_EQUAL_HEX32(info.serial_number, loaded.serial);
+            TEST_ASSERT_EQUAL_UINT8(info.button_id, loaded.button);
+            remove(path);
+        }
+    }
+}
+
+void test_elero_raw_frame_roundtrip(void)
+{
+    uint8_t raw[30];
+    for (uint8_t i = 0; i < sizeof(raw); i++)
+        raw[i] = (uint8_t)(i * 7u + 3u);
+    SubGHz_Dec_Info_t info = {
+        .protocol = ELERO, .key = 0x030A111C27323D48ULL,
+        .key2 = 0x9DA4ABB2B9C0C7CEULL, .bit_len = 240, .te = 13,
+        .serial_number = 0x123456, .rolling_code = 0x7A, .button_id = 0x20,
+        .capture_frame_len = 30,
+    };
+    memcpy(info.capture_frame, raw, sizeof(raw));
+    for (uint8_t native = 0; native < 2u; native++) {
+        flipper_subghz_key_capture_t capture;
+        subghz_saved_capture_from_info(&info, 869400000, "Elero", &capture);
+        TEST_ASSERT_EQUAL_UINT8(30, capture.raw_len);
+        TEST_ASSERT_NOT_NULL(capture.raw_tail);
+        uint8_t packed[40];
+        TEST_ASSERT_EQUAL_UINT8(30, subghz_capture_raw_bytes(&info, packed));
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, packed, sizeof(raw));
+        const char *path = native ? "/tmp/test_elero.sgh" : "/tmp/test_elero.sub";
+        const char *second = native ? "/tmp/test_elero_second.sgh" :
+                                      "/tmp/test_elero_second.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Elero", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT16(240, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(info.key2, loaded.key_2);
+        TEST_ASSERT_EQUAL_UINT8(30, loaded.raw_len);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, loaded.raw_tail, sizeof(raw));
+        TEST_ASSERT_TRUE(native ? flipper_subghz_save_m1native(second, &loaded) :
+                                  flipper_subghz_save(second, &loaded));
+        flipper_subghz_signal_t reloaded;
+        memset(&reloaded, 0, sizeof(reloaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(second, &reloaded));
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, reloaded.raw_tail, sizeof(raw));
+        remove(path);
+        remove(second);
+    }
+    info.capture_frame_len = 0;
+    flipper_subghz_key_capture_t legacy;
+    subghz_saved_capture_from_info(&info, 869400000, "Elero", &legacy);
+    TEST_ASSERT_FALSE(flipper_subghz_save_key_capture("/tmp/test_elero_legacy.sub",
+                                                       false, &legacy));
+}
+
+void test_somfy_iohc_raw_frame_roundtrip(void)
+{
+    uint8_t raw[19];
+    for (uint8_t i = 0; i < sizeof(raw); i++)
+        raw[i] = (uint8_t)(i * 9u + 1u);
+    SubGHz_Dec_Info_t info = {
+        .protocol = SOMFY_IOHC, .bit_len = 152, .te = 26,
+        .serial_number = 0x123456, .rolling_code = 0x1234, .button_id = 0x61,
+        .capture_frame_len = 19,
+    };
+    for (uint8_t i = 0; i < 8u; i++) {
+        info.key = (info.key << 8) | raw[i];
+        info.key2 = (info.key2 << 8) | raw[sizeof(raw) - 8u + i];
+    }
+    memcpy(info.capture_frame, raw, sizeof(raw));
+    for (uint8_t native = 0; native < 2u; native++) {
+        flipper_subghz_key_capture_t capture;
+        subghz_saved_capture_from_info(&info, 868350000, "Somfy-IOHC", &capture);
+        TEST_ASSERT_EQUAL_UINT8(19, capture.raw_len);
+        TEST_ASSERT_NOT_NULL(capture.raw_tail);
+        uint8_t packed[40];
+        TEST_ASSERT_EQUAL_UINT8(19, subghz_capture_raw_bytes(&info, packed));
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, packed, sizeof(raw));
+        const char *path = native ? "/tmp/test_somfy_iohc.sgh" : "/tmp/test_somfy_iohc.sub";
+        const char *second = native ? "/tmp/test_somfy_iohc_second.sgh" :
+                                      "/tmp/test_somfy_iohc_second.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        flipper_subghz_signal_t loaded;
+        memset(&loaded, 0, sizeof(loaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+        TEST_ASSERT_EQUAL_STRING("Somfy-IOHC", loaded.protocol);
+        TEST_ASSERT_EQUAL_UINT16(152, loaded.bit_count);
+        TEST_ASSERT_EQUAL_HEX64(info.key, loaded.key);
+        TEST_ASSERT_EQUAL_HEX64(info.key2, loaded.key_2);
+        TEST_ASSERT_EQUAL_UINT8(19, loaded.raw_len);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, loaded.raw_tail, sizeof(raw));
+        TEST_ASSERT_TRUE(native ? flipper_subghz_save_m1native(second, &loaded) :
+                                  flipper_subghz_save(second, &loaded));
+        flipper_subghz_signal_t reloaded;
+        memset(&reloaded, 0, sizeof(reloaded));
+        TEST_ASSERT_TRUE(flipper_subghz_load(second, &reloaded));
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, reloaded.raw_tail, sizeof(raw));
+        remove(path);
+        remove(second);
+    }
+    info.capture_frame_len = 0;
+    flipper_subghz_key_capture_t legacy;
+    subghz_saved_capture_from_info(&info, 868350000, "Somfy-IOHC", &legacy);
+    TEST_ASSERT_FALSE(flipper_subghz_save_key_capture("/tmp/test_somfy_iohc_legacy.sub",
+                                                       false, &legacy));
+}
+
+void test_opel_v0_v1_file_roundtrip(void)
+{
+    const struct {
+        uint16_t protocol;
+        const char *name;
+        uint64_t key;
+        uint64_t key2;
+        uint16_t bits;
+        uint32_t serial;
+        uint32_t counter;
+        uint8_t button;
+    } cases[] = {
+        {OPEL_V0, "Opel V0", 0x58664CEC6B7CC78BULL, 0x40000000, 66, 0, 0, 0},
+        {OPEL_V1, "Opel V1", 0x127933CB45276D80ULL, 0x0559BD48, 93,
+         0x4F2679, 0x6B5E, 0x73},
+    };
+    for (uint8_t i = 0; i < 2u; i++) {
+        SubGHz_Dec_Info_t info = {
+            .protocol = cases[i].protocol, .key = cases[i].key, .key2 = cases[i].key2,
+            .bit_len = cases[i].bits, .te = i == 0 ? 830 : 120,
+            .serial_number = cases[i].serial, .rolling_code = cases[i].counter,
+            .button_id = cases[i].button,
+        };
+        for (uint8_t native = 0; native < 2u; native++) {
+            flipper_subghz_key_capture_t capture;
+            subghz_saved_capture_from_info(&info, 433920000, cases[i].name, &capture);
+            TEST_ASSERT_EQUAL_UINT8(4, capture.key_2_len);
+            const char *path = native ? "/tmp/test_opel.sgh" : "/tmp/test_opel.sub";
+            TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+            flipper_subghz_signal_t loaded;
+            memset(&loaded, 0, sizeof(loaded));
+            TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+            TEST_ASSERT_EQUAL_STRING(cases[i].name, loaded.protocol);
+            TEST_ASSERT_EQUAL_UINT16(cases[i].bits, loaded.bit_count);
+            TEST_ASSERT_EQUAL_HEX64(cases[i].key, loaded.key);
+            TEST_ASSERT_EQUAL_HEX64(cases[i].key2, loaded.key_2);
+            TEST_ASSERT_EQUAL_HEX32(cases[i].serial, loaded.serial);
+            TEST_ASSERT_EQUAL_HEX32(cases[i].counter, loaded.counter);
+            TEST_ASSERT_EQUAL_UINT8(cases[i].button, loaded.button);
+            remove(path);
+        }
+    }
+}
+
 void test_mic6sc2_variable_tail_roundtrip(void)
 {
     const uint16_t widths[] = {48, 80, 88};
@@ -2206,6 +2530,96 @@ void test_mic6sc2_variable_tail_roundtrip(void)
         TEST_ASSERT_EQUAL_HEX64(info.key2 & mask, loaded.key_2);
         TEST_ASSERT_EQUAL_UINT8(expected != 0u, loaded.has_key_2);
         remove(path);
+    }
+}
+
+static uint8_t honda_v5_test_crc(const uint8_t *data, uint8_t length,
+                                 uint8_t poly, uint8_t initial, bool reflected)
+{
+    uint8_t crc = initial;
+    for (uint8_t i = 0; i < length; i++) {
+        crc ^= data[i];
+        for (uint8_t bit = 0; bit < 8u; bit++) {
+            if (reflected)
+                crc = (crc & 1u) ? (crc >> 1) ^ poly : crc >> 1;
+            else
+                crc = (crc & 0x80u) ? (crc << 1) ^ poly : crc << 1;
+        }
+    }
+    return crc;
+}
+
+void test_honda_v5_file_roundtrips(void)
+{
+    uint8_t standard[17] = {0x6C, 0x0F, 0x62, 0x08,
+                            0xB5, 0x3E, 0xFF, 0x72, 0x21, 0,
+                            0x1C, 0x07, 0x5C, 0x48, 0x0D, 0x69, 0};
+    standard[16] = honda_v5_test_crc(standard, 16, 0x2F, 3, false);
+    uint8_t alternate[22] = {0x64, 0x28, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC,
+                             0xD1, 0xE2, 0xF3, 0x04, 0x15, 0x26, 0x37, 0x48,
+                             0x59, 0x6A, 0x7B, 0x8C, 0, 0};
+    alternate[20] = honda_v5_test_crc(alternate, 20, 0x4D, 0, true);
+    for (uint8_t variant = 0; variant < 2u; variant++) {
+        const uint8_t *raw = variant == 0u ? standard : alternate;
+        const uint8_t bytes = variant == 0u ? 17u : 22u;
+        uint64_t key = 0;
+        uint64_t key2 = 0;
+        for (uint8_t i = 0; i < 8u; i++) {
+            key = (key << 8) | raw[i];
+            key2 = (key2 << 8) | raw[8u + i];
+        }
+        flipper_subghz_key_capture_t capture = {
+            .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+            .protocol = "Honda V5", .bit_count = variant == 0u ? 135u : 168u,
+            .key = key, .key_2 = key2, .key_2_len = 8, .te = 63,
+            .raw_len = variant == 0u ? 0u : 22u,
+            .raw_tail = variant == 0u ? NULL : raw + 16,
+        };
+        for (uint8_t native = 0; native < 2u; native++) {
+            const char *path = native ? "/tmp/test_honda_v5.sgh" : "/tmp/test_honda_v5.sub";
+            TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+            char text[1024];
+            read_tmp(path, text, sizeof(text));
+            if (variant == 0u) {
+                TEST_ASSERT_NULL(strstr(text, "Raw: "));
+            } else {
+                TEST_ASSERT_NOT_NULL(strstr(text,
+                    "Raw: 64 28 12 34 56 78 9A BC D1 E2 F3 04 15 26 37 48"));
+            }
+            flipper_subghz_signal_t loaded;
+            memset(&loaded, 0, sizeof(loaded));
+            TEST_ASSERT_TRUE(flipper_subghz_load(path, &loaded));
+            TEST_ASSERT_EQUAL_UINT16(capture.bit_count, loaded.bit_count);
+            TEST_ASSERT_EQUAL_HEX64(key, loaded.key);
+            TEST_ASSERT_EQUAL_HEX64(key2, loaded.key_2);
+            TEST_ASSERT_EQUAL_UINT8(capture.raw_len, loaded.raw_len);
+            if (variant != 0u)
+                TEST_ASSERT_EQUAL_UINT8_ARRAY(raw + 16, loaded.raw_tail, 6u);
+            if (native) {
+                const char *resaved = "/tmp/test_honda_v5_resaved.sgh";
+                TEST_ASSERT_TRUE(flipper_subghz_save_m1native(resaved, &loaded));
+                remove(resaved);
+            } else {
+                const char *resaved = "/tmp/test_honda_v5_resaved.sub";
+                TEST_ASSERT_TRUE(flipper_subghz_save(resaved, &loaded));
+                remove(resaved);
+            }
+            remove(path);
+        }
+        if (variant != 0u) {
+            SubGHz_Dec_Info_t info = {
+                .protocol = HONDA_V5, .bit_len = 168, .key = key, .key2 = key2,
+                .capture_frame_len = 6,
+            };
+            memcpy(info.capture_frame, raw + 16, 6u);
+            uint8_t packed[22];
+            TEST_ASSERT_EQUAL_UINT8(22, subghz_capture_raw_bytes(&info, packed));
+            TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, packed, bytes);
+            flipper_subghz_key_capture_t from_info;
+            subghz_saved_capture_from_info(&info, 433920000, "Honda V5", &from_info);
+            TEST_ASSERT_EQUAL_UINT8(22, from_info.raw_len);
+            TEST_ASSERT_NOT_NULL(from_info.raw_tail);
+        }
     }
 }
 
@@ -3844,7 +4258,15 @@ int main(void)
 	RUN_TEST(test_load_flipper_key_renault_key2_8byte_field);
 	RUN_TEST(test_save_key_with_key2_three_bytes_roundtrip);
 	RUN_TEST(test_multiword_capture_widths_roundtrip);
+	RUN_TEST(test_bmw_fzv_nissan_v0_file_roundtrip);
+	RUN_TEST(test_lexus_v0_raw_frame_roundtrip);
+	RUN_TEST(test_honda_v2_v3_file_roundtrip);
+	RUN_TEST(test_rojaflex_file_roundtrip);
+	RUN_TEST(test_elero_raw_frame_roundtrip);
+	RUN_TEST(test_somfy_iohc_raw_frame_roundtrip);
+	RUN_TEST(test_opel_v0_v1_file_roundtrip);
 	RUN_TEST(test_mic6sc2_variable_tail_roundtrip);
+		RUN_TEST(test_honda_v5_file_roundtrips);
 	RUN_TEST(test_vw1_file_roundtrip);
 	RUN_TEST(test_opel_rolling_file_roundtrip);
 	RUN_TEST(test_renault_v4_file_roundtrip);

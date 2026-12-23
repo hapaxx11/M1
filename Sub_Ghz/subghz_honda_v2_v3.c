@@ -3,6 +3,7 @@
 /* HondaV2&V3 decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_honda_v2_v3.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 void subghz_honda_v2_v3_init(SubGhzHondaV2V3Decoder *decoder)
@@ -137,6 +138,7 @@ static bool process_v3(const uint8_t *raw, uint8_t bytes,
     signal->extra = 0;
     for (uint8_t i = 6; i < 14u; i++)
         signal->extra = (signal->extra << 8) | frame[i];
+    memcpy(signal->raw, frame, sizeof(signal->raw));
     return true;
 }
 
@@ -224,4 +226,94 @@ bool subghz_honda_v2_v3_feed(SubGhzHondaV2V3Decoder *decoder, bool level,
         return found;
     }
     return decode_timing(decoder, level, duration, signal);
+}
+
+static bool honda_v2_v3_frame(const SubGhzKeyParams *params, uint8_t raw[19],
+                              uint8_t *bytes, uint16_t *half, uint32_t *gap)
+{
+    if (params->bit_count == 148u) {
+        if (!params->key2_present)
+            return false;
+        static const uint8_t sync[6] = {0x0E, 0x1E, 0x1E, 0x1E, 0x0D, 0x6C};
+        memcpy(raw, sync, sizeof(sync));
+        const bool has_sync = ((params->key2 >> 32) & 1u) != 0u;
+        uint8_t *frame = has_sync ? raw + 6u : raw;
+        const uint8_t btn1 = params->key2 >> 8;
+        if (!v2_buttons(btn1, params->btn))
+            return false;
+        frame[0] = params->key_value >> 56;
+        frame[1] = params->key_value >> 48;
+        frame[2] = params->key_value >> 40;
+        frame[3] = btn1;
+        frame[4] = params->btn;
+        frame[5] = params->key2 >> 24;
+        frame[6] = params->key2 >> 16;
+        frame[7] = params->key_value >> 32;
+        for (uint8_t i = 0; i < 4u; i++)
+            frame[8u + i] = params->key_value >> (24u - 8u * i);
+        frame[12] = params->key2;
+        *bytes = has_sync ? 19u : 13u;
+        *half = 96u;
+        *gap = 3000u;
+        return true;
+    }
+    if (params->bit_count == 120u && params->extension &&
+        params->extension->raw_len == 15u && params->extension->raw) {
+        memcpy(raw, params->extension->raw, 15u);
+        if (raw[0] != 0x6Au || v3_crc(raw) != raw[14])
+            return false;
+        *bytes = 15u;
+        *half = 250u;
+        *gap = 4000u;
+        return true;
+    }
+    return false;
+}
+
+static uint32_t honda_v2_v3_write(const SubGhzKeyParams *params,
+                                  SubGhzRawPair *out, uint8_t repetitions)
+{
+    uint8_t raw[19] = {0};
+    uint8_t bytes;
+    uint16_t half;
+    uint32_t gap;
+    if (!honda_v2_v3_frame(params, raw, &bytes, &half, &gap))
+        return 0u;
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 17u; i++) {
+            subghz_manchester_row_add(out, &pos, &low, true, half);
+            subghz_manchester_row_add(out, &pos, &low, false, half);
+        }
+        for (uint16_t i = 0; i < (uint16_t)bytes * 8u; i++) {
+            const bool bit = ((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, bit, half);
+            subghz_manchester_row_add(out, &pos, &low, !bit, half);
+        }
+        subghz_manchester_row_add(out, &pos, &low, false, gap);
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_honda_v2_v3_required_pairs(const SubGhzKeyParams *params,
+                                           uint8_t repetitions)
+{
+    if (!params || repetitions == 0u)
+        return 0u;
+    return honda_v2_v3_write(params, NULL, repetitions);
+}
+
+uint32_t subghz_honda_v2_v3_encode(const SubGhzKeyParams *params,
+                                   SubGhzRawPair *out, uint32_t max_pairs,
+                                   uint8_t repetitions)
+{
+    const uint32_t required = subghz_honda_v2_v3_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return honda_v2_v3_write(params, out, repetitions);
 }

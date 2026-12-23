@@ -204,6 +204,49 @@ static void test_elero_decodes_channels_commands_and_clock_tolerance(void)
     }
 }
 
+static void test_elero_exact_tx_rx(void)
+{
+    const uint8_t destinations[] = {0x11, 0x22, 0x03};
+    for (uint8_t ndst = 1; ndst <= 3u; ndst++) {
+        uint8_t whitened[ELERO_MAX_FRAME_BYTES];
+        const uint8_t count = make_frame(whitened, 0x7A, 0x11, 0x123456,
+                                         destinations, ndst, 0x20);
+        uint8_t raw[ELERO_MAX_FRAME_BYTES];
+        memcpy(raw, whitened, count);
+        test_whiten(raw, count);
+        SubGhzKeyExtension extension = {.raw = raw, .raw_len = count};
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Elero");
+        params.bit_count = count * 8u;
+        params.extension = &extension;
+        const uint32_t required = elero_required_pairs(&params, 1u);
+        TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+        SubGhzRawPair out[512];
+        TEST_ASSERT_EQUAL_UINT32(required,
+            elero_encode(&params, out, 512u, 1u));
+        uint16_t durations[1024];
+        uint32_t pulse_count = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (out[i].high_us)
+                durations[pulse_count++] = out[i].high_us;
+            if (out[i].low_us)
+                durations[pulse_count++] = out[i].low_us;
+        }
+        EleroSignal signal;
+        TEST_ASSERT_TRUE(elero_decode_pcm(durations, pulse_count, &signal));
+        TEST_ASSERT_EQUAL_HEX32(0x123456, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(0x7A, signal.counter);
+        TEST_ASSERT_EQUAL_UINT8(0x20, signal.button);
+        TEST_ASSERT_EQUAL_UINT16(count * 8u, signal.bit_count);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, signal.raw, count);
+        TEST_ASSERT_EQUAL_UINT32(0u,
+            elero_encode(&params, out, required - 1u, 1u));
+        params.extension = NULL;
+        TEST_ASSERT_EQUAL_UINT32(0u, elero_required_pairs(&params, 1u));
+    }
+}
+
 static void test_elero_registry_adapter_commits_capture_fields(void)
 {
     const uint8_t destination[] = {0x11};
@@ -220,6 +263,11 @@ static void test_elero_registry_adapter_commits_capture_fields(void)
     TEST_ASSERT_EQUAL_UINT8(0x40, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT16(bytes * 8u, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_UINT16(13, subghz_decenc_ctl.ndecodeddelay);
+    TEST_ASSERT_EQUAL_UINT8(bytes, subghz_decenc_ctl.capture_frame_len);
+    uint8_t raw[ELERO_MAX_FRAME_BYTES];
+    memcpy(raw, frame, bytes);
+    test_whiten(raw, bytes);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, subghz_decenc_ctl.capture_frame, bytes);
     TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(ELERO, 0x654321));
 }
 
@@ -247,6 +295,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_elero_decodes_channels_commands_and_clock_tolerance);
+    RUN_TEST(test_elero_exact_tx_rx);
     RUN_TEST(test_elero_registry_adapter_commits_capture_fields);
     RUN_TEST(test_elero_rejects_crc_sync_length_and_rate_errors);
     return UNITY_END();

@@ -3,6 +3,7 @@
 /* Fiat Ducato V0 decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_ducato_v0.h"
+#include "subghz_manchester_row.h"
 
 static bool near(uint32_t duration, uint32_t expected)
 {
@@ -106,4 +107,72 @@ bool subghz_ducato_v0_feed(SubGhzDucatoV0Decoder *decoder, bool level,
         decoder->crc = (decoder->crc << 1) | bit;
     decoder->count++;
     return decoder->count == 71u ? finish(decoder, signal) : false;
+}
+
+static bool ducato_valid(const SubGhzKeyParams *params)
+{
+    if (!params || params->bit_count != 71u || !params->key2_present ||
+        params->key2 > 0x7Fu)
+        return false;
+    const uint32_t serial = (params->key_value >> 8) & 0xFFFFFFu;
+    return serial != 0u && serial != 0xFFFFFFu &&
+           serial != 0x555555u && serial != 0xAAAAAAu;
+}
+
+static uint32_t ducato_write(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                             uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        bool level = true;
+        for (uint8_t i = 0; i < 120u; i++) {
+            subghz_manchester_row_add(out, &pos, &low, level, 200u);
+            level = !level;
+        }
+        subghz_manchester_row_add(out, &pos, &low, level, 800u);
+        bool mid1 = true;
+        for (uint8_t i = 0; i < 71u; i++) {
+            const bool bit = i < 64u
+                ? ((params->key_value >> (63u - i)) & 1u) != 0u
+                : ((params->key2 >> (70u - i)) & 1u) != 0u;
+            if (mid1) {
+                subghz_manchester_row_add(out, &pos, &low, false, bit ? 200u : 400u);
+                if (bit)
+                    subghz_manchester_row_add(out, &pos, &low, true, 200u);
+                else
+                    mid1 = false;
+            } else if (bit) {
+                subghz_manchester_row_add(out, &pos, &low, true, 400u);
+                mid1 = true;
+            } else {
+                subghz_manchester_row_add(out, &pos, &low, true, 200u);
+                subghz_manchester_row_add(out, &pos, &low, false, 200u);
+            }
+        }
+        subghz_manchester_row_add(out, &pos, &low, false, 3000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_ducato_v0_required_pairs(const SubGhzKeyParams *params,
+                                         uint8_t repetitions)
+{
+    if (!ducato_valid(params) || repetitions == 0u)
+        return 0u;
+    return ducato_write(params, NULL, repetitions);
+}
+
+uint32_t subghz_ducato_v0_encode(const SubGhzKeyParams *params,
+                                 SubGhzRawPair *out, uint32_t max_pairs,
+                                 uint8_t repetitions)
+{
+    const uint32_t required = subghz_ducato_v0_required_pairs(params, repetitions);
+    if (!ducato_valid(params) || !out || required == 0u || required > max_pairs)
+        return 0u;
+    return ducato_write(params, out, repetitions);
 }

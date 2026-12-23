@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -40,5 +41,10 @@ void subghz_toyota_foxfw_reset(SubGhzToyotaFoxfwDecoder *decoder);
 bool subghz_toyota_foxfw_feed(SubGhzToyotaFoxfwDecoder *decoder, bool level,
                               uint32_t duration, SubGhzToyotaFoxfwSignal *signal);
 uint8_t subghz_toyota_foxfw_variant_of_button(uint8_t button);
+uint32_t subghz_toyota_foxfw_required_pairs(const SubGhzKeyParams *params,
+                                            uint8_t repetitions);
+uint32_t subghz_toyota_foxfw_encode(const SubGhzKeyParams *params,
+                                    SubGhzRawPair *out, uint32_t max_pairs,
+                                    uint8_t repetitions);
 
 #endif

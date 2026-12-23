@@ -151,7 +151,7 @@ static void test_inverted_repeat_and_release_frames(void)
     TEST_ASSERT_EQUAL_UINT32(77, subghz_decenc_ctl.n32_rollingcode);
 }
 
-static void test_locked_frame_decodes_without_tx(void)
+static void test_locked_frame_exact_tx_rx(void)
 {
     uint8_t raw[JLR_V2_FRAME_BYTES];
     make_locked(raw);
@@ -165,11 +165,28 @@ static void test_locked_frame_decodes_without_tx(void)
     SubGhzKeyParams params = {
         .bit_count = JLR_V2_FRAME_BITS,
         .key_value = subghz_decenc_ctl.n64_decodedvalue,
+        .key2 = subghz_decenc_ctl.n32_key2,
+        .key2_present = true,
         .extra = { JLR_V2_TYPE_LOCKED },
     };
-    SubGhzRawPair out[16];
+    const uint32_t required = subghz_jlr_v2_required_pairs(&params, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    SubGhzRawPair *out = malloc(required * sizeof(*out));
+    TEST_ASSERT_NOT_NULL(out);
+    const uint32_t count = subghz_jlr_v2_encode(&params, out, required, 1);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, count);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(required, count);
+    emit_pairs(out, count);
+    free(out);
+    SubGhzJlrV2Signal decoded;
+    TEST_ASSERT_TRUE(m1_jlr_v2_decode_pulses(pulses, pulse_count, &decoded));
+    TEST_ASSERT_TRUE(decoded.encrypted);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, decoded.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, decoded.key2);
+    SubGhzRawPair tiny[1];
+    TEST_ASSERT_EQUAL_UINT32(0, subghz_jlr_v2_encode(&params, tiny, 1, 1));
+    params.key2_present = false;
     TEST_ASSERT_EQUAL_UINT32(0, subghz_jlr_v2_required_pairs(&params, 1));
-    TEST_ASSERT_EQUAL_UINT32(0, subghz_jlr_v2_encode(&params, out, 16, 1));
 }
 
 static void test_rejects_crc_header_and_noise(void)
@@ -266,7 +283,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_documented_open_frame);
     RUN_TEST(test_inverted_repeat_and_release_frames);
-    RUN_TEST(test_locked_frame_decodes_without_tx);
+    RUN_TEST(test_locked_frame_exact_tx_rx);
     RUN_TEST(test_rejects_crc_header_and_noise);
     RUN_TEST(test_encoder_builds_next_press_with_two_sends);
     RUN_TEST(test_encoder_counter_wrap_and_capacity);

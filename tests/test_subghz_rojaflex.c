@@ -170,6 +170,47 @@ static void test_rojaflex_recovers_crc_frames_with_trailing_zero_bits(void)
     TEST_ASSERT_GREATER_THAN_UINT16(100, endings);
 }
 
+static void test_rojaflex_exact_tx_rx(void)
+{
+    for (uint8_t with_crc = 0; with_crc < 2u; with_crc++) {
+        uint8_t frame[11];
+        const uint8_t count = make_frame(frame, 0x0123456, 5, 0x1A, 1, 0x1A,
+                                         with_crc != 0u);
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "RojaFlex-Remote");
+        params.bit_count = count * 8u;
+        for (uint8_t i = 0; i < count; i++) {
+            if (i < 8u)
+                params.key_value = (params.key_value << 8) | frame[i];
+            else
+                params.key2 = (params.key2 << 8) | frame[i];
+        }
+        params.key2_present = true;
+        const uint32_t required = rojaflex_required_pairs(&params, 1u);
+        TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+        SubGhzRawPair out[256];
+        TEST_ASSERT_EQUAL_UINT32(required,
+            rojaflex_encode(&params, out, 256u, 1u));
+        uint16_t durations[512];
+        uint32_t pulse_count = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (out[i].high_us)
+                durations[pulse_count++] = out[i].high_us;
+            if (out[i].low_us)
+                durations[pulse_count++] = out[i].low_us;
+        }
+        RojaFlexSignal signal;
+        TEST_ASSERT_TRUE(rojaflex_decode_pcm(durations, pulse_count, &signal));
+        assert_fields(&signal, frame, count, 0x0123456, 0x1A,
+                      with_crc ? RojaFlexModelRemote : RojaFlexModelBridge);
+        TEST_ASSERT_EQUAL_UINT32(0u,
+            rojaflex_encode(&params, out, required - 1u, 1u));
+        params.key2_present = false;
+        TEST_ASSERT_EQUAL_UINT32(0u, rojaflex_required_pairs(&params, 1u));
+    }
+}
+
 static void test_rojaflex_registry_adapter_commits_capture_fields(void)
 {
     uint8_t frame[11];
@@ -215,6 +256,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_rojaflex_decodes_remote_shutter_bridge_and_other);
     RUN_TEST(test_rojaflex_recovers_crc_frames_with_trailing_zero_bits);
+    RUN_TEST(test_rojaflex_exact_tx_rx);
     RUN_TEST(test_rojaflex_registry_adapter_commits_capture_fields);
     RUN_TEST(test_rojaflex_rejects_bad_crc_token_sync_length_and_rate);
     return UNITY_END();

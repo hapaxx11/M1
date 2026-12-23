@@ -3,6 +3,7 @@
 /* Renault 1-Button and Isuzu Static adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_auto_burst.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 #define RENAULT_TE 473u
@@ -596,4 +597,323 @@ bool chevrolet_v0_feed(ChevroletV0Decoder *decoder, bool level,
 {
     return subghz_burst_feed(&decoder->reader, level, duration) &&
            chevrolet_read(decoder, signal);
+}
+
+static void tx_set_bits(uint8_t *row, uint16_t start, uint64_t value, uint8_t count)
+{
+    for (uint8_t i = 0; i < count; i++) {
+        if (((value >> (count - 1u - i)) & 1u) != 0u) {
+            const uint16_t pos = start + i;
+            row[pos / 8u] |= 0x80u >> (pos % 8u);
+        }
+    }
+}
+
+static bool renault_tx_row(const SubGhzKeyParams *params, uint8_t row[10])
+{
+    if (!params || params->bit_count != 72u || !params->key2_present ||
+        params->key2 > 0xFFu || (params->key_value >> 60) != 3u ||
+        ((params->key_value >> 36) & 0xFFFFFFu) == 0u)
+        return false;
+    uint8_t check = params->key2;
+    for (uint8_t i = 0; i < 8u; i++)
+        check ^= params->key_value >> (56u - 8u * i);
+    if (check != 0u)
+        return false;
+    memset(row, 0, 10u);
+    tx_set_bits(row, 3u, params->key_value, 64u);
+    tx_set_bits(row, 67u, params->key2, 8u);
+    tx_set_bits(row, 75u, 1u, 1u);
+    return true;
+}
+
+uint32_t renault_one_button_required_pairs(const SubGhzKeyParams *params,
+                                           uint8_t repetitions)
+{
+    uint8_t row[10];
+    if (!renault_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_required_pairs(row, 76u, RENAULT_TE, 8700u,
+                                                14000u, repetitions);
+}
+
+uint32_t renault_one_button_encode(const SubGhzKeyParams *params,
+                                   SubGhzRawPair *out, uint32_t max_pairs,
+                                   uint8_t repetitions)
+{
+    uint8_t row[10];
+    if (!renault_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_encode(row, 76u, RENAULT_TE, 8700u, 14000u,
+                                        out, max_pairs, repetitions);
+}
+
+uint32_t isuzu_static_required_pairs(const SubGhzKeyParams *params,
+                                     uint8_t repetitions)
+{
+    if (!params || params->bit_count != 64u)
+        return 0u;
+    uint8_t row[9] = {0};
+    tx_set_bits(row, 0u, params->key_value, 64u);
+    tx_set_bits(row, 64u, 3u, 2u);
+    return subghz_manchester_row_required_pairs(row, 66u, ISUZU_TE, ISUZU_TE,
+                                                2100u, repetitions);
+}
+
+uint32_t isuzu_static_encode(const SubGhzKeyParams *params,
+                             SubGhzRawPair *out, uint32_t max_pairs,
+                             uint8_t repetitions)
+{
+    const uint32_t required = isuzu_static_required_pairs(params, repetitions);
+    if (required == 0u || required > max_pairs)
+        return 0u;
+    uint8_t row[9] = {0};
+    tx_set_bits(row, 0u, params->key_value, 64u);
+    tx_set_bits(row, 64u, 3u, 2u);
+    return subghz_manchester_row_encode(row, 66u, ISUZU_TE, ISUZU_TE, 2100u,
+                                        out, max_pairs, repetitions);
+}
+
+static bool mobis_tx_row(const SubGhzKeyParams *params, uint8_t row[13])
+{
+    if (!params || params->bit_count != 72u || !params->key2_present ||
+        params->key2 > 0xFFu)
+        return false;
+    memset(row, 0xFF, 2u);
+    memset(row + 2, 0, 11u);
+    tx_set_bits(row, 16u, 0x6AC2u, 16u);
+    tx_set_bits(row, 32u, params->key2, 8u);
+    tx_set_bits(row, 40u, params->key_value, 64u);
+    return true;
+}
+
+uint32_t kia_mobis_required_pairs(const SubGhzKeyParams *params,
+                                  uint8_t repetitions)
+{
+    uint8_t row[13];
+    if (!mobis_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_required_pairs(row, 104u, KIA_MOBIS_TE,
+                                                KIA_MOBIS_TE, 100000u, repetitions);
+}
+
+uint32_t kia_mobis_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                          uint32_t max_pairs, uint8_t repetitions)
+{
+    uint8_t row[13];
+    if (!mobis_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_encode(row, 104u, KIA_MOBIS_TE, KIA_MOBIS_TE,
+                                        100000u, out, max_pairs, repetitions);
+}
+
+static bool denso_tx_row(const SubGhzKeyParams *params, uint8_t row[28])
+{
+    if (!params || params->bit_count != 112u || !params->key2_present ||
+        params->key2 > 0xFFFFFFFFFFFFULL ||
+        ((params->key2 >> 28) & 0xFFFFFu) != 0xFF935u)
+        return false;
+    memset(row, 0, 28u);
+    tx_set_bits(row, 0u, params->key2, 48u);
+    tx_set_bits(row, 48u, params->key_value, 64u);
+    memcpy(row + 14, row, 14u);
+    return true;
+}
+
+uint32_t kia_denso_required_pairs(const SubGhzKeyParams *params,
+                                  uint8_t repetitions)
+{
+    uint8_t row[28];
+    if (!denso_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_required_full_pairs(row, 224u, KIA_DENSO_TE,
+                                                KIA_DENSO_TE, 100000u, repetitions);
+}
+
+uint32_t kia_denso_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                          uint32_t max_pairs, uint8_t repetitions)
+{
+    uint8_t row[28];
+    if (!denso_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_encode_full(row, 224u, KIA_DENSO_TE, KIA_DENSO_TE,
+                                        100000u, out, max_pairs, repetitions);
+}
+
+static bool forte_tx_row(const SubGhzKeyParams *params, uint8_t row[19])
+{
+    if (!params || params->bit_count != 88u || !params->key2_present ||
+        params->key2 > 0xFFFFFFu)
+        return false;
+    memset(row, 0, 19u);
+    tx_set_bits(row, 59u, params->key2, 24u);
+    tx_set_bits(row, 83u, params->key_value, 64u);
+    return true;
+}
+
+uint32_t kia_forte_required_pairs(const SubGhzKeyParams *params,
+                                  uint8_t repetitions)
+{
+    uint8_t row[19];
+    if (!forte_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_required_pairs(row, 147u, KIA_FORTE_TE,
+                                                KIA_FORTE_TE, 3400u, repetitions);
+}
+
+uint32_t kia_forte_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                          uint32_t max_pairs, uint8_t repetitions)
+{
+    uint8_t row[19];
+    if (!forte_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_encode(row, 147u, KIA_FORTE_TE, KIA_FORTE_TE,
+                                        3400u, out, max_pairs, repetitions);
+}
+
+static bool gm_rfa_tx_row(const SubGhzKeyParams *params, uint8_t row[17])
+{
+    if (!params || params->bit_count != 84u || !params->key2_present ||
+        params->key2 > 0xFFFFFu || (params->key2 >> 16) != 0xDu)
+        return false;
+    memset(row, 0, 17u);
+    tx_set_bits(row, 51u, params->key2, 20u);
+    tx_set_bits(row, 71u, params->key_value, 64u);
+    return true;
+}
+
+uint32_t gm_rfa_required_pairs(const SubGhzKeyParams *params,
+                               uint8_t repetitions)
+{
+    uint8_t row[17];
+    if (!gm_rfa_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_required_full_pairs(row, 135u, 118u, 118u,
+                                                     68000u, repetitions);
+}
+
+uint32_t gm_rfa_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                       uint32_t max_pairs, uint8_t repetitions)
+{
+    uint8_t row[17];
+    if (!gm_rfa_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_encode_full(row, 135u, 118u, 118u, 68000u,
+                                             out, max_pairs, repetitions);
+}
+
+static bool isuzu_rolling_tx_row(const SubGhzKeyParams *params, uint8_t row[14])
+{
+    if (!params || params->bit_count != 105u || !params->key2_present ||
+        !params->serial_present || !params->btn_present ||
+        params->key2 > 0x1FFu || params->serial > 0xFFFFFFFu || params->btn > 0x0Fu)
+        return false;
+    memset(row, 0, 14u);
+    tx_set_bits(row, 0u, params->key_value, 64u);
+    tx_set_bits(row, 64u, params->serial, 28u);
+    tx_set_bits(row, 92u, params->btn, 4u);
+    tx_set_bits(row, 96u, params->key2, 9u);
+    return true;
+}
+
+static uint32_t isuzu_rolling_write(const uint8_t row[14], SubGhzRawPair *out,
+                                    uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        bool level = true;
+        for (uint8_t i = 0; i < 105u; i++) {
+            const bool bit = ((row[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, level, 406u);
+            if (bit)
+                level = !level;
+            subghz_manchester_row_add(out, &pos, &low, level, 406u);
+            level = !level;
+        }
+        subghz_manchester_row_add(out, &pos, &low, true, 406u);
+        subghz_manchester_row_add(out, &pos, &low, false, 9200u);
+    }
+    return pos + 1u;
+}
+
+uint32_t isuzu_rolling_required_pairs(const SubGhzKeyParams *params,
+                                      uint8_t repetitions)
+{
+    uint8_t row[14];
+    if (!isuzu_rolling_tx_row(params, row) || repetitions == 0u)
+        return 0u;
+    return isuzu_rolling_write(row, NULL, repetitions);
+}
+
+uint32_t isuzu_rolling_encode(const SubGhzKeyParams *params,
+                              SubGhzRawPair *out, uint32_t max_pairs,
+                              uint8_t repetitions)
+{
+    uint8_t row[14];
+    const uint32_t required = isuzu_rolling_required_pairs(params, repetitions);
+    if (!isuzu_rolling_tx_row(params, row) || !out ||
+        required == 0u || required > max_pairs)
+        return 0u;
+    return isuzu_rolling_write(row, out, repetitions);
+}
+
+static bool chevrolet_tx_row(const SubGhzKeyParams *params, uint8_t row[17])
+{
+    if (!params || params->bit_count != 96u || !params->key2_present ||
+        params->key2 > 0xFFFFFFFFULL || params->key_value == 0u ||
+        params->key_value == UINT64_MAX ||
+        chevrolet_alternates(params->key_value, params->key2))
+        return false;
+    memset(row, 0, 17u);
+    tx_set_bits(row, 0u, 0xAAAAAAABUL, 32u);
+    tx_set_bits(row, 32u, params->key_value, 64u);
+    tx_set_bits(row, 96u, params->key2, 32u);
+    tx_set_bits(row, 128u, 2u, 3u);
+    return true;
+}
+
+static uint32_t chevrolet_write(const uint8_t row[17], SubGhzRawPair *out,
+                                uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        subghz_manchester_row_add(out, &pos, &low, true, 5000u);
+        for (uint8_t i = 0; i < 131u; i++) {
+            const bool bit = ((row[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, !bit, 120u);
+            subghz_manchester_row_add(out, &pos, &low, bit, 120u);
+        }
+        subghz_manchester_row_add(out, &pos, &low, false, 5000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t chevrolet_v0_required_pairs(const SubGhzKeyParams *params,
+                                     uint8_t repetitions)
+{
+    uint8_t row[17];
+    if (!chevrolet_tx_row(params, row) || repetitions == 0u)
+        return 0u;
+    return chevrolet_write(row, NULL, repetitions);
+}
+
+uint32_t chevrolet_v0_encode(const SubGhzKeyParams *params,
+                             SubGhzRawPair *out, uint32_t max_pairs,
+                             uint8_t repetitions)
+{
+    uint8_t row[17];
+    const uint32_t required = chevrolet_v0_required_pairs(params, repetitions);
+    if (!chevrolet_tx_row(params, row) || !out || required == 0u || required > max_pairs)
+        return 0u;
+    return chevrolet_write(row, out, repetitions);
 }

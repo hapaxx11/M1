@@ -1039,9 +1039,10 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     },
     [X10] = {
         .name   = "X10",
-        .type   = SubGhzProtocolTypeDynamic,
+        .type   = SubGhzProtocolTypeStatic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=600, .te_long=1800, .te_delta=100, .min_count_bit_for_found=32 },
         .decode = subghz_decode_x10,
@@ -1179,19 +1180,14 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
          * Frequency: 310 MHz (North America) / 433.92 MHz (Europe)
          * Ref: https://github.com/evilpete/flipper_toolbox/raw/refs/heads/main/subghz/firecracker_spec.txt
          *
-         * Note: SubGhzProtocolFlag_Send is intentionally omitted. The generic
-         * static TX path (subghz_encode_ook_pwm) uses standard OOK PWM where
-         * bit-0 = short-HIGH + long-LOW and bit-1 = long-HIGH + short-LOW.
-         * CM17A/X10 requires a constant short HIGH with only the LOW duration
-         * varying (bit-0 = short-LOW, bit-1 = long-LOW). A generic send would
-         * produce an incorrect waveform until a protocol-specific TX encoder
-         * is implemented. FireCracker is decode/save-only for now.
+         * TX uses the dedicated X10/CM17A encoder with constant short HIGH
+         * and bit-dependent LOW durations; generic OOK PWM is incompatible.
          */
         .name   = "FireCracker",
         .type   = SubGhzProtocolTypeStatic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM  | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=562, .te_long=1688, .te_delta=100,
                     .min_count_bit_for_found=40 },
@@ -1250,7 +1246,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=63, .te_long=126, .te_delta=20,
                     .min_count_bit_for_found=135 },
@@ -1552,7 +1549,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=63, .te_long=127, .te_delta=30,
                     .min_count_bit_for_found=144 },
@@ -1643,7 +1640,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Cardin S508",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=100, .te_long=200, .te_delta=50,
                     .min_count_bit_for_found=128 },
@@ -1671,7 +1669,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Elero",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=13, .te_long=13, .te_delta=3,
                     .min_count_bit_for_found=232 },
@@ -1681,7 +1680,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Somfy-IOHC",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_868 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=26, .te_long=26, .te_delta=6,
                     .min_count_bit_for_found=88 },
@@ -1691,7 +1691,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "RojaFlex-Remote",
         .type   = SubGhzProtocolTypeStatic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=100, .te_long=100, .te_delta=25,
                     .min_count_bit_for_found=72 },
@@ -1722,7 +1723,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [RENAULT_ONE_BUTTON] = {
         .name   = "Renault 1-Button",
         .type   = SubGhzProtocolTypeDynamic,
-        .flags  = F_ROLLING_433,
+        .flags  = F_ROLLING_433 | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=473, .te_long=946, .te_delta=120,
                     .min_count_bit_for_found=72 },
@@ -1741,7 +1742,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Kia Mobis",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=195, .te_long=390, .te_delta=60,
                     .min_count_bit_for_found=72 },
@@ -1751,7 +1753,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Kia Denso",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=175, .te_long=350, .te_delta=55,
                     .min_count_bit_for_found=112 },
@@ -1761,7 +1764,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Kia Forte",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=490, .te_long=980, .te_delta=150,
                     .min_count_bit_for_found=88 },
@@ -1771,7 +1775,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "GM RFA",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=118, .te_long=236, .te_delta=59,
                     .min_count_bit_for_found=84 },
@@ -1791,7 +1796,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Subaru V2",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=700, .te_long=1400, .te_delta=300,
                     .min_count_bit_for_found=128 },
@@ -1801,7 +1807,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Isuzu Rolling",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=406, .te_long=812, .te_delta=203,
                     .min_count_bit_for_found=105 },
@@ -1821,7 +1828,9 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [OPEL_V0] = {
         .name   = "Opel V0",
         .type   = SubGhzProtocolTypeDynamic,
-        .flags  = F_ROLLING_433,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=830, .te_long=5400, .te_delta=300,
                     .min_count_bit_for_found=62 },
@@ -1832,7 +1841,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=120, .te_long=240, .te_delta=71,
                     .min_count_bit_for_found=96 },
@@ -1883,7 +1892,9 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
     [OPEL_V1] = {
         .name   = "Opel V1",
         .type   = SubGhzProtocolTypeDynamic,
-        .flags  = F_ROLLING_433,
+        .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=120, .te_long=240, .te_delta=70,
                     .min_count_bit_for_found=93 },
@@ -1925,7 +1936,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Nidec RKE",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=250, .te_long=500, .te_delta=120,
                     .min_count_bit_for_found=56 },
@@ -1936,7 +1948,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=230, .te_long=460, .te_delta=60,
                     .min_count_bit_for_found=82 },
@@ -1980,7 +1992,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=300, .te_long=590, .te_delta=130,
                     .min_count_bit_for_found=80 },
@@ -1991,7 +2003,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=200, .te_long=400, .te_delta=99,
                     .min_count_bit_for_found=71 },
@@ -2013,7 +2025,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=750, .te_long=1100, .te_delta=200,
                     .min_count_bit_for_found=51 },
@@ -2024,7 +2036,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=250, .te_long=480, .te_delta=100,
                     .min_count_bit_for_found=88 },
@@ -2035,7 +2047,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=63, .te_long=126, .te_delta=25,
                     .min_count_bit_for_found=134 },
@@ -2045,7 +2058,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "HondaV2&V3",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=96, .te_long=192, .te_delta=50,
                     .min_count_bit_for_found=100 },
@@ -2056,7 +2070,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=100, .te_long=200, .te_delta=25,
                     .min_count_bit_for_found=112 },
@@ -2067,7 +2081,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=104, .te_long=208, .te_delta=35,
                     .min_count_bit_for_found=96 },
@@ -2122,7 +2137,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=125, .te_long=250, .te_delta=70,
                     .min_count_bit_for_found=88 },
@@ -2142,7 +2157,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Volvo S40",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=300, .te_long=3400, .te_delta=150,
                     .min_count_bit_for_found=64 },
@@ -2152,7 +2168,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Lexus UX",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=348, .te_long=696, .te_delta=174,
                     .min_count_bit_for_found=256 },
@@ -2182,7 +2199,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "LDV V0",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
-                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=250, .te_long=500, .te_delta=120,
                     .min_count_bit_for_found=128 },
@@ -2192,7 +2210,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Lexus V0",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
-                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=350, .te_long=700, .te_delta=150,
                     .min_count_bit_for_found=224 },
@@ -2213,7 +2232,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "BMW FZV",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
-                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1000, .te_delta=200,
                     .min_count_bit_for_found=64 },
@@ -2223,7 +2243,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Nissan V0",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
-                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable,
+                  SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1000, .te_delta=200,
                     .min_count_bit_for_found=64 },
@@ -2234,7 +2255,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=400, .te_long=800, .te_delta=100,
                     .min_count_bit_for_found=66 },
@@ -2245,7 +2266,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1000, .te_delta=150,
                     .min_count_bit_for_found=56 },
@@ -2299,7 +2320,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=60, .te_long=120, .te_delta=30,
                     .min_count_bit_for_found=120 },
@@ -2309,7 +2330,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "MIC6SC2-CarRemote",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=250, .te_long=500, .te_delta=125,
                     .min_count_bit_for_found=48 },
@@ -2319,7 +2341,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Opel-Mokka",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=100, .te_long=200, .te_delta=50,
                     .min_count_bit_for_found=82 },
@@ -2329,7 +2352,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Siemens-5WY72XX",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=220, .te_long=440, .te_delta=110,
                     .min_count_bit_for_found=113 },
@@ -2339,7 +2363,8 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .name   = "Alps-FWB1U545",
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
-                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+                  SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=500, .te_long=1000, .te_delta=250,
                     .min_count_bit_for_found=76 },
@@ -2350,7 +2375,7 @@ const SubGhzProtocolDef subghz_protocol_registry[] = {
         .type   = SubGhzProtocolTypeDynamic,
         .flags  = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                   SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-                  SubGhzProtocolFlag_Save,
+                  SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
         .filter = SubGhzProtocolFilter_Auto,
         .timing = { .te_short=550, .te_long=1100, .te_delta=100,
                     .min_count_bit_for_found=60 },

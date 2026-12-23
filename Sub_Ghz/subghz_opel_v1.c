@@ -3,6 +3,7 @@
 /* Opel V1 decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_opel_v1.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 static uint32_t xtea_word(const char *key, uint8_t index)
@@ -109,4 +110,56 @@ bool subghz_opel_v1_feed(SubGhzOpelV1Decoder *decoder, bool level,
     if (reset)
         subghz_opel_v1_init(decoder);
     return found;
+}
+
+static uint32_t opel_v1_write(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                              uint8_t repetitions)
+{
+    const uint64_t cipher = ((params->key_value & 0x7FFFFFFFFULL) << 29) |
+                            (params->key2 & 0x1FFFFFFFULL);
+    const uint64_t plain = xtea_decrypt(cipher);
+    if (((params->key_value >> 59) & 0x1Fu) != 2u || (plain & 0xFFu) != 5u)
+        return 0u;
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 16u; i++) {
+            subghz_manchester_row_add(out, &pos, &low, true, 120u);
+            subghz_manchester_row_add(out, &pos, &low, false, 120u);
+        }
+        for (uint8_t i = 0; i < 93u; i++) {
+            bool bit;
+            if (i < 64u)
+                bit = ((params->key_value >> (63u - i)) & 1u) != 0u;
+            else
+                bit = ((params->key2 >> (92u - i)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, bit, 120u);
+            subghz_manchester_row_add(out, &pos, &low, !bit, 120u);
+        }
+        subghz_manchester_row_add(out, &pos, &low, false, 1000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_opel_v1_required_pairs(const SubGhzKeyParams *params,
+                                       uint8_t repetitions)
+{
+    if (!params || params->bit_count != 93u || !params->key2_present ||
+        repetitions == 0u)
+        return 0u;
+    return opel_v1_write(params, NULL, repetitions);
+}
+
+uint32_t subghz_opel_v1_encode(const SubGhzKeyParams *params,
+                               SubGhzRawPair *out, uint32_t max_pairs,
+                               uint8_t repetitions)
+{
+    const uint32_t required = subghz_opel_v1_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return opel_v1_write(params, out, repetitions);
 }

@@ -3,6 +3,7 @@
 /* Alps FWB1U545 decoder adapted from KAT/rtl_433 (BSD-3-Clause). */
 
 #include "subghz_alps_fwb1u545.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 bool subghz_alps_fwb1u545_validate(uint64_t data, uint16_t extra,
@@ -87,4 +88,49 @@ bool subghz_alps_fwb1u545_feed(SubGhzAlpsFwb1u545Decoder *decoder, bool level,
         decoder->time_since_last += duration;
     }
     return false;
+}
+
+static bool unpack_row(const SubGhzKeyParams *params, uint8_t raw[10])
+{
+    if (!params || params->bit_count != 76u || !params->key2_present)
+        return false;
+    SubGhzAlpsFwb1u545Signal signal;
+    if (!subghz_alps_fwb1u545_validate(params->key_value, params->key2, &signal))
+        return false;
+    for (uint8_t i = 0; i < 8u; i++)
+        raw[i] = params->key_value >> (56u - 8u * i);
+    raw[8] = params->key2 >> 4;
+    raw[9] = (params->key2 & 0x0Fu) << 4;
+    return true;
+}
+
+uint32_t subghz_alps_fwb1u545_required_pairs(const SubGhzKeyParams *params,
+                                             uint8_t repetitions)
+{
+    uint8_t raw[10];
+    if (!unpack_row(params, raw) || repetitions == 0u)
+        return 0u;
+    const uint32_t row = subghz_manchester_row_required_pairs(
+        raw, 76u, 500u, 500u, 80000u, 1u);
+    return (200u + row) * repetitions;
+}
+
+uint32_t subghz_alps_fwb1u545_encode(const SubGhzKeyParams *params,
+                                     SubGhzRawPair *out, uint32_t max_pairs,
+                                     uint8_t repetitions)
+{
+    uint8_t raw[10];
+    const uint32_t required = subghz_alps_fwb1u545_required_pairs(params, repetitions);
+    if (!unpack_row(params, raw) || !out || required == 0u || required > max_pairs)
+        return 0u;
+    uint32_t pos = 0;
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 200u; i++) {
+            out[pos].high_us = 500u;
+            out[pos++].low_us = i == 199u ? 2500u : 500u;
+        }
+        pos += subghz_manchester_row_encode(raw, 76u, 500u, 500u, 80000u,
+                                            out + pos, max_pairs - pos, 1u);
+    }
+    return pos;
 }

@@ -3,6 +3,7 @@
 /* Subaru V2 decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_subaru_v2.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 static bool plain_bit(const SubGhzSubaruV2Decoder *decoder, uint8_t phase,
@@ -127,4 +128,52 @@ bool subghz_subaru_v2_feed(SubGhzSubaruV2Decoder *decoder, bool level,
     for (uint8_t i = 0; i < units; i++)
         decoder->halves[decoder->count++] = level;
     return false;
+}
+
+static uint32_t subaru_v2_write(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                                uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t i = 0; i < 40u; i++) {
+        subghz_manchester_row_add(out, &pos, &low, true, 700u);
+        subghz_manchester_row_add(out, &pos, &low, false, 700u);
+    }
+    bool plain = true;
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 128u; i++) {
+            const bool bit = i < 64u
+                ? ((params->key_value >> (63u - i)) & 1u) != 0u
+                : ((params->key2 >> (127u - i)) & 1u) != 0u;
+            if (bit)
+                plain = !plain;
+            subghz_manchester_row_add(out, &pos, &low, plain, 700u);
+            subghz_manchester_row_add(out, &pos, &low, !plain, 700u);
+        }
+    }
+    subghz_manchester_row_add(out, &pos, &low, false, 20000u);
+    return pos + 1u;
+}
+
+uint32_t subghz_subaru_v2_required_pairs(const SubGhzKeyParams *params,
+                                         uint8_t repetitions)
+{
+    if (!params || params->bit_count != 128u || !params->key2_present ||
+        repetitions == 0u)
+        return 0u;
+    return subaru_v2_write(params, NULL, repetitions);
+}
+
+uint32_t subghz_subaru_v2_encode(const SubGhzKeyParams *params,
+                                 SubGhzRawPair *out, uint32_t max_pairs,
+                                 uint8_t repetitions)
+{
+    const uint32_t required = subghz_subaru_v2_required_pairs(params, repetitions);
+    if (!params || !out || required == 0u || required > max_pairs)
+        return 0u;
+    return subaru_v2_write(params, out, repetitions);
 }

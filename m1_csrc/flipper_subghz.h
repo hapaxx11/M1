@@ -84,8 +84,10 @@ typedef struct {
 	bool     has_key_2;
 	uint32_t crc;                           /* Optional Honda V7 CRC field */
 	bool     has_crc;
-	/* Complete upstream Raw frame: key holds bytes 0..7 and key_2 the rest. */
+	/* Complete upstream Raw frame: key holds bytes 0..7 and key_2 the rest.
+	 * Protocol-specific tails are retained here; Lexus V0 keeps the full frame. */
 	uint8_t  raw_len;
+	uint8_t  raw_tail[40];
 	uint8_t  variant;
 	/* Optional PSA frame type, as written by ProtoPirate and in recovered files. */
 	uint32_t protocol_type;
@@ -286,6 +288,7 @@ typedef struct {
     uint8_t type;
     uint8_t fx;
     uint8_t raw_len;
+    const uint8_t *raw_tail;
     uint8_t variant;
     uint16_t installer_code;
     bool     has_installer_code;

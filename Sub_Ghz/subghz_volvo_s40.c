@@ -117,3 +117,42 @@ bool subghz_volvo_s40_feed(SubGhzVolvoS40Decoder *decoder, bool level,
     }
     return false;
 }
+
+uint32_t subghz_volvo_s40_required_pairs(const SubGhzKeyParams *params,
+                                         uint8_t repetitions)
+{
+    if (!params || params->bit_count != 64u || repetitions == 0u)
+        return 0u;
+    SubGhzVolvoS40Signal signal;
+    if (!subghz_volvo_s40_read_frame(params->key_value, &signal))
+        return 0u;
+    return 155u * repetitions;
+}
+
+uint32_t subghz_volvo_s40_encode(const SubGhzKeyParams *params,
+                                 SubGhzRawPair *out, uint32_t max_pairs,
+                                 uint8_t repetitions)
+{
+    const uint32_t required = subghz_volvo_s40_required_pairs(params, repetitions);
+    if (!params || !out || required == 0u || required > max_pairs)
+        return 0u;
+    uint32_t pos = 0;
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 24u; i++) {
+            out[pos].high_us = 300u;
+            out[pos++].low_us = 3700u;
+        }
+        out[pos].high_us = 300u;
+        out[pos++].low_us = 15900u;
+        for (uint8_t copy = 0; copy < 2u; copy++) {
+            for (int8_t i = 63; i >= 0; i--) {
+                const bool one = ((params->key_value >> i) & 1u) != 0u;
+                out[pos].high_us = one ? 600u : 300u;
+                out[pos++].low_us = one ? 3400u : 3700u;
+            }
+            out[pos].high_us = 300u;
+            out[pos++].low_us = copy == 0u ? 15900u : 100000u;
+        }
+    }
+    return pos;
+}

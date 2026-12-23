@@ -116,3 +116,62 @@ bool subghz_honda_v7_feed(SubGhzHondaV7Decoder *decoder, bool level,
     subghz_honda_v7_init(decoder);
     return found;
 }
+
+static bool honda_v7_natural_frame(const SubGhzKeyParams *params, uint8_t natural[11])
+{
+    if (!params || params->bit_count != 88u || !params->key2_present ||
+        params->key2 > 0xFFFFFFu)
+        return false;
+    for (uint8_t i = 0; i < 8u; i++)
+        natural[i] = params->key_value >> (56u - 8u * i);
+    natural[8] = params->key2 >> 16;
+    natural[9] = params->key2 >> 8;
+    natural[10] = params->key2;
+    const uint8_t button = natural[0] >> 4;
+    const uint32_t serial = ((uint32_t)(natural[0] & 0x0Fu) << 24) |
+                            ((uint32_t)natural[1] << 16) |
+                            ((uint32_t)natural[2] << 8) | natural[3];
+    uint8_t check = 0;
+    for (uint8_t i = 0; i < 8u; i++)
+        check ^= natural[i];
+    return button != 0u && button <= 9u && serial != 0u && serial != 0x0FFFFFFFu &&
+           check == natural[8];
+}
+
+uint32_t subghz_honda_v7_required_pairs(const SubGhzKeyParams *params,
+                                        uint8_t repetitions)
+{
+    uint8_t natural[11];
+    if (!honda_v7_natural_frame(params, natural) || repetitions == 0u)
+        return 0u;
+    return 114u * repetitions;
+}
+
+uint32_t subghz_honda_v7_encode(const SubGhzKeyParams *params,
+                                SubGhzRawPair *out, uint32_t max_pairs,
+                                uint8_t repetitions)
+{
+    uint8_t natural[11];
+    const uint32_t required = subghz_honda_v7_required_pairs(params, repetitions);
+    if (!honda_v7_natural_frame(params, natural) || !out ||
+        required == 0u || required > max_pairs)
+        return 0u;
+    uint32_t pos = 0;
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 24u; i++) {
+            out[pos].high_us = 250u;
+            out[pos++].low_us = 250u;
+        }
+        out[pos].high_us = 250u;
+        out[pos++].low_us = 2000u;
+        for (uint8_t i = 0; i < 88u; i++) {
+            const uint8_t byte = reverse8(natural[i / 8u]);
+            const bool bit = ((byte >> (i % 8u)) & 1u) != 0u;
+            out[pos].high_us = bit ? 480u : 250u;
+            out[pos++].low_us = bit ? 480u : 250u;
+        }
+        out[pos].high_us = 250u;
+        out[pos++].low_us = 9000u;
+    }
+    return pos;
+}

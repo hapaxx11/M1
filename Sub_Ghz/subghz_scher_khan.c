@@ -257,6 +257,8 @@ bool subghz_key_use_custom_encoder(const SubGhzKeyParams *params)
         return params->bit_count >= 7u && params->bit_count <= 9u;
     if (scher_khan_name_equals(params->protocol, "Cham_Tristate"))
         return params->bit_count == 10u;
+    if (scher_khan_name_equals(params->protocol, "Toyota"))
+        return params->bit_count >= 66u && params->bit_count <= 69u;
     return subghz_key_has_custom_encoder(params->protocol);
 }
 

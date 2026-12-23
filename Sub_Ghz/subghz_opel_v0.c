@@ -3,6 +3,7 @@
 /* Opel V0 burst-width decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_opel_v0.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 void subghz_opel_v0_init(SubGhzOpelV0Decoder *decoder)
@@ -105,4 +106,63 @@ bool subghz_opel_v0_feed(SubGhzOpelV0Decoder *decoder, bool level,
         break;
     }
     return false;
+}
+
+static uint32_t opel_v0_write(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                              uint8_t repetitions)
+{
+    const uint8_t count = params->bit_count;
+    uint64_t data = 0;
+    uint32_t extra = 0;
+    for (uint8_t i = 0; i < count; i++) {
+        const bool bit = i < 64u ? ((params->key_value >> (63u - i)) & 1u) != 0u
+                                 : ((params->key2 >> (95u - i)) & 1u) != 0u;
+        if (i < 64u)
+            data = (data << 1) | bit;
+        else
+            extra = (extra << 1) | bit;
+    }
+    const uint64_t mask = count >= 64u ? UINT64_MAX : (1ULL << count) - 1u;
+    const bool all_zero = data == 0u && extra == 0u;
+    const bool all_one = data == mask &&
+        (count <= 64u || extra == (1u << (count - 64u)) - 1u);
+    if (all_zero || all_one)
+        return 0u;
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        subghz_manchester_row_add(out, &pos, &low, true, 55000u);
+        subghz_manchester_row_add(out, &pos, &low, false, 5400u);
+        for (uint8_t i = 0; i < count; i++) {
+            const bool bit = i < 64u ? ((params->key_value >> (63u - i)) & 1u) != 0u
+                                     : ((params->key2 >> (95u - i)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, true, bit ? 3500u : 2500u);
+            subghz_manchester_row_add(out, &pos, &low, false,
+                                      i + 1u == count ? 25000u : 5400u);
+        }
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_opel_v0_required_pairs(const SubGhzKeyParams *params,
+                                       uint8_t repetitions)
+{
+    if (!params || params->bit_count < 62u || params->bit_count > 66u ||
+        (params->bit_count > 64u && !params->key2_present) || repetitions == 0u)
+        return 0u;
+    return opel_v0_write(params, NULL, repetitions);
+}
+
+uint32_t subghz_opel_v0_encode(const SubGhzKeyParams *params,
+                               SubGhzRawPair *out, uint32_t max_pairs,
+                               uint8_t repetitions)
+{
+    const uint32_t required = subghz_opel_v0_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return opel_v0_write(params, out, repetitions);
 }

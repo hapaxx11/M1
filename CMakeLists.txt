@@ -80,6 +80,19 @@ add_subdirectory(cmake/m1_01)
 
 # External apps bundled with the firmware build
 add_subdirectory(apps/meshtastic)
+add_subdirectory(apps/games)
+add_subdirectory(apps/media)
+add_subdirectory(apps/tools)
+
+add_custom_target(m1_assets ALL
+    COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_SOURCE_DIR}/scripts/build_web_assets.py
+        --repository-root ${CMAKE_SOURCE_DIR}
+        --apps-dir ${CMAKE_BINARY_DIR}/apps
+        --output ${CMAKE_BINARY_DIR}/m1-assets.zip
+    DEPENDS meshtastic_app games_apps media_apps tools_apps
+    COMMENT "Bundling SD-card assets"
+)
 
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE

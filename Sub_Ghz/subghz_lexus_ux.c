@@ -3,6 +3,7 @@
 /* Lexus UX decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_lexus_ux.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 void subghz_lexus_ux_init(SubGhzLexusUxDecoder *decoder)
@@ -146,4 +147,92 @@ bool subghz_lexus_ux_flush(SubGhzLexusUxDecoder *decoder,
                            SubGhzLexusUxSignal *signal)
 {
     return subghz_burst_flush(&decoder->reader) && read_burst(&decoder->reader, signal);
+}
+
+static bool lexus_ux_frame(const SubGhzKeyParams *params, uint8_t frame[256])
+{
+    if (!params || params->bit_count != 256u || !params->key2_present ||
+        (params->btn != 2u && params->btn != 4u))
+        return false;
+    memset(frame, 0, 256u);
+    const uint64_t head = 0x00C480808880ULL;
+    for (uint8_t i = 0; i < 48u; i++)
+        frame[i] = (head >> (47u - i)) & 1u;
+    for (uint16_t i = 8u; i < 256u; i += 8u)
+        frame[i] = 1u;
+    for (uint8_t i = 0; i < 4u; i++)
+        frame[49u + i] = (params->btn >> (3u - i)) & 1u;
+    uint8_t code = 0;
+    for (uint16_t i = 53u; i < 199u; i++) {
+        if ((i & 7u) == 0u)
+            continue;
+        frame[i] = code < 64u ? ((params->key_value >> (63u - code)) & 1u)
+                              : ((params->key2 >> (127u - code)) & 1u);
+        code++;
+    }
+    const uint32_t id = params->serial | 0x80808080u;
+    for (uint8_t i = 0; i < 32u; i++)
+        frame[200u + i] = (id >> (31u - i)) & 1u;
+    frame[232] = 1u;
+    frame[234] = 1u;
+    uint16_t crc = 0;
+    for (uint16_t i = 10u; i < 236u; i++) {
+        const bool high = (crc & 0x8000u) != 0u;
+        crc <<= 1;
+        if (high != (frame[i] != 0u))
+            crc ^= 0x1021u;
+    }
+    uint8_t crc_index = 0;
+    for (uint16_t i = 236u; i < 254u; i++) {
+        if ((i & 7u) == 0u)
+            continue;
+        frame[i] = (crc >> (15u - crc_index)) & 1u;
+        crc_index++;
+    }
+    frame[254] = 1u;
+    frame[255] = 1u;
+    return true;
+}
+
+static uint32_t lexus_ux_write(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                               uint8_t repetitions)
+{
+    uint8_t frame[256];
+    if (!lexus_ux_frame(params, frame))
+        return 0u;
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    subghz_manchester_row_add(out, &pos, &low, false, 20000u);
+    bool sent = false;
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint16_t i = 0; i < 256u; i++) {
+            sent ^= frame[i] != 0u;
+            subghz_manchester_row_add(out, &pos, &low, sent, 348u);
+            subghz_manchester_row_add(out, &pos, &low, !sent, 348u);
+        }
+    }
+    subghz_manchester_row_add(out, &pos, &low, false, 20000u);
+    return pos + 1u;
+}
+
+uint32_t subghz_lexus_ux_required_pairs(const SubGhzKeyParams *params,
+                                        uint8_t repetitions)
+{
+    if (repetitions == 0u)
+        return 0u;
+    return lexus_ux_write(params, NULL, repetitions);
+}
+
+uint32_t subghz_lexus_ux_encode(const SubGhzKeyParams *params,
+                                SubGhzRawPair *out, uint32_t max_pairs,
+                                uint8_t repetitions)
+{
+    const uint32_t required = subghz_lexus_ux_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return lexus_ux_write(params, out, repetitions);
 }

@@ -3,6 +3,7 @@
 /* Code Alarm FRDPC2002 decoder adapted from KAT/rtl_433 (BSD-3-Clause). */
 
 #include "subghz_code_alarm_frdpc2002.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 static void add_bit(SubGhzCodeAlarmDecoder *decoder, bool bit)
@@ -46,6 +47,50 @@ static bool process(const SubGhzCodeAlarmDecoder *decoder,
                      (code[2] ^ code[3]);
     signal->button = data[0] >> 4;
     return true;
+}
+
+bool subghz_code_alarm_validate(uint64_t data, SubGhzCodeAlarmSignal *signal)
+{
+    SubGhzCodeAlarmDecoder decoder = {0};
+    decoder.count = 60u;
+    for (int8_t i = 59; i >= 0; i--)
+        decoder.bits[59 - i] = ((data >> i) & 1u) != 0u;
+    return process(&decoder, signal);
+}
+
+static void pack_row(uint64_t data, uint8_t bits[8])
+{
+    memset(bits, 0, 8u);
+    for (uint8_t i = 0; i < 60u; i++) {
+        if (((data >> (59u - i)) & 1u) != 0u)
+            bits[i / 8u] |= 0x80u >> (i % 8u);
+    }
+}
+
+uint32_t subghz_code_alarm_required_pairs(const SubGhzKeyParams *params,
+                                          uint8_t repetitions)
+{
+    if (!params || params->bit_count != 60u)
+        return 0u;
+    SubGhzCodeAlarmSignal signal;
+    if (!subghz_code_alarm_validate(params->key_value, &signal))
+        return 0u;
+    uint8_t bits[8];
+    pack_row(params->key_value, bits);
+    return subghz_manchester_row_required_pairs(bits, 60u, 550u, 550u, 5000u,
+                                                repetitions);
+}
+
+uint32_t subghz_code_alarm_encode(const SubGhzKeyParams *params,
+                                  SubGhzRawPair *out, uint32_t max_pairs,
+                                  uint8_t repetitions)
+{
+    if (subghz_code_alarm_required_pairs(params, repetitions) == 0u)
+        return 0u;
+    uint8_t bits[8];
+    pack_row(params->key_value, bits);
+    return subghz_manchester_row_encode(bits, 60u, 550u, 550u, 5000u,
+                                        out, max_pairs, repetitions);
 }
 
 void subghz_code_alarm_init(SubGhzCodeAlarmDecoder *decoder)

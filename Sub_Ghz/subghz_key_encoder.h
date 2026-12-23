@@ -69,6 +69,7 @@ typedef struct {
     bool     audi_car_value_present;
     bool     audi_key_id_present;
     const SubGhzKeyExtension *extension; /**< Bounded caller-owned Raw/Gaps data */
+    bool     extra_present;   /**< Protocol-specific extra bytes are populated */
 } SubGhzKeyParams;
 
 /** Timing parameters resolved from the registry + fallbacks */

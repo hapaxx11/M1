@@ -4,6 +4,7 @@
  * (BSD-3-Clause); their firmware references are GPL-3.0. */
 
 #include "subghz_edge_s508.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 #define EDGE_TE_SHORT       1270u
@@ -220,4 +221,44 @@ bool s508_feed(S508Decoder *decoder, bool level, uint32_t duration,
     const bool valid = manchester_advance(decoder->manchester, event,
                                           &decoder->manchester, &bit);
     return valid && s508_add_bit(decoder, bit, signal);
+}
+
+static bool s508_unpack(const SubGhzKeyParams *params, uint8_t row[21])
+{
+    if (!params || params->bit_count != 128u || !params->key2_present)
+        return false;
+    memset(row, 0, 21u);
+    for (uint16_t i = 0; i < 140u; i++) {
+        bool bit;
+        if (i < 12u)
+            bit = ((S508_SYNC >> (11u - i)) & 1u) != 0u;
+        else if (i < 76u)
+            bit = ((params->key2 >> (63u - (i - 12u))) & 1u) != 0u;
+        else
+            bit = ((params->key_value >> (63u - (i - 76u))) & 1u) != 0u;
+        if (bit) {
+            const uint16_t pos = 24u + i;
+            row[pos / 8u] |= 0x80u >> (pos % 8u);
+        }
+    }
+    return true;
+}
+
+uint32_t s508_required_pairs(const SubGhzKeyParams *params, uint8_t repetitions)
+{
+    uint8_t row[21];
+    if (!s508_unpack(params, row))
+        return 0u;
+    return subghz_manchester_row_required_pairs(row, 164u, 100u, 100u, 5000u,
+                                                repetitions);
+}
+
+uint32_t s508_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                     uint32_t max_pairs, uint8_t repetitions)
+{
+    uint8_t row[21];
+    if (!s508_unpack(params, row))
+        return 0u;
+    return subghz_manchester_row_encode(row, 164u, 100u, 100u, 5000u,
+                                        out, max_pairs, repetitions);
 }

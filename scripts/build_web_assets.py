@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+import struct
 import zipfile
 
 
@@ -15,6 +16,47 @@ SOURCE_NAMES = {
     "readme.txt",
     "third_party_notices.md",
 }
+
+APP_CATEGORY_NAMES = {
+    "games": "Games",
+    "media": "Media",
+    "meshtastic": "Sub-GHz",
+    "tools": "Tools",
+}
+
+
+def _validate_m1app(path):
+    data = Path(path).read_bytes()
+    if len(data) < 52 or data[:4] != b"\x7fELF" or data[4:6] != b"\x01\x01":
+        raise ValueError(f"invalid external app ELF: {path}")
+    header = struct.unpack_from("<16sHHIIIIIHHHHHH", data)
+    if header[1] != 1 or header[2] != 40:
+        raise ValueError(f"external app is not 32-bit little-endian ARM: {path}")
+    section_offset = header[6]
+    section_count = header[12]
+    string_index = header[13]
+    if section_count == 0 or string_index >= section_count:
+        raise ValueError(f"invalid external app sections: {path}")
+    sections = [struct.unpack_from("<IIIIIIIIII", data, section_offset + i * 40)
+                for i in range(section_count)]
+    string_section = sections[string_index]
+    string_start = string_section[4]
+    string_data = data[string_start:string_start + string_section[5]]
+    sections_by_name = {}
+    for section in sections:
+        name_start = section[0]
+        name_end = string_data.find(b"\0", name_start)
+        if name_start >= len(string_data) or name_end < 0:
+            raise ValueError(f"invalid external app section name: {path}")
+        name = string_data[name_start:name_end].decode("ascii")
+        sections_by_name[name] = section
+    for name in (".text", ".m1meta"):
+        if name not in sections_by_name:
+            raise ValueError(f"external app is missing {name}: {path}")
+    if sections_by_name[".text"][5] == 0:
+        raise ValueError(f"external app has empty .text: {path}")
+    if sections_by_name[".m1meta"][5] < 40:
+        raise ValueError(f"external app has an invalid manifest: {path}")
 
 
 def _asset_files(repository_root, apps_dir):
@@ -54,8 +96,12 @@ def _asset_files(repository_root, apps_dir):
     for path in app_files:
         if path.name in app_names:
             raise ValueError(f"external apps must have unique filenames: {path.name}")
+        _validate_m1app(path)
+        category = APP_CATEGORY_NAMES.get(path.parent.name)
+        if category is None:
+            raise ValueError(f"external app has no category folder: {path.parent}")
         app_names.add(path.name)
-        files.append((path, f"apps/{path.name}"))
+        files.append((path, f"apps/{category}/{path.name}"))
 
     source_files = [
         (root / "COPYING.txt", "SOURCES/COPYING.txt"),
@@ -79,7 +125,10 @@ def _asset_files(repository_root, apps_dir):
     for path, _archive_name in source_files:
         if not path.is_file():
             raise ValueError(f"required source notice is missing: {path}")
-    files.extend(source_files)
+    unique_source_files = {}
+    for path, archive_name in source_files:
+        unique_source_files[archive_name] = (path, archive_name)
+    files.extend(unique_source_files.values())
     return files
 
 

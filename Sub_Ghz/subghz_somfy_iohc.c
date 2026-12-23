@@ -6,6 +6,7 @@
 #include "subghz_somfy_iohc.h"
 #include "subghz_blocks_math.h"
 #include "subghz_pcm.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 #define SOMFY_IOHC_SYNC       0x57FD99u
@@ -69,6 +70,7 @@ bool somfy_iohc_decode_message(const uint8_t *message, uint8_t byte_count,
         signal->counter = ((uint16_t)message[offset] << 8) | message[offset + 1u];
     }
     signal->bit_count = (uint16_t)total * 8u;
+    memcpy(signal->raw, message, total);
     return true;
 }
 
@@ -91,4 +93,75 @@ bool somfy_iohc_decode_pcm(const uint16_t *pulse_times, uint16_t pulse_count,
         }
     }
     return false;
+}
+
+static bool somfy_iohc_raw(const SubGhzKeyParams *params, const uint8_t **raw,
+                           uint8_t *count)
+{
+    if (!params || params->bit_count < 88u ||
+        params->bit_count > SOMFY_IOHC_MAX_MESSAGE_BYTES * 8u ||
+        (params->bit_count & 7u) != 0u || !params->extension ||
+        !params->extension->raw)
+        return false;
+    *count = params->bit_count / 8u;
+    if (params->extension->raw_len != *count)
+        return false;
+    SomfyIohcSignal signal;
+    if (!somfy_iohc_decode_message(params->extension->raw, *count, &signal))
+        return false;
+    *raw = params->extension->raw;
+    return true;
+}
+
+static void somfy_iohc_uart_write(SubGhzRawPair *out, uint32_t *pos, bool *low,
+                            uint8_t value)
+{
+    subghz_manchester_row_add(out, pos, low, false, 26u);
+    for (uint8_t i = 0; i < 8u; i++)
+        subghz_manchester_row_add(out, pos, low, ((value >> i) & 1u) != 0u, 26u);
+    subghz_manchester_row_add(out, pos, low, true, 26u);
+}
+
+static uint32_t somfy_iohc_write(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                                 uint8_t repetitions)
+{
+    const uint8_t *raw;
+    uint8_t count;
+    if (!somfy_iohc_raw(params, &raw, &count))
+        return 0u;
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    subghz_manchester_row_add(out, &pos, &low, false, 20000u);
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 64u; i++)
+            subghz_manchester_row_add(out, &pos, &low,
+                                      ((0x55u >> (7u - i % 8u)) & 1u) != 0u, 26u);
+        somfy_iohc_uart_write(out, &pos, &low, 0xFFu);
+        somfy_iohc_uart_write(out, &pos, &low, 0x33u);
+        for (uint8_t i = 0; i < count; i++)
+            somfy_iohc_uart_write(out, &pos, &low, raw[i]);
+        subghz_manchester_row_add(out, &pos, &low, false, 80000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t somfy_iohc_required_pairs(const SubGhzKeyParams *params,
+                                   uint8_t repetitions)
+{
+    if (repetitions == 0u)
+        return 0u;
+    return somfy_iohc_write(params, NULL, repetitions);
+}
+
+uint32_t somfy_iohc_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                           uint32_t max_pairs, uint8_t repetitions)
+{
+    const uint32_t required = somfy_iohc_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return somfy_iohc_write(params, out, repetitions);
 }

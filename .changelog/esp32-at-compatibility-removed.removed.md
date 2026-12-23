@@ -1,0 +1,1 @@
+**ESP32: legacy ESP-AT text firmware support** — removed from the STM32 build with `M1_ESP32_AT_ENABLE=0`, recovering flash and RAM for protocol work. Hapax, C3 brain, MtkCore, and SiN360 binary transports remain supported, and the firmware guide and agent instructions now document the policy.

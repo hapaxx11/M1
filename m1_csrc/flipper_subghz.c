@@ -329,14 +329,45 @@ static bool subghz_parse_raw(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 static bool subghz_parse_raw_frame(const char *value, flipper_subghz_signal_t *out,
                                    uint8_t expected_len)
 {
-    uint8_t raw[14] = {0};
+    uint8_t raw[40] = {0};
     const uint8_t count = ff_parse_hex_bytes(value, raw, expected_len);
     if (count != expected_len)
         return false;
     out->raw_len = expected_len;
     out->key_2 = 0;
-    for (uint8_t i = 8u; i < expected_len; i++)
-        out->key_2 = (out->key_2 << 8) | raw[i];
+    if ((subghz_strcasecmp(out->protocol, "Elero") == 0 ||
+         subghz_strcasecmp(out->protocol, "Somfy-IOHC") == 0) &&
+        expected_len == out->bit_count / 8u)
+    {
+        for (uint8_t i = 0; i < expected_len; i++)
+            out->raw_tail[i] = raw[i];
+        for (uint8_t i = expected_len - 8u; i < expected_len; i++)
+            out->key_2 = (out->key_2 << 8) | raw[i];
+    }
+    else if (subghz_strcasecmp(out->protocol, "HondaV2&V3") == 0 && expected_len == 15u)
+    {
+        for (uint8_t i = 0; i < 15u; i++)
+            out->raw_tail[i] = raw[i];
+        for (uint8_t i = 6; i < 14u; i++)
+            out->key_2 = (out->key_2 << 8) | raw[i];
+    }
+    else if (subghz_strcasecmp(out->protocol, "Lexus V0") == 0 && expected_len == 28u)
+    {
+        for (uint8_t i = 0; i < 28u; i++)
+            out->raw_tail[i] = raw[i];
+    }
+    else if (subghz_strcasecmp(out->protocol, "Honda V5") == 0 && expected_len == 22u)
+    {
+        for (uint8_t i = 8u; i < 16u; i++)
+            out->key_2 = (out->key_2 << 8) | raw[i];
+        for (uint8_t i = 0; i < 6u; i++)
+            out->raw_tail[i] = raw[16u + i];
+    }
+    else
+    {
+        for (uint8_t i = 8u; i < expected_len; i++)
+            out->key_2 = (out->key_2 << 8) | raw[i];
+    }
     out->has_key_2 = true;
         if (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
         subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0)
@@ -467,7 +498,7 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		{
 			char *end;
 			const unsigned long tail = strtoul(ff_get_value(ctx), &end, 10);
-			if (end != ff_get_value(ctx) && *end == ' ')
+			if (end != ff_get_value(ctx) && *end == '\0')
 			{
 				out->key_2 = tail &
 			    (subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0
@@ -557,6 +588,18 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		{
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
 			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u :
+                                 subghz_strcasecmp(out->protocol, "Somfy-IOHC") == 0 &&
+                                 out->bit_count >= 88u && out->bit_count <= 272u &&
+                                 (out->bit_count & 7u) == 0u ? out->bit_count / 8u :
+                                 subghz_strcasecmp(out->protocol, "Elero") == 0 &&
+                                 out->bit_count >= 232u && out->bit_count <= 320u &&
+                                 (out->bit_count & 7u) == 0u ? out->bit_count / 8u :
+                                 subghz_strcasecmp(out->protocol, "HondaV2&V3") == 0 &&
+                                 out->bit_count == 120u ? 15u :
+                                 subghz_strcasecmp(out->protocol, "Lexus V0") == 0 &&
+                                 out->bit_count == 224u ? 28u :
+                                 subghz_strcasecmp(out->protocol, "Honda V5") == 0 &&
+                                 out->bit_count == 168u ? 22u :
 		                         (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
 		                          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0) ? 14u :
 		                         (subghz_strcasecmp(out->protocol, "Alps FWB1U545") == 0 ||
@@ -834,7 +877,7 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		{
 			char *end;
 			const unsigned long tail = strtoul(ff_get_value(ctx), &end, 10);
-			if (end != ff_get_value(ctx) && *end == ' ')
+			if (end != ff_get_value(ctx) && *end == '\0')
 			{
 				out->key_2 = tail &
 			    (subghz_strcasecmp(out->protocol, "Renault/xHorse V4") == 0
@@ -928,6 +971,18 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		{
 			const uint8_t expected = subghz_strcasecmp(out->protocol, "Fiat V2") == 0 ? 14u :
 			                         subghz_strcasecmp(out->protocol, "Ford V3") == 0 ? 13u :
+                                 subghz_strcasecmp(out->protocol, "Somfy-IOHC") == 0 &&
+                                 out->bit_count >= 88u && out->bit_count <= 272u &&
+                                 (out->bit_count & 7u) == 0u ? out->bit_count / 8u :
+                                 subghz_strcasecmp(out->protocol, "Elero") == 0 &&
+                                 out->bit_count >= 232u && out->bit_count <= 320u &&
+                                 (out->bit_count & 7u) == 0u ? out->bit_count / 8u :
+                                 subghz_strcasecmp(out->protocol, "HondaV2&V3") == 0 &&
+                                 out->bit_count == 120u ? 15u :
+                                 subghz_strcasecmp(out->protocol, "Lexus V0") == 0 &&
+                                 out->bit_count == 224u ? 28u :
+                                 subghz_strcasecmp(out->protocol, "Honda V5") == 0 &&
+                                 out->bit_count == 168u ? 22u :
 		                         (subghz_strcasecmp(out->protocol, "Continental RKE") == 0 ||
 		                          subghz_strcasecmp(out->protocol, "Continental-KR5V2X") == 0) ? 14u :
 		                         (subghz_strcasecmp(out->protocol, "Alps FWB1U545") == 0 ||
@@ -1612,12 +1667,39 @@ bool flipper_subghz_save(const char *path, const flipper_subghz_signal_t *sig)
 
 		if (result && sig->raw_len > 0)
 		{
-			uint8_t raw[14];
-			char raw_str[44];
+			uint8_t raw[40] = {0};
+			char raw_str[124];
 			for (uint8_t i = 0; i < 8u; i++)
 				raw[i] = (uint8_t)(sig->key >> (56u - i * 8u));
-			for (uint8_t i = 8u; i < sig->raw_len; i++)
+			if ((strcmp(sig->protocol, "Elero") == 0 ||
+                 strcmp(sig->protocol, "Somfy-IOHC") == 0) &&
+                sig->raw_len == sig->bit_count / 8u)
+            {
+                for (uint8_t i = 0; i < sig->raw_len; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "HondaV2&V3") == 0 && sig->raw_len == 15u)
+            {
+                for (uint8_t i = 0; i < 15u; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "Lexus V0") == 0 && sig->raw_len == 28u)
+            {
+                for (uint8_t i = 0; i < 28u; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "Honda V5") == 0 && sig->raw_len == 22u)
+			{
+				for (uint8_t i = 8u; i < 16u; i++)
+					raw[i] = (uint8_t)(sig->key_2 >> ((15u - i) * 8u));
+				for (uint8_t i = 0; i < 6u; i++)
+					raw[16u + i] = sig->raw_tail[i];
+			}
+			else
+			{
+				for (uint8_t i = 8u; i < sig->raw_len; i++)
 				raw[i] = (uint8_t)(sig->key_2 >> ((sig->raw_len - 1u - i) * 8u));
+			}
 			int pos = 0;
 			for (uint8_t i = 0; i < sig->raw_len; i++)
 				pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
@@ -1703,12 +1785,39 @@ bool flipper_subghz_save_m1native(const char *path, const flipper_subghz_signal_
 
 	if (result && sig->raw_len > 0)
 	{
-		uint8_t raw[14];
-		char raw_str[44];
+		uint8_t raw[40] = {0};
+		char raw_str[124];
 		for (uint8_t i = 0; i < 8u; i++)
 		raw[i] = (uint8_t)(sig->key >> (56u - i * 8u));
-		for (uint8_t i = 8u; i < sig->raw_len; i++)
+		if ((strcmp(sig->protocol, "Elero") == 0 ||
+                 strcmp(sig->protocol, "Somfy-IOHC") == 0) &&
+                sig->raw_len == sig->bit_count / 8u)
+            {
+                for (uint8_t i = 0; i < sig->raw_len; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "HondaV2&V3") == 0 && sig->raw_len == 15u)
+            {
+                for (uint8_t i = 0; i < 15u; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "Lexus V0") == 0 && sig->raw_len == 28u)
+            {
+                for (uint8_t i = 0; i < 28u; i++)
+                    raw[i] = sig->raw_tail[i];
+            }
+            else if (strcmp(sig->protocol, "Honda V5") == 0 && sig->raw_len == 22u)
+			{
+				for (uint8_t i = 8u; i < 16u; i++)
+					raw[i] = (uint8_t)(sig->key_2 >> ((15u - i) * 8u));
+				for (uint8_t i = 0; i < 6u; i++)
+					raw[16u + i] = sig->raw_tail[i];
+			}
+			else
+			{
+				for (uint8_t i = 8u; i < sig->raw_len; i++)
 		raw[i] = (uint8_t)(sig->key_2 >> ((sig->raw_len - 1u - i) * 8u));
+			}
 		int pos = 0;
 		for (uint8_t i = 0; i < sig->raw_len; i++)
 		pos += snprintf(raw_str + pos, sizeof(raw_str) - (size_t)pos,
@@ -2003,7 +2112,7 @@ bool flipper_subghz_save_vag(const char *path,
 	if (result)
 		result = ff_write_kv_uint32(&ff, "Frequency", frequency);
 
-	if (result && preset && preset[0] != ' ')
+	if (result && preset && preset[0] != '\0')
 		result = ff_write_kv_str(&ff, "Preset", preset);
 
 	if (result)
@@ -2087,7 +2196,7 @@ bool flipper_subghz_save_kia_v6(const char *path,
 	if (result)
 		result = ff_write_kv_uint32(&ff, "Frequency", frequency);
 
-	if (result && preset && preset[0] != ' ')
+	if (result && preset && preset[0] != '\0')
 		result = ff_write_kv_str(&ff, "Preset", preset);
 
 	if (result)
@@ -2486,12 +2595,39 @@ static bool subghz_save_m1native_key(const char *path, uint32_t frequency,
 	}
 	else if (result && capture != NULL && capture->raw_len > 0)
 	{
-		uint8_t raw[14];
-		char raw_str[44];
+		uint8_t raw[40] = {0};
+		char raw_str[124];
 		for (uint8_t i = 0; i < 8u; i++)
 			raw[i] = (uint8_t)(capture->key >> (56u - i * 8u));
-		for (uint8_t i = 8u; i < capture->raw_len; i++)
+		if ((strcmp(capture->protocol, "Elero") == 0 ||
+                 strcmp(capture->protocol, "Somfy-IOHC") == 0) &&
+                capture->raw_len == capture->bit_count / 8u)
+            {
+                for (uint8_t i = 0; i < capture->raw_len; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "HondaV2&V3") == 0 && capture->raw_len == 15u)
+            {
+                for (uint8_t i = 0; i < 15u; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "Lexus V0") == 0 && capture->raw_len == 28u)
+            {
+                for (uint8_t i = 0; i < 28u; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "Honda V5") == 0 && capture->raw_len == 22u)
+			{
+				for (uint8_t i = 8u; i < 16u; i++)
+					raw[i] = (uint8_t)(capture->key_2 >> ((15u - i) * 8u));
+				for (uint8_t i = 0; i < 6u; i++)
+					raw[16u + i] = capture->raw_tail[i];
+			}
+			else
+			{
+				for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+			}
 		if (strcmp(capture->protocol, "Alps FWB1U545") == 0)
 		{
 		    raw[0] = 0x55;
@@ -2832,12 +2968,39 @@ static bool subghz_save_flipper_key_capture(
 	}
 	else if (result && capture != NULL && capture->raw_len > 0)
 	{
-		uint8_t raw[14];
-		char raw_str[44];
+		uint8_t raw[40] = {0};
+		char raw_str[124];
 		for (uint8_t i = 0; i < 8u; i++)
 			raw[i] = (uint8_t)(disk_key >> (56u - i * 8u));
-		for (uint8_t i = 8u; i < capture->raw_len; i++)
+		if ((strcmp(capture->protocol, "Elero") == 0 ||
+                 strcmp(capture->protocol, "Somfy-IOHC") == 0) &&
+                capture->raw_len == capture->bit_count / 8u)
+            {
+                for (uint8_t i = 0; i < capture->raw_len; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "HondaV2&V3") == 0 && capture->raw_len == 15u)
+            {
+                for (uint8_t i = 0; i < 15u; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "Lexus V0") == 0 && capture->raw_len == 28u)
+            {
+                for (uint8_t i = 0; i < 28u; i++)
+                    raw[i] = capture->raw_tail[i];
+            }
+            else if (strcmp(capture->protocol, "Honda V5") == 0 && capture->raw_len == 22u)
+			{
+				for (uint8_t i = 8u; i < 16u; i++)
+					raw[i] = (uint8_t)(capture->key_2 >> ((15u - i) * 8u));
+				for (uint8_t i = 0; i < 6u; i++)
+					raw[16u + i] = capture->raw_tail[i];
+			}
+			else
+			{
+				for (uint8_t i = 8u; i < capture->raw_len; i++)
 			raw[i] = (uint8_t)(capture->key_2 >> ((capture->raw_len - 1u - i) * 8u));
+			}
 		if (strcmp(capture->protocol, "Alps FWB1U545") == 0)
 		{
 		    raw[0] = 0x55;
@@ -3112,6 +3275,23 @@ bool flipper_subghz_save_key_capture(
     const flipper_subghz_key_capture_t *capture)
 {
 	if (path == NULL || capture == NULL || capture->protocol == NULL)
+		return false;
+	if (strcmp(capture->protocol, "Honda V5") == 0 && capture->bit_count == 168u &&
+	    (capture->raw_len != 22u || capture->raw_tail == NULL))
+		return false;
+	if (strcmp(capture->protocol, "Lexus V0") == 0 && capture->bit_count == 224u &&
+	    (capture->raw_len != 28u || capture->raw_tail == NULL))
+		return false;
+	if (strcmp(capture->protocol, "HondaV2&V3") == 0 && capture->bit_count == 120u &&
+	    (capture->raw_len != 15u || capture->raw_tail == NULL))
+		return false;
+	if (strcmp(capture->protocol, "Elero") == 0 &&
+	    capture->bit_count >= 232u && capture->bit_count <= 320u &&
+	    (capture->raw_len != capture->bit_count / 8u || capture->raw_tail == NULL))
+		return false;
+	if (strcmp(capture->protocol, "Somfy-IOHC") == 0 &&
+	    capture->bit_count >= 88u && capture->bit_count <= 272u &&
+	    (capture->raw_len != capture->bit_count / 8u || capture->raw_tail == NULL))
 		return false;
 
 	flipper_subghz_key_capture_t converted;

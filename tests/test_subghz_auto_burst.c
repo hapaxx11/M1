@@ -236,6 +236,75 @@ static void test_isuzu_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_isuzu(&decoder, &signal));
 }
 
+static void test_renault_one_button_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Renault 1-Button");
+    params.bit_count = 72u;
+    params.key_value = 0x30A84DCF9013E860ULL;
+    params.key2 = 0x11u;
+    params.key2_present = true;
+    const uint32_t required = renault_one_button_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        renault_one_button_encode(&params, out, 256u, 1u));
+    RenaultOneButtonDecoder decoder;
+    renault_one_button_init(&decoder);
+    SubGhzAutoBurstSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && renault_one_button_feed(&decoder, true,
+                                                       out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && renault_one_button_feed(&decoder, false,
+                                                      out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX8(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_HEX32(0x0A84DC, signal.serial);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        renault_one_button_encode(&params, out, required - 1u, 1u));
+    params.key2 ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, renault_one_button_required_pairs(&params, 1u));
+}
+
+static void test_isuzu_static_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Isuzu Static");
+    params.bit_count = 64u;
+    params.key_value = 0x01100183250E81FFULL;
+    const uint32_t required = isuzu_static_required_pairs(&params, 3u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        isuzu_static_encode(&params, out, 512u, 3u));
+    IsuzuStaticDecoder decoder;
+    isuzu_static_init(&decoder);
+    SubGhzAutoBurstSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && isuzu_static_feed(&decoder, true, out[i].high_us,
+                                                 &signal))
+            found++;
+        if (out[i].low_us && isuzu_static_feed(&decoder, false, out[i].low_us,
+                                                &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(2u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_UINT8(2u, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        isuzu_static_encode(&params, out, required - 1u, 3u));
+    params.bit_count = 66u;
+    TEST_ASSERT_EQUAL_UINT32(0u, isuzu_static_required_pairs(&params, 3u));
+}
+
 static void bytes_bits(const uint8_t *bytes, uint8_t count, uint16_t te)
 {
     for (uint8_t i = 0; i < count; i++)
@@ -423,6 +492,134 @@ static void test_kia_forte_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_forte(&decoder, &signal));
 }
 
+static void test_kia_mobis_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Kia Mobis");
+    params.bit_count = 72u;
+    params.key_value = 0x00002135DA9B0A9DULL;
+    params.key2 = 0u;
+    params.key2_present = true;
+    const uint32_t required = kia_mobis_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required, kia_mobis_encode(&params, out, 256u, 1u));
+    KiaMobisDecoder decoder;
+    kia_mobis_init(&decoder);
+    SubGhzAutoBurstSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && kia_mobis_feed(&decoder, true, out[i].high_us,
+                                              &signal))
+            found++;
+        if (out[i].low_us && kia_mobis_feed(&decoder, false, out[i].low_us,
+                                             &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX16(2u, signal.counter);
+    TEST_ASSERT_EQUAL_UINT8(1u, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        kia_mobis_encode(&params, out, required - 1u, 1u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, kia_mobis_required_pairs(&params, 1u));
+}
+
+static void test_kia_denso_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Kia Denso");
+    params.bit_count = 112u;
+    params.key_value = 0x8F9A5C3E0172B4D6ULL;
+    params.key2 = 0xFF9359AC9D77ULL;
+    params.key2_present = true;
+    const uint32_t required = kia_denso_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required, kia_denso_encode(&params, out, 512u, 1u));
+    uint8_t frame[14];
+    for (uint8_t i = 0; i < 6u; i++)
+        frame[i] = params.key2 >> (40u - 8u * i);
+    for (uint8_t i = 0; i < 8u; i++)
+        frame[6u + i] = params.key_value >> (56u - 8u * i);
+    kia_denso_frame(frame);
+    kia_denso_frame(frame);
+    emit(false, 100000);
+    const uint16_t reference_count = pulse_count;
+    TestPulse reference[512];
+    memcpy(reference, pulses, sizeof(reference));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us) emit(true, out[i].high_us);
+        if (out[i].low_us) emit(false, out[i].low_us);
+    }
+    const uint16_t common = reference_count < pulse_count ? reference_count : pulse_count;
+    for (uint16_t i = 0; i < common; i++) {
+        TEST_ASSERT_EQUAL_UINT8(reference[i].level, pulses[i].level);
+        TEST_ASSERT_EQUAL_UINT32(reference[i].duration, pulses[i].duration);
+    }
+    TEST_ASSERT_EQUAL_UINT16(reference_count, pulse_count);
+    KiaDensoDecoder decoder;
+    kia_denso_init(&decoder);
+    SubGhzAutoBurstSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && kia_denso_feed(&decoder, true, out[i].high_us,
+                                              &signal))
+            found++;
+        if (out[i].low_us && kia_denso_feed(&decoder, false, out[i].low_us,
+                                             &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_HEX32(0x09AC9D77, signal.serial);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        kia_denso_encode(&params, out, required - 1u, 1u));
+    params.key2 ^= 1ULL << 28;
+    TEST_ASSERT_EQUAL_UINT32(0u, kia_denso_required_pairs(&params, 1u));
+}
+
+static void test_kia_forte_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Kia Forte");
+    params.bit_count = 88u;
+    params.key_value = 0x0ECD69B5E46B08ADULL;
+    params.key2 = 0x010199u;
+    params.key2_present = true;
+    const uint32_t required = kia_forte_required_pairs(&params, 3u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(768u, required);
+    SubGhzRawPair out[768];
+    TEST_ASSERT_EQUAL_UINT32(required, kia_forte_encode(&params, out, 768u, 3u));
+    KiaForteDecoder decoder;
+    kia_forte_init(&decoder);
+    SubGhzAutoBurstSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && kia_forte_feed(&decoder, true, out[i].high_us,
+                                              &signal))
+            found++;
+        if (out[i].low_us && kia_forte_feed(&decoder, false, out[i].low_us,
+                                             &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(2u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_HEX32(0x990ECD, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1u, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        kia_forte_encode(&params, out, required - 1u, 3u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, kia_forte_required_pairs(&params, 3u));
+}
+
 static void gm_burst(uint16_t serial, uint64_t code, uint8_t zeros)
 {
     for (uint8_t i = 0; i < zeros; i++)
@@ -475,6 +672,38 @@ static void test_gm_rfa_rejections(void)
     gm_rfa_init(&decoder);
     gm_burst(0x0178, 7, 19);
     TEST_ASSERT_EQUAL_UINT8(0, feed_gm(&decoder, &signal));
+}
+
+static void test_gm_rfa_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "GM RFA");
+    params.bit_count = 84u;
+    params.key_value = 0x0123456789ABCDEFULL;
+    params.key2 = 0xDFA04u;
+    params.key2_present = true;
+    const uint32_t required = gm_rfa_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required, gm_rfa_encode(&params, out, 512u, 1u));
+    GmRfaDecoder decoder;
+    gm_rfa_init(&decoder);
+    SubGhzAutoBurstSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && gm_rfa_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && gm_rfa_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_HEX16(0xFA04, signal.serial);
+    TEST_ASSERT_EQUAL_UINT32(0u, gm_rfa_encode(&params, out, required - 1u, 1u));
+    params.key2 ^= 1u << 16;
+    TEST_ASSERT_EQUAL_UINT32(0u, gm_rfa_required_pairs(&params, 1u));
 }
 
 static uint64_t subaru_data(uint32_t counter)
@@ -610,6 +839,42 @@ static void test_subaru_v2_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_subaru_v2(&decoder, &signal));
 }
 
+static void test_subaru_v2_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Subaru V2");
+    params.bit_count = 128u;
+    params.key_value = 0xDAC33CA59669B44BULL;
+    params.key2 = 0x12345678ABCDEF00ULL;
+    params.key2_present = true;
+    const uint32_t required = subghz_subaru_v2_required_pairs(&params, 3u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(1024u, required);
+    SubGhzRawPair out[1024];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_subaru_v2_encode(&params, out, 1024u, 3u));
+    SubGhzSubaruV2Decoder decoder;
+    subghz_subaru_v2_init(&decoder);
+    SubGhzSubaruV2Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_subaru_v2_feed(&decoder, true,
+                                                     out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_subaru_v2_feed(&decoder, false,
+                                                    out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_HEX32(0x12345678, signal.serial);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_subaru_v2_encode(&params, out, required - 1u, 3u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_subaru_v2_required_pairs(&params, 3u));
+}
+
 static void isuzu_rolling_copy(uint64_t data, uint32_t serial,
                                uint8_t button, uint16_t tail)
 {
@@ -683,6 +948,47 @@ static void test_isuzu_rolling_skew_and_mismatch(void)
     isuzu_rolling_copy(0x6A3502F469186AD7ULL, 0x4A0D2EC, 4, 3);
     isuzu_rolling_copy(0x6A3502F469186AC7ULL, 0x4A0D2EC, 4, 3);
     TEST_ASSERT_EQUAL_UINT8(0, feed_isuzu_rolling(&decoder, &signal));
+}
+
+static void test_isuzu_rolling_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Isuzu Rolling");
+    params.bit_count = 105u;
+    params.key_value = 0x6A3502F469186AD7ULL;
+    params.key2 = 1u;
+    params.key2_present = true;
+    params.serial = 0x4A0D2ECu;
+    params.serial_present = true;
+    params.btn = 4u;
+    params.btn_present = true;
+    const uint32_t required = isuzu_rolling_required_pairs(&params, 3u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(768u, required);
+    SubGhzRawPair out[768];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        isuzu_rolling_encode(&params, out, 768u, 3u));
+    IsuzuRollingDecoder decoder;
+    isuzu_rolling_init(&decoder);
+    SubGhzAutoBurstSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && isuzu_rolling_feed(&decoder, true, out[i].high_us,
+                                                  &signal))
+            found++;
+        if (out[i].low_us && isuzu_rolling_feed(&decoder, false, out[i].low_us,
+                                                 &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(2u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.serial, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(params.btn, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        isuzu_rolling_encode(&params, out, required - 1u, 3u));
+    params.serial_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, isuzu_rolling_required_pairs(&params, 3u));
 }
 
 static void mitsubishi_frame_bits(const uint8_t raw[12])
@@ -767,6 +1073,44 @@ static void test_mitsubishi_v0_raw_replay(void)
     TEST_ASSERT_EQUAL_UINT32(0, subghz_mitsubishi_v0_required_pairs(&params, 2));
 }
 
+static void test_chevrolet_v0_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Chevrolet V0");
+    params.bit_count = 96u;
+    params.key_value = 0xB809C5B4779E46A9ULL;
+    params.key2 = 0x3A5C96A3u;
+    params.key2_present = true;
+    const uint32_t required = chevrolet_v0_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        chevrolet_v0_encode(&params, out, 512u, 1u));
+    ChevroletV0Decoder decoder;
+    chevrolet_v0_init(&decoder);
+    SubGhzAutoBurstSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && chevrolet_v0_feed(&decoder, true, out[i].high_us,
+                                                 &signal))
+            found++;
+        if (out[i].low_us && chevrolet_v0_feed(&decoder, false, out[i].low_us,
+                                                &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_HEX32(0xB809C5, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x0B, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        chevrolet_v0_encode(&params, out, required - 1u, 1u));
+    params.key_value = 0xAAAAAAAAAAAAAAAAULL;
+    params.key2 = 0xAAAAAAAAULL;
+    TEST_ASSERT_EQUAL_UINT32(0u, chevrolet_v0_required_pairs(&params, 1u));
+}
+
 static void opel_frame(uint64_t data, uint8_t count)
 {
     for (uint8_t i = 0; i < 20u; i++) {
@@ -820,6 +1164,53 @@ static void test_opel_v0_rejects_uniform(void)
     subghz_opel_v0_init(&decoder);
     opel_frame(0, 64);
     TEST_ASSERT_EQUAL_UINT8(0, feed_opel(&decoder, &signal));
+}
+
+static void test_opel_v0_exact_tx_rx(void)
+{
+    const struct {
+        uint8_t bits;
+        uint64_t data;
+        uint32_t extra;
+    } cases[] = {
+        {62, 0xD0D0D100C365AFB0ULL, 0},
+        {64, 0x333885FA2FEA99A9ULL, 0},
+        {66, 0x58664CEC6B7CC78BULL, 0x40000000u},
+    };
+    for (uint8_t variant = 0; variant < 3u; variant++) {
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Opel V0");
+        params.bit_count = cases[variant].bits;
+        params.key_value = cases[variant].data;
+        params.key2 = cases[variant].extra;
+        params.key2_present = cases[variant].bits > 64u;
+        const uint32_t required = subghz_opel_v0_required_pairs(&params, 1u);
+        TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(128u, required);
+        SubGhzRawPair out[128];
+        TEST_ASSERT_EQUAL_UINT32(required,
+            subghz_opel_v0_encode(&params, out, 128u, 1u));
+        SubGhzOpelV0Decoder decoder;
+        SubGhzOpelV0Signal signal;
+        subghz_opel_v0_init(&decoder);
+        uint8_t found = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (out[i].high_us && subghz_opel_v0_feed(&decoder, true,
+                                                       out[i].high_us, &signal))
+                found++;
+            if (out[i].low_us && subghz_opel_v0_feed(&decoder, false,
+                                                      out[i].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(1u, found);
+        TEST_ASSERT_EQUAL_HEX64(cases[variant].data, signal.data);
+        TEST_ASSERT_EQUAL_HEX32(cases[variant].extra, signal.extra);
+        TEST_ASSERT_EQUAL_UINT16(cases[variant].bits, signal.bit_count);
+        TEST_ASSERT_EQUAL_UINT32(0u,
+            subghz_opel_v0_encode(&params, out, required - 1u, 1u));
+    }
+    SubGhzKeyParams invalid = {.bit_count = 64, .key_value = 0};
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_opel_v0_required_pairs(&invalid, 1u));
 }
 
 static void chevrolet_decoded_bit(bool bit)
@@ -1208,6 +1599,63 @@ static uint8_t feed_honda_kr(SubGhzHondaKr5v2x1xDecoder *decoder,
     return found;
 }
 
+static void test_honda_kr5v2x1x_exact_tx_rx(void)
+{
+    uint8_t raw[15];
+    honda_kr_frame(raw, 0x21u);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Honda-KR5V2X1X");
+    params.bit_count = 120u;
+    for (uint8_t i = 0; i < 8u; i++)
+        params.key_value = (params.key_value << 8) | raw[i];
+    for (uint8_t i = 8; i < 15u; i++)
+        params.key2 = (params.key2 << 8) | raw[i];
+    params.key2_present = true;
+    const uint32_t required = subghz_honda_kr5v2x1x_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_honda_kr5v2x1x_encode(&params, out, 512u, 1u));
+    honda_kr_wire(raw, 13u, 60u);
+    const uint16_t reference_count = pulse_count;
+    TestPulse reference[512];
+    memcpy(reference, pulses, sizeof(reference));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us) emit(true, out[i].high_us);
+        if (out[i].low_us) emit(false, out[i].low_us);
+    }
+    const uint16_t common = reference_count < pulse_count ? reference_count : pulse_count;
+    for (uint16_t i = 0; i < common; i++) {
+        TEST_ASSERT_EQUAL_UINT8(reference[i].level, pulses[i].level);
+        TEST_ASSERT_EQUAL_UINT32(reference[i].duration, pulses[i].duration);
+    }
+    TEST_ASSERT_EQUAL_UINT16(reference_count, pulse_count);
+    SubGhzHondaKr5v2x1xDecoder decoder;
+    subghz_honda_kr5v2x1x_init(&decoder);
+    SubGhzHondaKr5v2x1xSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_honda_kr5v2x1x_feed(&decoder, true,
+                                                          out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_honda_kr5v2x1x_feed(&decoder, false,
+                                                         out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.extra);
+    TEST_ASSERT_EQUAL_HEX32(0x8E12A7C4, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x21, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x02F3, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_honda_kr5v2x1x_encode(&params, out, required - 1u, 1u));
+    params.key2 ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_kr5v2x1x_required_pairs(&params, 1u));
+}
+
 static void test_honda_kr5v2x1x_reference_events(void)
 {
     static const uint8_t events[] = {0x21, 0x22, 0x24, 0x27, 0x2D, 0x55};
@@ -1405,6 +1853,91 @@ static void test_mic6sc2_lengths_and_rejections(void)
     mic6sc2_wire(raw, 80, 400);
     subghz_mic6sc2_init(&decoder);
     TEST_ASSERT_EQUAL_UINT8(0, feed_mic6sc2(&decoder, &signal));
+}
+
+static void test_mic6sc2_exact_tx_rx(void)
+{
+    static const uint8_t lengths[] = {80, 88};
+    for (uint8_t variant = 0; variant < 2u; variant++) {
+        uint8_t raw[11];
+        mic6sc2_test_frame(raw, 0x1234ABCD, 2, 6, 0xBEEF);
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "MIC6SC2-CarRemote");
+        params.bit_count = lengths[variant];
+        for (uint8_t i = 0; i < 8u; i++)
+            params.key_value = (params.key_value << 8) | raw[i];
+        for (uint8_t i = 8; i < lengths[variant] / 8u; i++)
+            params.key2 = (params.key2 << 8) | raw[i];
+        params.key2_present = true;
+        const uint32_t required = subghz_mic6sc2_required_pairs(&params, 1u);
+        TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+        SubGhzRawPair out[256];
+        TEST_ASSERT_EQUAL_UINT32(required,
+            subghz_mic6sc2_encode(&params, out, 256u, 1u));
+        SubGhzMic6sc2Decoder decoder;
+        SubGhzMic6sc2Signal signal;
+        subghz_mic6sc2_init(&decoder);
+        uint8_t found = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (subghz_mic6sc2_feed(&decoder, true, out[i].high_us, &signal))
+                found++;
+            if (subghz_mic6sc2_feed(&decoder, false, out[i].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(1u, found);
+        TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+        TEST_ASSERT_EQUAL_HEX64(params.key2, signal.extra);
+        TEST_ASSERT_EQUAL_HEX16(0xBEEF, signal.counter);
+        TEST_ASSERT_EQUAL_UINT8(2u, signal.button);
+        TEST_ASSERT_EQUAL_UINT32(0u,
+            subghz_mic6sc2_encode(&params, out, required - 1u, 1u));
+        params.key2_present = false;
+        TEST_ASSERT_EQUAL_UINT32(0u, subghz_mic6sc2_required_pairs(&params, 1u));
+    }
+}
+
+static void opel_mokka_packet(uint8_t packet[82], uint16_t id,
+                              uint8_t event, uint64_t payload);
+static void opel_mokka_expected(const uint8_t packet[82], uint64_t *data,
+                                uint64_t *extra);
+
+static void test_opel_mokka_exact_tx_rx(void)
+{
+    uint8_t packet[82];
+    opel_mokka_packet(packet, 1074u, 26u, 0x0123456789ABCDEFULL);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Opel-Mokka");
+    params.bit_count = 82u;
+    opel_mokka_expected(packet, &params.key_value, &params.key2);
+    params.key2_present = true;
+    const uint32_t required = subghz_opel_mokka_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_opel_mokka_encode(&params, out, 512u, 1u));
+    SubGhzOpelMokkaDecoder decoder;
+    subghz_opel_mokka_init(&decoder);
+    SubGhzOpelMokkaSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_opel_mokka_feed(&decoder, true,
+                                                      out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_opel_mokka_feed(&decoder, false,
+                                                     out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.extra);
+    TEST_ASSERT_EQUAL_UINT16(1074u, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(26u, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_opel_mokka_encode(&params, out, required - 1u, 1u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_opel_mokka_required_pairs(&params, 1u));
 }
 
 static void opel_mokka_packet(uint8_t packet[82], uint16_t id,
@@ -1733,6 +2266,46 @@ static void test_siemens_5wy72xx_gates_and_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_siemens(&decoder, &signal));
 }
 
+static void test_siemens_5wy72xx_exact_tx_rx(void)
+{
+    uint8_t raw[12];
+    siemens_payload(raw, 0x8D221B7A, 4, 977, 0xD116471E);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Siemens-5WY72XX");
+    params.bit_count = 96u;
+    for (uint8_t i = 0; i < 8u; i++)
+        params.key_value = (params.key_value << 8) | raw[i];
+    for (uint8_t i = 8; i < 12u; i++)
+        params.key2 = (params.key2 << 8) | raw[i];
+    params.key2_present = true;
+    const uint32_t required = subghz_siemens_5wy72xx_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_siemens_5wy72xx_encode(&params, out, 256u, 1u));
+    SubGhzSiemens5wy72xxDecoder decoder;
+    SubGhzSiemens5wy72xxSignal signal;
+    subghz_siemens_5wy72xx_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_siemens_5wy72xx_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_siemens_5wy72xx_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.extra);
+    TEST_ASSERT_EQUAL_HEX32(0x8D221B7A, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(4u, signal.button);
+    TEST_ASSERT_EQUAL_UINT16(977u, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_siemens_5wy72xx_encode(&params, out, required - 1u, 1u));
+    params.key2 ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_siemens_5wy72xx_required_pairs(&params, 1u));
+}
+
 static void alps_frame(uint8_t raw[10], uint32_t id, uint8_t button,
                        uint8_t low, uint16_t sequence, uint8_t tail)
 {
@@ -1865,6 +2438,45 @@ static void test_alps_fwb1u545_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_alps(&decoder, &signal));
 }
 
+static void test_alps_fwb1u545_exact_tx_rx(void)
+{
+    uint8_t raw[10];
+    alps_frame(raw, 0x4817E61E, 0xE, 3, 34788, 0xA);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Alps-FWB1U545");
+    params.bit_count = 76u;
+    for (uint8_t i = 0; i < 8u; i++)
+        params.key_value = (params.key_value << 8) | raw[i];
+    params.key2 = 0xE4Au;
+    params.key2_present = true;
+    const uint32_t required = subghz_alps_fwb1u545_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(320u, required);
+    SubGhzRawPair out[320];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_alps_fwb1u545_encode(&params, out, 320u, 1u));
+    SubGhzAlpsFwb1u545Decoder decoder;
+    SubGhzAlpsFwb1u545Signal signal;
+    subghz_alps_fwb1u545_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (subghz_alps_fwb1u545_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_alps_fwb1u545_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX16(params.key2, signal.extra);
+    TEST_ASSERT_EQUAL_HEX32(0x4817E61E, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0xE, signal.button);
+    TEST_ASSERT_EQUAL_UINT16(34788u, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_alps_fwb1u545_encode(&params, out, required - 1u, 1u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_alps_fwb1u545_required_pairs(&params, 1u));
+}
+
 static uint8_t code_alarm_row(uint8_t row[61], uint64_t data, bool last)
 {
     memset(row, 0, 61u);
@@ -1921,6 +2533,50 @@ static void test_code_alarm_recorded_lock_and_buttons(void)
         TEST_ASSERT_EQUAL_UINT8(button, signal.button);
         TEST_ASSERT_EQUAL_HEX64((data << 1) | 1u, signal.data);
     }
+}
+
+static void test_code_alarm_exact_tx_rx(void)
+{
+    const uint64_t lock = 0x657E65FD7CULL;
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "CodeAlarm-FRDPC2002");
+    params.bit_count = 60u;
+    params.key_value = lock << 1;
+    const uint32_t required = subghz_code_alarm_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(61u, required);
+    SubGhzRawPair out[61];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_code_alarm_encode(&params, out, 61u, 1u));
+    uint8_t row[61];
+    code_alarm_row(row, lock, false);
+    code_alarm_wire(row, 60);
+    const uint16_t reference_count = pulse_count;
+    TestPulse reference[128];
+    memcpy(reference, pulses, sizeof(reference));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us) emit(true, out[i].high_us);
+        if (out[i].low_us) emit(false, out[i].low_us);
+    }
+    const uint16_t common_count = reference_count < pulse_count
+        ? reference_count : pulse_count;
+    for (uint16_t i = 0; i < common_count; i++) {
+        TEST_ASSERT_EQUAL_UINT8(reference[i].level, pulses[i].level);
+        TEST_ASSERT_EQUAL_UINT32(reference[i].duration, pulses[i].duration);
+    }
+    TEST_ASSERT_EQUAL_UINT16(reference_count, pulse_count);
+    SubGhzCodeAlarmDecoder decoder;
+    SubGhzCodeAlarmSignal signal;
+    subghz_code_alarm_init(&decoder);
+    TEST_ASSERT_EQUAL_UINT8(1, feed_code_alarm(&decoder, &signal));
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xB1B988, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(6, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_code_alarm_encode(&params, out, required - 1u, 1u));
+    params.key_value = 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_code_alarm_required_pairs(&params, 1u));
 }
 
 static void test_code_alarm_rejections(void)
@@ -2799,6 +3455,93 @@ static void test_hitag2_rke_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_hitag2(&decoder, &signal));
 }
 
+static void test_honda_v5_standard_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Honda V5");
+    params.bit_count = 135u;
+    params.key_value = 0x6C0F6208B53EFF72ULL;
+    params.key2 = 0x21001C075C480D69ULL;
+    params.key2_present = true;
+    const uint32_t required = subghz_honda_v5_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_honda_v5_encode(&params, out, 512u, 1u));
+    SubGhzHondaV5Decoder decoder;
+    subghz_honda_v5_init(&decoder);
+    SubGhzHondaV5Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_honda_v5_feed(&decoder, true,
+                                                    out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_honda_v5_feed(&decoder, false,
+                                                   out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_HEX32(0xB53EFF72, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x21, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x1C07, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_honda_v5_encode(&params, out, required - 1u, 1u));
+    params.bit_count = 168u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v5_required_pairs(&params, 1u));
+}
+
+static void test_honda_v5_alternate_exact_tx_rx(void)
+{
+    uint8_t raw[22] = {0x64, 0x28, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC,
+                       0xD1, 0xE2, 0xF3, 0x04, 0x15, 0x26, 0x37, 0x48,
+                       0x59, 0x6A, 0x7B, 0x8C, 0, 0};
+    raw[20] = honda_crc(raw, 20, 0x4D, 0, true);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Honda V5");
+    params.bit_count = 168u;
+    for (uint8_t i = 0; i < 8u; i++) {
+        params.key_value = (params.key_value << 8) | raw[i];
+        params.key2 = (params.key2 << 8) | raw[8u + i];
+    }
+    params.key2_present = true;
+    memcpy(params.extra, raw + 16, 6u);
+    params.extra_present = true;
+    const uint32_t required = subghz_honda_v5_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_honda_v5_encode(&params, out, 512u, 1u));
+    SubGhzHondaV5Decoder decoder;
+    subghz_honda_v5_init(&decoder);
+    SubGhzHondaV5Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_honda_v5_feed(&decoder, true,
+                                                    out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_honda_v5_feed(&decoder, false,
+                                                   out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(raw + 16, signal.tail, 6u);
+    TEST_ASSERT_EQUAL_HEX32(0x26374859, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x6A, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_honda_v5_encode(&params, out, required - 1u, 1u));
+    params.extra_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v5_required_pairs(&params, 1u));
+    params.extra_present = true;
+    params.extra[4] ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v5_required_pairs(&params, 1u));
+}
+
 static void test_mercedes_v0_replay_and_unlock_followup(void)
 {
     SubGhzKeyParams params = {0};
@@ -2931,6 +3674,47 @@ static void gm_test_frame(uint8_t raw[14])
     for (uint8_t i = 1; i < 13u; i++)
         sum += raw[i];
     raw[13] = 0u - sum;
+}
+
+static void test_opel_v1_exact_tx_rx(void)
+{
+    const uint64_t plain = 0x0073021234567805ULL;
+    const uint64_t cipher = test_xtea_encrypt(plain);
+    const uint64_t high = (2ULL << 24) | 0x4F2679u;
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Opel V1");
+    params.bit_count = 93u;
+    params.key_value = (high << 35) | (cipher >> 29);
+    params.key2 = cipher & 0x1FFFFFFFULL;
+    params.key2_present = true;
+    const uint32_t required = subghz_opel_v1_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_opel_v1_encode(&params, out, 256u, 1u));
+    SubGhzOpelV1Decoder decoder;
+    SubGhzOpelV1Signal signal;
+    subghz_opel_v1_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_opel_v1_feed(&decoder, true,
+                                                   out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_opel_v1_feed(&decoder, false,
+                                                  out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.key2);
+    TEST_ASSERT_EQUAL_HEX32(0x4F2679u, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x73u, signal.button);
+    TEST_ASSERT_EQUAL_HEX32(0x5678u, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_opel_v1_encode(&params, out, required - 1u, 1u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_opel_v1_required_pairs(&params, 1u));
 }
 
 static void test_gm_replay_and_checksum(void)
@@ -3112,6 +3896,43 @@ static void test_nidec_rke_reference_and_sanity(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_nidec(&decoder, &signal));
 }
 
+static void test_nidec_rke_exact_tx_rx(void)
+{
+    static const uint8_t lengths[] = {64, 60};
+    static const uint64_t frames[] = {
+        0x1234A1B2C353BEEFULL, 0x1234A1B2C353BEE0ULL,
+    };
+    for (uint8_t variant = 0; variant < 2u; variant++) {
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Nidec RKE");
+        params.bit_count = lengths[variant];
+        params.key_value = frames[variant];
+        const uint32_t required = subghz_nidec_required_pairs(&params, 1u);
+        TEST_ASSERT_EQUAL_UINT32(32u + lengths[variant], required);
+        SubGhzRawPair out[96];
+        TEST_ASSERT_EQUAL_UINT32(required,
+            subghz_nidec_encode(&params, out, 96u, 1u));
+        SubGhzNidecDecoder decoder;
+        subghz_nidec_init(&decoder);
+        SubGhzNidecSignal signal;
+        uint8_t found = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (subghz_nidec_feed(&decoder, true, out[i].high_us, &signal))
+                found++;
+            if (subghz_nidec_feed(&decoder, false, out[i].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(1u, found);
+        TEST_ASSERT_EQUAL_HEX64(frames[variant], signal.data);
+        TEST_ASSERT_EQUAL_HEX32(0xA1B2C3, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(3u, signal.button);
+        TEST_ASSERT_EQUAL_UINT32(0u,
+            subghz_nidec_encode(&params, out, required - 1u, 1u));
+    }
+    SubGhzKeyParams bad = {.bit_count = 64, .key_value = 0x1234A1B2C350BEEFULL};
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_nidec_required_pairs(&bad, 1u));
+}
+
 static const uint16_t renault_v2_oracle[] = {
     230, 230, 460, 460, 230, 230, 460, 230, 230, 460, 460, 460, 230, 230, 230, 230,
     460, 230, 230, 230, 230, 460, 230, 230, 230, 230, 230, 230, 460, 460, 460, 460,
@@ -3184,6 +4005,41 @@ static void test_renault_v2_oracle_and_bad_sync(void)
     subghz_renault_v2_init(&decoder);
     renault_v2_wire(true, false);
     TEST_ASSERT_EQUAL_UINT8(0, feed_renault_v2(&decoder, &signal));
+}
+
+static void test_renault_v2_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Renault V2");
+    params.bit_count = 82u;
+    params.key_value = 0x71EA74B0ED2965A1ULL;
+    params.key2 = 0x378E1u;
+    params.key2_present = true;
+    const uint32_t required = subghz_renault_v2_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_renault_v2_encode(&params, out, 256u, 1u));
+    SubGhzRenaultV2Decoder decoder;
+    subghz_renault_v2_init(&decoder);
+    SubGhzRenaultV2Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_renault_v2_feed(&decoder, true,
+                                                      out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_renault_v2_feed(&decoder, false,
+                                                     out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.tail);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_renault_v2_encode(&params, out, required - 1u, 1u));
+    params.key_value ^= 1ULL << 48;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_renault_v2_required_pairs(&params, 1u));
 }
 
 static uint64_t rio_test_word(uint32_t serial, uint8_t button)
@@ -3494,6 +4350,45 @@ static void test_vag_polo_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_vag_polo(&decoder, &signal));
 }
 
+static void test_vag_polo_exact_tx_rx(void)
+{
+    const uint8_t payload[10] = {0xBD, 0x48, 0x89, 0xD7, 0x8A,
+                                 0xC0, 0x0E, 0xB2, 0xC2, 0x31};
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "VAG Polo");
+    params.bit_count = 80u;
+    params.key2 = ((uint16_t)payload[0] << 8) | payload[1];
+    params.key2_present = true;
+    for (uint8_t i = 2; i < 10u; i++)
+        params.key_value = (params.key_value << 8) | payload[i];
+    const uint32_t required = subghz_vag_polo_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_vag_polo_encode(&params, out, 512u, 1u));
+    SubGhzVagPoloDecoder decoder;
+    subghz_vag_polo_init(&decoder);
+    SubGhzVagPoloSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_vag_polo_feed(&decoder, true,
+                                                    out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_vag_polo_feed(&decoder, false,
+                                                   out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x4889D78A, signal.serial);
+    TEST_ASSERT_EQUAL_HEX16(params.key2, signal.header);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_vag_polo_encode(&params, out, required - 1u, 1u));
+    params.key2 = 0x5D48u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_vag_polo_required_pairs(&params, 1u));
+}
+
 static void ducato_wire(uint64_t data, uint8_t crc, uint16_t preamble,
                         uint32_t sync, uint8_t bits)
 {
@@ -3577,6 +4472,43 @@ static void test_ducato_v0_rejections(void)
     subghz_ducato_v0_init(&decoder);
     ducato_wire(0x5A6B7C8D00C0FFE1ULL, 1, 120, 800, 70);
     TEST_ASSERT_EQUAL_UINT8(0, feed_ducato(&decoder, &signal));
+}
+
+static void test_ducato_v0_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Fiat Ducato V0");
+    params.bit_count = 71u;
+    params.key_value = 0x5A6B7C8D00C0FFE1ULL;
+    params.key2 = 1u;
+    params.key2_present = true;
+    const uint32_t required = subghz_ducato_v0_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_ducato_v0_encode(&params, out, 512u, 1u));
+    SubGhzDucatoV0Decoder decoder;
+    subghz_ducato_v0_init(&decoder);
+    SubGhzDucatoV0Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_ducato_v0_feed(&decoder, true,
+                                                     out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_ducato_v0_feed(&decoder, false,
+                                                    out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0xC0FF, signal.serial);
+    TEST_ASSERT_EQUAL_HEX8(params.key2, signal.crc);
+    TEST_ASSERT_TRUE(signal.crc_valid);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_ducato_v0_encode(&params, out, required - 1u, 1u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_ducato_v0_required_pairs(&params, 1u));
 }
 
 static uint8_t honda_v6_feed_pairs(SubGhzHondaV6Decoder *decoder,
@@ -3750,6 +4682,38 @@ static void test_honda_v4_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v4(&decoder, &signal));
 }
 
+static void test_honda_v4_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Honda V4");
+    params.bit_count = 51u;
+    params.key_value = honda_v4_word(0x12345, 0x5C, 0x12A5);
+    const uint32_t required = subghz_honda_v4_required_pairs(&params, 1u);
+    TEST_ASSERT_EQUAL_UINT32(56u, required);
+    SubGhzRawPair out[56];
+    TEST_ASSERT_EQUAL_UINT32(56u, subghz_honda_v4_encode(&params, out, 56u, 1u));
+    SubGhzHondaV4Decoder decoder;
+    subghz_honda_v4_init(&decoder);
+    SubGhzHondaV4Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_honda_v4_feed(&decoder, true,
+                                                    out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_honda_v4_feed(&decoder, false,
+                                                   out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x12345, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x5C, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x12A5, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v4_encode(&params, out, 55u, 1u));
+    params.key_value ^= 1u << 20;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v4_required_pairs(&params, 1u));
+}
+
 static uint8_t honda_v7_reverse(uint8_t value)
 {
     value = (value >> 4) | (value << 4);
@@ -3859,6 +4823,42 @@ static void test_honda_v7_rejections(void)
     subghz_honda_v7_init(&decoder);
     honda_v7_wire(nat, 24, 88);
     TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v7(&decoder, &signal));
+}
+
+static void test_honda_v7_exact_tx_rx(void)
+{
+    uint8_t natural[11];
+    honda_v7_natural(5, 0x0ABCDEF1, 0x012345, 0x0B, natural);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Honda V7");
+    params.bit_count = 88u;
+    for (uint8_t i = 0; i < 8u; i++)
+        params.key_value = (params.key_value << 8) | natural[i];
+    params.key2 = ((uint32_t)natural[8] << 16) |
+                  ((uint32_t)natural[9] << 8) | natural[10];
+    params.key2_present = true;
+    TEST_ASSERT_EQUAL_UINT32(114u, subghz_honda_v7_required_pairs(&params, 1u));
+    SubGhzRawPair out[114];
+    TEST_ASSERT_EQUAL_UINT32(114u, subghz_honda_v7_encode(&params, out, 114u, 1u));
+    SubGhzHondaV7Decoder decoder;
+    subghz_honda_v7_init(&decoder);
+    SubGhzHondaV7Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < 114u; i++) {
+        if (subghz_honda_v7_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_honda_v7_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.tail);
+    TEST_ASSERT_EQUAL_HEX32(0x0ABCDEF1, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(5u, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x2345, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v7_encode(&params, out, 113u, 1u));
+    params.key2 ^= 1u << 16;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v7_required_pairs(&params, 1u));
 }
 
 static uint8_t honda_v9_crc_test(const uint8_t *data)
@@ -3984,6 +4984,14 @@ static void test_honda_v9_rejections(void)
     subghz_honda_v9_init(&decoder);
     honda_v9_wire(raw, 55, false, 136);
     TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v9(&decoder, &signal));
+    uint64_t data = 0;
+    uint64_t tail = 0;
+    for (uint8_t i = 0; i < 8u; i++) {
+        data = (data << 8) | raw[i];
+        tail = (tail << 8) | raw[8u + i];
+    }
+    const uint8_t crc = subghz_honda_v9_received_crc(data, tail, 136u);
+    TEST_ASSERT_FALSE(subghz_honda_v9_validate_frame(data, tail, crc, 136u));
     honda_v9_frame(0x42, 0x9ABCD, 0x12345678, 0x0BEE, raw);
     pulse_count = 0;
     subghz_honda_v9_init(&decoder);
@@ -3993,6 +5001,56 @@ static void test_honda_v9_rejections(void)
     subghz_honda_v9_init(&decoder);
     honda_v9_wire(raw, 5, false, 136);
     TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v9(&decoder, &signal));
+}
+
+static void test_honda_v9_exact_tx_rx(void)
+{
+    uint8_t raw[17];
+    honda_v9_frame(0x42, 0x9ABCD, 0x12345678, 0x0BEE, raw);
+    static const uint8_t lengths[] = {134, 136};
+    for (uint8_t variant = 0; variant < 2u; variant++) {
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Honda V9");
+        params.bit_count = lengths[variant];
+        for (uint8_t i = 0; i < 8u; i++) {
+            params.key_value = (params.key_value << 8) | raw[i];
+            params.key2 = (params.key2 << 8) | raw[8u + i];
+        }
+        params.key2_present = true;
+        const uint32_t required = subghz_honda_v9_required_pairs(&params, 1u);
+        TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+        SubGhzRawPair out[512];
+        TEST_ASSERT_EQUAL_UINT32(required,
+            subghz_honda_v9_encode(&params, out, 512u, 1u));
+        SubGhzHondaV9Decoder decoder;
+        subghz_honda_v9_init(&decoder);
+        SubGhzHondaV9Signal signal;
+        uint8_t found = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (out[i].high_us && subghz_honda_v9_feed(&decoder, true,
+                                                        out[i].high_us, &signal))
+                found++;
+            if (out[i].low_us && subghz_honda_v9_feed(&decoder, false,
+                                                       out[i].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(1u, found);
+        TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+        TEST_ASSERT_EQUAL_HEX64(params.key2, signal.tail);
+        TEST_ASSERT_EQUAL_HEX32(0x9ABCD, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(0x42, signal.button);
+        TEST_ASSERT_EQUAL_HEX16(0x0BEE, signal.counter);
+        TEST_ASSERT_EQUAL_UINT32(0u,
+            subghz_honda_v9_encode(&params, out, required - 1u, 1u));
+    }
+    SubGhzKeyParams bad = {0};
+    bad.bit_count = 136;
+    bad.key_value = 0xA1123453DEADBEEFULL;
+    bad.key2 = 0u;
+    bad.key2_present = true;
+    bad.bit_count = 133u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v9_required_pairs(&bad, 1u));
 }
 
 static void honda_v2_v3_wire(const uint8_t *data, uint8_t bytes,
@@ -4128,6 +5186,81 @@ static void test_honda_v2_v3_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_honda_v2_v3(&decoder, &signal));
 }
 
+static void test_honda_v2_v3_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "HondaV2&V3");
+    params.bit_count = 148u;
+    params.key_value = 0x1234562ADEADBEEFULL;
+    params.key2 = 0x10000417EULL;
+    params.key2_present = true;
+    params.btn = 0x40u;
+    uint32_t required = subghz_honda_v2_v3_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_honda_v2_v3_encode(&params, out, 256u, 1u));
+    SubGhzHondaV2V3Decoder decoder;
+    SubGhzHondaV2V3Signal signal;
+    subghz_honda_v2_v3_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_honda_v2_v3_feed(&decoder, true,
+                                                       out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_honda_v2_v3_feed(&decoder, false,
+                                                      out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.extra);
+    TEST_ASSERT_EQUAL_HEX32(0x123456u, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x40u, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_honda_v2_v3_encode(&params, out, required - 1u, 1u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v2_v3_required_pairs(&params, 1u));
+
+    const uint8_t payloads[2][12] = {
+        {0xAB, 0xCD, 0x8C, 0x82, 1, 2, 3, 4, 5, 6, 7, 8},
+        {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 1, 2, 3, 4, 5},
+    };
+    for (uint8_t variant = 0; variant < 2u; variant++) {
+        uint8_t raw[15];
+        honda_v3_test_frame(variant == 0u ? 0x3Du : 0x41u, payloads[variant], raw);
+        SubGhzKeyExtension extension = {.raw = raw, .raw_len = sizeof(raw)};
+        memset(&params, 0, sizeof(params));
+        strcpy(params.protocol, "HondaV2&V3");
+        params.bit_count = 120u;
+        params.extension = &extension;
+        required = subghz_honda_v2_v3_required_pairs(&params, 1u);
+        TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+        TEST_ASSERT_EQUAL_UINT32(required,
+            subghz_honda_v2_v3_encode(&params, out, 256u, 1u));
+        subghz_honda_v2_v3_init(&decoder);
+        found = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (out[i].high_us && subghz_honda_v2_v3_feed(&decoder, true,
+                                                           out[i].high_us, &signal))
+                found++;
+            if (out[i].low_us && subghz_honda_v2_v3_feed(&decoder, false,
+                                                          out[i].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(1u, found);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, signal.raw, sizeof(raw));
+        TEST_ASSERT_EQUAL_HEX32(variant == 0u ? 0xABCDu : 0u, signal.serial);
+        TEST_ASSERT_EQUAL_UINT8(variant == 0u ? 0x8Cu : 0u, signal.button);
+        TEST_ASSERT_TRUE(signal.crc_valid);
+    }
+    params.bit_count = 120u;
+    params.extension = NULL;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v2_v3_required_pairs(&params, 1u));
+}
+
 static void continental_frame(uint32_t id, uint8_t button, uint32_t sequence,
                               uint32_t encrypted, uint8_t raw[14])
 {
@@ -4173,6 +5306,47 @@ static uint8_t feed_continental(SubGhzContinentalDecoder *decoder,
         }
     }
     return found;
+}
+
+static void test_continental_exact_tx_rx(void)
+{
+    uint8_t raw[14];
+    continental_frame(0x30010883, 1, 0x22BC, 0xDBC2FF92, raw);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Continental-KR5V2X");
+    params.bit_count = 112u;
+    for (uint8_t i = 0; i < 8u; i++)
+        params.key_value = (params.key_value << 8) | raw[i];
+    for (uint8_t i = 8; i < 14u; i++)
+        params.key2 = (params.key2 << 8) | raw[i];
+    params.key2_present = true;
+    const uint32_t required = subghz_continental_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_continental_encode(&params, out, 512u, 1u));
+    SubGhzContinentalDecoder decoder;
+    subghz_continental_init(&decoder);
+    SubGhzContinentalSignal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_continental_feed(&decoder, true,
+                                                       out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_continental_feed(&decoder, false,
+                                                      out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.extra);
+    TEST_ASSERT_EQUAL_HEX32(0x30010883, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(1u, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_continental_encode(&params, out, required - 1u, 1u));
+    params.key2 ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_continental_required_pairs(&params, 1u));
 }
 
 static void test_continental_reference_and_copies(void)
@@ -4356,6 +5530,62 @@ static void copy_to_adapter(void)
             TEST_ASSERT_NOT_EQUAL(pulses[i - 1u].level, pulses[i].level);
         subghz_decenc_ctl.pulse_times[i] = pulses[i].duration;
     }
+}
+
+static void test_honda_v10_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Honda V10");
+    params.bit_count = 96u;
+    params.key_value = 0xA1B2C3F7FEDCBA42ULL;
+    params.key2 = 0x0BADF00Du;
+    params.key2_present = true;
+    const uint32_t required = subghz_honda_v10_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_honda_v10_encode(&params, out, 256u, 1u));
+    uint8_t raw[12];
+    honda_v10_frame(0xA1B2C3, 0x0F, 7, 0x012345, 0x42, 0x0BADF00D, raw);
+    honda_v10_wire(raw, 30, false, 96);
+    const uint16_t reference_count = pulse_count;
+    TestPulse reference[256];
+    memcpy(reference, pulses, sizeof(reference));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us) emit(true, out[i].high_us);
+        if (out[i].low_us) emit(false, out[i].low_us);
+    }
+    const uint16_t common = reference_count < pulse_count ? reference_count : pulse_count;
+    for (uint16_t i = 0; i < common; i++) {
+        TEST_ASSERT_EQUAL_UINT8(reference[i].level, pulses[i].level);
+        TEST_ASSERT_EQUAL_UINT32(reference[i].duration, pulses[i].duration);
+    }
+    TEST_ASSERT_EQUAL_UINT16(reference_count, pulse_count);
+    SubGhzHondaV10Decoder decoder;
+    subghz_honda_v10_init(&decoder);
+    SubGhzHondaV10Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_honda_v10_feed(&decoder, true,
+                                                     out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_honda_v10_feed(&decoder, false,
+                                                    out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.tail);
+    TEST_ASSERT_EQUAL_HEX32(0xA1B2C3, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x0F, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x2345, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_honda_v10_encode(&params, out, required - 1u, 1u));
+    params.key_value &= ~(0x0FULL << 32);
+    params.key_value |= 6ULL << 32;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_honda_v10_required_pairs(&params, 1u));
 }
 
 static uint64_t mitsubishi_v1_data(uint32_t id, uint8_t fix, uint8_t button,
@@ -5074,6 +6304,49 @@ static uint8_t feed_opel_pulses(SubGhzOpelRollingDecoder *decoder, bool skew,
     return found;
 }
 
+static void test_renault_v4_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Renault/xHorse V4");
+    params.bit_count = 88u;
+    params.key_value = 0x12AB34CDE55CB279ULL;
+    params.key2 = 0x37718Bu;
+    params.key2_present = true;
+    const uint32_t required = subghz_renault_v4_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_renault_v4_encode(&params, out, 256u, 1u));
+    SubGhzRenaultV4Decoder decoder;
+    subghz_renault_v4_init(&decoder);
+    SubGhzRenaultV4Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_renault_v4_feed(&decoder, true,
+                                                      out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_renault_v4_feed(&decoder, false,
+                                                     out[i].low_us, &signal))
+            found++;
+    }
+    subghz_renault_v4_init(&decoder);
+    for (uint32_t i = 0; i + 1u < required; i++) {
+        if (out[i].high_us) subghz_renault_v4_feed(&decoder, true, out[i].high_us, &signal);
+        if (out[i].low_us) subghz_renault_v4_feed(&decoder, false, out[i].low_us, &signal);
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(params.key2, signal.tail);
+    TEST_ASSERT_EQUAL_HEX32(0x12AB34CD, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(0x0E, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x57, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_renault_v4_encode(&params, out, required - 1u, 1u));
+    params.key2 ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_renault_v4_required_pairs(&params, 1u));
+}
+
 static void test_opel_rolling_reference_and_held(void)
 {
     SubGhzOpelRollingDecoder decoder;
@@ -5258,6 +6531,35 @@ static void test_volvo_s40_gates(void)
     TEST_ASSERT_FALSE(subghz_volvo_s40_read_frame(volvo_mask(7, zero_id), &signal));
 }
 
+static void test_volvo_s40_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Volvo S40");
+    params.bit_count = 64u;
+    params.key_value = 0x2D376746E42A3386ULL;
+    TEST_ASSERT_EQUAL_UINT32(155u, subghz_volvo_s40_required_pairs(&params, 1u));
+    SubGhzRawPair out[155];
+    TEST_ASSERT_EQUAL_UINT32(155u,
+        subghz_volvo_s40_encode(&params, out, 155u, 1u));
+    SubGhzVolvoS40Decoder decoder;
+    subghz_volvo_s40_init(&decoder);
+    SubGhzVolvoS40Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < 155u; i++) {
+        if (subghz_volvo_s40_feed(&decoder, true, out[i].high_us, &signal))
+            found++;
+        if (subghz_volvo_s40_feed(&decoder, false, out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x0A8ECBB8, signal.serial);
+    TEST_ASSERT_EQUAL_HEX16(0x208D, signal.extra);
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_volvo_s40_encode(&params, out, 154u, 1u));
+    params.key_value ^= 1u;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_volvo_s40_required_pairs(&params, 1u));
+}
+
 static void lexus_test_frame(uint8_t frame[256], uint8_t button,
                              uint64_t high, uint64_t low, uint32_t id)
 {
@@ -5383,6 +6685,47 @@ static void test_lexus_ux_gate_damage(void)
     subghz_lexus_ux_init(&decoder);
     lexus_test_wire(frame, 1);
     TEST_ASSERT_EQUAL_UINT8(1, feed_lexus(&decoder, false, 0, &signal));
+}
+
+static void test_lexus_ux_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Lexus UX");
+    params.bit_count = 256u;
+    params.key_value = 0xBD58A18FC3D03C6FULL;
+    params.key2 = 0x9DCE65C443419258ULL;
+    params.key2_present = true;
+    params.serial = 0xAFA69C8Bu;
+    params.btn = 2u;
+    const uint32_t required = subghz_lexus_ux_required_pairs(&params, 4u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(1100u, required);
+    SubGhzRawPair out[1100];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_lexus_ux_encode(&params, out, 1100u, 4u));
+    SubGhzLexusUxDecoder decoder;
+    SubGhzLexusUxSignal signal;
+    subghz_lexus_ux_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_lexus_ux_feed(&decoder, true,
+                                                    out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_lexus_ux_feed(&decoder, false,
+                                                   out[i].low_us, &signal))
+            found++;
+    }
+    if (found == 0u && subghz_lexus_ux_flush(&decoder, &signal))
+        found++;
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.extra);
+    TEST_ASSERT_EQUAL_HEX32(params.serial, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(params.btn, signal.button);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_lexus_ux_encode(&params, out, required - 1u, 4u));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_lexus_ux_required_pairs(&params, 4u));
 }
 
 static void psa_two_test_wire(uint32_t extra, uint64_t code, uint8_t bits,
@@ -5679,6 +7022,59 @@ static void test_ldv_v0_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_ldv(&decoder, &signal));
 }
 
+static void test_ldv_v0_exact_tx_rx(void)
+{
+    uint8_t raw[16];
+    ldv_test_frame(raw, 0x01020304, 2, 2, 0x155, 0x123456789A, 0xFF);
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "LDV V0");
+    params.bit_count = 128u;
+    for (uint8_t i = 0; i < 8u; i++) {
+        params.key_value = (params.key_value << 8) | raw[i];
+        params.key2 = (params.key2 << 8) | raw[8u + i];
+    }
+    params.key2_present = true;
+    const uint32_t required = subghz_ldv_v0_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_ldv_v0_encode(&params, out, 512u, 1u));
+    ldv_test_wire(raw, 250, 16, 60);
+    const uint16_t reference_count = pulse_count;
+    TestPulse reference[512];
+    memcpy(reference, pulses, sizeof(reference));
+    pulse_count = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us) emit(true, out[i].high_us);
+        if (out[i].low_us) emit(false, out[i].low_us);
+    }
+    const uint16_t common = reference_count < pulse_count ? reference_count : pulse_count;
+    for (uint16_t i = 0; i < common; i++) {
+        TEST_ASSERT_EQUAL_UINT8(reference[i].level, pulses[i].level);
+        TEST_ASSERT_EQUAL_UINT32(reference[i].duration, pulses[i].duration);
+    }
+    TEST_ASSERT_EQUAL_UINT16(reference_count, pulse_count);
+    SubGhzLdvV0Decoder decoder;
+    subghz_ldv_v0_init(&decoder);
+    SubGhzLdvV0Signal signal;
+    uint8_t found = 0;
+    for (uint16_t i = 0; i < pulse_count; i++) {
+        if (subghz_ldv_v0_feed(&decoder, pulses[i].level, pulses[i].duration, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.extra);
+    TEST_ASSERT_EQUAL_HEX32(0x01020304, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8(2u, signal.button);
+    TEST_ASSERT_EQUAL_HEX16(0x155, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_ldv_v0_encode(&params, out, required - 1u, 1u));
+    params.key2 ^= 1ULL << 56;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_ldv_v0_required_pairs(&params, 1u));
+}
+
 static void lexus_v0_raw_push(bool level, uint32_t duration)
 {
     if (pulse_count > 0u && pulses[pulse_count - 1u].level == level) {
@@ -5780,6 +7176,53 @@ static void test_lexus_v0_rejections(void)
     subghz_lexus_v0_init(&decoder);
     lexus_v0_test_wire(0x13579BDF, 224, 12);
     TEST_ASSERT_EQUAL_UINT8(0, feed_lexus_v0(&decoder, &signal));
+}
+
+static void test_lexus_v0_exact_tx_rx(void)
+{
+    static const uint8_t roll[20] = {
+        0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x07, 0x18, 0x29, 0x3A,
+        0x4B, 0x5C, 0x6D, 0x7E, 0x8F, 0x90, 0x01, 0x12, 0x23, 0x34,
+    };
+    uint8_t raw[28] = {0x80, 0x00, 0x00, 0x01};
+    memcpy(raw + 4, roll, sizeof(roll));
+    const uint32_t serial = 0x13579BDFu;
+    raw[24] = serial >> 24;
+    raw[25] = serial >> 16;
+    raw[26] = serial >> 8;
+    raw[27] = serial;
+    SubGhzKeyExtension extension = {.raw = raw, .raw_len = sizeof(raw)};
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Lexus V0");
+    params.bit_count = 224u;
+    params.key_value = 0xA1B2C3D4E5F60718ULL;
+    params.extension = &extension;
+    const uint32_t required = subghz_lexus_v0_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(400u, required);
+    SubGhzRawPair out[400];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_lexus_v0_encode(&params, out, 400u, 1u));
+    SubGhzLexusV0Decoder decoder;
+    SubGhzLexusV0Signal signal;
+    subghz_lexus_v0_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_lexus_v0_feed(&decoder, true,
+                                                    out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_lexus_v0_feed(&decoder, false,
+                                                   out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(serial, signal.serial);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(raw, signal.raw, sizeof(raw));
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_lexus_v0_encode(&params, out, required - 1u, 1u));
+    params.extension = NULL;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_lexus_v0_required_pairs(&params, 1u));
 }
 
 static uint16_t mazda_v1_test_frame(uint8_t *bits, uint8_t button)
@@ -6017,6 +7460,40 @@ static void test_bmw_fzv_rejections_and_new_press(void)
     TEST_ASSERT_EQUAL_HEX32(0x40, signal.serial);
 }
 
+static void test_bmw_fzv_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "BMW FZV");
+    params.bit_count = 64u;
+    params.key_value = 0x30341026DDF240AFULL;
+    const uint32_t required = subghz_bmw_fzv_required_pairs(&params, 4u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_bmw_fzv_encode(&params, out, 512u, 4u));
+    SubGhzBmwFzvDecoder decoder;
+    SubGhzBmwFzvSignal signal;
+    subghz_bmw_fzv_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_bmw_fzv_feed(&decoder, true,
+                                                   out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_bmw_fzv_feed(&decoder, false,
+                                                  out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x40u, signal.serial);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_bmw_fzv_encode(&params, out, required - 1u, 4u));
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_bmw_fzv_required_pairs(&params, 1u));
+    params.key_value ^= 1ULL << 56;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_bmw_fzv_required_pairs(&params, 4u));
+}
+
 static uint64_t nissan_v0_test_payload(void)
 {
     return 0xC6ABCDEF01230955ULL;
@@ -6073,6 +7550,40 @@ static void test_nissan_v0_rejections(void)
     TEST_ASSERT_EQUAL_UINT8(0, feed_nissan_v0(&decoder, &signal));
     nissan_v0_test_wire(payload, 63);
     TEST_ASSERT_EQUAL_UINT8(0, feed_nissan_v0(&decoder, &signal));
+}
+
+static void test_nissan_v0_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "Nissan V0");
+    params.bit_count = 64u;
+    params.key_value = nissan_v0_test_payload();
+    const uint32_t required = subghz_nissan_v0_required_pairs(&params, 3u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_nissan_v0_encode(&params, out, 512u, 3u));
+    SubGhzNissanV0Decoder decoder;
+    SubGhzNissanV0Signal signal;
+    subghz_nissan_v0_init(&decoder);
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_nissan_v0_feed(&decoder, true,
+                                                     out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_nissan_v0_feed(&decoder, false,
+                                                    out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_nissan_v0_encode(&params, out, required - 1u, 3u));
+    params.key_value ^= 1ULL << 60;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_nissan_v0_required_pairs(&params, 3u));
+    params.key_value = nissan_v0_test_payload() ^ (1ULL << 11);
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_nissan_v0_required_pairs(&params, 3u));
 }
 
 static uint8_t toyota_test_bits(uint8_t *bits, uint32_t hop, uint32_t serial,
@@ -6266,6 +7777,70 @@ static void test_toyota_foxfw_frame_restarts(void)
     TEST_ASSERT_EQUAL_HEX64(0x1234ABCD0A5C3E1BULL, signal.data);
 }
 
+static void test_toyota_foxfw_exact_tx_rx(void)
+{
+    SubGhzKeyParams variants[2] = {0};
+    strcpy(variants[0].protocol, "Toyota (FoxFW)");
+    variants[0].bit_count = 67u;
+    variants[0].key_value = 0x5EED12340BEEF42AULL;
+    variants[0].key2 = 3u;
+    variants[0].key2_present = true;
+    strcpy(variants[1].protocol, "Toyota");
+    variants[1].bit_count = 68u;
+    variants[1].key_value = 0x1234ABCD0A5C3E1BULL;
+    variants[1].key2 = 0x0Fu;
+    variants[1].key2_present = true;
+    for (uint8_t variant = 0; variant < 2u; variant++) {
+        SubGhzKeyParams *params = &variants[variant];
+        const uint32_t required = subghz_toyota_foxfw_required_pairs(params, 1u);
+        TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+        SubGhzRawPair out[512];
+        TEST_ASSERT_EQUAL_UINT32(required,
+            subghz_toyota_foxfw_encode(params, out, 512u, 1u));
+        if (variant == 0u) {
+            uint8_t bits[67];
+            toyota_test_bits(bits, 0x5EED1234, 0x0BEEF42, 0x0A, 3, 3);
+            toyota_b_frame(bits, 67, 12);
+            const uint16_t reference_count = pulse_count;
+            TestPulse reference[256];
+            memcpy(reference, pulses, sizeof(reference));
+            pulse_count = 0;
+            for (uint32_t i = 0; i < required; i++) {
+                if (out[i].high_us) emit(true, out[i].high_us);
+                if (out[i].low_us) emit(false, out[i].low_us);
+            }
+            const uint16_t common = reference_count < pulse_count
+                ? reference_count : pulse_count;
+            for (uint16_t i = 0; i < common; i++) {
+                TEST_ASSERT_EQUAL_UINT8(reference[i].level, pulses[i].level);
+                TEST_ASSERT_EQUAL_UINT32(reference[i].duration, pulses[i].duration);
+            }
+            TEST_ASSERT_EQUAL_UINT16(reference_count, pulse_count);
+        }
+        SubGhzToyotaFoxfwDecoder decoder;
+        subghz_toyota_foxfw_init(&decoder);
+        SubGhzToyotaFoxfwSignal signal;
+        uint8_t found = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (out[i].high_us && subghz_toyota_foxfw_feed(&decoder, true,
+                                                            out[i].high_us, &signal))
+                found++;
+            if (out[i].low_us && subghz_toyota_foxfw_feed(&decoder, false,
+                                                           out[i].low_us, &signal))
+                found++;
+        }
+        TEST_ASSERT_EQUAL_UINT8(1u, found);
+        TEST_ASSERT_EQUAL_HEX64(params->key_value, signal.data);
+        TEST_ASSERT_EQUAL_HEX8(params->key2, signal.tail);
+        TEST_ASSERT_EQUAL_UINT8(variant + 1u, signal.variant);
+        TEST_ASSERT_EQUAL_UINT32(0u,
+            subghz_toyota_foxfw_encode(params, out, required - 1u, 1u));
+    }
+    variants[0].key_value = 0x0A5C3E1ULL;
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_toyota_foxfw_required_pairs(&variants[0], 1u));
+}
+
 static void bmw_v2_test_bits(uint8_t *bits, uint64_t frame, uint8_t count)
 {
     for (uint8_t i = 0; i < count; i++)
@@ -6361,6 +7936,40 @@ static void test_bmw_v2_reference_frames(void)
     bmw_v2_test_frame(bits, 64);
     TEST_ASSERT_EQUAL_UINT8(1, feed_bmw_v2(&decoder, &signal));
     TEST_ASSERT_EQUAL_HEX64(frame_b, signal.data);
+}
+
+static void test_bmw_v2_exact_tx_rx(void)
+{
+    SubGhzKeyParams params = {0};
+    strcpy(params.protocol, "BMW V2");
+    params.bit_count = 56u;
+    params.key_value = 0x00CF9A3C5E7F213AULL;
+    const uint32_t required = subghz_bmw_v2_required_pairs(&params, 1u);
+    TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(256u, required);
+    SubGhzRawPair out[256];
+    TEST_ASSERT_EQUAL_UINT32(required,
+        subghz_bmw_v2_encode(&params, out, 256u, 1u));
+    SubGhzBmwV2Decoder decoder;
+    subghz_bmw_v2_init(&decoder);
+    SubGhzBmwV2Signal signal;
+    uint8_t found = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && subghz_bmw_v2_feed(&decoder, true,
+                                                  out[i].high_us, &signal))
+            found++;
+        if (out[i].low_us && subghz_bmw_v2_feed(&decoder, false,
+                                                 out[i].low_us, &signal))
+            found++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(1u, found);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.data);
+    TEST_ASSERT_EQUAL_HEX32(0x9A3C5E, signal.serial);
+    TEST_ASSERT_EQUAL_HEX16(0x7F21, signal.counter);
+    TEST_ASSERT_EQUAL_UINT32(0u,
+        subghz_bmw_v2_encode(&params, out, required - 1u, 1u));
+    params.key_value &= ~(0xFFFFFFULL << 24);
+    TEST_ASSERT_EQUAL_UINT32(0u, subghz_bmw_v2_required_pairs(&params, 1u));
 }
 
 static void test_bmw_v2_rejections(void)
@@ -7249,7 +8858,7 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_opel_v0(OPEL_V0, pulse_count));
     TEST_ASSERT_EQUAL_HEX64(0x333885FA2FEA99A9ULL,
                             subghz_decenc_ctl.n64_decodedvalue);
-    TEST_ASSERT_EQUAL_UINT8(0, subghz_capture_key2_len(OPEL_V0, 0));
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_capture_key2_len(OPEL_V0, 0));
 
     pulse_count = 0;
     chevrolet_burst(0xB809C5B4779E46A9ULL, 0x3A5C96A3, true);
@@ -8011,6 +9620,9 @@ static void test_registry_adapters_and_capture_width(void)
     TEST_ASSERT_EQUAL_HEX64(0xA1B2C3D4E5F60718ULL,
                             subghz_decenc_ctl.n64_decodedvalue);
     TEST_ASSERT_EQUAL_UINT16(224, subghz_decenc_ctl.ndecodedbitlength);
+    TEST_ASSERT_EQUAL_UINT8(28, subghz_decenc_ctl.capture_frame_len);
+    TEST_ASSERT_EQUAL_UINT8(0x13, subghz_decenc_ctl.capture_frame[24]);
+    TEST_ASSERT_EQUAL_UINT8(0xDF, subghz_decenc_ctl.capture_frame[27]);
 
     subghz_auto_burst_reset();
     pulse_count = 0;
@@ -8032,61 +9644,84 @@ int main(void)
     RUN_TEST(test_renault_rejections_and_repeated_copies);
     RUN_TEST(test_isuzu_requires_matching_nearby_copy);
     RUN_TEST(test_isuzu_rejections);
+    RUN_TEST(test_renault_one_button_exact_tx_rx);
+    RUN_TEST(test_isuzu_static_exact_tx_rx);
     RUN_TEST(test_kia_mobis_sync_and_polarity);
     RUN_TEST(test_kia_mobis_rejections);
     RUN_TEST(test_kia_denso_identical_copy_gate);
     RUN_TEST(test_kia_denso_five_copies_and_mismatch);
     RUN_TEST(test_kia_forte_repeat_gate_and_fields);
     RUN_TEST(test_kia_forte_rejections);
+    RUN_TEST(test_kia_mobis_exact_tx_rx);
+    RUN_TEST(test_kia_denso_exact_tx_rx);
+    RUN_TEST(test_kia_forte_exact_tx_rx);
     RUN_TEST(test_gm_rfa_fields_and_skew);
     RUN_TEST(test_gm_rfa_rejections);
+    RUN_TEST(test_gm_rfa_exact_tx_rx);
     RUN_TEST(test_subaru_v1_tx_rx_and_counter_wrap);
     RUN_TEST(test_subaru_v2_fields_and_twin_sync);
     RUN_TEST(test_subaru_v2_rejections);
+    RUN_TEST(test_subaru_v2_exact_tx_rx);
     RUN_TEST(test_isuzu_rolling_fields_and_copies);
     RUN_TEST(test_isuzu_rolling_skew_and_mismatch);
+    RUN_TEST(test_isuzu_rolling_exact_tx_rx);
     RUN_TEST(test_mitsubishi_v0_reference_frame);
     RUN_TEST(test_mitsubishi_v0_uniform_rejection);
     RUN_TEST(test_mitsubishi_v0_raw_replay);
     RUN_TEST(test_opel_v0_width_frames);
     RUN_TEST(test_opel_v0_rejects_uniform);
+    RUN_TEST(test_opel_v0_exact_tx_rx);
     RUN_TEST(test_chevrolet_v0_fields_and_skew);
     RUN_TEST(test_chevrolet_v0_rejections);
+    RUN_TEST(test_chevrolet_v0_exact_tx_rx);
     RUN_TEST(test_porsche_cayenne_tx_rx_and_counter_recovery);
     RUN_TEST(test_bmw_tx_preserves_counter_and_hop);
     RUN_TEST(test_mazda_siemens_tx_rx_reference);
     RUN_TEST(test_sheriff_cfm_models_and_tx);
     RUN_TEST(test_honda_v5_standard_and_bad_crc);
     RUN_TEST(test_honda_v5_alternate);
+    RUN_TEST(test_honda_v5_standard_exact_tx_rx);
+    RUN_TEST(test_honda_v5_alternate_exact_tx_rx);
     RUN_TEST(test_mercedes_v0_replay_and_unlock_followup);
     RUN_TEST(test_opel_v1_xtea_and_bad_tail);
+    RUN_TEST(test_opel_v1_exact_tx_rx);
     RUN_TEST(test_gm_replay_and_checksum);
     RUN_TEST(test_mercedes_v1_tx_rx_fields);
     RUN_TEST(test_tesla_charge_five_copy_tx_rx);
     RUN_TEST(test_nidec_rke_reference_and_sanity);
+    RUN_TEST(test_nidec_rke_exact_tx_rx);
     RUN_TEST(test_renault_v2_oracle_and_bad_sync);
+    RUN_TEST(test_renault_v2_exact_tx_rx);
     RUN_TEST(test_hyundai_kia_rio_tx_rx_and_field_overrides);
     RUN_TEST(test_hyundai_kia_rio_rejections);
     RUN_TEST(test_santa_fe_tx_rx_and_field_overrides);
     RUN_TEST(test_santa_fe_rejections);
     RUN_TEST(test_vag_polo_reference_and_atlas_buttons);
     RUN_TEST(test_vag_polo_rejections);
+    RUN_TEST(test_vag_polo_exact_tx_rx);
     RUN_TEST(test_ducato_v0_reference_and_crc_status);
     RUN_TEST(test_ducato_v0_rejections);
+    RUN_TEST(test_ducato_v0_exact_tx_rx);
     RUN_TEST(test_honda_v6_tx_rx_skew_and_damage);
     RUN_TEST(test_honda_v6_foxfw_key_conversion);
     RUN_TEST(test_honda_v4_reference_and_early_completion);
     RUN_TEST(test_honda_v4_rejections);
+    RUN_TEST(test_honda_v4_exact_tx_rx);
     RUN_TEST(test_honda_v7_reference_frame);
     RUN_TEST(test_honda_v7_rejections);
+    RUN_TEST(test_honda_v7_exact_tx_rx);
     RUN_TEST(test_honda_v9_polarities_and_crc_lengths);
     RUN_TEST(test_honda_v9_rejections);
+    RUN_TEST(test_honda_v9_exact_tx_rx);
     RUN_TEST(test_honda_v2_v3_reference_frames);
     RUN_TEST(test_honda_v2_v3_rejections);
+    RUN_TEST(test_honda_v2_v3_exact_tx_rx);
+    RUN_TEST(test_continental_exact_tx_rx);
     RUN_TEST(test_continental_reference_and_copies);
     RUN_TEST(test_continental_rejections_and_button_zero);
     RUN_TEST(test_honda_v10_reference_and_short_frame);
     RUN_TEST(test_honda_v10_gating_and_continental_suppression);
+    RUN_TEST(test_honda_v10_exact_tx_rx);
     RUN_TEST(test_mitsubishi_v1_reference_and_any_fob);
     RUN_TEST(test_mitsubishi_v1_rejections_and_noise_recovery);
     RUN_TEST(test_mitsubishi_v1_same_frame_tx_rx);
@@ -8098,30 +9733,39 @@ int main(void)
     RUN_TEST(test_datsun_lada_anchor_and_rolling_tx);
     RUN_TEST(test_datsun_lada_rejections_and_preamble_gate);
     RUN_TEST(test_renault_v4_oracle_and_rejections);
+    RUN_TEST(test_renault_v4_exact_tx_rx);
     RUN_TEST(test_opel_rolling_reference_and_held);
     RUN_TEST(test_opel_rolling_next_press_tx_rx);
     RUN_TEST(test_volvo_s40_reference_and_rule);
     RUN_TEST(test_volvo_s40_gates);
+    RUN_TEST(test_volvo_s40_exact_tx_rx);
     RUN_TEST(test_lexus_ux_reference_polarity_and_skew);
     RUN_TEST(test_lexus_ux_gate_damage);
+    RUN_TEST(test_lexus_ux_exact_tx_rx);
     RUN_TEST(test_psa_two_button_reference_and_replay);
     RUN_TEST(test_psa_two_button_raw_replay_and_gates);
     RUN_TEST(test_vw1_reference_and_next_state);
     RUN_TEST(test_vw1_custom_tx_rx);
     RUN_TEST(test_ldv_v0_reference_and_timing);
     RUN_TEST(test_ldv_v0_rejections);
+    RUN_TEST(test_ldv_v0_exact_tx_rx);
     RUN_TEST(test_lexus_v0_reference_and_complement);
     RUN_TEST(test_lexus_v0_rejections);
+    RUN_TEST(test_lexus_v0_exact_tx_rx);
     RUN_TEST(test_mazda_v1_oracle_and_delegation);
     RUN_TEST(test_mazda_v1_replay_and_rejections);
     RUN_TEST(test_bmw_fzv_confirmation_and_fields);
     RUN_TEST(test_bmw_fzv_rejections_and_new_press);
+    RUN_TEST(test_bmw_fzv_exact_tx_rx);
     RUN_TEST(test_nissan_v0_reference_and_dedup);
     RUN_TEST(test_nissan_v0_rejections);
+    RUN_TEST(test_nissan_v0_exact_tx_rx);
     RUN_TEST(test_toyota_foxfw_reference_variants);
     RUN_TEST(test_toyota_foxfw_rejections);
     RUN_TEST(test_toyota_foxfw_frame_restarts);
+    RUN_TEST(test_toyota_foxfw_exact_tx_rx);
     RUN_TEST(test_bmw_v2_reference_frames);
+    RUN_TEST(test_bmw_v2_exact_tx_rx);
     RUN_TEST(test_bmw_v2_rejections);
     RUN_TEST(test_bmw_v3_reference_and_xor);
     RUN_TEST(test_bmw_v3_rejections_and_flush);
@@ -8138,18 +9782,24 @@ int main(void)
     RUN_TEST(test_suzuki_ts002_reference_and_skew);
     RUN_TEST(test_suzuki_ts002_rejections);
     RUN_TEST(test_suzuki_ts002_next_press_tx_rx);
+    RUN_TEST(test_honda_kr5v2x1x_exact_tx_rx);
     RUN_TEST(test_honda_kr5v2x1x_reference_events);
     RUN_TEST(test_honda_kr5v2x1x_rejections);
     RUN_TEST(test_honda_kr5v2x1x_honda_v5_priority);
     RUN_TEST(test_mic6sc2_reference_events_and_copies);
     RUN_TEST(test_mic6sc2_lengths_and_rejections);
+    RUN_TEST(test_mic6sc2_exact_tx_rx);
+    RUN_TEST(test_opel_mokka_exact_tx_rx);
     RUN_TEST(test_opel_mokka_documented_and_variants);
     RUN_TEST(test_opel_mokka_rejections);
     RUN_TEST(test_siemens_5wy72xx_recorded_frame_and_buttons);
     RUN_TEST(test_siemens_5wy72xx_gates_and_rejections);
+    RUN_TEST(test_siemens_5wy72xx_exact_tx_rx);
     RUN_TEST(test_alps_fwb1u545_buttons_and_timing);
     RUN_TEST(test_alps_fwb1u545_rejections);
+    RUN_TEST(test_alps_fwb1u545_exact_tx_rx);
     RUN_TEST(test_code_alarm_recorded_lock_and_buttons);
+    RUN_TEST(test_code_alarm_exact_tx_rx);
     RUN_TEST(test_code_alarm_rejections);
     RUN_TEST(test_astrostart_recorded_frame_and_buttons);
     RUN_TEST(test_astrostart_gap_windows_and_rejections);

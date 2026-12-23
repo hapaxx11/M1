@@ -513,6 +513,10 @@ static void m1_esp32_caps_init_locked(void)
         }
     }
 
+#if !M1_ESP32_AT_ENABLE
+    goto caps_fallback;
+#endif
+
     /* The M1_RPC PING did not validate — this is not a CD3 brain.  Fall back
      * to the AT probes: it is either stock/custom ESP-AT firmware or nothing
      * is connected at all.  BOTH the AT+CMD? text probe and the (now

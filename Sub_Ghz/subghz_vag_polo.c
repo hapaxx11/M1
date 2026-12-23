@@ -3,6 +3,7 @@
 /* VAG Polo/Atlas decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_vag_polo.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 static bool near(uint32_t duration, uint32_t expected)
@@ -102,4 +103,59 @@ bool subghz_vag_polo_feed(SubGhzVagPoloDecoder *decoder, bool level,
         publish(decoder->payload, signal);
     subghz_vag_polo_init(decoder);
     return known;
+}
+
+static bool vag_polo_row(const SubGhzKeyParams *params, uint8_t row[17], uint16_t *sync)
+{
+    if (!params || params->bit_count != 80u || !params->key2_present ||
+        params->key2 > 0xFFFFu)
+        return false;
+    const uint8_t high = params->key2 >> 12;
+    const bool standard = high == 0x7u || high == 0xBu;
+    const bool atlas = high == 0xDu || high == 0xFu;
+    if (!standard && !atlas)
+        return false;
+    *sync = atlas ? 0x3FCDu : 0x3F91u;
+    memset(row, 0, 17u);
+    for (uint8_t i = 0; i < 40u; i++)
+        row[i / 8u] |= 0x80u >> (i % 8u);
+    for (uint8_t i = 0; i < 16u; i++) {
+        if (((*sync >> (15u - i)) & 1u) != 0u) {
+            const uint8_t pos = 40u + i;
+            row[pos / 8u] |= 0x80u >> (pos % 8u);
+        }
+    }
+    for (uint8_t i = 0; i < 80u; i++) {
+        const bool value = i < 16u
+            ? ((params->key2 >> (15u - i)) & 1u) != 0u
+            : ((params->key_value >> (79u - i)) & 1u) != 0u;
+        if (value) {
+            const uint8_t pos = 56u + i;
+            row[pos / 8u] |= 0x80u >> (pos % 8u);
+        }
+    }
+    return true;
+}
+
+uint32_t subghz_vag_polo_required_pairs(const SubGhzKeyParams *params,
+                                        uint8_t repetitions)
+{
+    uint8_t row[17];
+    uint16_t sync;
+    if (!vag_polo_row(params, row, &sync))
+        return 0u;
+    return subghz_manchester_row_required_full_pairs(row, 136u, 300u, 300u,
+                                                     5000u, repetitions);
+}
+
+uint32_t subghz_vag_polo_encode(const SubGhzKeyParams *params,
+                                SubGhzRawPair *out, uint32_t max_pairs,
+                                uint8_t repetitions)
+{
+    uint8_t row[17];
+    uint16_t sync;
+    if (!vag_polo_row(params, row, &sync))
+        return 0u;
+    return subghz_manchester_row_encode_full(row, 136u, 300u, 300u, 5000u,
+                                             out, max_pairs, repetitions);
 }

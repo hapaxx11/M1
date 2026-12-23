@@ -6,6 +6,7 @@
 #include "subghz_elero.h"
 #include "subghz_blocks_math.h"
 #include "subghz_pcm.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 #define ELERO_BIT_US      13u
@@ -100,6 +101,7 @@ bool elero_decode_frame(const uint8_t *whitened, uint8_t byte_count,
     signal->counter = frame[1];
     signal->button = command[2];
     signal->bit_count = (uint16_t)total * 8u;
+    memcpy(signal->raw, frame, total);
     return true;
 }
 
@@ -123,4 +125,78 @@ bool elero_decode_pcm(const uint16_t *pulse_times, uint16_t pulse_count,
         }
     }
     return false;
+}
+
+static bool elero_raw(const SubGhzKeyParams *params, const uint8_t **raw,
+                      uint8_t *count)
+{
+    if (!params || params->bit_count < ELERO_MIN_BYTES * 8u ||
+        params->bit_count > ELERO_MAX_FRAME_BYTES * 8u ||
+        (params->bit_count & 7u) != 0u || !params->extension ||
+        !params->extension->raw)
+        return false;
+    *count = params->bit_count / 8u;
+    if (params->extension->raw_len != *count)
+        return false;
+    uint8_t whitened[ELERO_MAX_FRAME_BYTES];
+    memcpy(whitened, params->extension->raw, *count);
+    elero_whiten(whitened, *count);
+    EleroSignal signal;
+    if (!elero_decode_frame(whitened, *count, &signal))
+        return false;
+    *raw = params->extension->raw;
+    return true;
+}
+
+static uint32_t elero_write(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                            uint8_t repetitions)
+{
+    const uint8_t *raw;
+    uint8_t count;
+    if (!elero_raw(params, &raw, &count))
+        return 0u;
+    uint8_t frame[ELERO_MAX_FRAME_BYTES];
+    memcpy(frame, raw, count);
+    elero_whiten(frame, count);
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    subghz_manchester_row_add(out, &pos, &low, false, 20000u);
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 96u; i++)
+            subghz_manchester_row_add(out, &pos, &low,
+                                      ((0x55u >> (7u - i % 8u)) & 1u) != 0u, 13u);
+        const uint32_t sync = 0xA723A723u;
+        for (uint8_t i = 0; i < 31u; i++)
+            subghz_manchester_row_add(out, &pos, &low,
+                                      ((sync >> (31u - i)) & 1u) != 0u, 13u);
+        for (uint16_t i = 0; i < (uint16_t)count * 8u; i++)
+            subghz_manchester_row_add(out, &pos, &low,
+                ((frame[i / 8u] >> (7u - i % 8u)) & 1u) != 0u, 13u);
+        for (uint8_t i = 0; i < 16u; i++)
+            subghz_manchester_row_add(out, &pos, &low,
+                                      ((0x55u >> (7u - i % 8u)) & 1u) != 0u, 13u);
+        subghz_manchester_row_add(out, &pos, &low, false, 80000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t elero_required_pairs(const SubGhzKeyParams *params,
+                              uint8_t repetitions)
+{
+    if (repetitions == 0u)
+        return 0u;
+    return elero_write(params, NULL, repetitions);
+}
+
+uint32_t elero_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                      uint32_t max_pairs, uint8_t repetitions)
+{
+    const uint32_t required = elero_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return elero_write(params, out, repetitions);
 }

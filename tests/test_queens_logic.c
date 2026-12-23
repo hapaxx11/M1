@@ -3,7 +3,7 @@
 /**
  * @file   test_queens_logic.c
  * @brief  Host-side unit tests for the Queens puzzle game pure logic
- *         (m1_csrc/queens_logic.c).  Covers RNG, procedural generation
+ *         (apps/games/src/queens_logic.c).  Covers RNG, procedural generation
  *         (validity, region contiguity, pattern distinctness, solution
  *         uniqueness), the solver, conflict/win/auto-exclude evaluation,
  *         and the high-score table with serialize/parse round-trips.

@@ -3,6 +3,7 @@
 /* Renault/xHorse V4 decoder adapted from KAT/FoxFW (BSD-3-Clause). */
 
 #include "subghz_renault_v4.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 void subghz_renault_v4_init(SubGhzRenaultV4Decoder *decoder)
@@ -123,4 +124,71 @@ bool subghz_renault_v4_feed(SubGhzRenaultV4Decoder *decoder, bool level,
         decoder->synced = false;
     }
     return found;
+}
+
+static bool renault_v4_valid(const SubGhzKeyParams *params)
+{
+    if (!params || params->bit_count != 88u || !params->key2_present ||
+        params->key2 > 0xFFFFFFu)
+        return false;
+    uint8_t raw[11];
+    for (uint8_t i = 0; i < 8u; i++)
+        raw[i] = params->key_value >> (56u - 8u * i);
+    raw[8] = params->key2 >> 16;
+    raw[9] = params->key2 >> 8;
+    raw[10] = params->key2;
+    uint8_t check = 0;
+    for (uint8_t i = 0; i < 11u; i++)
+        check ^= raw[i];
+    const uint8_t button = raw[4] >> 4;
+    return check == 0xFFu &&
+           (button == 0x0Eu || button == 0x0Du || button == 0x0Bu || button == 7u) &&
+           ((raw[4] >> 2) & 3u) == 1u;
+}
+
+static uint32_t renault_v4_write(const SubGhzKeyParams *params,
+                                 SubGhzRawPair *out, uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        subghz_manchester_row_add(out, &pos, &low, true, 800u);
+        for (uint8_t i = 0; i < 99u; i++) {
+            bool bit;
+            if (i < 10u)
+                bit = true;
+            else if (i == 10u)
+                bit = false;
+            else if (i < 75u)
+                bit = ((params->key_value >> (74u - i)) & 1u) != 0u;
+            else
+                bit = ((params->key2 >> (98u - i)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, !bit, 125u);
+            subghz_manchester_row_add(out, &pos, &low, bit, 125u);
+        }
+        subghz_manchester_row_add(out, &pos, &low, false, 1000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_renault_v4_required_pairs(const SubGhzKeyParams *params,
+                                          uint8_t repetitions)
+{
+    if (!renault_v4_valid(params) || repetitions == 0u)
+        return 0u;
+    return renault_v4_write(params, NULL, repetitions);
+}
+
+uint32_t subghz_renault_v4_encode(const SubGhzKeyParams *params,
+                                  SubGhzRawPair *out, uint32_t max_pairs,
+                                  uint8_t repetitions)
+{
+    const uint32_t required = subghz_renault_v4_required_pairs(params, repetitions);
+    if (!renault_v4_valid(params) || !out || required == 0u || required > max_pairs)
+        return 0u;
+    return renault_v4_write(params, out, repetitions);
 }

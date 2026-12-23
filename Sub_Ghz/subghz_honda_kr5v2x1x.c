@@ -3,6 +3,7 @@
 /* Honda KR5V2X/1X decoder adapted from KAT/rtl_433 (BSD-3-Clause). */
 
 #include "subghz_honda_kr5v2x1x.h"
+#include "subghz_manchester_row.h"
 #include "subghz_blocks_math.h"
 #include <string.h>
 
@@ -90,4 +91,77 @@ bool subghz_honda_kr5v2x1x_feed(SubGhzHondaKr5v2x1xDecoder *decoder, bool level,
         decoder->time_since_last += duration;
     }
     return false;
+}
+
+static void honda_kr_set(uint8_t *row, uint16_t pos, bool value)
+{
+    if (value)
+        row[pos / 8u] |= 0x80u >> (pos % 8u);
+}
+
+static bool honda_kr_row(const SubGhzKeyParams *params, uint8_t row[19])
+{
+    if (!params || params->bit_count != 120u || !params->key2_present ||
+        params->key2 > 0x00FFFFFFFFFFFFFFULL)
+        return false;
+    uint8_t raw[15];
+    for (uint8_t i = 0; i < 8u; i++)
+        raw[i] = params->key_value >> (56u - 8u * i);
+    for (uint8_t i = 8; i < 15u; i++)
+        raw[i] = params->key2 >> (8u * (14u - i));
+    if (raw[0] != 0x62u || subghz_protocol_blocks_crc8(raw, 14u, 0x2Fu, 0u) != raw[14])
+        return false;
+    memset(row, 0, 19u);
+    for (uint8_t i = 0; i < 13u; i++)
+        honda_kr_set(row, i, (i & 1u) == 0u);
+    for (uint8_t i = 0; i < 16u; i++)
+        honda_kr_set(row, 13u + i, ((0xEC0Fu >> (15u - i)) & 1u) != 0u);
+    for (uint8_t i = 0; i < 120u; i++)
+        honda_kr_set(row, 29u + i,
+                     ((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u);
+    return true;
+}
+
+static uint32_t honda_kr_write(const uint8_t row[19], SubGhzRawPair *out,
+                               uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        subghz_manchester_row_add(out, &pos, &low, true, 60u);
+        for (uint16_t i = 0; i < 149u; i++) {
+            const bool bit = ((row[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, bit, 60u);
+            subghz_manchester_row_add(out, &pos, &low, !bit, 60u);
+        }
+        subghz_manchester_row_add(out, &pos, &low, false, 50000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_honda_kr5v2x1x_required_pairs(const SubGhzKeyParams *params,
+                                              uint8_t repetitions)
+{
+    uint8_t row[19];
+    if (!honda_kr_row(params, row) || repetitions == 0u)
+        return 0u;
+    return honda_kr_write(row, NULL, repetitions) + 1u;
+}
+
+uint32_t subghz_honda_kr5v2x1x_encode(const SubGhzKeyParams *params,
+                                      SubGhzRawPair *out, uint32_t max_pairs,
+                                      uint8_t repetitions)
+{
+    uint8_t row[19];
+    const uint32_t required = subghz_honda_kr5v2x1x_required_pairs(params, repetitions);
+    if (!honda_kr_row(params, row) || !out || required == 0u || required > max_pairs)
+        return 0u;
+    out[0].high_us = 0u;
+    out[0].low_us = 50000u;
+    const uint32_t written = honda_kr_write(row, out + 1u, repetitions);
+    return written != 0u && written < max_pairs ? written + 1u : 0u;
 }

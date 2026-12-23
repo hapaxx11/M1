@@ -2110,7 +2110,7 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 	uint64_t key2_wide = 0;
 	uint32_t key3_crc = 0;
 	uint64_t tail_raw = 0;
-	uint8_t raw_frame[14] = {0};
+	uint8_t raw_frame[40] = {0};
 	uint8_t raw_frame_len = 0;
 	SubGhzKeyExtension key_extension = {0};
 	uint16_t urmet_raw_len = 0;
@@ -2552,7 +2552,9 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			else
 			{
 				key2_wide = 0;
-				for (uint8_t i = 8u; i < raw_frame_len; i++)
+				const uint8_t key2_end = subghz_ascii_strcasecmp(key_protocol, "Honda V5") == 0 &&
+				                         raw_frame_len == 22u ? 16u : raw_frame_len;
+				for (uint8_t i = 8u; i < key2_end; i++)
 					key2_wide = (key2_wide << 8) | raw_frame[i];
 			}
 		}
@@ -2712,10 +2714,32 @@ static uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 			for (uint8_t i = 0; i < 8u; i++)
 				key_params.extra[i] = (uint8_t)(key2_wide >> (56u - i * 8u));
 		}
-		if (raw_frame_len == sizeof(raw_frame))
-			memcpy(key_params.extra, raw_frame, sizeof(raw_frame));
-		key_extension.raw = urmet_raw_len > 0u ? (const uint8_t *)sample_buf : NULL;
-		key_extension.raw_len = urmet_raw_len;
+		if (raw_frame_len == 14u)
+			memcpy(key_params.extra, raw_frame, 14u);
+		if (subghz_ascii_strcasecmp(key_protocol, "Honda V5") == 0 &&
+		    raw_frame_len == 22u)
+		{
+			memcpy(key_params.extra, raw_frame + 16, 6u);
+			key_params.extra_present = true;
+		}
+		const bool lexus_v0_raw = subghz_ascii_strcasecmp(key_protocol, "Lexus V0") == 0 &&
+		                          raw_frame_len == 28u;
+		const bool honda_v3_raw = subghz_ascii_strcasecmp(key_protocol, "HondaV2&V3") == 0 &&
+		                          key_bit_count == 120u && raw_frame_len == 15u;
+		const bool elero_raw = subghz_ascii_strcasecmp(key_protocol, "Elero") == 0 &&
+		                       key_bit_count >= 232u && key_bit_count <= 320u &&
+		                       (key_bit_count & 7u) == 0u &&
+		                       raw_frame_len == key_bit_count / 8u;
+		const bool somfy_iohc_raw = subghz_ascii_strcasecmp(key_protocol, "Somfy-IOHC") == 0 &&
+		                            key_bit_count >= 88u && key_bit_count <= 272u &&
+		                            (key_bit_count & 7u) == 0u &&
+		                            raw_frame_len == key_bit_count / 8u;
+		key_extension.raw = urmet_raw_len > 0u ? (const uint8_t *)sample_buf :
+		                    lexus_v0_raw || honda_v3_raw || elero_raw || somfy_iohc_raw
+		                        ? raw_frame : NULL;
+		key_extension.raw_len = urmet_raw_len > 0u ? urmet_raw_len :
+		                        lexus_v0_raw || honda_v3_raw || elero_raw || somfy_iohc_raw
+		                            ? raw_frame_len : 0u;
 		key_extension.gaps = urmet_gap_count > 0u
 		                         ? (const uint8_t *)sample_buf + 64 : NULL;
 		key_extension.gap_count = urmet_gap_count;

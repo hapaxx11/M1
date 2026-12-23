@@ -3,6 +3,7 @@
 /* MIC 6SC2 decoder adapted from KAT/rtl_433 (BSD-3-Clause). */
 
 #include "subghz_mic6sc2.h"
+#include "subghz_manchester_row.h"
 #include "bit_util.h"
 #include <string.h>
 
@@ -79,4 +80,45 @@ bool subghz_mic6sc2_feed(SubGhzMic6sc2Decoder *decoder, bool level,
         decoder->time_since_last += duration;
     }
     return false;
+}
+
+static bool unpack_row(const SubGhzKeyParams *params, uint8_t raw[11])
+{
+    if (!params || params->bit_count < 48u || params->bit_count > 88u ||
+        (params->bit_count > 64u && !params->key2_present))
+        return false;
+    memset(raw, 0, 11u);
+    for (uint16_t i = 0; i < params->bit_count; i++) {
+        const uint64_t source = i < 64u ? params->key_value : params->key2;
+        const uint16_t data_bits = params->bit_count < 64u ? params->bit_count : 64u;
+        const uint16_t shift = i < 64u ? data_bits - 1u - i
+                                       : params->bit_count - 1u - i;
+        if (((source >> shift) & 1u) != 0u)
+            raw[i / 8u] |= 0x80u >> (i % 8u);
+    }
+    uint8_t check = 0;
+    for (uint8_t i = 2; i < 11u; i++)
+        check ^= raw[i];
+    return raw[0] == 0x55u && raw[1] == 0x54u && check == 0u;
+}
+
+uint32_t subghz_mic6sc2_required_pairs(const SubGhzKeyParams *params,
+                                       uint8_t repetitions)
+{
+    uint8_t raw[11];
+    if (!unpack_row(params, raw))
+        return 0u;
+    return subghz_manchester_row_required_pairs(raw, params->bit_count, 250u,
+                                                250u, 20000u, repetitions);
+}
+
+uint32_t subghz_mic6sc2_encode(const SubGhzKeyParams *params,
+                               SubGhzRawPair *out, uint32_t max_pairs,
+                               uint8_t repetitions)
+{
+    uint8_t raw[11];
+    if (!unpack_row(params, raw))
+        return 0u;
+    return subghz_manchester_row_encode(raw, params->bit_count, 250u,
+                                        250u, 20000u, out, max_pairs, repetitions);
 }

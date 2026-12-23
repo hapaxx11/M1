@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -26,5 +27,10 @@ void subghz_siemens_5wy72xx_init(SubGhzSiemens5wy72xxDecoder *decoder);
 bool subghz_siemens_5wy72xx_feed(SubGhzSiemens5wy72xxDecoder *decoder, bool level,
                                  uint32_t duration,
                                  SubGhzSiemens5wy72xxSignal *signal);
+uint32_t subghz_siemens_5wy72xx_required_pairs(const SubGhzKeyParams *params,
+                                               uint8_t repetitions);
+uint32_t subghz_siemens_5wy72xx_encode(const SubGhzKeyParams *params,
+                                       SubGhzRawPair *out, uint32_t max_pairs,
+                                       uint8_t repetitions);
 
 #endif

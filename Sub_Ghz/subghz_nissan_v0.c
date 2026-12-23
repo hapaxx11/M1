@@ -3,6 +3,7 @@
 /* Nissan V0 codec adapted from KAT/FoxFW (BSD-3-Clause). */
 
 #include "subghz_nissan_v0.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 void subghz_nissan_v0_init(SubGhzNissanV0Decoder *decoder)
@@ -69,4 +70,26 @@ bool subghz_nissan_v0_feed(SubGhzNissanV0Decoder *decoder, bool level,
     if (decoder->half_bit_count >= 380u)
         return process(decoder, signal);
     return false;
+}
+
+uint32_t subghz_nissan_v0_required_pairs(const SubGhzKeyParams *params,
+                                         uint8_t repetitions)
+{
+    if (!params || params->bit_count != 64u || repetitions == 0u ||
+        (params->key_value & 0xFC00000000000000ULL) != 0xC400000000000000ULL ||
+        (params->key_value & 0xFC00ULL) != 0x0800ULL)
+        return 0u;
+    return subghz_differential_row_required_pairs(params->key_value, 24u,
+                                                  500u, 6000u, repetitions);
+}
+
+uint32_t subghz_nissan_v0_encode(const SubGhzKeyParams *params,
+                                 SubGhzRawPair *out, uint32_t max_pairs,
+                                 uint8_t repetitions)
+{
+    const uint32_t required = subghz_nissan_v0_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return subghz_differential_row_encode(params->key_value, 24u, 500u, 6000u,
+                                          out, max_pairs, repetitions);
 }

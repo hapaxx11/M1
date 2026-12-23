@@ -4,7 +4,8 @@
  * m1_http_client.c
  *
  * Reusable HTTP client module for M1.
- * Native CD3 uses M1_RPC; legacy firmware uses ESP32-C6 AT commands.
+ * Native CD3 uses M1_RPC. Legacy ESP-AT commands are disabled with
+ * M1_ESP32_AT_ENABLE=0; unsupported transports fail explicitly.
  *
  * M1 Project
  */
@@ -228,6 +229,8 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 	if (!wifi_is_connected())
 		return HTTP_ERR_NO_WIFI;
 	bool rpc_transport = m1_esp32_active_transport() == ESP32_TRANSPORT_RPC;
+	if (!M1_ESP32_AT_ENABLE && !rpc_transport)
+		return HTTP_ERR_UNSUPPORTED_TRANSPORT;
 	if (!m1_esp32_get_init_status() || (!rpc_transport && !get_esp32_main_init_status()))
 		return HTTP_ERR_ESP_NOT_READY;
 
@@ -1085,6 +1088,8 @@ http_status_t http_download_to_file(const char *url, const char *sd_path,
 	if (!wifi_is_connected())
 		return HTTP_ERR_NO_WIFI;
 	bool rpc_transport = m1_esp32_active_transport() == ESP32_TRANSPORT_RPC;
+	if (!M1_ESP32_AT_ENABLE && !rpc_transport)
+		return HTTP_ERR_UNSUPPORTED_TRANSPORT;
 	if (!m1_esp32_get_init_status() || (!rpc_transport && !get_esp32_main_init_status()))
 		return HTTP_ERR_ESP_NOT_READY;
 

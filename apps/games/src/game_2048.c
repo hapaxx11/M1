@@ -352,7 +352,7 @@ static void g2048_draw_cell(uint8_t col, uint8_t row, uint16_t val)
     }
     else
     {
-        u8g2_SetFont(&m1_u8g2, u8g2_font_u8glib_4_tf);   /* tiny, fits 4-5 digit values */
+        u8g2_SetFont(&m1_u8g2, u8g2_font_4x6_tr);   /* tiny, fits 4-5 digit values */
     }
 
     uint8_t sw = u8g2_GetStrWidth(&m1_u8g2, buf);

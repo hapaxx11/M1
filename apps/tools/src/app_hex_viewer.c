@@ -4,7 +4,7 @@
  * @file   app_hex_viewer.c
  * @brief  Hex viewer utility — SD card hex/ASCII file viewer.
  *
- * User picks a file via storage_browse(), then views a hex dump with ASCII
+ * User picks a file through the app-native FatFs browser, then views a hex dump with ASCII
  * preview.  Shows 4 rows × 6 bytes (24 bytes/page).  UP/DOWN scrolls by
  * row, LEFT/RIGHT scrolls by page, OK opens file browser, BACK exits.
  *
@@ -13,21 +13,15 @@
  *   - Pure formatting logic extracted to hex_viewer.c/h for testability
  */
 
-#include "m1_compile_cfg.h"
-
-#ifdef M1_APP_GAMES_ENABLE
-
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include "ff.h"
 #include "m1_games.h"
-#include "m1_storage.h"
-#include "m1_display.h"
-#include "m1_lcd.h"
 #include "m1_button_bar.h"
 #include "hex_viewer.h"
+#include "app_file_browser.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -71,7 +65,6 @@ static void hex_viewer_close(hex_viewer_state_t *st)
 
 static bool hex_viewer_pick_file(hex_viewer_state_t *st)
 {
-    S_M1_file_info *f_info;
     FRESULT res;
 
     if (st == NULL)
@@ -80,24 +73,12 @@ static bool hex_viewer_pick_file(hex_viewer_state_t *st)
     }
 
     hex_viewer_close(st);
-    f_info = storage_browse(NULL);
-    if (f_info == NULL || !f_info->file_is_selected)
+    if (!app_file_browser_pick(NULL, NULL, st->path, sizeof(st->path)))
     {
         return false;
     }
-
-    {
-        int n = snprintf(st->path, sizeof(st->path), "%s/%s",
-                         f_info->dir_name, f_info->file_name);
-        if (n < 0 || (size_t)n >= sizeof(st->path))
-        {
-            st->file_open = false;
-            st->file_size = 0U;
-            st->offset = 0U;
-            return false;
-        }
-    }
-    strncpy(st->name, f_info->file_name, sizeof(st->name) - 1U);
+    const char *filename = fu_get_filename(st->path);
+    strncpy(st->name, filename, sizeof(st->name) - 1U);
     st->name[sizeof(st->name) - 1U] = '\0';
 
     res = f_open(&st->file, st->path, FA_READ | FA_OPEN_EXISTING);
@@ -109,7 +90,7 @@ static bool hex_viewer_pick_file(hex_viewer_state_t *st)
         return false;
     }
 
-    st->file_size = f_size(&st->file);
+    st->file_size = m1app_file_size(&st->file);
     st->offset = 0U;
     st->file_open = true;
     return true;
@@ -284,5 +265,3 @@ void app_hex_viewer_run(void)
         }
     }
 }
-
-#endif /* M1_APP_GAMES_ENABLE */

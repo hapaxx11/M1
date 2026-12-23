@@ -522,7 +522,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         protocol == (uint16_t)HONDA_V7 || protocol == (uint16_t)OPEL_MOKKA)
         return 3u;
     if (protocol == (uint16_t)MITSUBISHI_V0 || protocol == (uint16_t)CHEVROLET_V0 ||
-        protocol == (uint16_t)OPEL_V1 || protocol == (uint16_t)HONDA_V10 ||
+        protocol == (uint16_t)OPEL_V0 || protocol == (uint16_t)OPEL_V1 ||
+        protocol == (uint16_t)HONDA_V10 ||
         protocol == (uint16_t)RENAULT_V1_ARF ||
         protocol == (uint16_t)SIEMENS_5WY72XX)
         return 4u;
@@ -542,7 +543,8 @@ static inline uint8_t subghz_capture_key2_len(uint16_t protocol,
         protocol == (uint16_t)SOMFY_IOHC || protocol == (uint16_t)ROJAFLEX ||
         protocol == (uint16_t)SUBARU_V2 || protocol == (uint16_t)BMW ||
         protocol == (uint16_t)HONDA_V5 || protocol == (uint16_t)MERCEDES_V1 ||
-        protocol == (uint16_t)HONDA_V9 || protocol == (uint16_t)BMW_CAS3)
+        protocol == (uint16_t)HONDA_V9 || protocol == (uint16_t)BMW_CAS3 ||
+        protocol == (uint16_t)LEXUS_UX)
         return 8u;
     if (protocol == (uint16_t)SOMFY_KEYTIS)
         return 3u;
@@ -563,6 +565,13 @@ static inline uint8_t subghz_capture_key2_len_for_bits(uint16_t protocol,
 {
     if (protocol == (uint16_t)MIC6SC2)
         return bit_count > 64u ? (bit_count - 64u + 7u) / 8u : 0u;
+    if (protocol == (uint16_t)HONDA_V2_V3) {
+        if (bit_count == 120u)
+            return 8u;
+        if (bit_count == 148u)
+            return 5u;
+        return 0u;
+    }
     return subghz_capture_key2_len(protocol, serial_number);
 }
 
@@ -582,15 +591,63 @@ static inline uint8_t subghz_capture_raw_len(uint16_t protocol)
     return 0u;
 }
 
+static inline uint8_t subghz_capture_raw_len_for_bits(uint16_t protocol,
+                                                       uint16_t bit_count)
+{
+    if (protocol == (uint16_t)HONDA_V5 && bit_count == 168u)
+        return 22u;
+    if (protocol == (uint16_t)LEXUS_V0 && bit_count == 224u)
+        return 28u;
+    if (protocol == (uint16_t)HONDA_V2_V3 && bit_count == 120u)
+        return 15u;
+    if (protocol == (uint16_t)ELERO && bit_count >= 232u && bit_count <= 320u &&
+        (bit_count & 7u) == 0u)
+        return bit_count / 8u;
+    if (protocol == (uint16_t)SOMFY_IOHC && bit_count >= 88u && bit_count <= 272u &&
+        (bit_count & 7u) == 0u)
+        return bit_count / 8u;
+    return subghz_capture_raw_len(protocol);
+}
+
 /** Pack complete frames without adding storage to the 50-entry history. */
 static inline uint8_t subghz_capture_raw_bytes(const SubGHz_Dec_Info_t *info,
-                                               uint8_t out[14])
+                                               uint8_t *out)
 {
-    const uint8_t len = subghz_capture_raw_len(info->protocol);
+    const uint8_t len = subghz_capture_raw_len_for_bits(info->protocol, info->bit_len);
     if (len == 0)
         return 0;
+    if (info->protocol == (uint16_t)LEXUS_V0 && info->bit_len == 224u) {
+        if (info->capture_frame_len != 28u)
+            return 0;
+        for (uint8_t i = 0; i < 28u; i++)
+            out[i] = info->capture_frame[i];
+        return len;
+    }
+    if (info->protocol == (uint16_t)HONDA_V2_V3 && info->bit_len == 120u) {
+        if (info->capture_frame_len != 15u)
+            return 0;
+        for (uint8_t i = 0; i < 15u; i++)
+            out[i] = info->capture_frame[i];
+        return len;
+    }
+    if (info->protocol == (uint16_t)ELERO || info->protocol == (uint16_t)SOMFY_IOHC) {
+        if (info->capture_frame_len != len)
+            return 0;
+        for (uint8_t i = 0; i < len; i++)
+            out[i] = info->capture_frame[i];
+        return len;
+    }
     for (uint8_t i = 0; i < 8u; i++)
         out[i] = (uint8_t)(info->key >> (56u - i * 8u));
+    if (info->protocol == (uint16_t)HONDA_V5 && info->bit_len == 168u) {
+        if (info->capture_frame_len != 6u)
+            return 0;
+        for (uint8_t i = 8u; i < 16u; i++)
+            out[i] = (uint8_t)(info->key2 >> ((15u - i) * 8u));
+        for (uint8_t i = 0; i < 6u; i++)
+            out[16u + i] = info->capture_frame[i];
+        return len;
+    }
     for (uint8_t i = 8u; i < len; i++)
         out[i] = (uint8_t)(info->key2 >> ((len - 1u - i) * 8u));
     return len;

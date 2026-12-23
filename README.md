@@ -85,9 +85,11 @@ project discussion, and related project resources:
 ### Sub-GHz Enhancements
 - **218 Sub-GHz registry protocols** — Princeton, CAME, Nice Flo, Keeloq, Security+ 1.0/2.0, Linear, Holtek, Hormann, Marantec, Somfy, Ansonic, BETT, Clemsa, Doitrand, FireFly, Allstar Firefly, CAME Twee/Atomo, Nice Flor S/One/O-Code, Alutech AT-4N, Centurion, Kinggates Stylo, Megacode, Mastercode, Chamberlain 7/8/9-bit and tri-state, PPA, Freezer, Faac TM, Proteco, Doorbell32, KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, Cardin S508, BelKorn, Urmet, Elero, Somfy-IOHC, RojaFlex, Microchip-HCS361/HCS362, Dooya, Honeywell, Intertechno, Elro, Nord ICE, Acurite (incl. 592TXR/986), Bresser, Oregon v1/v2/v3, LaCrosse, Scher-Khan, Compustar-1WG3R, Toyota/Toyota FoxFW, Treadmill37, Ford V3, MARELLI saved-key replay, Fiat Ducato V0, JLR V2, Renault 1-Button/V1 ARF/V2/xHorse V4, Isuzu Static/Rolling, Kia Mobis/Denso/Forte, Hyundai/Kia RIO, SantaFe 13-16, GM RFA, Subaru V1/V2, Mitsubishi V0/V1, Opel V0/V1/Rolling/Mokka, Chevrolet V0, Porsche Cayenne, VAG Polo/Atlas, Audi V3, BMW/BMW FZV/BMW V2/BMW-Mini V3/BMW CAS3, Mazda V1/V2/Siemens, Siemens-5WY72XX, Sheriff CFM, Honda V4/V5/V6/V7/V9/V10/KR5V2X1X, Hitag2 RKE, Alps-FWB1U545, HondaV2&V3, Continental-KR5V2X, Mercedes V0/V1, Opel V1, GM, Tesla Charge, Nidec RKE, Nissan V0, Chrysler-CarRemote, Datsun Lada, Suzuki TS002, MIC6SC2-CarRemote, CodeAlarm-FRDPC2002, Astrostart-2000, Audiovox-PROOE3B, Volvo S40, Lexus UX, PSA 2-Button, VW-1, LDV V0, Lexus V0, Phoenix V2, Auriol AHFL, GT-WT-02, Kedsum-TH, ThermoPro TX-4, LaCrosse TX141THBv2, Wendox W6726, DITEC GOL4, Honeywell WDB, X10, FireCracker/CM17A, TX-8300, POCSAG pager decode, and more
 - **Sub-GHz capture and replay reliability** — ring-buffer and edge-filter handling improve continuous capture; raw timings survive buffer boundaries, malformed or oversized hex inputs are rejected, and Endless TX completes its configured tail after OK release
+- **Exact-replay expansion** — 42 decoder-derived/custom replay paths now cover additional Honda, Lexus, Kia, BMW, Renault, gate, home, and fixed-code formats, including Elero's 13 µs FSK PCM and Somfy-IOHC UART framing. Honda V5 168-bit, Lexus V0, Honda V3, Elero, and Somfy-IOHC require their complete persisted Raw frames; older incomplete captures remain receive-only
 - **Automotive protocol coverage** — Ford V3 decoding supports US/EU variants across 315/433 MHz and preserves full raw frames with variant metadata in `.sub` and `.sgh` captures; automotive presets include 315 MHz PSA/Ford coverage and 434.25 MHz Ford. Scher-Khan Magic Code/Magicar PRO decodes 35-, 51-, 57-, 63-, and 64-bit AM/FM frames, recovers PRO1/PRO2 fields, and supports 51/57-bit forward transmission with counter advancement
 - **Saved-signal details and editing** — Phoenix V2 button/counter editing and protocol info views for Nice FloR-S, CAME Atomo, Alutech AT-4N, and Phoenix V2; Flipper-compatible protocol-name aliases improve file interoperability
 - **Nine general modulation profiles** — AM270, AM650, FM238, FM476, FM12K, MSK100K, GFSK10K, Ford FM24K, and HondaFM with complete WDS-generated SI4463 modem, BCR/decimation, raw-data, channel-filter, AGC, and synthesizer configurations; HondaFM replaces the Proto Pirate Models DB's approximate FM476 fallback with its exact custom-profile parameters
+- **Expanded Smart ID signatures** — 13 additional automotive, blind, and shutter fingerprints, including Elero's 13 µs FSK and Somfy-IOHC UART. Guided handoff selects MSK100K for Elero and HondaFM for Honda V5 FSK captures, while other FSK protocols retain FM476
 - **Restaurant Pager app** — receive Princeton/SMC5326 restaurant pages; edit TD157/TD165/TD174 plus experimental L8R/L8S layouts; replay one pager or explicitly confirmed batches; save named stations by category; and configure pager limits and TX repeats. Uses the onboard SI4463.
 - **POCSAG/FLEX Pager app** — live POCSAG 512/1200/2400 and FLEX 1600/2, 3200/2, 3200/4, or 6400/4 reception with BCH correction, two-error sync tolerance, explicit erasures, short/long capcodes, alphanumeric, numeric, tone and binary pages, fragmented-message joining, duplicate suppression, and scrollable details. Six WDS receive profiles cover FM95, narrow/wide POCSAG, FLEX2, and both FLEX4 rates; FLEX4 pairs synchronous `RX_DATA` bits into dibits with bounded buffering and honors the Pagers exclusion group. The action menu also sends POCSAG 512/1200/2400 and FLEX 1600/2, 3200/4, or 6400/4 short-capcode messages with full-message review, explicit confirmation, automatic modem selection, and regional TX checks. FLEX4 uses a two-phase radio-clock-driven synchronous engine with WDS-generated 1600/3200/6400 TX profiles. Exact-address and message-kind filters control display/history admission; the latest ten pages persist on SD; optional MM:SS or full FLEX clock sync uses valid FIW/BIW timing. The latest received page supplies default protocol, address, frequency, and supported baud/function without copying its text, while manual edits remain preserved.
 - **Weather Station** — non-blocking receiver with regional frequency hopping enabled by default, automatic OOK/FSK scanning, sensor history and readings, and fixed-frequency configuration when hopping is disabled; decodes Oregon v2, Acurite 606TX/609TXC/592TXR/986, LaCrosse TX141THBv2, Auriol, GT-WT-02, Kedsum-TH, ThermoPro TX-4, Solight TE44, Vauno EN8822C, Emos E601x sensors
@@ -154,10 +156,13 @@ project discussion, and related project resources:
 - **ELF app loader** — load and run third-party apps from SD card
 - Browse and launch `.m1app` files from the Apps menu
 - **Meshtastic** — bundled UART client with broadcast/direct messages, node roster, signal and telemetry views, notifications, and node configuration; see [`apps/meshtastic/README.md`](apps/meshtastic/README.md) for installation and wiring
+- **External game apps** — 2048, Coin Flip, Dice, Flappy, Pong, Queens, Rock Paper Scissors, Snake, Tetris, and T-Rex, bundled in `m1-assets.zip` under `apps/Games/`; see [`apps/games/README.md`](apps/games/README.md)
+- **Categorized Apps UI** — Games, Media, Sub-GHz, and Tools folders; Meshtastic is under Sub-GHz, Music Player is under Media, and Hex Viewer is under Tools
 
 ### Games & Entertainment
-- **Queens** — Hapax-original built-in game; other game sources remain available for future conversion to external apps
-- **Music Player** — plays Flipper Music Format (`.fmf`) files from `SD:/Music/`
+- The built-in Games menu has been removed. All ten games, including the Hapax-original Queens puzzle, launch through **Apps → Games**.
+- **Music Player** — external app under **Apps → Media**, plays Flipper Music Format (`.fmf`) files from `SD:/Music/`.
+- **Hex Viewer** — external app under **Apps → Tools**. Clock has been removed.
 
 ### WiFi
 
@@ -303,13 +308,12 @@ Flipper/doctor-firmware HiTag2 UID keys can be copied to `SubGHz/assets/hitag2_k
 - **Storage:** microSD card
 - **Hardware revision:** 2.x
 
-> **ESP32 firmware required:** Hapax supports multiple ESP32-C6 coprocessor
-> firmware variants. The native **CD3 brain** firmware is recommended for its
-> broad feature set and uses native M1_RPC; compatible binary-SPI and AT-over-SPI
-> variants are also supported. Feature availability varies by firmware. See
-> [`documentation/esp32_firmware.md`](documentation/esp32_firmware.md) for the
-> compatibility matrix and flashing guidance. The stock Espressif UART-based AT
-> firmware is not compatible.
+> **ESP32 firmware required:** The native **CD3 brain** firmware is recommended
+> for its broad feature set and uses native M1_RPC. Hapax, C3 brain, MtkCore,
+> and SiN360 binary transports are supported. Legacy ESP-AT text firmware is
+> excluded from the current STM32 build. Feature availability varies by
+> firmware. See [`documentation/esp32_firmware.md`](documentation/esp32_firmware.md)
+> for the compatibility matrix and flashing guidance.
 
 ## Building
 

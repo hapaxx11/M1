@@ -61,6 +61,7 @@
 #include "subghz_compustar_1wg3r.h"
 #include "subghz_audiovox_pro_oe3b.h"
 #include "subghz_hitag2_rke.h"
+#include <string.h>
 
 #define RENAULT_ONE_BUTTON_TE 473u
 #define ISUZU_STATIC_TE 523u
@@ -576,6 +577,9 @@ uint8_t subghz_decode_honda_v5(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.n8_buttonid = signal.button;
         subghz_decenc_ctl.ndecodedbitlength = signal.bit_count;
         subghz_decenc_ctl.ndecodeddelay = 63;
+        subghz_decenc_ctl.capture_frame_len = signal.bit_count == 168u ? 6u : 0u;
+        if (signal.bit_count == 168u)
+            memcpy(subghz_decenc_ctl.capture_frame, signal.tail, 6u);
         subghz_decenc_ctl.ndecodedprotocol = protocol;
         return 0;
     }
@@ -1143,6 +1147,10 @@ uint8_t subghz_decode_honda_v2_v3(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.ndecodedbitlength = signal.bit_count;
         subghz_decenc_ctl.ndecodeddelay = signal.bit_count == 148u ? 96 : 250;
         subghz_decenc_ctl.ndecodedprotocol = protocol;
+        if (signal.bit_count == 120u) {
+            memcpy(subghz_decenc_ctl.capture_frame, signal.raw, sizeof(signal.raw));
+            subghz_decenc_ctl.capture_frame_len = sizeof(signal.raw);
+        }
         return 0;
     }
     return 1;
@@ -1643,6 +1651,8 @@ uint8_t subghz_decode_lexus_v0(uint16_t protocol, uint16_t pulse_count)
         subghz_decenc_ctl.ndecodedbitlength = 224;
         subghz_decenc_ctl.ndecodeddelay = 350;
         subghz_decenc_ctl.ndecodedprotocol = protocol;
+        memcpy(subghz_decenc_ctl.capture_frame, signal.raw, sizeof(signal.raw));
+        subghz_decenc_ctl.capture_frame_len = sizeof(signal.raw);
         return 0;
     }
     return 1;

@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -26,5 +27,10 @@ typedef struct {
 void subghz_ducato_v0_init(SubGhzDucatoV0Decoder *decoder);
 bool subghz_ducato_v0_feed(SubGhzDucatoV0Decoder *decoder, bool level,
                            uint32_t duration, SubGhzDucatoV0Signal *signal);
+uint32_t subghz_ducato_v0_required_pairs(const SubGhzKeyParams *params,
+                                         uint8_t repetitions);
+uint32_t subghz_ducato_v0_encode(const SubGhzKeyParams *params,
+                                 SubGhzRawPair *out, uint32_t max_pairs,
+                                 uint8_t repetitions);
 
 #endif

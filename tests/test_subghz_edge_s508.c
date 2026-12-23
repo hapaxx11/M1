@@ -142,6 +142,39 @@ static void test_s508_polarities_and_biased_timing(void)
     }
 }
 
+static void test_s508_exact_replay_roundtrip(void)
+{
+    SubGhzKeyParams params = {
+        .key_value = 0xFEDCBA9876543210ULL,
+        .bit_count = 128,
+        .key2 = 0x0123456789ABCDEFULL,
+        .key2_present = true,
+    };
+    const uint32_t required = s508_required_pairs(&params, 3);
+    TEST_ASSERT_GREATER_THAN_UINT32(0, required);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(512, required);
+    SubGhzRawPair out[512];
+    TEST_ASSERT_EQUAL_UINT32(required, s508_encode(&params, out, 512, 3));
+    S508Decoder decoder;
+    s508_decoder_reset(&decoder);
+    EdgeS508Signal signal = {0};
+    uint8_t hits = 0;
+    for (uint32_t i = 0; i < required; i++) {
+        if (out[i].high_us && s508_feed(&decoder, true, out[i].high_us, &signal))
+            hits++;
+        if (out[i].low_us && s508_feed(&decoder, false, out[i].low_us, &signal))
+            hits++;
+    }
+    TEST_ASSERT_EQUAL_UINT8(3, hits);
+    TEST_ASSERT_EQUAL_HEX64(params.key2, signal.data);
+    TEST_ASSERT_EQUAL_HEX64(params.key_value, signal.key2);
+    TEST_ASSERT_EQUAL_UINT32(0, s508_encode(&params, out, required - 1, 3));
+    params.key2_present = false;
+    TEST_ASSERT_EQUAL_UINT32(0, s508_required_pairs(&params, 3));
+    params.bit_count = 64;
+    TEST_ASSERT_EQUAL_UINT32(0, s508_required_pairs(&params, 3));
+}
+
 static void test_s508_rejects_invalid_pulse_and_missing_sync(void)
 {
     const uint32_t biased[4] = { 140, 225, 95, 175 };
@@ -191,6 +224,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_edge_roundtrip_channels_and_validation);
     RUN_TEST(test_s508_polarities_and_biased_timing);
+    RUN_TEST(test_s508_exact_replay_roundtrip);
     RUN_TEST(test_s508_rejects_invalid_pulse_and_missing_sync);
     RUN_TEST(test_m1_adapters);
     return UNITY_END();

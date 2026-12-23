@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -29,5 +30,10 @@ bool subghz_alps_fwb1u545_feed(SubGhzAlpsFwb1u545Decoder *decoder, bool level,
                                SubGhzAlpsFwb1u545Signal *signal);
 bool subghz_alps_fwb1u545_validate(uint64_t data, uint16_t extra,
                                    SubGhzAlpsFwb1u545Signal *signal);
+uint32_t subghz_alps_fwb1u545_required_pairs(const SubGhzKeyParams *params,
+                                             uint8_t repetitions);
+uint32_t subghz_alps_fwb1u545_encode(const SubGhzKeyParams *params,
+                                     SubGhzRawPair *out, uint32_t max_pairs,
+                                     uint8_t repetitions);
 
 #endif

@@ -47,6 +47,9 @@ uint32_t edge_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
 void s508_decoder_reset(S508Decoder *decoder);
 bool s508_feed(S508Decoder *decoder, bool level, uint32_t duration,
                EdgeS508Signal *signal);
+uint32_t s508_required_pairs(const SubGhzKeyParams *params, uint8_t repetitions);
+uint32_t s508_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                     uint32_t max_pairs, uint8_t repetitions);
 void subghz_edge_s508_reset(void);
 
 #ifdef __cplusplus

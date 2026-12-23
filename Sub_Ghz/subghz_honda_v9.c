@@ -3,6 +3,7 @@
 /* Honda V9 decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_honda_v9.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 static uint8_t classify(uint32_t duration)
@@ -140,4 +141,59 @@ bool subghz_honda_v9_feed(SubGhzHondaV9Decoder *decoder, bool level,
     }
     decoder->count = 0;
     return found;
+}
+
+static uint32_t honda_v9_write(const SubGhzKeyParams *params,
+                               SubGhzRawPair *out, uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    uint8_t raw[17];
+    for (uint8_t i = 0; i < 8u; i++) {
+        raw[i] = params->key_value >> (56u - 8u * i);
+        raw[8u + i] = params->key2 >> (56u - 8u * i);
+    }
+    raw[16] = subghz_honda_v9_received_crc(params->key_value, params->key2,
+                                           params->bit_count);
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 55u; i++) {
+            subghz_manchester_row_add(out, &pos, &low, true, 63u);
+            subghz_manchester_row_add(out, &pos, &low, false, 63u);
+        }
+        for (uint8_t i = 0; i < params->bit_count; i++) {
+            const bool bit = ((raw[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, !bit, 63u);
+            subghz_manchester_row_add(out, &pos, &low, bit, 63u);
+        }
+        subghz_manchester_row_add(out, &pos, &low, true, 63u);
+        subghz_manchester_row_add(out, &pos, &low, false, 9000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_honda_v9_required_pairs(const SubGhzKeyParams *params,
+                                        uint8_t repetitions)
+{
+    if (!params || !params->key2_present || repetitions == 0u)
+        return 0u;
+    const uint8_t crc = subghz_honda_v9_received_crc(
+        params->key_value, params->key2, params->bit_count);
+    if (!subghz_honda_v9_validate_frame(params->key_value, params->key2,
+                                        crc, params->bit_count))
+        return 0u;
+    return honda_v9_write(params, NULL, repetitions);
+}
+
+uint32_t subghz_honda_v9_encode(const SubGhzKeyParams *params,
+                                SubGhzRawPair *out, uint32_t max_pairs,
+                                uint8_t repetitions)
+{
+    const uint32_t required = subghz_honda_v9_required_pairs(params, repetitions);
+    if (!params || !out || required == 0u || required > max_pairs)
+        return 0u;
+    return honda_v9_write(params, out, repetitions);
 }

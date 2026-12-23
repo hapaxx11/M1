@@ -689,13 +689,11 @@ void test_find_firecracker(void)
 	TEST_ASSERT_NOT_NULL(proto);
 	TEST_ASSERT_EQUAL(SubGhzProtocolTypeStatic, proto->type);
 	TEST_ASSERT_EQUAL_UINT16(40, proto->timing.min_count_bit_for_found);
-	/* CM17A/X10 uses constant-short-HIGH PWM; generic encoder is incompatible,
-	 * so Send flag is intentionally absent until a protocol-specific TX encoder
-	 * is implemented. Verify decode/save-only flags are present. */
+	/* CM17A/X10 uses a dedicated constant-short-HIGH encoder. */
 	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_AM,        proto->flags);
 	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Decodable, proto->flags);
-	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Save,      proto->flags);
-	TEST_ASSERT_BITS_LOW(SubGhzProtocolFlag_Send,       proto->flags);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+	                      proto->flags);
 	/* Frequency: 315 and/or 433 MHz */
 	uint32_t freq_flags = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433;
 	TEST_ASSERT_TRUE_MESSAGE((proto->flags & freq_flags) != 0,
@@ -779,6 +777,46 @@ void test_dynamic_protocols_have_no_send_flag(void)
 		if (strcmp(proto->name, "Hitag2") == 0) continue;
 		if (strcmp(proto->name, "Microchip-HCS361") == 0) continue;
 		if (strcmp(proto->name, "Microchip-HCS362") == 0) continue;
+		if (strcmp(proto->name, "CodeAlarm-FRDPC2002") == 0) continue;
+		if (strcmp(proto->name, "MIC6SC2-CarRemote") == 0) continue;
+		if (strcmp(proto->name, "Siemens-5WY72XX") == 0) continue;
+		if (strcmp(proto->name, "Alps-FWB1U545") == 0) continue;
+		if (strcmp(proto->name, "Cardin S508") == 0) continue;
+		if (strcmp(proto->name, "Renault 1-Button") == 0) continue;
+		if (strcmp(proto->name, "Kia Mobis") == 0) continue;
+		if (strcmp(proto->name, "Kia Denso") == 0) continue;
+		if (strcmp(proto->name, "Kia Forte") == 0) continue;
+		if (strcmp(proto->name, "Honda V5") == 0) continue;
+		if (strcmp(proto->name, "Honda-KR5V2X1X") == 0) continue;
+		if (strcmp(proto->name, "Opel-Mokka") == 0) continue;
+		if (strcmp(proto->name, "Continental-KR5V2X") == 0) continue;
+		if (strcmp(proto->name, "Renault V2") == 0) continue;
+		if (strcmp(proto->name, "Honda V7") == 0) continue;
+		if (strcmp(proto->name, "Nidec RKE") == 0) continue;
+		if (strcmp(proto->name, "VAG Polo") == 0) continue;
+		if (strcmp(proto->name, "Honda V4") == 0) continue;
+		if (strcmp(proto->name, "Fiat Ducato V0") == 0) continue;
+		if (strcmp(proto->name, "BMW V2") == 0) continue;
+		if (strcmp(proto->name, "GM RFA") == 0) continue;
+		if (strcmp(proto->name, "Isuzu Rolling") == 0) continue;
+		if (strcmp(proto->name, "Chevrolet V0") == 0) continue;
+		if (strcmp(proto->name, "Subaru V2") == 0) continue;
+		if (strcmp(proto->name, "Toyota (FoxFW)") == 0) continue;
+		if (strcmp(proto->name, "Renault/xHorse V4") == 0) continue;
+		if (strcmp(proto->name, "Honda V10") == 0) continue;
+		if (strcmp(proto->name, "Honda V9") == 0) continue;
+		if (strcmp(proto->name, "LDV V0") == 0) continue;
+		if (strcmp(proto->name, "Volvo S40") == 0) continue;
+		if (strcmp(proto->name, "BMW FZV") == 0) continue;
+		if (strcmp(proto->name, "Nissan V0") == 0) continue;
+		if (strcmp(proto->name, "Lexus UX") == 0) continue;
+		if (strcmp(proto->name, "Lexus V0") == 0) continue;
+		if (strcmp(proto->name, "HondaV2&V3") == 0) continue;
+		if (strcmp(proto->name, "Elero") == 0) continue;
+		if (strcmp(proto->name, "Somfy-IOHC") == 0) continue;
+		if (strcmp(proto->name, "Opel V1") == 0) continue;
+		if (strcmp(proto->name, "Opel V0") == 0) continue;
+		if (strcmp(proto->name, "JLR V2") == 0) continue;
 
 		char msg[128];
 		snprintf(msg, sizeof(msg),
@@ -1131,6 +1169,23 @@ void test_bmw_fzv_precedes_nissan_v0(void)
 	const int16_t nissan = subghz_protocol_find_by_name("Nissan V0");
 	TEST_ASSERT_GREATER_OR_EQUAL_INT(0, bmw);
 	TEST_ASSERT_LESS_THAN_INT(nissan, bmw);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+		subghz_protocol_get((uint16_t)bmw)->flags);
+	TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+		subghz_protocol_get((uint16_t)nissan)->flags);
+}
+
+void test_exact_replay_registry_metadata(void)
+{
+	const char *names[] = {"Lexus UX", "Lexus V0", "HondaV2&V3", "RojaFlex-Remote", "Elero", "Somfy-IOHC", "Opel V1", "Opel V0", "JLR V2"};
+	for (uint8_t i = 0; i < 9u; i++) {
+		const int16_t idx = subghz_protocol_find_by_name(names[i]);
+		TEST_ASSERT_GREATER_OR_EQUAL_INT(0, idx);
+		const SubGhzProtocolDef *proto = subghz_protocol_get((uint16_t)idx);
+		TEST_ASSERT_BITS_HIGH(SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
+		                      SubGhzProtocolFlag_Send, proto->flags);
+		TEST_ASSERT_BITS_LOW(SubGhzProtocolFlag_PwmKeyReplay, proto->flags);
+	}
 }
 
 int main(void)
@@ -1212,6 +1267,7 @@ int main(void)
 	/* Protocol-to-freq-preset coverage — prevents "missing frequency" bugs */
 	RUN_TEST(test_known_protocol_freqs_have_presets);
 	RUN_TEST(test_bmw_fzv_precedes_nissan_v0);
+	RUN_TEST(test_exact_replay_registry_metadata);
 	RUN_TEST(test_flipper_and_legacy_protocol_name_aliases);
 	RUN_TEST(test_protocol_info_renderers_wired);
 	RUN_TEST(test_protocol_timing_regressions);

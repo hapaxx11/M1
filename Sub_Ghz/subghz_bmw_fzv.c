@@ -3,6 +3,7 @@
 /* BMW FZV codec adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_bmw_fzv.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 void subghz_bmw_fzv_init(SubGhzBmwFzvDecoder *decoder)
@@ -76,4 +77,25 @@ bool subghz_bmw_fzv_feed(SubGhzBmwFzvDecoder *decoder, bool level,
     if (decoder->half_bit_count >= 300u)
         return process(decoder, signal);
     return false;
+}
+
+uint32_t subghz_bmw_fzv_required_pairs(const SubGhzKeyParams *params,
+                                       uint8_t repetitions)
+{
+    if (!params || params->bit_count != 64u ||
+        (params->key_value >> 56) != 0x30u || repetitions < 2u)
+        return 0u;
+    return subghz_differential_row_required_pairs(params->key_value, 16u,
+                                                  500u, 2470u, repetitions);
+}
+
+uint32_t subghz_bmw_fzv_encode(const SubGhzKeyParams *params,
+                               SubGhzRawPair *out, uint32_t max_pairs,
+                               uint8_t repetitions)
+{
+    const uint32_t required = subghz_bmw_fzv_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return subghz_differential_row_encode(params->key_value, 16u, 500u, 2470u,
+                                          out, max_pairs, repetitions);
 }

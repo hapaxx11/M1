@@ -11,7 +11,6 @@
  */
 
 #include "music_parser.h"
-#include <ctype.h>
 
 /*============================================================================*/
 /* Octave 4 frequency table (equal temperament, A4 = 440 Hz, rounded)        */
@@ -76,6 +75,16 @@ uint32_t music_note_duration_ms(uint8_t duration, uint8_t dots, uint32_t bpm)
 /* music_parse_note_token                                                     */
 /*============================================================================*/
 
+static bool ascii_isdigit(char c)
+{
+    return c >= '0' && c <= '9';
+}
+
+static char ascii_toupper(char c)
+{
+    return c >= 'a' && c <= 'z' ? (char)(c - 'a' + 'A') : c;
+}
+
 bool music_parse_note_token(const char **cursor,
                             uint32_t def_dur, uint32_t def_oct,
                             MusicNote_t *note_out)
@@ -90,7 +99,7 @@ bool music_parse_note_token(const char **cursor,
 
     /* --- duration (optional leading number) --- */
     uint32_t duration = 0;
-    while (isdigit((unsigned char)*p))
+    while (ascii_isdigit((char)*p))
     {
         duration = duration * 10 + (uint32_t)(*p - '0');
         p++;
@@ -100,7 +109,7 @@ bool music_parse_note_token(const char **cursor,
     if (*p == '\0' || *p == ',')
         return false;
 
-    char note_char = (char)toupper((unsigned char)*p);
+    char note_char = (char)ascii_toupper((char)*p);
     if ((note_char < 'A' || note_char > 'G') && note_char != 'P')
         return false;
     p++;
@@ -116,9 +125,9 @@ bool music_parse_note_token(const char **cursor,
     /* --- octave (optional number after note) --- */
     uint32_t octave = 0;
     bool has_octave = false;
-    if (isdigit((unsigned char)*p))
+    if (ascii_isdigit((char)*p))
     {
-        while (isdigit((unsigned char)*p))
+        while (ascii_isdigit((char)*p))
         {
             octave = octave * 10 + (uint32_t)(*p - '0');
             p++;

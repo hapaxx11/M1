@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -23,5 +24,10 @@ typedef struct {
 void subghz_bmw_fzv_init(SubGhzBmwFzvDecoder *decoder);
 bool subghz_bmw_fzv_feed(SubGhzBmwFzvDecoder *decoder, bool level,
                          uint32_t duration, SubGhzBmwFzvSignal *signal);
+uint32_t subghz_bmw_fzv_required_pairs(const SubGhzKeyParams *params,
+                                       uint8_t repetitions);
+uint32_t subghz_bmw_fzv_encode(const SubGhzKeyParams *params,
+                               SubGhzRawPair *out, uint32_t max_pairs,
+                               uint8_t repetitions);
 
 #endif

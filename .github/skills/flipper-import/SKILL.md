@@ -383,7 +383,7 @@ MARELLI uses decimal `Extra`, derived `Extra_bits`, and `TE` for replay-only
 saved keys. The loader derives Serial/Btn/Cnt from Key; no live decoder is
 registered because the reference implementation misframes other protocols.
 VAG Polo persists `Serial`, `Btn`, `ButtonRaw`, `Hdr`, and the complete
-ten-byte `Data` frame in both formats; key TX remains disabled upstream.
+ten-byte `Data` frame in both formats, and M1 replays that frame exactly.
 Fiat Ducato V0 persists `CRC`, `Hop`, and nine-byte `Data` (the seven-bit CRC
 left-aligned); its CRC status does not suppress decoded captures.
 Honda V6 accepts FoxFW `Variant: 2` transition-width keys with `DataHi`; the
@@ -397,14 +397,15 @@ the full eleven-byte hexadecimal frame.
 Honda V9 uses 17-byte `Data`, `Fingerprint`, `CRC`, `TailHi`, and `TailLo`.
 The loader validates 134–136-bit frames and reconstructs Serial/Btn/Cnt from
 Key and the 64-bit tail; malformed or mismatched Data is rejected.
-HondaV2&V3 has no upstream key-file representation. Its receive-only V2/V3
-codecs are host-tested without adding a synthetic persistence or TX format.
+HondaV2&V3 replays V2 from packed fields and fixed/hopping V3 from its complete
+15-byte Raw frame; older V3 files without Raw remain receive-only.
 Continental-KR5V2X writes FoxFW `Continental RKE` 64-bit keys plus all 14 bytes
-in `Raw`; loading validates the key match, sanity fields, and XOR checksum.
+in `Raw`; loading validates the key match, sanity fields, and XOR checksum before
+exact replay.
 Legacy 64-bit files without Raw remain accepted with their limited fields.
 Honda V10 persists `Flags`, `Status`, `Tail`, and twelve-byte `Data`; loading
-re-applies the live flags/button/serial gate and reconstructs the inverted
-counter. There is no KAT key encoder.
+re-applies the live flags/button/serial gate, reconstructs the inverted counter,
+and replays the complete frame exactly.
 Mitsubishi V1 writes FoxFW `Fix`, `Btn`, `Cnt`, `HopHi`, `HopLo`, and twelve-byte
 `Data`; six-byte native `Key_2` retains all 42 hop bits. Missing hop words load
 as zero, matching KAT/FoxFW, and same-frame TX does not advance encrypted state.
@@ -414,17 +415,17 @@ rebuilds the hop using the two reference tables.
 Mazda V1 stores the first 64 frame bits in Key and the seven-bit tail in one-byte
 `Key_2`; both Flipper and native files retain Serial/Btn/Cnt. Exact replay restores
 the 71-bit frame and uses Mazda V2's three-copy wire writer without advancing state.
-BMW FZV is receive-only: its 64-bit encrypted rolling frame has no upstream key-file
-representation or encoder, so no synthetic persistence format is added.
-Nissan V0 is likewise receive-only with no upstream key-file representation; its
-registry position after BMW FZV prevents the known BMW misidentification.
+BMW FZV uses ordinary 64-bit keys and exact four-copy replay; its encrypted
+rolling bytes are preserved without advancement.
+Nissan V0 uses ordinary 64-bit keys and exact replay; its registry position
+after BMW FZV prevents the known BMW misidentification.
 Toyota (FoxFW) reads and writes FoxFW's `Protocol: Toyota` with 66–68 bits and an
 optional decimal `Tail` (zero when absent). Loading derives Serial/Btn and recovers
 the variant from the disjoint button lists; existing 56-bit Toyota keys stay on the
-original decoder. KAT does not include FoxFW's external TX plugin.
+original decoder. M1 replays both B and C variants exactly.
 BMW V2 uses ordinary 56-bit keys with Serial/Cnt/Hdr/Trl. Loading derives the fields
 from Key without applying receive-only framing/serial gates; other bit counts reject.
-KAT does not include FoxFW's shared external Manchester replay plugin.
+M1 replays the complete 56-bit frame exactly.
 BMW/Mini V3 uses ordinary 64-bit keys with Serial/Btn/Cnt. Loading derives fields
 from Key without applying the receive gates; other bit counts reject. Keyed CAS3 TX
 accepts owner-supplied `Hitag2 Key`, `Hitag2 UID`, and full-width `Hitag2 Counter`
@@ -442,11 +443,11 @@ Suzuki TS002 uses a 72-bit Key plus one-byte Key_2. Loading validates the counte
 ID mask and derives Serial/Btn/Cnt; TX emits four next-press copies while preserving
 fixed bits and removing the held flag for non-Lock/Unlock commands.
 Honda-KR5V2X1X uses a 120-bit Key plus seven-byte Key_2 in both file formats.
-The receive-only codec recovers Serial/Btn/Cnt from the CRC-validated frame.
+Serial/Btn/Cnt are recovered from the CRC-validated frame and replayed exactly.
 MIC6SC2-CarRemote accepts 48–88-bit keys. Its tail uses zero bytes through 64 bits,
 then the minimum one-to-three-byte Key_2 needed by the captured row length.
 Opel-Mokka stores the first 82-bit packet as Key plus three-byte Key_2, with
-Serial and Btn recovered from its twin-ID-validated capture. It is receive-only.
+Serial and Btn recovered from its twin-ID-validated capture and exact replay.
 Siemens-5WY72XX stores its validated 96-bit payload as Key plus four-byte Key_2,
 with Serial/Btn/Cnt recovered from the ID, button flags, and sequence fields.
 Alps-FWB1U545 writes FoxFW `Protocol: Alps FWB1U545`, `Bit: 76`, an eight-byte
@@ -454,7 +455,7 @@ Key excluding the 55 preamble, Data, and ten-byte Raw preserving the unknown
 nibble. Both formats reload the complete capture; legacy FoxFW files without Raw
 clear that nibble. Invalid frames and mismatched/malformed Raw values reject.
 CodeAlarm-FRDPC2002 uses ordinary 60-bit keys in both formats, with folded Serial
-and native Btn recovered from the captured row. The protocol is receive-only.
+and native Btn recovered from the captured row and exact replay.
 Astrostart-2000 reads and writes FoxFW `AstroStart 2000` 52-bit keys in both
 formats, validates the inverse byte and ID checksum, and rejects other widths or
 corrupt keys. Replay sends three unchanged inverted-PWM uploads.
@@ -478,7 +479,7 @@ authoritative over extra fields and uses `r[0]` through `r[10]`; Key stores the
 first 64 wire bits. Cnt is derived from the recovered state when saving.
 Renault/xHorse V4 uses `Bit: 88`, decimal 24-bit `Data2`, and eleven-byte `Data`.
 Loading derives Serial/Btn/Cnt from Key and, matching FoxFW, does not rerun XOR.
-The protocol is receive-only.
+M1 replays the complete frame exactly.
 Opel Rolling stores its complete 60-bit frame plus Serial/Btn/Cnt in ordinary
 Flipper/native keys. The plain value is recoverable from that frame; held frames
 are receive-only.

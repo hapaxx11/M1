@@ -144,6 +144,41 @@ static void test_somfy_iohc_mode_zero_has_no_counter(void)
     assert_signal_fields(&signal, message, count, false);
 }
 
+static void test_somfy_iohc_exact_tx_rx(void)
+{
+    for (uint8_t one_way = 0; one_way < 2u; one_way++) {
+        uint8_t message[SOMFY_IOHC_MAX_MESSAGE_BYTES];
+        const uint8_t count = make_message(message, one_way != 0u);
+        SubGhzKeyExtension extension = {.raw = message, .raw_len = count};
+        SubGhzKeyParams params = {0};
+        strcpy(params.protocol, "Somfy-IOHC");
+        params.bit_count = count * 8u;
+        params.extension = &extension;
+        const uint32_t required = somfy_iohc_required_pairs(&params, 1u);
+        TEST_ASSERT_GREATER_THAN_UINT32(0u, required);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(512u, required);
+        SubGhzRawPair out[512];
+        TEST_ASSERT_EQUAL_UINT32(required,
+            somfy_iohc_encode(&params, out, 512u, 1u));
+        uint16_t durations[1024];
+        uint32_t pulse_count = 0;
+        for (uint32_t i = 0; i < required; i++) {
+            if (out[i].high_us)
+                durations[pulse_count++] = out[i].high_us;
+            if (out[i].low_us)
+                durations[pulse_count++] = out[i].low_us;
+        }
+        SomfyIohcSignal signal;
+        TEST_ASSERT_TRUE(somfy_iohc_decode_pcm(durations, pulse_count, &signal));
+        assert_signal_fields(&signal, message, count, one_way != 0u);
+        TEST_ASSERT_EQUAL_UINT8_ARRAY(message, signal.raw, count);
+        TEST_ASSERT_EQUAL_UINT32(0u,
+            somfy_iohc_encode(&params, out, required - 1u, 1u));
+        params.extension = NULL;
+        TEST_ASSERT_EQUAL_UINT32(0u, somfy_iohc_required_pairs(&params, 1u));
+    }
+}
+
 static void test_somfy_iohc_registry_adapter_commits_capture_fields(void)
 {
     uint8_t message[SOMFY_IOHC_MAX_MESSAGE_BYTES];
@@ -158,6 +193,8 @@ static void test_somfy_iohc_registry_adapter_commits_capture_fields(void)
     TEST_ASSERT_EQUAL_UINT8(0x61, subghz_decenc_ctl.n8_buttonid);
     TEST_ASSERT_EQUAL_UINT16(count * 8u, subghz_decenc_ctl.ndecodedbitlength);
     TEST_ASSERT_EQUAL_UINT16(26, subghz_decenc_ctl.ndecodeddelay);
+    TEST_ASSERT_EQUAL_UINT8(count, subghz_decenc_ctl.capture_frame_len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(message, subghz_decenc_ctl.capture_frame, count);
     TEST_ASSERT_EQUAL_UINT8(8, subghz_capture_key2_len(SOMFY_IOHC, 0x123456));
 }
 
@@ -190,6 +227,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_somfy_iohc_decodes_one_way_and_clock_tolerance);
     RUN_TEST(test_somfy_iohc_mode_zero_has_no_counter);
+    RUN_TEST(test_somfy_iohc_exact_tx_rx);
     RUN_TEST(test_somfy_iohc_registry_adapter_commits_capture_fields);
     RUN_TEST(test_somfy_iohc_rejects_crc_length_stop_sync_and_rate_errors);
     return UNITY_END();

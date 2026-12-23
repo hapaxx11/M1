@@ -3,6 +3,7 @@
 /* Continental KR5V2X decoder adapted from KAT/rtl_433 (BSD-3-Clause). */
 
 #include "subghz_continental.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 bool subghz_continental_validate_frame(uint64_t data, uint64_t tail,
@@ -127,4 +128,52 @@ bool subghz_continental_flush(SubGhzContinentalDecoder *decoder,
                               SubGhzContinentalSignal *signal)
 {
     return subghz_continental_feed(decoder, false, 1001, signal);
+}
+
+static bool continental_row(const SubGhzKeyParams *params, uint8_t row[23])
+{
+    if (!params || params->bit_count != 112u || !params->key2_present ||
+        params->key2 > 0xFFFFFFFFFFFFULL)
+        return false;
+    SubGhzContinentalSignal signal;
+    if (!subghz_continental_validate_frame(params->key_value, params->key2, &signal))
+        return false;
+    memset(row, 0, 23u);
+    for (uint8_t i = 0; i < 48u; i++)
+        row[i / 8u] |= 0x80u >> (i % 8u);
+    for (uint8_t i = 0; i < 132u; i++) {
+        bool value;
+        if (i < 20u)
+            value = ((0xF0F06u >> (19u - i)) & 1u) != 0u;
+        else if (i < 84u)
+            value = ((params->key_value >> (83u - i)) & 1u) != 0u;
+        else
+            value = ((params->key2 >> (131u - i)) & 1u) != 0u;
+        if (value) {
+            const uint16_t pos = 48u + i;
+            row[pos / 8u] |= 0x80u >> (pos % 8u);
+        }
+    }
+    return true;
+}
+
+uint32_t subghz_continental_required_pairs(const SubGhzKeyParams *params,
+                                           uint8_t repetitions)
+{
+    uint8_t row[23];
+    if (!continental_row(params, row))
+        return 0u;
+    return subghz_manchester_row_required_full_pairs(row, 180u, 100u, 100u,
+                                                     1416u, repetitions);
+}
+
+uint32_t subghz_continental_encode(const SubGhzKeyParams *params,
+                                   SubGhzRawPair *out, uint32_t max_pairs,
+                                   uint8_t repetitions)
+{
+    uint8_t row[23];
+    if (!continental_row(params, row))
+        return 0u;
+    return subghz_manchester_row_encode_full(row, 180u, 100u, 100u, 1416u,
+                                             out, max_pairs, repetitions);
 }

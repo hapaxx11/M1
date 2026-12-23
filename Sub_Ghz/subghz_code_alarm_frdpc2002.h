@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -25,5 +26,11 @@ typedef struct {
 void subghz_code_alarm_init(SubGhzCodeAlarmDecoder *decoder);
 bool subghz_code_alarm_feed(SubGhzCodeAlarmDecoder *decoder, bool level,
                             uint32_t duration, SubGhzCodeAlarmSignal *signal);
+bool subghz_code_alarm_validate(uint64_t data, SubGhzCodeAlarmSignal *signal);
+uint32_t subghz_code_alarm_required_pairs(const SubGhzKeyParams *params,
+                                          uint8_t repetitions);
+uint32_t subghz_code_alarm_encode(const SubGhzKeyParams *params,
+                                  SubGhzRawPair *out, uint32_t max_pairs,
+                                  uint8_t repetitions);
 
 #endif

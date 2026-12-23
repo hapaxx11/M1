@@ -3,6 +3,8 @@
 /* Renault V2 decoder adapted from KAT (BSD-3-Clause). */
 
 #include "subghz_renault_v2.h"
+#include "subghz_manchester_row.h"
+#include <string.h>
 
 #define RENAULT_V2_SHORT 230u
 #define RENAULT_V2_LONG 460u
@@ -88,4 +90,66 @@ bool subghz_renault_v2_feed(SubGhzRenaultV2Decoder *decoder, bool level,
         return finish(decoder, signal);
     }
     return false;
+}
+
+static uint32_t renault_v2_write(const uint8_t row[12], SubGhzRawPair *out,
+                                 uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint8_t i = 0; i < 89u; i++) {
+            const bool bit = ((row[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, bit, RENAULT_V2_SHORT);
+            subghz_manchester_row_add(out, &pos, &low, !bit, RENAULT_V2_SHORT);
+        }
+        subghz_manchester_row_add(out, &pos, &low, false, 3000u);
+    }
+    return pos + 1u;
+}
+
+static bool renault_v2_row(const SubGhzKeyParams *params, uint8_t row[12])
+{
+    if (!params || params->bit_count != 82u || !params->key2_present ||
+        params->key2 > 0x3FFFFu || (params->key_value >> 48) != RENAULT_V2_SYNC)
+        return false;
+    memset(row, 0, 12u);
+    row[0] = 0x26;
+    for (uint8_t i = 0; i < 64u; i++) {
+        if (((params->key_value >> (63u - i)) & 1u) != 0u) {
+            const uint8_t pos = 7u + i;
+            row[pos / 8u] |= 0x80u >> (pos % 8u);
+        }
+    }
+    for (uint8_t i = 0; i < 18u; i++) {
+        if (((params->key2 >> (17u - i)) & 1u) != 0u) {
+            const uint8_t pos = 71u + i;
+            row[pos / 8u] |= 0x80u >> (pos % 8u);
+        }
+    }
+    return true;
+}
+
+uint32_t subghz_renault_v2_required_pairs(const SubGhzKeyParams *params,
+                                          uint8_t repetitions)
+{
+    uint8_t row[12];
+    if (!renault_v2_row(params, row) || repetitions == 0u)
+        return 0u;
+    return renault_v2_write(row, NULL, repetitions);
+}
+
+uint32_t subghz_renault_v2_encode(const SubGhzKeyParams *params,
+                                  SubGhzRawPair *out, uint32_t max_pairs,
+                                  uint8_t repetitions)
+{
+    uint8_t row[12];
+    const uint32_t required = subghz_renault_v2_required_pairs(params, repetitions);
+    if (!renault_v2_row(params, row) || !out || required == 0u || required > max_pairs)
+        return 0u;
+    return renault_v2_write(row, out, repetitions);
 }

@@ -47,23 +47,6 @@ void game_rand_seed(void);
 /* Get random number in range [min, max] inclusive */
 int game_rand_range(int min, int max);
 
-/* Game entry points */
-void game_snake_run(void);
-void game_tetris_run(void);
-void game_trex_run(void);
-void game_pong_run(void);
-void game_dice_run(void);
-void game_2048_run(void);
-void game_flappy_run(void);
-void game_coin_flip_run(void);
-void game_rps_run(void);
-void game_queens_run(void);
-
-/* Utility apps */
-void app_hex_viewer_run(void);
-/* Clock utility */
-void app_clock_run(void);
-
 /* SD card apps browser */
 void game_apps_browser_run(void);
 

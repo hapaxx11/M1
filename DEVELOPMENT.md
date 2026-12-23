@@ -56,7 +56,10 @@ See [`documentation/mbt.md`](documentation/mbt.md) for STM32CubeIDE and SRecord 
 | `M1_Hapax_v{ver}.bin` | Raw binary |
 | `M1_Hapax_v{ver}.hex` | Intel HEX |
 | `M1_Hapax_v{ver}_wCRC.bin` | Binary with CRC + Hapax metadata (for SD card / OTA) |
-| `m1-assets.zip` | SD-card databases, playlists, external apps, source notices, and licenses |
+| `m1-assets.zip` | SD-card databases, playlists, Meshtastic and twelve external game/media/tool apps in categorized folders, source notices, and licenses |
+| `apps/games/*.m1app` | Relocatable 2048, Coin Flip, Dice, Flappy, Pong, Queens, RPS, Snake, Tetris, and T-Rex apps; also included in `m1-assets.zip` |
+| `apps/media/music_player.m1app` | External FMF Music Player in the Media category |
+| `apps/tools/hex_viewer.m1app` | External Hex Viewer in the Tools category |
 
 ## Coding Standards
 

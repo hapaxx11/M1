@@ -73,6 +73,11 @@ class TestRegistry(unittest.TestCase):
                      "Games", "BadUSB", "Apps", "WiFi", "Bluetooth", "Settings"):
             self.assertIn(menu, guide)
 
+    def test_external_game_app_case_is_registered(self):
+        case = next(case for case in hil.CASES if case.test_id == "external-game-apps")
+        self.assertEqual("External game app launch and exit lifecycle", case.title)
+        self.assertIs(case.run, hil.run_external_game_apps)
+
     def test_wifi_audit_covers_the_static_scene_tree(self):
         self.assertEqual(49, len(wifi_audit.TOP_LEVEL_TARGETS))
         self.assertEqual(2, len(wifi_audit.TARGET_ACTIONS))
@@ -382,13 +387,13 @@ class TestRegistry(unittest.TestCase):
     def test_misc_audit_covers_remaining_non_subghz_menus(self):
         self.assertEqual(17, len(misc_audit.IR_TARGETS))
         self.assertEqual(8, len(misc_audit.GPIO_TARGETS))
-        self.assertEqual(4, len(misc_audit.GAMES_TARGETS))
+        self.assertEqual(0, len(misc_audit.GAMES_TARGETS))
         self.assertEqual(4, len(misc_audit.IR_SAVED_ACTIONS))
         self.assertEqual(3, len(misc_audit.CUSTOM_REMOTE_ACTIONS))
         self.assertEqual(2, len(misc_audit.CUSTOM_BUTTON_ACTIONS))
         for module, count in ((misc_audit.IR_TARGETS, 5),
                               (misc_audit.GPIO_TARGETS, 6),
-                              (misc_audit.GAMES_TARGETS, 4)):
+                              (misc_audit.GAMES_TARGETS, 0)):
             labels = [label for label, _path, _repeat in module]
             self.assertEqual(len(labels), len(set(labels)))
             for _label, path, _repeat in module:
@@ -596,7 +601,7 @@ class TestAuditSafety(unittest.TestCase):
             mock.patch.object(bt_audit, "_wait_change", return_value=b"frame"),
         ):
             self.assertFalse(bt_audit._open_apps_menu(client))
-        click.assert_called_once_with(client, "down", 10)
+        click.assert_called_once_with(client, "down", 9)
 
     def test_settings_skips_conditional_apps_entry(self):
         client = mock.MagicMock()
@@ -883,7 +888,6 @@ class TestResume(unittest.TestCase):
             misc_audit.CUSTOM_REMOTE_ACTIONS,
             misc_audit.CUSTOM_BUTTON_ACTIONS,
             misc_audit.GPIO_TARGETS,
-            misc_audit.GAMES_TARGETS,
         )
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

@@ -1,0 +1,1 @@
+**Smart ID: expanded protocol fingerprints** — Added 13 signature rows for Honda V5/V9, JLR V2, Elero, Somfy-IOHC, RojaFlex, Opel V0/V1, Volvo S40, Lexus UX/V0, LDV V0, and BMW FZV. Guided handoff now selects MSK100K for Elero's high-rate FSK and HondaFM for Honda V5's capture-validated Honda1 FSK; other FSK signatures retain FM476.

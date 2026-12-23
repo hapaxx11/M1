@@ -3,6 +3,7 @@
 /* Opel Mokka decoder adapted from KAT/rtl_433 (BSD-3-Clause). */
 
 #include "subghz_opel_mokka.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 static void add_bit(SubGhzOpelMokkaDecoder *decoder, bool bit)
@@ -79,4 +80,46 @@ bool subghz_opel_mokka_feed(SubGhzOpelMokkaDecoder *decoder, bool level,
         decoder->time_since_last += duration;
     }
     return false;
+}
+
+static bool opel_mokka_row(const SubGhzKeyParams *params, uint8_t row[34])
+{
+    if (!params || params->bit_count != 82u || !params->key2_present ||
+        params->key2 > 0x3FFFFu || (params->key_value >> 63) == 0u ||
+        ((params->key_value >> 52) & 0x7FFu) == 0u)
+        return false;
+    memset(row, 0, 34u);
+    for (uint8_t i = 0; i < 82u; i++) {
+        const bool value = i < 64u
+            ? ((params->key_value >> (63u - i)) & 1u) != 0u
+            : ((params->key2 >> (81u - i)) & 1u) != 0u;
+        if (value) {
+            const uint16_t first = 89u + i;
+            const uint16_t second = 186u + i;
+            row[first / 8u] |= 0x80u >> (first % 8u);
+            row[second / 8u] |= 0x80u >> (second % 8u);
+        }
+    }
+    return true;
+}
+
+uint32_t subghz_opel_mokka_required_pairs(const SubGhzKeyParams *params,
+                                          uint8_t repetitions)
+{
+    uint8_t row[34];
+    if (!opel_mokka_row(params, row))
+        return 0u;
+    return subghz_manchester_row_required_pairs(row, 268u, 100u, 100u, 30000u,
+                                                repetitions);
+}
+
+uint32_t subghz_opel_mokka_encode(const SubGhzKeyParams *params,
+                                  SubGhzRawPair *out, uint32_t max_pairs,
+                                  uint8_t repetitions)
+{
+    uint8_t row[34];
+    if (!opel_mokka_row(params, row))
+        return 0u;
+    return subghz_manchester_row_encode(row, 268u, 100u, 100u, 30000u,
+                                        out, max_pairs, repetitions);
 }

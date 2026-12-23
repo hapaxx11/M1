@@ -6,6 +6,7 @@
 #include "subghz_rojaflex.h"
 #include "subghz_blocks_math.h"
 #include "subghz_pcm.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 #define ROJAFLEX_SYNC      0xAAAAD391D391ULL
@@ -82,4 +83,64 @@ bool rojaflex_decode_pcm(const uint16_t *pulse_times, uint16_t pulse_count,
         }
     }
     return false;
+}
+
+static bool rojaflex_message(const SubGhzKeyParams *params, uint8_t message[11],
+                             uint8_t *count)
+{
+    if (!params || (params->bit_count != 72u && params->bit_count != 88u) ||
+        !params->key2_present)
+        return false;
+    memset(message, 0, 11u);
+    for (uint8_t i = 0; i < 8u; i++)
+        message[i] = params->key_value >> (56u - 8u * i);
+    *count = params->bit_count / 8u;
+    for (uint8_t i = 8u; i < *count; i++)
+        message[i] = params->key2 >> ((*count - 1u - i) * 8u);
+    RojaFlexSignal signal;
+    return rojaflex_decode_frame(message, params->bit_count, &signal);
+}
+
+static uint32_t rojaflex_write(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                               uint8_t repetitions)
+{
+    uint8_t message[11];
+    uint8_t count;
+    if (!rojaflex_message(params, message, &count))
+        return 0u;
+    uint8_t frame[19] = {0xAA, 0xAA, 0xAA, 0xAA, 0xD3, 0x91, 0xD3, 0x91};
+    memcpy(frame + 8u, message, count);
+    const uint8_t frame_count = count + 8u;
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    subghz_manchester_row_add(out, &pos, &low, false, 20000u);
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        for (uint16_t i = 0; i < (uint16_t)frame_count * 8u; i++) {
+            const bool bit = ((frame[i / 8u] >> (7u - i % 8u)) & 1u) != 0u;
+            subghz_manchester_row_add(out, &pos, &low, bit, 100u);
+        }
+        subghz_manchester_row_add(out, &pos, &low, false, 80000u);
+    }
+    return pos + 1u;
+}
+
+uint32_t rojaflex_required_pairs(const SubGhzKeyParams *params,
+                                 uint8_t repetitions)
+{
+    if (repetitions == 0u)
+        return 0u;
+    return rojaflex_write(params, NULL, repetitions);
+}
+
+uint32_t rojaflex_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                         uint32_t max_pairs, uint8_t repetitions)
+{
+    const uint32_t required = rojaflex_required_pairs(params, repetitions);
+    if (!out || required == 0u || required > max_pairs)
+        return 0u;
+    return rojaflex_write(params, out, repetitions);
 }

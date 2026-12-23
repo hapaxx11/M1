@@ -50,6 +50,10 @@
 #include "subghz_astrostart_2000.h"
 #include "subghz_compustar_1wg3r.h"
 #include "subghz_chrysler_car_remote.h"
+#include "subghz_code_alarm_frdpc2002.h"
+#include "subghz_mic6sc2.h"
+#include "subghz_siemens_5wy72xx.h"
+#include "subghz_alps_fwb1u545.h"
 #include "subghz_audiovox_pro_oe3b.h"
 #include "subghz_hitag2_rke.h"
 #include "subghz_hcs.h"
@@ -58,6 +62,36 @@
 #include "subghz_opel_rolling.h"
 #include "subghz_psa_two_button.h"
 #include "subghz_vw1.h"
+#include "subghz_x10_encoder.h"
+#include "subghz_auto_burst.h"
+#include "subghz_honda_v5.h"
+#include "subghz_honda_kr5v2x1x.h"
+#include "subghz_opel_mokka.h"
+#include "subghz_continental.h"
+#include "subghz_renault_v2.h"
+#include "subghz_honda_v7.h"
+#include "subghz_nidec_rke.h"
+#include "subghz_vag_polo.h"
+#include "subghz_honda_v4.h"
+#include "subghz_ducato_v0.h"
+#include "subghz_bmw_v2.h"
+#include "subghz_subaru_v2.h"
+#include "subghz_toyota_foxfw.h"
+#include "subghz_renault_v4.h"
+#include "subghz_honda_v10.h"
+#include "subghz_honda_v9.h"
+#include "subghz_ldv_v0.h"
+#include "subghz_volvo_s40.h"
+#include "subghz_bmw_fzv.h"
+#include "subghz_nissan_v0.h"
+#include "subghz_lexus_ux.h"
+#include "subghz_lexus_v0.h"
+#include "subghz_honda_v2_v3.h"
+#include "subghz_rojaflex.h"
+#include "subghz_elero.h"
+#include "subghz_somfy_iohc.h"
+#include "subghz_opel_v1.h"
+#include "subghz_opel_v0.h"
 
 static bool renault_arf_params(const SubGhzKeyParams *params)
 {
@@ -74,9 +108,6 @@ uint8_t subghz_key_resolve_timing(const SubGhzKeyParams *params, SubGhzKeyTiming
 {
     if (!params || !timing)
         return SUBGHZ_KEY_ERR_UNSUPPORTED;
-    if (subghz_ascii_strcasecmp(params->protocol, "Isuzu Static") == 0)
-        return SUBGHZ_KEY_ERR_UNSUPPORTED;
-
     int16_t reg_idx = subghz_protocol_find_by_name(params->protocol);
 
     /* Weather sensors and TPMS — cannot encode. */
@@ -315,6 +346,49 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Chrysler-CarRemote") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Microchip-HCS361") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Microchip-HCS362") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "CodeAlarm-FRDPC2002") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "MIC6SC2-CarRemote") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Siemens-5WY72XX") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Alps-FWB1U545") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Cardin S508") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Renault 1-Button") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Isuzu Static") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Kia Mobis") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Kia Denso") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Kia Forte") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Honda V5") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Honda-KR5V2X1X") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Opel-Mokka") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Continental-KR5V2X") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Renault V2") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Honda V7") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Nidec RKE") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "VAG Polo") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Honda V4") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Fiat Ducato V0") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "BMW V2") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "GM RFA") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Isuzu Rolling") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Chevrolet V0") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Subaru V2") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Toyota (FoxFW)") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Toyota") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Renault/xHorse V4") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Renault V4") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Honda V10") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Honda V9") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "LDV V0") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Volvo S40") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "BMW FZV") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Nissan V0") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Lexus UX") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Lexus V0") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "HondaV2&V3") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "RojaFlex-Remote") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Elero") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Somfy-IOHC") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Opel V1") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "Opel V0") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Audiovox-PROOE3B") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Audiovox PRO") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Hitag2") == 0 ||
@@ -336,7 +410,9 @@ bool subghz_key_has_custom_encoder(const char *protocol)
         subghz_ascii_strcasecmp(protocol, "Datsun Lada") == 0 ||
         subghz_ascii_strcasecmp(protocol, "Opel Rolling") == 0 ||
         subghz_ascii_strcasecmp(protocol, "PSA 2-Button") == 0 ||
-        subghz_ascii_strcasecmp(protocol, "VW-1") == 0)
+        subghz_ascii_strcasecmp(protocol, "VW-1") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "X10") == 0 ||
+        subghz_ascii_strcasecmp(protocol, "FireCracker") == 0)
         return true;
     if (subghz_ascii_strcasecmp(protocol, "Magellan") == 0)
         return true;
@@ -533,6 +609,131 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
         subghz_ascii_strcasecmp(params->protocol, "Microchip-HCS362") == 0)
         return hcs_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "CodeAlarm-FRDPC2002") == 0)
+        return subghz_code_alarm_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "MIC6SC2-CarRemote") == 0)
+        return subghz_mic6sc2_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Siemens-5WY72XX") == 0)
+        return subghz_siemens_5wy72xx_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Alps-FWB1U545") == 0)
+        return subghz_alps_fwb1u545_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Cardin S508") == 0)
+        return s508_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Renault 1-Button") == 0)
+        return renault_one_button_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Isuzu Static") == 0)
+        return isuzu_static_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Kia Mobis") == 0)
+        return kia_mobis_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Kia Denso") == 0)
+        return kia_denso_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Kia Forte") == 0)
+        return kia_forte_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V5") == 0)
+        return subghz_honda_v5_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda-KR5V2X1X") == 0)
+        return subghz_honda_kr5v2x1x_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Opel-Mokka") == 0)
+        return subghz_opel_mokka_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Continental-KR5V2X") == 0)
+        return subghz_continental_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Renault V2") == 0)
+        return subghz_renault_v2_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V7") == 0)
+        return subghz_honda_v7_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Nidec RKE") == 0)
+        return subghz_nidec_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "VAG Polo") == 0)
+        return subghz_vag_polo_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V4") == 0)
+        return subghz_honda_v4_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Fiat Ducato V0") == 0)
+        return subghz_ducato_v0_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "BMW V2") == 0)
+        return subghz_bmw_v2_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "GM RFA") == 0)
+        return gm_rfa_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Isuzu Rolling") == 0)
+        return isuzu_rolling_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Chevrolet V0") == 0)
+        return chevrolet_v0_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Subaru V2") == 0)
+        return subghz_subaru_v2_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Toyota (FoxFW)") == 0 ||
+        subghz_ascii_strcasecmp(params->protocol, "Toyota") == 0)
+        return subghz_toyota_foxfw_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Renault/xHorse V4") == 0 ||
+        subghz_ascii_strcasecmp(params->protocol, "Renault V4") == 0)
+        return subghz_renault_v4_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V10") == 0)
+        return subghz_honda_v10_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V9") == 0)
+        return subghz_honda_v9_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "LDV V0") == 0)
+        return subghz_ldv_v0_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Volvo S40") == 0)
+        return subghz_volvo_s40_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "BMW FZV") == 0)
+        return subghz_bmw_fzv_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Nissan V0") == 0)
+        return subghz_nissan_v0_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Lexus UX") == 0)
+        return subghz_lexus_ux_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Lexus V0") == 0)
+        return subghz_lexus_v0_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "HondaV2&V3") == 0)
+        return subghz_honda_v2_v3_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "RojaFlex-Remote") == 0)
+        return rojaflex_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Elero") == 0)
+        return elero_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Somfy-IOHC") == 0)
+        return somfy_iohc_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Opel V1") == 0)
+        return subghz_opel_v1_encode(params, out, max_pairs, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Opel V0") == 0)
+        return subghz_opel_v0_encode(params, out, max_pairs, repetitions);
+
     if (subghz_ascii_strcasecmp(params->protocol, "Audiovox-PROOE3B") == 0 ||
         subghz_ascii_strcasecmp(params->protocol, "Audiovox PRO") == 0)
         return subghz_audiovox_encode(params, out, max_pairs, repetitions);
@@ -595,6 +796,10 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
     if (subghz_ascii_strcasecmp(params->protocol, "VW-1") == 0)
         return subghz_vw1_encode(params, out, max_pairs, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "X10") == 0 ||
+        subghz_ascii_strcasecmp(params->protocol, "FireCracker") == 0)
+        return subghz_x10_encode(params, out, max_pairs, repetitions);
+
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_encode(params, out, max_pairs, repetitions);
 
@@ -604,7 +809,9 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
 uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
 {
     if (params && (subghz_ascii_strcasecmp(params->protocol, "Mazda Siemens") == 0 ||
-                   subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0))
+                   subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "BMW FZV") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Lexus UX") == 0))
         return 4;
     RogueFixedProtocol protocol;
     if (params && rogue_fixed_protocol(params->protocol, &protocol) &&
@@ -656,7 +863,16 @@ uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
                    subghz_ascii_strcasecmp(params->protocol, "Datsun Lada") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "Opel Rolling") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "PSA 2-Button") == 0 ||
-                   subghz_ascii_strcasecmp(params->protocol, "VW-1") == 0))
+                   subghz_ascii_strcasecmp(params->protocol, "VW-1") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Lexus V0") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "HondaV2&V3") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "RojaFlex-Remote") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Elero") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Somfy-IOHC") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Opel V1") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "Opel V0") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "X10") == 0 ||
+                   subghz_ascii_strcasecmp(params->protocol, "FireCracker") == 0))
         return 1;
     return 3;
 }
@@ -755,6 +971,131 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
         subghz_ascii_strcasecmp(params->protocol, "Microchip-HCS362") == 0)
         return hcs_required_pairs(params, repetitions);
 
+    if (subghz_ascii_strcasecmp(params->protocol, "CodeAlarm-FRDPC2002") == 0)
+        return subghz_code_alarm_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "MIC6SC2-CarRemote") == 0)
+        return subghz_mic6sc2_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Siemens-5WY72XX") == 0)
+        return subghz_siemens_5wy72xx_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Alps-FWB1U545") == 0)
+        return subghz_alps_fwb1u545_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Cardin S508") == 0)
+        return s508_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Renault 1-Button") == 0)
+        return renault_one_button_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Isuzu Static") == 0)
+        return isuzu_static_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Kia Mobis") == 0)
+        return kia_mobis_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Kia Denso") == 0)
+        return kia_denso_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Kia Forte") == 0)
+        return kia_forte_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V5") == 0)
+        return subghz_honda_v5_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda-KR5V2X1X") == 0)
+        return subghz_honda_kr5v2x1x_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Opel-Mokka") == 0)
+        return subghz_opel_mokka_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Continental-KR5V2X") == 0)
+        return subghz_continental_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Renault V2") == 0)
+        return subghz_renault_v2_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V7") == 0)
+        return subghz_honda_v7_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Nidec RKE") == 0)
+        return subghz_nidec_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "VAG Polo") == 0)
+        return subghz_vag_polo_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V4") == 0)
+        return subghz_honda_v4_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Fiat Ducato V0") == 0)
+        return subghz_ducato_v0_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "BMW V2") == 0)
+        return subghz_bmw_v2_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "GM RFA") == 0)
+        return gm_rfa_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Isuzu Rolling") == 0)
+        return isuzu_rolling_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Chevrolet V0") == 0)
+        return chevrolet_v0_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Subaru V2") == 0)
+        return subghz_subaru_v2_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Toyota (FoxFW)") == 0 ||
+        subghz_ascii_strcasecmp(params->protocol, "Toyota") == 0)
+        return subghz_toyota_foxfw_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Renault/xHorse V4") == 0 ||
+        subghz_ascii_strcasecmp(params->protocol, "Renault V4") == 0)
+        return subghz_renault_v4_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V10") == 0)
+        return subghz_honda_v10_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Honda V9") == 0)
+        return subghz_honda_v9_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "LDV V0") == 0)
+        return subghz_ldv_v0_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Volvo S40") == 0)
+        return subghz_volvo_s40_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "BMW FZV") == 0)
+        return subghz_bmw_fzv_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Nissan V0") == 0)
+        return subghz_nissan_v0_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Lexus UX") == 0)
+        return subghz_lexus_ux_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Lexus V0") == 0)
+        return subghz_lexus_v0_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "HondaV2&V3") == 0)
+        return subghz_honda_v2_v3_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "RojaFlex-Remote") == 0)
+        return rojaflex_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Elero") == 0)
+        return elero_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Somfy-IOHC") == 0)
+        return somfy_iohc_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Opel V1") == 0)
+        return subghz_opel_v1_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "Opel V0") == 0)
+        return subghz_opel_v0_required_pairs(params, repetitions);
+
     if (subghz_ascii_strcasecmp(params->protocol, "Audiovox-PROOE3B") == 0 ||
         subghz_ascii_strcasecmp(params->protocol, "Audiovox PRO") == 0)
         return subghz_audiovox_required_pairs(params, repetitions);
@@ -816,6 +1157,10 @@ uint32_t subghz_key_custom_required_pairs(const SubGhzKeyParams *params,
 
     if (subghz_ascii_strcasecmp(params->protocol, "VW-1") == 0)
         return subghz_vw1_required_pairs(params, repetitions);
+
+    if (subghz_ascii_strcasecmp(params->protocol, "X10") == 0 ||
+        subghz_ascii_strcasecmp(params->protocol, "FireCracker") == 0)
+        return subghz_x10_required_pairs(params, repetitions);
 
     if (subghz_proto_pirate_is_supported(params->protocol))
         return subghz_proto_pirate_required_pairs(params, repetitions);

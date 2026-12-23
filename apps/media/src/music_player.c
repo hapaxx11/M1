@@ -24,22 +24,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include <ctype.h>
 #include <math.h>
-
-#include "stm32h5xx_hal.h"
-#include "main.h"
-#include "cmsis_os.h"
 
 #include "music_player.h"
 #include "music_parser.h"
-#include "m1_buzzer.h"
-#include "m1_lcd.h"
-#include "m1_display.h"
-#include "m1_tasks.h"
-#include "m1_lib.h"
-#include "m1_file_browser.h"
-#include "flipper_file.h"
+#include "m1_games.h"
+#include "app_file_browser.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -184,9 +174,6 @@ static bool music_play_file(const char *path)
     char *dot = strrchr(dispname, '.');
     if (dot) *dot = '\0';
 
-    S_M1_Buttons_Status bs;
-    S_M1_Main_Q_t       q_item;
-    BaseType_t          ret;
     bool                aborted = false;
     char                note_str[8];
 
@@ -245,19 +232,11 @@ static bool music_play_file(const char *path)
         uint32_t poll_ms    = 20;   /* poll interval */
         while (elapsed_ms < dur_ms && !aborted)
         {
-            uint32_t wait = (dur_ms - elapsed_ms > poll_ms) ? poll_ms : (dur_ms - elapsed_ms);
-            ret = xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(wait));
+            const uint32_t wait = (dur_ms - elapsed_ms > poll_ms)
+                ? poll_ms : (dur_ms - elapsed_ms);
+            if (game_poll_button(wait) == GAME_BTN_BACK)
+                aborted = true;
             elapsed_ms += wait;
-
-            if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-            {
-                ret = xQueueReceive(button_events_q_hdl, &bs, 0);
-                if (ret == pdTRUE &&
-                    bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-                {
-                    aborted = true;
-                }
-            }
         }
 
         /* Stop tone and insert gap */
@@ -293,84 +272,13 @@ static bool music_play_file(const char *path)
 /*============================================================================*/
 void music_player_run(void)
 {
-    S_M1_Buttons_Status bs;
-    S_M1_Main_Q_t       q_item;
-    BaseType_t          ret;
-    char                filepath[128];
-
-    /* Ensure directory exists */
-    if (!m1_fb_check_existence(MUSIC_PLAYER_DIR))
-        m1_fb_make_dir(MUSIC_PLAYER_DIR);
-
-    /* Init file browser rooted at Music directory */
-    S_M1_file_browser_hdl *fb = m1_fb_init(&m1_u8g2);
-
-    free(fb->info.dir_name);
-    fb->info.dir_name = malloc(strlen(MUSIC_PLAYER_DIR) + 1);
-    if (!fb->info.dir_name) { m1_fb_deinit(); return; }
-    strcpy(fb->info.dir_name, MUSIC_PLAYER_DIR);
-    fb->dir_level = 1;
+    f_mkdir(MUSIC_PLAYER_DIR);
+    for (;;)
     {
-        uint16_t *tmp_l = realloc(fb->listing_index_buffer, 2 * sizeof(uint16_t));
-        uint16_t *tmp_r = realloc(fb->row_index_buffer, 2 * sizeof(uint16_t));
-        if (!tmp_l || !tmp_r)
-        {
-            if (tmp_l) fb->listing_index_buffer = tmp_l;
-            if (tmp_r) fb->row_index_buffer = tmp_r;
-            m1_fb_deinit();
+        char filepath[128];
+        if (!app_file_browser_pick(MUSIC_PLAYER_DIR, ".fmf",
+                                   filepath, sizeof(filepath)))
             return;
-        }
-        fb->listing_index_buffer = tmp_l;
-        fb->row_index_buffer = tmp_r;
+        music_play_file(filepath);
     }
-    fb->listing_index_buffer[0] = 0;
-    fb->row_index_buffer[0]     = 0;
-    fb->listing_index_buffer[1] = 0;
-    fb->row_index_buffer[1]     = 0;
-
-    m1_u8g2_firstpage();
-    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-    u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-    m1_u8g2_nextpage();
-
-    m1_fb_display(NULL);
-
-    /* File browser event loop */
-    while (1)
-    {
-        ret = xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(M1_FB_SCROLL_WAIT_MS));
-        if (ret != pdTRUE)
-        {
-            m1_fb_animate();
-            continue;
-        }
-        if (q_item.q_evt_type != Q_EVENT_KEYPAD) continue;
-
-        ret = xQueueReceive(button_events_q_hdl, &bs, 0);
-        if (ret != pdTRUE)          continue;
-
-        /* BACK exits to main menu */
-        if (bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            m1_fb_deinit();
-            break;
-        }
-
-        /* Pass button to browser */
-        S_M1_file_info *f_info = m1_fb_display(&bs);
-        if (f_info->status == FB_OK && f_info->file_is_selected)
-        {
-            snprintf(filepath, sizeof(filepath), "%s/%s",
-                     f_info->dir_name, f_info->file_name);
-
-            /* Play the selected file */
-            music_play_file(filepath);
-
-            /* Return to file browser */
-            m1_fb_display(NULL);
-        }
-    }
-
-    xQueueReset(main_q_hdl);
-    m1_app_send_q_message(main_q_hdl, Q_EVENT_MENU_EXIT);
 }

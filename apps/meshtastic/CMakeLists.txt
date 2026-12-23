@@ -26,6 +26,7 @@ target_compile_options(meshtastic_app_objects PRIVATE
     -ffunction-sections
     -Os
     -g0
+    -fno-lto
 )
 
 execute_process(

@@ -89,7 +89,7 @@ def _reboot_settings(client: M1Hil) -> M1Hil:
 def _open_apps_menu(client: M1Hil) -> bool:
     root = _frame(client)
     root_title = _title_crc(root)
-    _click(client, "down", 10)
+    _click(client, "down", 9)
     current = _wait_change(client, root, 4.0)
     settings_title = _title_crc(current)
     if settings_title == root_title:

@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -27,5 +28,10 @@ void subghz_honda_kr5v2x1x_init(SubGhzHondaKr5v2x1xDecoder *decoder);
 bool subghz_honda_kr5v2x1x_feed(SubGhzHondaKr5v2x1xDecoder *decoder, bool level,
                                 uint32_t duration,
                                 SubGhzHondaKr5v2x1xSignal *signal);
+uint32_t subghz_honda_kr5v2x1x_required_pairs(const SubGhzKeyParams *params,
+                                              uint8_t repetitions);
+uint32_t subghz_honda_kr5v2x1x_encode(const SubGhzKeyParams *params,
+                                      SubGhzRawPair *out, uint32_t max_pairs,
+                                      uint8_t repetitions);
 
 #endif

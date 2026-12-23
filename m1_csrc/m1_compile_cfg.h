@@ -89,6 +89,12 @@ extern void assert_failed();
 #define M1_APP_APPS_ENABLE             /* Enable Apps menu (ELF loader from SD card) */
 #define M1_APP_CAN_ENABLE              /* Enable CAN bus (FDCAN1) on J7 X10 connector */
 
+/* Legacy ESP-AT text firmware is excluded. Supported coprocessors use the
+ * native Hapax/C3/MtkCore binary RPC or SiN360 binary-SPI transports. */
+#ifndef M1_ESP32_AT_ENABLE
+#define M1_ESP32_AT_ENABLE 0
+#endif
+
 #ifndef M1_HAS_RGB_BACKLIGHT
 #define M1_HAS_RGB_BACKLIGHT 1         /* Compile RGB Mod support (set to 0 to disable) */
 #endif

@@ -621,6 +621,7 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_lexus_ux.c
     ../../Sub_Ghz/subghz_psa_two_button.c
     ../../Sub_Ghz/subghz_vw1.c
+    ../../Sub_Ghz/subghz_x10_encoder.c
     ../../Sub_Ghz/subghz_ldv_v0.c
     ../../Sub_Ghz/subghz_lexus_v0.c
     ../../Sub_Ghz/subghz_bmw_fzv.c
@@ -948,19 +949,12 @@ target_sources(m1_01 INTERFACE
 
     # === Enhanced firmware: Built-in Games ===
     ../../m1_csrc/m1_games.c
-    ../../m1_csrc/m1_games_scene.c
     ../../m1_csrc/m1_clock_util.c
-    ../../m1_csrc/m1_clock.c
-    ../../m1_csrc/game_queens.c
-    ../../m1_csrc/queens_logic.c
-    ../../m1_csrc/music_player.c
-    ../../m1_csrc/music_parser.c
-    ../../m1_csrc/hex_viewer.c
-    ../../m1_csrc/app_hex_viewer.c
     ../../m1_csrc/signal_gen.c
     # === Enhanced firmware: ELF App Loader ===
     ../../m1_csrc/m1_elf_loader.c
     ../../m1_csrc/m1_app_api.c
+    ../../m1_csrc/m1_app_dir.c
     ../../m1_csrc/m1_app_manager.c
     ../../m1_csrc/m1_field_detect.c
     # === Enhanced firmware: WiFi Firmware Download ===

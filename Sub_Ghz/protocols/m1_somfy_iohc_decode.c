@@ -2,6 +2,7 @@
 
 #include "m1_sub_ghz_decenc.h"
 #include "subghz_somfy_iohc.h"
+#include <string.h>
 
 uint8_t subghz_decode_somfy_iohc(uint16_t p, uint16_t pulsecount)
 {
@@ -16,5 +17,7 @@ uint8_t subghz_decode_somfy_iohc(uint16_t p, uint16_t pulsecount)
     subghz_decenc_ctl.ndecodedbitlength = signal.bit_count;
     subghz_decenc_ctl.ndecodeddelay = 26;
     subghz_decenc_ctl.ndecodedprotocol = p;
+    memcpy(subghz_decenc_ctl.capture_frame, signal.raw, signal.bit_count / 8u);
+    subghz_decenc_ctl.capture_frame_len = signal.bit_count / 8u;
     return 0;
 }

@@ -132,6 +132,16 @@ static const auto_expect_t auto_expected[] = {
     { SCHER_KHAN_MAGIC_CODE, "Scher-Khan" },
     { VAG,          "VAG" },
     { KIA_V6,       "Kia V6" },
+    { HONDA_V9,     "Honda V9" },
+    { HONDA_V5,     "Honda V5" },
+    { JLR_V2,       "JLR V2" },
+    { OPEL_V0,      "Opel V0" },
+    { OPEL_V1,      "Opel V1" },
+    { VOLVO_S40,    "Volvo S40" },
+    { LEXUS_UX,     "Lexus UX" },
+    { LDV_V0,       "LDV V0" },
+    { LEXUS_V0,     "Lexus V0" },
+    { BMW_FZV,      "BMW FZV" },
 };
 #define AUTO_EXPECTED_COUNT (sizeof(auto_expected) / sizeof(auto_expected[0]))
 
@@ -156,7 +166,10 @@ void test_automotive_coverage_and_linkage(void)
         const rf_protocol_sig_t *s = find_row_by_name(auto_expected[k].row_name);
         TEST_ASSERT_NOT_NULL_MESSAGE(s, auto_expected[k].row_name);
         TEST_ASSERT_EQUAL(RF_CAT_AUTOMOTIVE, s->category);
-        TEST_ASSERT_EQUAL(RF_SEC_ROLLING, s->security);
+        if (auto_expected[k].registry_idx == OPEL_V1)
+            TEST_ASSERT_EQUAL(RF_SEC_ENCRYPTED, s->security);
+        else
+            TEST_ASSERT_EQUAL(RF_SEC_ROLLING, s->security);
         TEST_ASSERT_TRUE(s->registry_index >= 0);
         TEST_ASSERT_TRUE(s->registry_index < (int16_t)subghz_protocol_registry_count);
         /* The row's name must equal the name of the registry entry it links
@@ -250,6 +263,39 @@ void test_automotive_band_mod_consistency(void)
     }
 }
 
+void test_high_rate_home_signatures(void)
+{
+    const struct {
+        int16_t index;
+        const char *name;
+        uint16_t te_min;
+        uint16_t te_max;
+        uint16_t bits_min;
+        uint16_t bits_max;
+    } expected[] = {
+        { ELERO, "Elero", 10, 16, 232, 320 },
+        { SOMFY_IOHC, "Somfy-IOHC", 20, 32, 88, 272 },
+        { ROJAFLEX, "RojaFlex-Remote", 75, 125, 72, 88 },
+    };
+    for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++) {
+        const rf_protocol_sig_t *s = find_row_by_name(expected[i].name);
+        TEST_ASSERT_NOT_NULL(s);
+        TEST_ASSERT_EQUAL(RF_CAT_HOME, s->category);
+        TEST_ASSERT_EQUAL(RF_MOD_FSK, s->mod);
+        TEST_ASSERT_EQUAL_INT(expected[i].index, s->registry_index);
+        TEST_ASSERT_EQUAL_UINT16(expected[i].te_min, s->te_min_us);
+        TEST_ASSERT_EQUAL_UINT16(expected[i].te_max, s->te_max_us);
+        TEST_ASSERT_EQUAL_UINT16(expected[i].bits_min, s->bits_min);
+        TEST_ASSERT_EQUAL_UINT16(expected[i].bits_max, s->bits_max);
+        const SubGhzProtocolDef *def = subghz_protocol_get((uint16_t)s->registry_index);
+        TEST_ASSERT_NOT_NULL(def);
+        TEST_ASSERT_TRUE(def->timing.te_short >= s->te_min_us);
+        TEST_ASSERT_TRUE(def->timing.te_long <= s->te_max_us);
+        TEST_ASSERT_TRUE(def->timing.min_count_bit_for_found >= s->bits_min);
+        TEST_ASSERT_TRUE(def->timing.min_count_bit_for_found <= s->bits_max);
+    }
+}
+
 /* The specific automotive rows must precede the generic catch-all rows so
  * rf_match_best()'s first-wins tie-breaking names the specific protocol. */
 void test_specific_rows_precede_generic_automotive(void)
@@ -283,6 +329,7 @@ int main(void)
     RUN_TEST(test_unlinked_rows_are_minus_one);
     RUN_TEST(test_automotive_window_consistency);
     RUN_TEST(test_automotive_band_mod_consistency);
+    RUN_TEST(test_high_rate_home_signatures);
     RUN_TEST(test_specific_rows_precede_generic_automotive);
     return UNITY_END();
 }

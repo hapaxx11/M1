@@ -45,12 +45,7 @@ GPIO_TARGETS = (
     ("GPIO/CAN/Saved", (5, 2), False),
 )
 
-GAMES_TARGETS = tuple(
-    (f"Games/{label}", (index,), False)
-    for index, label in enumerate((
-        "Music Player", "Hex Viewer", "Clock", "Queens",
-    ))
-)
+GAMES_TARGETS = ()
 
 
 IR_SAVED_ACTIONS = (

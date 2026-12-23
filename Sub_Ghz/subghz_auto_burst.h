@@ -4,6 +4,7 @@
 #define SUBGHZ_AUTO_BURST_H
 
 #include "subghz_burst.h"
+#include "subghz_key_encoder.h"
 
 typedef struct {
     uint64_t data;
@@ -78,11 +79,21 @@ bool renault_one_button_feed(RenaultOneButtonDecoder *decoder, bool level,
                              uint32_t duration, SubGhzAutoBurstSignal *signal);
 bool renault_one_button_flush(RenaultOneButtonDecoder *decoder,
                               SubGhzAutoBurstSignal *signal);
+uint32_t renault_one_button_required_pairs(const SubGhzKeyParams *params,
+                                           uint8_t repetitions);
+uint32_t renault_one_button_encode(const SubGhzKeyParams *params,
+                                   SubGhzRawPair *out, uint32_t max_pairs,
+                                   uint8_t repetitions);
 
 void isuzu_static_init(IsuzuStaticDecoder *decoder);
 void isuzu_static_reset(IsuzuStaticDecoder *decoder);
 bool isuzu_static_feed(IsuzuStaticDecoder *decoder, bool level,
                        uint32_t duration, SubGhzAutoBurstSignal *signal);
+uint32_t isuzu_static_required_pairs(const SubGhzKeyParams *params,
+                                     uint8_t repetitions);
+uint32_t isuzu_static_encode(const SubGhzKeyParams *params,
+                             SubGhzRawPair *out, uint32_t max_pairs,
+                             uint8_t repetitions);
 
 void kia_mobis_init(KiaMobisDecoder *decoder);
 bool kia_mobis_feed(KiaMobisDecoder *decoder, bool level, uint32_t duration,
@@ -93,15 +104,41 @@ bool kia_denso_feed(KiaDensoDecoder *decoder, bool level, uint32_t duration,
 void kia_forte_init(KiaForteDecoder *decoder);
 bool kia_forte_feed(KiaForteDecoder *decoder, bool level, uint32_t duration,
                     SubGhzAutoBurstSignal *signal);
+uint32_t kia_mobis_required_pairs(const SubGhzKeyParams *params,
+                                  uint8_t repetitions);
+uint32_t kia_mobis_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                          uint32_t max_pairs, uint8_t repetitions);
+uint32_t kia_denso_required_pairs(const SubGhzKeyParams *params,
+                                  uint8_t repetitions);
+uint32_t kia_denso_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                          uint32_t max_pairs, uint8_t repetitions);
+uint32_t kia_forte_required_pairs(const SubGhzKeyParams *params,
+                                  uint8_t repetitions);
+uint32_t kia_forte_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                          uint32_t max_pairs, uint8_t repetitions);
 void gm_rfa_init(GmRfaDecoder *decoder);
 bool gm_rfa_feed(GmRfaDecoder *decoder, bool level, uint32_t duration,
                  SubGhzAutoBurstSignal *signal);
+uint32_t gm_rfa_required_pairs(const SubGhzKeyParams *params,
+                               uint8_t repetitions);
+uint32_t gm_rfa_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
+                       uint32_t max_pairs, uint8_t repetitions);
 void isuzu_rolling_init(IsuzuRollingDecoder *decoder);
 bool isuzu_rolling_feed(IsuzuRollingDecoder *decoder, bool level,
                         uint32_t duration, SubGhzAutoBurstSignal *signal);
+uint32_t isuzu_rolling_required_pairs(const SubGhzKeyParams *params,
+                                      uint8_t repetitions);
+uint32_t isuzu_rolling_encode(const SubGhzKeyParams *params,
+                              SubGhzRawPair *out, uint32_t max_pairs,
+                              uint8_t repetitions);
 void chevrolet_v0_init(ChevroletV0Decoder *decoder);
 bool chevrolet_v0_feed(ChevroletV0Decoder *decoder, bool level,
                        uint32_t duration, SubGhzAutoBurstSignal *signal);
+uint32_t chevrolet_v0_required_pairs(const SubGhzKeyParams *params,
+                                     uint8_t repetitions);
+uint32_t chevrolet_v0_encode(const SubGhzKeyParams *params,
+                             SubGhzRawPair *out, uint32_t max_pairs,
+                             uint8_t repetitions);
 void subghz_auto_burst_reset(void);
 
 #endif

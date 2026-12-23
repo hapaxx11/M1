@@ -3,6 +3,7 @@
 /* LDV V0 decoder adapted from KAT/FoxFW (BSD-3-Clause). */
 
 #include "subghz_ldv_v0.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 void subghz_ldv_v0_init(SubGhzLdvV0Decoder *decoder)
@@ -110,4 +111,45 @@ bool subghz_ldv_v0_feed(SubGhzLdvV0Decoder *decoder, bool level,
         return found;
     }
     return false;
+}
+
+static bool ldv_tx_row(const SubGhzKeyParams *params, uint8_t row[24])
+{
+    if (!params || params->bit_count != 128u || !params->key2_present ||
+        !subghz_ldv_v0_valid_frame(params->key_value, params->key2))
+        return false;
+    memset(row, 0, 24u);
+    for (uint8_t i = 0; i < 60u; i++)
+        row[i / 8u] |= 0x80u >> (i % 8u);
+    for (uint8_t i = 0; i < 128u; i++) {
+        const bool value = i < 64u
+            ? ((params->key_value >> (63u - i)) & 1u) != 0u
+            : ((params->key2 >> (127u - i)) & 1u) != 0u;
+        if (value) {
+            const uint8_t pos = 61u + i;
+            row[pos / 8u] |= 0x80u >> (pos % 8u);
+        }
+    }
+    return true;
+}
+
+uint32_t subghz_ldv_v0_required_pairs(const SubGhzKeyParams *params,
+                                      uint8_t repetitions)
+{
+    uint8_t row[24];
+    if (!ldv_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_required_full_pairs(row, 189u, 250u, 500u,
+                                                     5000u, repetitions);
+}
+
+uint32_t subghz_ldv_v0_encode(const SubGhzKeyParams *params,
+                              SubGhzRawPair *out, uint32_t max_pairs,
+                              uint8_t repetitions)
+{
+    uint8_t row[24];
+    if (!ldv_tx_row(params, row))
+        return 0u;
+    return subghz_manchester_row_encode_full(row, 189u, 250u, 500u, 5000u,
+                                             out, max_pairs, repetitions);
 }

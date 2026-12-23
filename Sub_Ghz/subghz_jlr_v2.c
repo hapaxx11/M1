@@ -306,12 +306,38 @@ static void jlr_v2_emit_send(JlrV2PairBuilder *builder, uint32_t *index,
     jlr_v2_emit(builder, index, false, JLR_V2_GAP_US);
 }
 
+static bool jlr_v2_locked_frame(const SubGhzKeyParams *params,
+                                uint8_t raw[JLR_V2_FRAME_BYTES])
+{
+    if (!params->key2_present)
+        return false;
+    memset(raw, 0, JLR_V2_FRAME_BYTES);
+    raw[0] = 0xD3u;
+    raw[1] = 0x2Cu;
+    raw[2] = 0xF4u;
+    raw[3] = 0x0Eu;
+    for (uint8_t i = 0; i < 4u; i++)
+        raw[4u + i] = params->key2 >> (40u - 8u * i);
+    for (uint8_t i = 0; i < 8u; i++)
+        raw[8u + i] = params->key_value >> (56u - 8u * i);
+    raw[16] = params->key2 >> 8;
+    raw[17] = params->key2;
+    SubGhzJlrV2Signal signal;
+    return m1_jlr_v2_parse_frame(raw, &signal) && signal.encrypted;
+}
+
 uint32_t subghz_jlr_v2_required_pairs(const SubGhzKeyParams *params,
                                       uint8_t repetitions)
 {
-    if (!params || repetitions == 0u || params->bit_count != JLR_V2_FRAME_BITS ||
-        params->extra[0] != JLR_V2_TYPE_OPEN)
+    if (!params || repetitions == 0u || params->bit_count != JLR_V2_FRAME_BITS)
         return 0;
+    if (params->extra[0] == JLR_V2_TYPE_LOCKED) {
+        uint8_t raw[JLR_V2_FRAME_BYTES];
+        if (!jlr_v2_locked_frame(params, raw))
+            return 0;
+    } else if (params->extra[0] != JLR_V2_TYPE_OPEN) {
+        return 0;
+    }
     return 2u * JLR_V2_MAX_SEND_PAIRS * repetitions;
 }
 
@@ -321,6 +347,20 @@ uint32_t subghz_jlr_v2_encode(const SubGhzKeyParams *params, SubGhzRawPair *out,
     const uint32_t required = subghz_jlr_v2_required_pairs(params, repetitions);
     if (!params || !out || required == 0u || required > max_pairs)
         return 0;
+
+    if (params->extra[0] == JLR_V2_TYPE_LOCKED) {
+        uint8_t raw[JLR_V2_FRAME_BYTES];
+        if (!jlr_v2_locked_frame(params, raw))
+            return 0;
+        JlrV2PairBuilder builder = { .out = out, .capacity = max_pairs };
+        uint32_t index = 0;
+        for (uint8_t repetition = 0; repetition < repetitions; repetition++) {
+            for (uint8_t send = 0; send < 2u; send++)
+                jlr_v2_emit_send(&builder, &index, raw);
+        }
+        jlr_v2_pair_close(&builder, &index);
+        return builder.failed ? 0 : index;
+    }
 
     const uint32_t id = (uint32_t)params->key_value;
     const uint8_t id0 = (uint8_t)(id >> 24);

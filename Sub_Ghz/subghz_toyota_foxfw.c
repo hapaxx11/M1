@@ -3,6 +3,7 @@
 /* Toyota FoxFW codec adapted from KAT/FoxFW (BSD-3-Clause). */
 
 #include "subghz_toyota_foxfw.h"
+#include "subghz_manchester_row.h"
 #include <string.h>
 
 #define VARIANT_B 1u
@@ -271,4 +272,95 @@ bool subghz_toyota_foxfw_feed(SubGhzToyotaFoxfwDecoder *decoder, bool level,
             : false;
     decoder->just_emitted = found;
     return found;
+}
+
+static uint8_t toyota_tx_variant(const SubGhzKeyParams *params)
+{
+    if (params->cnt_present && (params->cnt == VARIANT_B || params->cnt == VARIANT_C))
+        return params->cnt;
+    return subghz_toyota_foxfw_variant_of_button(params->key_value & 0x0Fu);
+}
+
+static bool toyota_tx_valid(const SubGhzKeyParams *params, uint8_t *variant)
+{
+    if (!params || params->bit_count < 66u || params->bit_count > 69u ||
+        !params->key2_present)
+        return false;
+    const uint8_t tail_bits = params->bit_count - 64u;
+    if (tail_bits >= 8u && params->key2 >= (1u << tail_bits))
+        return false;
+    const uint32_t hop = params->key_value >> 32;
+    const uint32_t serial = (params->key_value >> 4) & 0x0FFFFFFFu;
+    *variant = toyota_tx_variant(params);
+    return serial != 0u && serial != 0x0FFFFFFFu && hop != 0u && hop != 0xFFFFFFFFu &&
+           *variant != 0u && (*variant != VARIANT_B || params->bit_count >= 67u) &&
+           subghz_toyota_foxfw_variant_of_button(params->key_value & 0x0Fu) == *variant;
+}
+
+static uint32_t toyota_write(const SubGhzKeyParams *params, uint8_t variant,
+                             SubGhzRawPair *out, uint8_t repetitions)
+{
+    uint32_t pos = 0;
+    bool low = false;
+    if (out) {
+        out[0].high_us = 0u;
+        out[0].low_us = 0u;
+    }
+    for (uint8_t rep = 0; rep < repetitions; rep++) {
+        subghz_manchester_row_add(out, &pos, &low, false, 10000u);
+        if (variant == VARIANT_B) {
+            for (uint8_t i = 0; i < 12u; i++) {
+                subghz_manchester_row_add(out, &pos, &low, true, 200u);
+                subghz_manchester_row_add(out, &pos, &low, false, 390u);
+            }
+            subghz_manchester_row_add(out, &pos, &low, true, 200u);
+            subghz_manchester_row_add(out, &pos, &low, false, 1940u);
+            bool level = true;
+            for (uint8_t i = 0; i < params->bit_count; i++) {
+                const bool bit = i < 64
+                    ? ((params->key_value >> (63u - i)) & 1u) != 0u
+                    : ((params->key2 >> (params->bit_count - 1u - i)) & 1u) != 0u;
+                subghz_manchester_row_add(out, &pos, &low, level, bit ? 390u : 200u);
+                level = !level;
+            }
+            subghz_manchester_row_add(out, &pos, &low, level, 10000u);
+        } else {
+            for (uint8_t i = 0; i < 8u; i++) {
+                subghz_manchester_row_add(out, &pos, &low, true, 380u);
+                subghz_manchester_row_add(out, &pos, &low, false, 440u);
+            }
+            subghz_manchester_row_add(out, &pos, &low, true, 380u);
+            subghz_manchester_row_add(out, &pos, &low, false, 1250u);
+            for (uint8_t i = 0; i < params->bit_count; i++) {
+                const bool bit = i < 64
+                    ? ((params->key_value >> (63u - i)) & 1u) != 0u
+                    : ((params->key2 >> (params->bit_count - 1u - i)) & 1u) != 0u;
+                subghz_manchester_row_add(out, &pos, &low, true, bit ? 800u : 400u);
+                subghz_manchester_row_add(out, &pos, &low, false,
+                    i + 1u == params->bit_count ? 8000u : (bit ? 450u : 850u));
+            }
+        }
+    }
+    return pos + 1u;
+}
+
+uint32_t subghz_toyota_foxfw_required_pairs(const SubGhzKeyParams *params,
+                                            uint8_t repetitions)
+{
+    uint8_t variant;
+    if (!toyota_tx_valid(params, &variant) || repetitions == 0u)
+        return 0u;
+    return toyota_write(params, variant, NULL, repetitions);
+}
+
+uint32_t subghz_toyota_foxfw_encode(const SubGhzKeyParams *params,
+                                    SubGhzRawPair *out, uint32_t max_pairs,
+                                    uint8_t repetitions)
+{
+    uint8_t variant;
+    const uint32_t required = subghz_toyota_foxfw_required_pairs(params, repetitions);
+    if (!toyota_tx_valid(params, &variant) || !out ||
+        required == 0u || required > max_pairs)
+        return 0u;
+    return toyota_write(params, variant, out, repetitions);
 }
