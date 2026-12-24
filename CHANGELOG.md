@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.10.1] - 2026-12-24
+
+### Added
+
+- **Firmware Download: SiN360 sources** — Added SiN360 STM32 and ESP32 GitHub releases to new and existing source catalogs. STM32 downloads use the CRC-augmented `_SD.bin` asset; ESP32 downloads use `m1_esp32_merged.bin` and its MD5 sidecar.
+
+### Changed
+
+- **Firmware: flash consolidation** — Unified AES-128 and AES-256 on the existing tiny-AES core and packed Sub-GHz registry flags/type/filter into one 16-bit word, retaining all protocol and crypto behavior while reclaiming flash space.
+- **Build: release toolchain** — Restored the distribution ARM toolchain packages; keyed release size comparisons use the measured 6,244-byte injected-key cost rather than attributing that difference to compiler versions.
+
+### Fixed
+
+- **Settings: SD-card firmware updates** — Fixed STM32 image-path corruption and stale file-browser selection caching, and made valid STM32/ESP32 image selections proceed directly to a Flash/Cancel prompt. Cancelling closes the image without flashing; focused HIL coverage exercises both paths with temporary validated fixtures.
+- **UI: WiFi connecting indicators** — Replaced the ambiguous main-menu and splash/home hourglass bitmaps with clearer framed icons containing visible upper and lower sand chambers.
+
 ## [0.9.10.0] - 2026-12-23
 
 ### Added

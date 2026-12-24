@@ -88,10 +88,10 @@ The tool:
 4. Dismounts the host volume without forcing it, then sends `SD_MOUNT` (`0x3C`)
    from a fresh RPC session and waits for acknowledgment before reporting success.
 
-On the M1, choose **Settings → ESP32 update → Image File**, select the staged
-`.bin`, confirm **Image loaded!**, then choose **Firmware Update**. File browsers
-list directories before files; verify the highlighted filename with a capture
-instead of hard-coding a navigation count.
+On the M1, choose **Settings → ESP32 update → Image File** and select the staged
+`.bin`. Validation proceeds directly to **Flash/Cancel**; choose **Flash** to begin.
+File browsers list directories before files; verify the highlighted filename with a
+capture instead of hard-coding a navigation count.
 
 A full `factory_*.bin` still uses the ROM UART flasher for recovery or the
 one-time dual-slot partition migration. An `app_*.bin` uses

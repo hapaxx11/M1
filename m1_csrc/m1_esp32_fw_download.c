@@ -41,8 +41,6 @@
 
 #define ESP32_DL_TAG "ESP32_DL"
 
-/* SD card directory for downloaded ESP32 firmware images */
-#define ESP32_FW_DOWNLOAD_DIR     "0:/ESP32_FW"
 
 /* Display layout constants */
 #define DL_CONFIRM_TITLE_Y   10  /* Text baseline for the header title */

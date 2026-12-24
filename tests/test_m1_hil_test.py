@@ -1868,6 +1868,113 @@ class TestExternalAppValidation(unittest.TestCase):
         self.assertIn("RPC remained active", result)
 
 
+class TestSdUpdateCancellation(unittest.TestCase):
+    def test_file_list_parser(self):
+        client = driver.M1Hil.__new__(driver.M1Hil)
+        client.request = mock.MagicMock(return_value=(
+            b"0:/\0"
+            + b"\x01" + struct.pack("<IHH", 0, 0, 0) + b"fixtures\0"
+            + b"\x00" + struct.pack("<IHH", 16, 0, 0) + b"image.bin\0"
+        ))
+        self.assertEqual([("fixtures", True), ("image.bin", False)],
+                         client.list_files())
+        client.request.assert_called_once_with(
+            0x30, {0x31}, payload=b"0:/", timeout=15)
+
+    def test_validated_synthetic_fixtures(self):
+        stm32_path, stm32_image = hil.sd_update_fixtures(False)[0]
+        self.assertTrue(stm32_path.endswith(".bin"))
+        self.assertEqual(driver.FW_CONFIG_MAGIC[0],
+                         struct.unpack_from("<I", stm32_image, driver.FW_CONFIG_OFFSET)[0])
+        self.assertEqual(struct.unpack("<I", stm32_image[-4:])[0],
+                         hil.stm32_crc32(stm32_image[:-4]))
+
+        esp32_image, esp32_md5 = hil.sd_update_fixtures(True)
+        self.assertEqual(0, len(esp32_image[1]) % 4)
+        self.assertEqual(32, len(esp32_md5[1]))
+        self.assertEqual(esp32_md5[1], esp32_md5[1].upper())
+        self.assertNotIn(b"\n", esp32_md5[1])
+
+    def test_cancel_dialog_requires_default_cancel_and_flash_controls(self):
+        frame = bytearray(1024)
+
+        def set_pixel(x, y):
+            frame[x + (y // 8) * 128] |= 1 << (y % 8)
+
+        self.assertFalse(hil.flash_cancel_dialog_visible(frame))
+        for x in range(30, 45):
+            for y in range(53, 55):
+                set_pixel(x, y)
+        self.assertFalse(hil.flash_cancel_dialog_visible(frame))
+        set_pixel(80, 58)
+        self.assertTrue(hil.flash_cancel_dialog_visible(frame))
+
+    def test_cases_select_fixture_then_back_without_flash(self):
+        for esp32 in (False, True):
+            with self.subTest(esp32=esp32):
+                initial = mock.MagicMock()
+                client = mock.MagicMock()
+                initial.list_files.return_value = []
+                client.list_files.return_value = [(hil.SD_UPDATE_NAME, False)]
+                with (
+                    mock.patch.object(hil, "_reboot_settings", return_value=client),
+                    mock.patch.object(hil, "_frame", return_value=b"settings"),
+                    mock.patch.object(hil, "_wait_change", return_value=b"update"),
+                    mock.patch.object(hil, "wait_flash_confirmation", return_value=b"confirm"),
+                    mock.patch.object(hil, "_wait_title"),
+                    mock.patch.object(hil, "_title_crc", return_value=42),
+                    mock.patch.object(hil, "flash_cancel_dialog_visible", return_value=True),
+                    mock.patch.object(hil, "browser_selected_top", side_effect=(0, 0, 0, 1)),
+                    mock.patch.object(hil, "write_redacted_capture"),
+                    mock.patch.object(hil, "_click") as click,
+                ):
+                    result = hil.run_sd_update_cancel(initial, pathlib.Path("."), esp32)
+
+                self.assertIn("BACK cancelled", result)
+                self.assertIn(mock.call(client, "down", 5 if esp32 else 4),
+                              click.call_args_list)
+                self.assertEqual(1, click.call_args_list.count(mock.call(client, "down")))
+                self.assertEqual(mock.call(client, "back"), click.call_args_list[-1])
+                self.assertNotIn(mock.call(client, "right"), click.call_args_list)
+                client.info.assert_called_once_with()
+                client.close.assert_called_once_with()
+                initial.make_dir.assert_called_once_with(hil.sd_update_directory(esp32))
+                expected_paths = [path for path, _data in hil.sd_update_fixtures(esp32)]
+                self.assertEqual([mock.call(path) for path in expected_paths],
+                                 client.delete_file.call_args_list)
+
+    def test_multipage_selection_allows_bottom_row_scrolling(self):
+        client = mock.MagicMock()
+        client.list_files.return_value = (
+            [("directory", True)]
+            + [(f"file-{index:02}.bin", False) for index in range(8)]
+            + [("target.bin", False)]
+        )
+        positions = [12, 12]
+        for next_top in (20, 28, 36, 44, 52, 52, 52, 52, 52, 52):
+            positions.extend((positions[-1], next_top))
+
+        with (
+            mock.patch.object(hil, "_frame", return_value=b"initial"),
+            mock.patch.object(hil, "_wait_change",
+                              side_effect=lambda _client, previous, _timeout: previous + b"x"),
+            mock.patch.object(hil, "browser_selected_top", side_effect=positions),
+            mock.patch.object(hil, "wait_flash_confirmation", return_value=b"confirm") as wait,
+            mock.patch.object(hil, "_click") as click,
+        ):
+            result = hil.select_browser_entry(client, "0:/Firmware", "target.bin")
+
+        self.assertEqual(b"confirm", result)
+        self.assertEqual(10, click.call_args_list.count(mock.call(client, "down")))
+        click.assert_has_calls([mock.call(client, "ok")])
+        wait.assert_called_once_with(client, 10.0)
+
+    def test_new_cases_are_registered(self):
+        ids = {case.test_id for case in hil.CASES}
+        self.assertIn("stm32-sd-update-cancel", ids)
+        self.assertIn("esp32-sd-update-cancel", ids)
+
+
 class TestStaging(unittest.TestCase):
     def test_write_bytes_sync_flushes_file_contents(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -1075,7 +1075,10 @@ Consequences for agents:
   Settings files marked `subghz_freq_presets_v4=1` use current indices. Older
   files migrate once through the 434.25 MHz insertion (44–63), Elero 869.4 MHz
   insertion (60–64), and Astrostart 372.4 MHz insertion (28–65), preserving
-  legacy, v2, and v3 saved indices. The registry currently has 218 entries.
+  legacy, v2, and v3 saved indices. The registry currently has 218 entries. `SubGhzProtocolDef` is 20 bytes on ARM:
+  flags (11 bits), type (3 bits), and filter (2 bits) share one `uint16_t` after the
+  timing block. Keep new flag/type/filter values within those widths and preserve the
+  layout regression in `test_subghz_registry`.
   HiTag2 key-store replacement also checks `f_error()` after reading so a
   truncated temporary file can never replace the original database.
 - Fiat V2 preserves all 14 bytes in `Raw` and replays the documented

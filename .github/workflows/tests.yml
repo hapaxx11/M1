@@ -19,8 +19,6 @@ on:
       - 'scripts/**'
       - 'web-updater/**'
       - '.github/workflows/tests.yml'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/build-release.yml'
   push:
     branches: [main]
     paths:
@@ -37,8 +35,6 @@ on:
       - 'scripts/**'
       - 'web-updater/**'
       - '.github/workflows/tests.yml'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/build-release.yml'
 
 permissions:
   contents: read

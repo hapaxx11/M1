@@ -757,7 +757,17 @@ S_M1_file_info *m1_fb_display(S_M1_Buttons_Status *button_status)
 	       			continue;
 	       		} // if (!pfb_hdl->listing_index)
 
-	       		if (this_file.fattrib & AM_DIR)
+                /* Refresh the display-cache copy from the authoritative selection. */
+                if (pfb_hdl->listing_index > 0)
+                {
+                    uint16_t selected_index = pfb_hdl->listing_index - 1;
+                    if (selected_index >= fb_sorted_count)
+                        break;
+                    memset(&this_file, 0, sizeof(this_file));
+                    strcpy(this_file.fname, fb_sorted[selected_index].fname);
+                    this_file.fattrib = fb_sorted[selected_index].fattrib;
+                }
+                if (this_file.fattrib & AM_DIR)
 	       		{
 	       			if ( pfb_hdl->dir_level >= DIRECTORY_MAX_DEPTH_LEVEL )
 	       				break; // Do nothing if it goes too deep

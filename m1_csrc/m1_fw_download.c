@@ -37,8 +37,6 @@
 
 #define FW_DL_TAG "FW_DL"
 
-/* SD card directory for downloaded firmware images */
-#define FW_DOWNLOAD_DIR     "0:/Firmware"
 
 /* Display layout constants */
 #define DL_CONFIRM_TITLE_Y   10  /* Text baseline within the scene header */

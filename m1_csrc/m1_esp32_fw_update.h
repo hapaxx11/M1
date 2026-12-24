@@ -18,6 +18,8 @@
 #include "m1_ring_buffer.h"
 
 // This defines the hardware interface to use.
+#define ESP32_FW_DOWNLOAD_DIR  "0:/ESP32_FW"
+
 #define SERIAL_FLASHER_INTERFACE_UART
 
 //If enabled, `esp-serial-flasher` is capable of verifying flash integrity after writing to flash.
@@ -48,7 +50,7 @@ void esp32_flasher_main(void);
 
 void setting_esp32_init(void);
 void setting_esp32_exit(void);
-void setting_esp32_image_file(void);
+bool setting_esp32_image_file(void);
 bool setting_esp32_select_image(const char *dir_name, const char *file_name);
 void setting_esp32_start_address(void);
 void setting_esp32_firmware_update(void);

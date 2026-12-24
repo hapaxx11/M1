@@ -85,6 +85,15 @@ static const char s_default_config[] =
 	"Category: firmware\n"
 	"Max_releases: 10\n"
 	"\n"
+	"Source: SiN360\n"
+	"Type: github_release\n"
+	"Owner: sincere360\n"
+	"Repo: M1_SiN360\n"
+	"Asset_filter: _SD.bin\n"
+	"Exclude_filter:\n"
+	"Category: firmware\n"
+	"Max_releases: 10\n"
+	"\n"
 	"Source: Hapax SPI Brain\n"
 	"Type: github_release\n"
 	"Owner: hapaxx11\n"
@@ -99,6 +108,15 @@ static const char s_default_config[] =
 	"Owner: bedge117\n"
 	"Repo: m1-esp32-brain\n"
 	"Asset_filter: factory_ESP32C6-SPI.bin\n"
+	"Exclude_filter:\n"
+	"Category: esp32\n"
+	"Max_releases: 10\n"
+	"\n"
+	"Source: SiN360 ESP32\n"
+	"Type: github_release\n"
+	"Owner: sincere360\n"
+	"Repo: M1_SiN360_ESP32\n"
+	"Asset_filter: m1_esp32_merged.bin\n"
 	"Exclude_filter:\n"
 	"Category: esp32\n"
 	"Max_releases: 10\n"
@@ -165,6 +183,15 @@ static const char s_default_firmware_append[] =
 	"Asset_filter: _wCRC.bin\n"
 	"Exclude_filter:\n"
 	"Category: firmware\n"
+	"Max_releases: 10\n"
+	"\n"
+	"Source: SiN360\n"
+	"Type: github_release\n"
+	"Owner: sincere360\n"
+	"Repo: M1_SiN360\n"
+	"Asset_filter: _SD.bin\n"
+	"Exclude_filter:\n"
+	"Category: firmware\n"
 	"Max_releases: 10\n";
 
 static const char s_default_esp32_append[] =
@@ -184,6 +211,15 @@ static const char s_default_esp32_append[] =
 	"Owner: bedge117\n"
 	"Repo: m1-esp32-brain\n"
 	"Asset_filter: factory_ESP32C6-SPI.bin\n"
+	"Exclude_filter:\n"
+	"Category: esp32\n"
+	"Max_releases: 10\n"
+	"\n"
+	"Source: SiN360 ESP32\n"
+	"Type: github_release\n"
+	"Owner: sincere360\n"
+	"Repo: M1_SiN360_ESP32\n"
+	"Asset_filter: m1_esp32_merged.bin\n"
 	"Exclude_filter:\n"
 	"Category: esp32\n"
 	"Max_releases: 10\n"
@@ -239,6 +275,46 @@ bool fw_source_append_hapax_brain(void)
 		"Exclude_filter:\n"
 		"Category: esp32\n"
 		"Max_releases: 10\n";
+	FIL file;
+	UINT bw;
+	FRESULT fr = f_open(&file, FW_SOURCES_CONFIG_PATH, FA_OPEN_APPEND | FA_WRITE);
+	if (fr != FR_OK)
+		return false;
+	uint16_t len = (uint16_t)strlen(text);
+	fr = f_write(&file, text, len, &bw);
+	f_close(&file);
+	return fr == FR_OK && bw == len;
+}
+
+static bool fw_source_append_sin360(const char *category)
+{
+	static const char firmware_text[] =
+		"\n"
+		"# Auto-added: SiN360 STM32 source\n"
+		"Source: SiN360\n"
+		"Type: github_release\n"
+		"Owner: sincere360\n"
+		"Repo: M1_SiN360\n"
+		"Asset_filter: _SD.bin\n"
+		"Exclude_filter:\n"
+		"Category: firmware\n"
+		"Max_releases: 10\n";
+	static const char esp32_text[] =
+		"\n"
+		"# Auto-added: SiN360 ESP32 source\n"
+		"Source: SiN360 ESP32\n"
+		"Type: github_release\n"
+		"Owner: sincere360\n"
+		"Repo: M1_SiN360_ESP32\n"
+		"Asset_filter: m1_esp32_merged.bin\n"
+		"Exclude_filter:\n"
+		"Category: esp32\n"
+		"Max_releases: 10\n";
+	const char *text = strcmp(category, "firmware") == 0 ? firmware_text :
+	                   strcmp(category, "esp32") == 0 ? esp32_text : NULL;
+	if (!text)
+		return false;
+
 	FIL file;
 	UINT bw;
 	FRESULT fr = f_open(&file, FW_SOURCES_CONFIG_PATH, FA_OPEN_APPEND | FA_WRITE);
@@ -337,10 +413,10 @@ uint8_t fw_source_load_config(fw_source_t *sources)
 	return count;
 }
 
-static bool fw_source_file_has_hapax_brain(void)
+static bool fw_source_file_has_source(const char *owner, const char *repo)
 {
 	flipper_file_t ff;
-	bool has_hapax = false;
+	bool has_source = false;
 	bool owner_match = false;
 	bool repo_match = false;
 
@@ -358,22 +434,22 @@ static bool fw_source_file_has_hapax_brain(void)
 		{
 			if (owner_match && repo_match)
 			{
-				has_hapax = true;
+				has_source = true;
 				break;
 			}
 			owner_match = false;
 			repo_match = false;
 		}
 		else if (strcmp(key, "Owner") == 0)
-			owner_match = strcmp(val, "hapaxx11") == 0;
+			owner_match = strcmp(val, owner) == 0;
 		else if (strcmp(key, "Repo") == 0)
-			repo_match = strcmp(val, "m1-esp32-brain") == 0;
+			repo_match = strcmp(val, repo) == 0;
 	}
 
 	if (owner_match && repo_match)
-		has_hapax = true;
+		has_source = true;
 	ff_close(&ff);
-	return has_hapax;
+	return has_source;
 }
 
 uint8_t fw_source_load_config_filtered(fw_source_t *sources, const char *category)
@@ -385,13 +461,26 @@ uint8_t fw_source_load_config_filtered(fw_source_t *sources, const char *categor
 
 	memset(sources, 0, sizeof(fw_source_t) * FW_SOURCE_MAX);
 	total = fw_source_load_config(sources);
+	bool reload = false;
 	if (strcmp(category, "esp32") == 0 &&
-	    !fw_source_file_has_hapax_brain() &&
+	    !fw_source_file_has_source("hapaxx11", "m1-esp32-brain") &&
 	    total < FW_SOURCE_MAX)
 	{
-		fw_source_append_hapax_brain();
-		total = fw_source_load_config(sources);
+		reload = fw_source_append_hapax_brain();
+		if (reload)
+			total = fw_source_load_config(sources);
 	}
+	const bool sin360_firmware = strcmp(category, "firmware") == 0;
+	const bool sin360_esp32 = strcmp(category, "esp32") == 0;
+	if ((sin360_firmware || sin360_esp32) && total < FW_SOURCE_MAX &&
+	    !fw_source_file_has_source("sincere360",
+	                               sin360_firmware ? "M1_SiN360" : "M1_SiN360_ESP32"))
+	{
+		if (fw_source_append_sin360(category))
+			reload = true;
+	}
+	if (reload)
+		total = fw_source_load_config(sources);
 
 	for (uint8_t i = 0; i < total && out < FW_SOURCE_MAX; i++)
 	{

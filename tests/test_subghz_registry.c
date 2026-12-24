@@ -1188,6 +1188,24 @@ void test_exact_replay_registry_metadata(void)
 	}
 }
 
+static void test_protocol_descriptor_is_compact(void)
+{
+	const size_t unpacked = 2u * sizeof(void *) + sizeof(SubGhzBlockConst) + sizeof(uint16_t);
+	const size_t aligned = (unpacked + sizeof(void *) - 1u) & ~(sizeof(void *) - 1u);
+	TEST_ASSERT_EQUAL_UINT32(aligned, sizeof(SubGhzProtocolDef));
+#if defined(__arm__)
+	TEST_ASSERT_EQUAL_UINT32(20u, sizeof(SubGhzProtocolDef));
+#endif
+	SubGhzProtocolDef compact = {
+		.flags = SubGhzProtocolFlag_PwmKeyReplay,
+		.type = SubGhzProtocolTypeTPMS,
+		.filter = SubGhzProtocolFilter_Industrial,
+	};
+	TEST_ASSERT_EQUAL_UINT32(SubGhzProtocolFlag_PwmKeyReplay, compact.flags);
+	TEST_ASSERT_EQUAL(SubGhzProtocolTypeTPMS, compact.type);
+	TEST_ASSERT_EQUAL(SubGhzProtocolFilter_Industrial, compact.filter);
+}
+
 int main(void)
 {
 	UNITY_BEGIN();
@@ -1271,6 +1289,7 @@ int main(void)
 	RUN_TEST(test_flipper_and_legacy_protocol_name_aliases);
 	RUN_TEST(test_protocol_info_renderers_wired);
 	RUN_TEST(test_protocol_timing_regressions);
+	RUN_TEST(test_protocol_descriptor_is_compact);
 
 	return UNITY_END();
 }
