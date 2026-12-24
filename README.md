@@ -52,7 +52,7 @@ project discussion, and related project resources:
 
 | Feature | Monstatek Stock (v0.8.1.0) | Hapax |
 |---------|---------------------------|-------|
-| Sub-GHz protocols | ~20 | **218 registry decoders, including 25 Proto Pirate catalog protocols** |
+| Sub-GHz protocols | ~20 | **218 registry decoders** |
 | LF-RFID protocols | ~10 | **26** |
 | Flipper `.sub`/`.rfid`/`.nfc`/`.ir` import | ✗ | ✓ |
 | Scene-based UI architecture | ✗ | ✓ (all modules) |
