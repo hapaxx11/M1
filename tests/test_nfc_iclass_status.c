@@ -129,6 +129,25 @@ static void test_null_validity_map_means_all_blocks_valid(void)
     TEST_ASSERT_EQUAL_UINT16(0, status.unread_blocks);
 }
 
+static void test_one_block_dump_never_reads_fixed_blocks(void)
+{
+    uint8_t one_block[PICOPASS_BLOCK_LEN] = {0};
+    uint8_t valid[1] = {1};
+    nfc_iclass_status_t status;
+
+    TEST_ASSERT_TRUE(nfc_iclass_status_from_dump(one_block, NULL, 0, 1, &status));
+    TEST_ASSERT_EQUAL_UINT16(1, status.read_blocks);
+    TEST_ASSERT_EQUAL_UINT16(0, status.unread_blocks);
+    TEST_ASSERT_EQUAL(NFC_ICLASS_AUTH_UNKNOWN, status.auth);
+    TEST_ASSERT_FALSE(status.legacy_known);
+
+    memset(&status, 0xFF, sizeof(status));
+    TEST_ASSERT_TRUE(nfc_iclass_status_from_dump(one_block, valid, sizeof(valid), 1, &status));
+    TEST_ASSERT_EQUAL_UINT16(1, status.read_blocks);
+    TEST_ASSERT_EQUAL(NFC_ICLASS_AUTH_UNKNOWN, status.auth);
+    TEST_ASSERT_FALSE(status.legacy_known);
+}
+
 static void test_invalid_inputs_are_rejected(void)
 {
     nfc_iclass_status_t status;
@@ -148,6 +167,7 @@ int main(void)
     RUN_TEST(test_missing_config_reports_unknown_auth);
     RUN_TEST(test_short_validity_map_is_bounded);
     RUN_TEST(test_null_validity_map_means_all_blocks_valid);
+    RUN_TEST(test_one_block_dump_never_reads_fixed_blocks);
     RUN_TEST(test_invalid_inputs_are_rejected);
     return UNITY_END();
 }

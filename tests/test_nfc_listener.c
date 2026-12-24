@@ -155,6 +155,8 @@ void test_show_keys_save_load_round_trip_and_setter(void)
 
 void test_emulate_start_preserves_picopass_roles(void)
 {
+    TEST_ASSERT_EQUAL(NFC_ROLE_LISTENER, nfc_emulation_role_for_card(false));
+    TEST_ASSERT_EQUAL(NFC_ROLE_PICOPASS_LISTENER, nfc_emulation_role_for_card(true));
     TEST_ASSERT_EQUAL(NFC_ROLE_LISTENER, nfc_emulate_start_role(NFC_ROLE_POLLER));
     TEST_ASSERT_EQUAL(NFC_ROLE_LISTENER, nfc_emulate_start_role(NFC_ROLE_LISTENER));
     TEST_ASSERT_EQUAL(NFC_ROLE_PICOPASS_LISTENER,

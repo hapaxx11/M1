@@ -63,7 +63,7 @@ PicoPass framing differs from ISO15693:
   and read counter rely on those bits.
 - Use `nfc_iclass_status_from_dump()` for read/unread counts, Kd authentication,
   legacy detection, and capacity text. Keep malformed or truncated validity
-  maps bounded.
+  maps bounded and gate fixed config/AIA/Kd accesses on `block_count`.
 - Display `Unread` when the firmware cannot distinguish a locked block from an
   RF read failure. Do not label every invalid block as locked.
 - Preserve the existing Retry/More actions and shared bottom-bar helpers.
@@ -78,7 +78,9 @@ PicoPass framing differs from ISO15693:
   series independently and verify every record in the selected series.
 - Save Proxmark-compatible 24-byte records only after listener shutdown. Check
   open, short-write, and close results; remove partial files and never relabel an
-  SD failure as an invalid card result.
+  SD failure as an invalid card result. Retain completed captures on recovery
+  cancellation/failure and offer Recover on re-entry; only New capture may reset
+  the resident records.
 - Run `picopass_loclass_solver_step()` in bounded chunks with watchdog yields,
   progress, and BACK cancellation. `picopass_loclass_solver_finish()` must verify
   the recovered master key against every record before exposing it.
@@ -107,7 +109,9 @@ Every stop path must reach the NFC worker's `NFC_STATE_DONE` handling so
 in `NFC_STATE_PROCESS`; do not rely on deleting the worker for cleanup.
 `nfc_emulate_start_role()` must preserve `NFC_ROLE_PICOPASS_LISTENER` and
 `NFC_ROLE_PICOPASS_LOCLASS`; never route every emulate start through the generic
-NFC-A listener. Select PicoPass roles with `NFC_SetRole()` and let the worker own
+NFC-A listener. Select the requested card role with
+`nfc_emulation_role_for_card()` before queueing emulation so NFC-A explicitly
+resets stale PicoPass state. Use `NFC_SetRole()` and let the worker own
 initialization so capture state is not reset twice.
 
 ## Verification

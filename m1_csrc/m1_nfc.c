@@ -1040,10 +1040,11 @@ static void nfc_emulate_gui_create(uint8_t param)
 	if(param==0)
 	{
         nfc_run_ctx_t *pp_ctx = nfc_ctx_get();
-        if (pp_ctx && pp_ctx->head.family == M1NFC_FAM_ICLASS) {
-            /* PicoPass card — use NFC-V transparent mode listener */
+        bool is_iclass = pp_ctx && pp_ctx->head.family == M1NFC_FAM_ICLASS;
+        (void)NFC_SetRole(nfc_emulation_role_for_card(is_iclass));
+        if (is_iclass) {
+            /* PicoPass card — use PicoPass transparent mode listener */
             m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
-            (void)NFC_SetRole(NFC_ROLE_PICOPASS_LISTENER);
             m1_app_send_q_message(nfc_worker_q_hdl, Q_EVENT_NFC_START_EMULATE);
             osDelay(50);
         } else {
@@ -4108,12 +4109,26 @@ static bool nfc_iclass_save_data(const void *data, uint16_t data_len,
 	return false;
 }
 
+static void nfc_iclass_recover_capture(const PicopassLoclassCapture *capture);
+
 void nfc_iclass_extract_keys(void)
 {
 	S_M1_Buttons_Status bs;
 	S_M1_Main_Q_t q_item;
 	bool cancelled = false;
 	bool standard_key = false;
+
+	const PicopassLoclassCapture *existing = picopass_loclass_listener_capture();
+	if (picopass_loclass_capture_complete(existing)) {
+		uint8_t choice = m1_message_box_choice(&m1_u8g2, "iClass Keys",
+		                                      "Previous capture found",
+		                                      "18 MACs available", "New capture\nRecover");
+		if (choice == 2) {
+			nfc_iclass_recover_capture(existing);
+			return;
+		}
+		if (choice == 0) return;
+	}
 
 	if (!m1_fb_check_existence("0:/NFC") && m1_fb_make_dir("0:/NFC") != 0) {
 		m1_message_box(&m1_u8g2, "iClass Keys", "Cannot open /NFC",
@@ -4163,7 +4178,19 @@ void nfc_iclass_extract_keys(void)
 	}
 	if (cancelled) return;
 
-	const PicopassLoclassCapture *capture = picopass_loclass_listener_capture();
+	nfc_iclass_recover_capture(picopass_loclass_listener_capture());
+}
+
+static void nfc_iclass_recover_capture(const PicopassLoclassCapture *capture)
+{
+	S_M1_Buttons_Status bs;
+	S_M1_Main_Q_t q_item;
+	bool cancelled = false;
+	if (!picopass_loclass_capture_complete(capture)) {
+		m1_message_box(&m1_u8g2, "iClass Keys", "Incomplete capture",
+		               "Capture again", "BACK to return");
+		return;
+	}
 	char capture_path[64];
 	bool capture_saved = false;
 	while (!capture_saved) {
@@ -4225,12 +4252,12 @@ void nfc_iclass_extract_keys(void)
 
 	if (cancelled) {
 		m1_message_box(&m1_u8g2, "iClass Keys", "Recovery cancelled",
-		               "Capture saved", "BACK to return");
+		               "Capture saved", "Reopen to Recover");
 		return;
 	}
 	if (!recovered) {
 		m1_message_box(&m1_u8g2, "iClass Keys", "Recovery failed",
-		               "Capture saved; retry", "BACK to return");
+		               "Capture saved", "Reopen to Recover");
 		return;
 	}
 	picopass_poller_set_recovered_elite_key(recovered_key);

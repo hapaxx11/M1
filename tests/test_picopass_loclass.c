@@ -111,6 +111,8 @@ static void test_capture_collects_keyroll_pairs_and_detects_standard_key(void)
     PicopassLoclassCapture capture;
     picopass_loclass_capture_init(&capture);
     TEST_ASSERT_EQUAL_UINT8(0, capture.count);
+    TEST_ASSERT_FALSE(picopass_loclass_capture_complete(&capture));
+    TEST_ASSERT_FALSE(picopass_loclass_capture_complete(NULL));
     TEST_ASSERT_NOT_NULL(picopass_loclass_csn(8));
     TEST_ASSERT_NULL(picopass_loclass_csn(9));
 
@@ -125,6 +127,7 @@ static void test_capture_collects_keyroll_pairs_and_detects_standard_key(void)
         }
     }
     TEST_ASSERT_EQUAL_UINT8(PICOPASS_LOCLASS_MAX_RECORDS, capture.count);
+    TEST_ASSERT_TRUE(picopass_loclass_capture_complete(&capture));
     PicopassLoclassRecord series[PICOPASS_LOCLASS_CSN_COUNT];
     TEST_ASSERT_TRUE(picopass_loclass_capture_series(&capture, 0, series));
     TEST_ASSERT_EQUAL_UINT8_ARRAY(capture.records[0].csn, series[0].csn, 8);

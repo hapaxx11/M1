@@ -33,6 +33,7 @@ typedef struct {
 
 const uint8_t *picopass_loclass_csn(uint8_t index);
 void picopass_loclass_capture_init(PicopassLoclassCapture *capture);
+bool picopass_loclass_capture_complete(const PicopassLoclassCapture *capture);
 PicopassLoclassCaptureResult picopass_loclass_capture_add(
     PicopassLoclassCapture *capture, const uint8_t csn[8], const uint8_t epurse[8],
     const uint8_t nr[4], const uint8_t mac[4], const uint8_t standard_div_key[8]);

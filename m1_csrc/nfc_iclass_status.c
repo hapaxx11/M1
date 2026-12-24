@@ -28,7 +28,8 @@ bool nfc_iclass_status_from_dump(const uint8_t *blocks, const uint8_t *valid_bit
     }
     out->unread_blocks = (uint16_t)block_count - out->read_blocks;
 
-    if(nfc_iclass_dump_block_valid(valid_bits, valid_bits_bytes, PICOPASS_AIA_BLOCK)) {
+    if(block_count > PICOPASS_AIA_BLOCK &&
+       nfc_iclass_dump_block_valid(valid_bits, valid_bits_bytes, PICOPASS_AIA_BLOCK)) {
         static const uint8_t legacy_aia[PICOPASS_BLOCK_LEN] = {
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
         };
@@ -43,7 +44,8 @@ bool nfc_iclass_status_from_dump(const uint8_t *blocks, const uint8_t *valid_bit
         }
     }
 
-    if(!nfc_iclass_dump_block_valid(valid_bits, valid_bits_bytes, PICOPASS_CFG_BLOCK)) {
+    if(block_count <= PICOPASS_CFG_BLOCK ||
+       !nfc_iclass_dump_block_valid(valid_bits, valid_bits_bytes, PICOPASS_CFG_BLOCK)) {
         out->auth = NFC_ICLASS_AUTH_UNKNOWN;
     } else {
         const uint8_t *cfg = &blocks[PICOPASS_CFG_BLOCK * PICOPASS_BLOCK_LEN];
@@ -51,7 +53,8 @@ bool nfc_iclass_status_from_dump(const uint8_t *blocks, const uint8_t *valid_bit
             out->auth = NFC_ICLASS_AUTH_NOT_REQUIRED;
         } else {
             const uint8_t *kd = &blocks[PICOPASS_KD_BLOCK * PICOPASS_BLOCK_LEN];
-            out->auth = nfc_iclass_dump_block_valid(valid_bits, valid_bits_bytes,
+            out->auth = block_count > PICOPASS_KD_BLOCK &&
+                        nfc_iclass_dump_block_valid(valid_bits, valid_bits_bytes,
                                                     PICOPASS_KD_BLOCK) &&
                         picopass_diversified_key_present(kd)
                             ? NFC_ICLASS_AUTH_OK_KD
