@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.10.2] - 2026-12-24
+
+### Fixed
+
+- **OTA WiFi readiness** — Reconcile the STM32 cached connection flag with the native ESP32's live station state before HTTP and OTA operations. This prevents stale state from blocking Hapax and third-party firmware catalogs after reboots, transport reinitialization, or external connection changes. Hold the ESP32 foreground lease across each OTA operation to prevent relay contention during sequential native HTTP requests. Add exhaustive state tests, release-parser coverage, and opt-in Hapax/SiN360 catalog HIL cases that cancel before download.
+
 ## [0.9.10.1] - 2026-12-24
 
 ### Added
