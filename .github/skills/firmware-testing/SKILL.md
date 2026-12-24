@@ -388,6 +388,7 @@ Pure-logic NFC helpers have been extracted and must be used for all new NFC code
 - **Do not** add inline NFC-A family classification — use `nfc_classify.h`.
 - **Do not** add inline NTAG page-count or Amiibo pwd derivation — use `nfc_ntag.h`.
 - **Do not** add inline UID formatting to `nfc_ctx.c` — use `nfc_uid_fmt()` from `nfc_card_info.h`.
+- **Do not** add inline iClass read/auth summary logic to `m1_nfc.c` — use `nfc_iclass_status.h`.
 - NFC tools are RFAL-hardware-dependent; no ESP32 capability gating is needed in `m1_nfc.c` or `m1_nfc_scene.c`.
 
 ### ESP32 capability-probe module

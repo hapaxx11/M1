@@ -65,6 +65,10 @@ void picopass_iclass_calc_div_key_elite(const uint8_t csn[8],
                                         const uint8_t key[8],
                                         uint8_t div_key[8]);
 
+void picopass_iclass_hash1(const uint8_t csn[8], uint8_t indices[8]);
+void picopass_iclass_permute_key_rev(const uint8_t key[8], uint8_t dest[8]);
+bool picopass_iclass_calculate_master_key(const uint8_t first16[16], uint8_t key[8]);
+
 /**
  * @brief Compute UPDATE command MAC (for write operations).
  *

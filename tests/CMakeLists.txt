@@ -3183,6 +3183,55 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME picopass_cipher COMMAND test_picopass_cipher)
 
+# PicoPass transport mode and timing with a mocked RFAL decoder.
+add_executable(test_picopass_poller
+    test_picopass_poller.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_poller.c
+)
+target_compile_definitions(test_picopass_poller PRIVATE RFAL_RF_TEST_EXTERNAL)
+target_include_directories(test_picopass_poller PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
+)
+target_link_libraries(test_picopass_poller PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_picopass_poller PRIVATE sanitizers)
+endif()
+add_test(NAME picopass_poller COMMAND test_picopass_poller)
+
+add_executable(test_nfc_iclass_status
+    test_nfc_iclass_status.c
+    ${M1_ROOT}/m1_csrc/nfc_iclass_status.c
+)
+target_include_directories(test_nfc_iclass_status PRIVATE
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
+)
+target_link_libraries(test_nfc_iclass_status PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_iclass_status PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_iclass_status COMMAND test_nfc_iclass_status)
+
+add_executable(test_picopass_loclass
+    test_picopass_loclass.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_loclass.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_cipher.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_des.c
+)
+target_include_directories(test_picopass_loclass PRIVATE
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
+)
+target_link_libraries(test_picopass_loclass PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_picopass_loclass PRIVATE sanitizers)
+endif()
+if(NOT MSVC)
+    target_compile_options(test_picopass_loclass PRIVATE -O2)
+endif()
+add_test(NAME picopass_loclass COMMAND test_picopass_loclass)
+
 # ------------------------------------------------------------------
 # lfrfid_uid_copy: pure clamp helper, no HAL/RTOS/FatFs deps at all.
 # ------------------------------------------------------------------

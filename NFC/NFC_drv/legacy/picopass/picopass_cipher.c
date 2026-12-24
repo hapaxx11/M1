@@ -304,7 +304,7 @@ static uint8_t pp_swap_nibbles(uint8_t value)
     return (value >> 4) | (value << 4);
 }
 
-static void pp_hash1(const uint8_t csn[8], uint8_t indices[8])
+void picopass_iclass_hash1(const uint8_t csn[8], uint8_t indices[8])
 {
     indices[0] = csn[0] ^ csn[1] ^ csn[2] ^ csn[3] ^ csn[4] ^ csn[5] ^ csn[6] ^ csn[7];
     indices[1] = csn[0] + csn[1] + csn[2] + csn[3] + csn[4] + csn[5] + csn[6] + csn[7];
@@ -317,7 +317,7 @@ static void pp_hash1(const uint8_t csn[8], uint8_t indices[8])
     for(uint8_t i = 0; i < 8; i++) indices[i] &= 0x7F;
 }
 
-static void pp_permutekey_rev(const uint8_t key[8], uint8_t dest[8])
+void picopass_iclass_permute_key_rev(const uint8_t key[8], uint8_t dest[8])
 {
     for(int i = 0; i < 8; i++) {
         dest[7 - i] = (((key[0] & (0x80 >> i)) >> (7 - i)) << 7) |
@@ -343,7 +343,7 @@ static void pp_des_iclass(const uint8_t iclass_key[8], const uint8_t input[8],
                           uint8_t output[8], bool decrypt)
 {
     uint8_t standard_key[8];
-    pp_permutekey_rev(iclass_key, standard_key);
+    picopass_iclass_permute_key_rev(iclass_key, standard_key);
     des_crypt_block(input, standard_key, output, decrypt);
 }
 
@@ -379,10 +379,26 @@ void picopass_iclass_calc_div_key_elite(const uint8_t csn[8], const uint8_t key[
     uint8_t selected_permuted[8];
 
     pp_hash2(key, keytable);
-    pp_hash1(csn, indices);
+    picopass_iclass_hash1(csn, indices);
     for(uint8_t i = 0; i < 8; i++) selected[i] = keytable[indices[i]];
-    pp_permutekey_rev(selected, selected_permuted);
+    picopass_iclass_permute_key_rev(selected, selected_permuted);
     picopass_iclass_calc_div_key(csn, selected_permuted, div_key);
+}
+
+bool picopass_iclass_calculate_master_key(const uint8_t first16[16], uint8_t key[8])
+{
+    uint8_t z0_standard[8];
+    uint8_t negated[8];
+    uint8_t recovered[8];
+    uint8_t verification[8];
+
+    picopass_iclass_permute_key_rev(&first16[8], z0_standard);
+    des_crypt_block(first16, z0_standard, negated, false);
+    for(uint8_t i = 0; i < 8; i++) recovered[i] = (uint8_t)~negated[i];
+    pp_des_iclass(recovered, negated, verification, false);
+    if(memcmp(&first16[8], verification, 8) != 0) return false;
+    memcpy(key, recovered, 8);
+    return true;
 }
 
 void picopass_iclass_calc_update_mac(uint8_t block_num, const uint8_t data[8],

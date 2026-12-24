@@ -34,6 +34,7 @@ current task needs to be loaded.
 | [`esp32-coprocessor`](.github/skills/esp32-coprocessor/SKILL.md) | ESP32-C6, WiFi, Bluetooth, BLE, 802.15.4, AT commands, SPI |
 | [`ui-scene-architecture`](.github/skills/ui-scene-architecture/SKILL.md) | Scenes, menus, button bars, fonts, saved-item UI, post-connection nav |
 | [`firmware-testing`](.github/skills/firmware-testing/SKILL.md) | Host tests, pure-logic extraction, phase checklist, modularization |
+| [`nfc`](.github/skills/nfc/SKILL.md) | NFC poller/listener, ISO15693/NFC-V, PicoPass/iClass, result UI, key provenance |
 | [`hardware-state-mgmt`](.github/skills/hardware-state-mgmt/SKILL.md) | Async RTOS + radio/ESP32/NFC/IR/Read Raw/backlight lifecycles |
 | [`hardware-in-the-loop`](.github/skills/hardware-in-the-loop/SKILL.md) | Real M1 validation, native USB RPC automation, STM32/ESP32 flashing |
 | [`memory-heap`](.github/skills/memory-heap/SKILL.md) | `malloc`/heap/FreeRTOS/ISR allocation, heap-redirect checklist, static RAM budget for new global/static buffers |

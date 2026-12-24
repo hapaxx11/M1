@@ -187,6 +187,15 @@ static inline void apply_picopass_listener_role(void)
     s_currentRole            = NFC_ROLE_PICOPASS_LISTENER;
 }
 
+static inline void apply_picopass_loclass_role(void)
+{
+    NfcRole.nfc_init_func    = NFC_PicoPass_Loclass_Init;
+    NfcRole.nfc_process_func = NFC_PicoPass_Listening_Process;
+    NfcRole.nfc_deinit_func  = NFC_PicoPass_Listening_DeInit;
+    NfcRole.tick_ms          = 0;
+    s_currentRole            = NFC_ROLE_PICOPASS_LOCLASS;
+}
+
 /*============================================================================*/
 /**
  * @brief NFC_SetRole - Set NFC role (simple pointer replacement)
@@ -194,7 +203,7 @@ static inline void apply_picopass_listener_role(void)
  * Sets the NFC role by replacing function pointers only.
  * Does not perform initialization or cleanup.
  * 
- * @param[in] role NFC role to set (NFC_ROLE_POLLER or NFC_ROLE_LISTENER)
+ * @param[in] role NFC role to select
  * @retval true If role was set successfully
  * @retval false If invalid role specified
  */
@@ -205,6 +214,7 @@ bool NFC_SetRole(NfcRole_e role)
         case NFC_ROLE_POLLER:              apply_poller_role();              return true;
         case NFC_ROLE_LISTENER:            apply_listener_role();            return true;
         case NFC_ROLE_PICOPASS_LISTENER:   apply_picopass_listener_role();   return true;
+        case NFC_ROLE_PICOPASS_LOCLASS:    apply_picopass_loclass_role();    return true;
         default: return false;
     }
 }
@@ -216,7 +226,7 @@ bool NFC_SetRole(NfcRole_e role)
  * Switches the NFC role by deinitializing the current role, setting new role,
  * and optionally initializing the new role. If the role is already set, no action is taken.
  * 
- * @param[in] role NFC role to switch to (NFC_ROLE_POLLER or NFC_ROLE_LISTENER)
+ * @param[in] role NFC role to activate
  * @retval true If role switch was successful
  * @retval false If role switch failed (rolls back to poller role)
  */
@@ -299,7 +309,10 @@ void nfc_worker_task(void *arg)
                         NfcState = NFC_STATE_INITIALIZE;
                         //platformLog("NFC Worker Task: Received NFC_START_READ event, moving to Init state\r\n");
 
-                        (void)NFC_SwitchRole(NFC_ROLE_LISTENER); // Switch to listener (emulation) role
+                        NfcRole_e emulate_role = nfc_emulate_start_role(s_currentRole);
+                        if (emulate_role != s_currentRole) {
+                            (void)NFC_SwitchRole(emulate_role);
+                        }
 
                     }
                 }

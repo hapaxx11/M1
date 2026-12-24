@@ -5,6 +5,7 @@
 #include "picopass_listener_blocks.h"
 #include "nfc_classic_key.h"
 #include "m1_settings.h"
+#include "nfc_role.h"
 
 #include <string.h>
 
@@ -152,6 +153,18 @@ void test_show_keys_save_load_round_trip_and_setter(void)
     TEST_ASSERT_FALSE(settings_show_key_blocks_save(NULL, 0));
 }
 
+void test_emulate_start_preserves_picopass_roles(void)
+{
+    TEST_ASSERT_EQUAL(NFC_ROLE_LISTENER, nfc_emulation_role_for_card(false));
+    TEST_ASSERT_EQUAL(NFC_ROLE_PICOPASS_LISTENER, nfc_emulation_role_for_card(true));
+    TEST_ASSERT_EQUAL(NFC_ROLE_LISTENER, nfc_emulate_start_role(NFC_ROLE_POLLER));
+    TEST_ASSERT_EQUAL(NFC_ROLE_LISTENER, nfc_emulate_start_role(NFC_ROLE_LISTENER));
+    TEST_ASSERT_EQUAL(NFC_ROLE_PICOPASS_LISTENER,
+                      nfc_emulate_start_role(NFC_ROLE_PICOPASS_LISTENER));
+    TEST_ASSERT_EQUAL(NFC_ROLE_PICOPASS_LOCLASS,
+                      nfc_emulate_start_role(NFC_ROLE_PICOPASS_LOCLASS));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -164,5 +177,6 @@ int main(void)
     RUN_TEST(test_classic_key_validation_uses_unit_validity_without_byte_map);
     RUN_TEST(test_listener_routes_only_t2t_personas_to_direct_loop);
     RUN_TEST(test_readcheck_key_blocks_are_scrubbed_without_losing_other_data);
+    RUN_TEST(test_emulate_start_preserves_picopass_roles);
     return UNITY_END();
 }

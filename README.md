@@ -112,6 +112,7 @@ project discussion, and related project resources:
 - **T2T Page Dump** — read and display Type 2 Tag memory pages
 - **Clone & Emulate** — copy and replay NFC tags
 - **PicoPass/iCLASS** — read, authenticate, and emulate HID iCLASS cards (DES key diversification)
+- **On-device iCLASS elite key recovery** — capture reader MACs with nine loclass CSNs, save Proxmark-compatible captures, recover and verify the custom key offline with progress and cancellation, then use it for card authentication
 - **NFC Fuzzer** — protocol testing tool
 - **NDEF Maker** — write URI, text, phone, and Wi-Fi records to Type 2 tags
 - **Expanded card reads and dumps** — FeliCa block reads, NFC-V and ST25TB dumps, and Type 4 NDEF reading; improved dump validity and persistence for NTAG and MIFARE Classic

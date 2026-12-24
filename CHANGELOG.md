@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.10.3] - 2026-12-24
+
+### Added
+
+- **NFC: on-device iClass elite key recovery** — Capture reader authentication MACs with loclass CSNs, save checked Proxmark-compatible capture files, recover and verify custom elite keys offline with progress and cancellation, and use recovered keys for subsequent card reads.
+
+### Changed
+
+- **Documentation: NFC contributor skill** — Add NFC transport, public-default-key provenance, read-result integrity, lifecycle, testing, and HIL guidance to the modular skill index.
+
+### Fixed
+
+- **NFC: iClass/PicoPass read reliability** — Configure RFAL's dedicated PicoPass mode and timing, restore NFC-V before standard-tag fallback, preserve unreadable-block validity, and show 2Kbit capacity, Kd/legacy authentication status, and read/unread counts on the result screen.
+
 ## [0.9.10.2] - 2026-12-24
 
 ### Fixed

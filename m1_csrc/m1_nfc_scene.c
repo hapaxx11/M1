@@ -28,6 +28,7 @@ enum {
     NfcSceneExtraActions,
     NfcSceneAddManually,
     NfcSceneFieldDetect,
+    NfcSceneIclassKeys,
     NfcSceneCount
 };
 
@@ -45,6 +46,14 @@ static void detect_reader_on_enter(M1SceneApp *app)
 {
     (void)app;
     nfc_detect_reader();
+    app->running = true;
+    m1_scene_pop(app);
+}
+
+static void iclass_keys_on_enter(M1SceneApp *app)
+{
+    (void)app;
+    nfc_iclass_extract_keys();
     app->running = true;
     m1_scene_pop(app);
 }
@@ -85,6 +94,7 @@ static void field_detect_on_enter(M1SceneApp *app)
 
 static const M1SceneHandlers read_handlers          = { .on_enter = read_on_enter          };
 static const M1SceneHandlers detect_reader_handlers = { .on_enter = detect_reader_on_enter };
+static const M1SceneHandlers iclass_keys_handlers   = { .on_enter = iclass_keys_on_enter   };
 static const M1SceneHandlers saved_handlers         = { .on_enter = saved_on_enter         };
 static const M1SceneHandlers extra_actions_handlers = { .on_enter = extra_actions_on_enter };
 static const M1SceneHandlers add_manually_handlers  = { .on_enter = add_manually_on_enter  };
@@ -92,7 +102,7 @@ static const M1SceneHandlers field_detect_handlers  = { .on_enter = field_detect
 
 /*--- Menu scene -----------------------------------------------------------*/
 
-#define MENU_ITEM_COUNT  6
+#define MENU_ITEM_COUNT  7
 
 static const char *const menu_labels[MENU_ITEM_COUNT] = {
     "Read",
@@ -101,6 +111,7 @@ static const char *const menu_labels[MENU_ITEM_COUNT] = {
     "Extra Actions",
     "Add Manually",
     "Field Detect",
+    "iClass Keys",
 };
 
 static const uint8_t menu_targets[MENU_ITEM_COUNT] = {
@@ -110,6 +121,7 @@ static const uint8_t menu_targets[MENU_ITEM_COUNT] = {
     NfcSceneExtraActions,
     NfcSceneAddManually,
     NfcSceneFieldDetect,
+    NfcSceneIclassKeys,
 };
 
 static subghz_submenu_model_t s_nfc_menu_model;
@@ -153,6 +165,7 @@ static const M1SceneHandlers *const scene_registry[NfcSceneCount] = {
     [NfcSceneExtraActions] = &extra_actions_handlers,
     [NfcSceneAddManually]  = &add_manually_handlers,
     [NfcSceneFieldDetect]  = &field_detect_handlers,
+    [NfcSceneIclassKeys]   = &iclass_keys_handlers,
 };
 
 /*--- Entry point ----------------------------------------------------------*/

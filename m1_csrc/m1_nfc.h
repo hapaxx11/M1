@@ -15,6 +15,7 @@
 
 void nfc_read(void);
 void nfc_detect_reader(void);
+void nfc_iclass_extract_keys(void);
 void nfc_saved(void);
 void nfc_extra_actions(void);
 void nfc_add_manually(void);

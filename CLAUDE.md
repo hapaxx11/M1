@@ -26,6 +26,7 @@ from the relevant skills.
 | ESP32-C6, WiFi, Bluetooth, BLE, 802.15.4, AT commands, SPI transport | [`esp32-coprocessor`](.github/skills/esp32-coprocessor/SKILL.md) |
 | Any scene, menu, button bar, font, saved-item UI, post-connection navigation | [`ui-scene-architecture`](.github/skills/ui-scene-architecture/SKILL.md) |
 | Adding tests, extracting pure logic, refactors, the phase-checklist workflow | [`firmware-testing`](.github/skills/firmware-testing/SKILL.md) |
+| NFC poller/listener, ISO15693/NFC-V, PicoPass/iClass, NFC result UI, key provenance | [`nfc`](.github/skills/nfc/SKILL.md) |
 | Radio / ESP32 / NFC / IR / Read Raw / backlight lifecycle & async RTOS flows | [`hardware-state-mgmt`](.github/skills/hardware-state-mgmt/SKILL.md) |
 | Real M1 validation, USB RPC automation, COM ports, STM32/ESP32 flashing | [`hardware-in-the-loop`](.github/skills/hardware-in-the-loop/SKILL.md) |
 | `malloc`/heap/FreeRTOS/ISR allocation, heap-redirect checklist, adding a new static/global buffer | [`memory-heap`](.github/skills/memory-heap/SKILL.md) |
