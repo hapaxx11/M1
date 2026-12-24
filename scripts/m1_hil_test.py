@@ -1251,6 +1251,18 @@ def run_esp32_stub_decode(client: M1Hil, artifacts: Path) -> str:
     return "on-device LZ4 known-answer self-test passed without ESP32 flashing"
 
 
+def run_esp32_stub_upload(client: M1Hil, artifacts: Path) -> str:
+    del artifacts
+    response = client.request(0x60, {0x61}, b"mtest 74 0", timeout=45)
+    if b"ESP32 stub upload: PASS" not in response:
+        raise AssertionError("compressed stub upload or flash-size query failed")
+    ready = client.request(0x50, {0x51}, b"\x01", timeout=40)
+    if not ready or ready[0] == 0:
+        raise AssertionError("ESP32 native RPC did not recover after stub reset")
+    client.info()
+    return "compressed stub upload and flash-size query passed; native RPC recovered without flashing"
+
+
 CASES = (
     HilCase("subghz-read-raw-start", "Sub-GHz Read Raw startup lifecycle", run_subghz_read_raw_start),
     HilCase("subghz-fsk-tuner-stability", "Sub-GHz FM238 Timing Tuner stability", run_subghz_fsk_tuner_stability),
@@ -1285,6 +1297,7 @@ CASES = (
     HilCase("stm32-sd-update-cancel", "STM32 SD image Flash/Cancel navigation", run_stm32_sd_update_cancel),
     HilCase("esp32-sd-update-cancel", "ESP32 SD image Flash/Cancel navigation", run_esp32_sd_update_cancel),
     HilCase("esp32-stub-decode", "ESP32 stub decoder on-device known-answer test", run_esp32_stub_decode),
+    HilCase("esp32-stub-upload", "ESP32 compressed stub upload and flash-size query", run_esp32_stub_upload),
     HilCase("external-game-apps", "External game app launch and exit lifecycle", run_external_game_apps),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
     HilCase("subghz-menu-audit", "Recursive SubGhz menu responsiveness", run_subghz_menu_audit),

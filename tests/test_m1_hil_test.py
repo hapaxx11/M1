@@ -1924,6 +1924,27 @@ class TestSdUpdateCancellation(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "self-test failed"):
             hil.run_esp32_stub_decode(client, pathlib.Path("."))
 
+    def test_esp32_stub_upload_executes_stub_and_recovers_native_rpc(self):
+        client = mock.MagicMock()
+        client.request.side_effect = (b"ESP32 stub upload: PASS\r\n", b"\x01")
+
+        result = hil.run_esp32_stub_upload(client, pathlib.Path("."))
+
+        self.assertEqual([
+            mock.call(0x60, {0x61}, b"mtest 74 0", timeout=45),
+            mock.call(0x50, {0x51}, b"\x01", timeout=40),
+        ], client.request.call_args_list)
+        client.info.assert_called_once_with()
+        self.assertIn("without flashing", result)
+
+        client.request.reset_mock()
+        client.request.side_effect = None
+        client.request.return_value = b"ESP32 stub upload: FAIL\r\n"
+        with self.assertRaisesRegex(AssertionError, "upload or flash-size query failed"):
+            hil.run_esp32_stub_upload(client, pathlib.Path("."))
+        client.request.assert_called_once_with(
+            0x60, {0x61}, b"mtest 74 0", timeout=45)
+
     def test_cases_select_fixture_then_back_without_flash(self):
         for esp32 in (False, True):
             with self.subTest(esp32=esp32):

@@ -11,6 +11,7 @@ SEGMENT = re.compile(
     r"(?P<data>\s*,\s*\.data\s*=\s*\(const uint8_t\[\]\)\s*\{)(?P<bytes>.*?)\}",
     re.DOTALL,
 )
+EXPECTED_SEGMENT_COUNT = 14
 
 
 def _length(out: bytearray, length: int) -> None:
@@ -146,14 +147,7 @@ def format_checksums(checksums: list[int]) -> str:
     )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Compress ESP ROM stub segments using LZ4 blocks")
-    parser.add_argument("input", type=Path)
-    parser.add_argument("--output", type=Path)
-    parser.add_argument("--checksum-output", type=Path)
-    args = parser.parse_args()
-
-    text = args.input.read_text(encoding="utf-8")
+def compress_source(text: str) -> tuple[str, list[int], int, int]:
     if ".stored_size" in text:
         raise ValueError("input already contains compressed segments; use the uncompressed upstream source")
 
@@ -180,8 +174,20 @@ def main() -> int:
         )
 
     result = SEGMENT.sub(replace, text)
-    if original_total == 0 or len(checksums) % 2 != 0:
-        raise ValueError("no complete ESP stub segments found")
+    if len(checksums) != EXPECTED_SEGMENT_COUNT:
+        raise ValueError(f"expected {EXPECTED_SEGMENT_COUNT} nonempty ESP stub segments, found {len(checksums)}")
+    return result, checksums, original_total, stored_total
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Compress ESP ROM stub segments using LZ4 blocks")
+    parser.add_argument("input", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--checksum-output", type=Path)
+    args = parser.parse_args()
+
+    result, checksums, original_total, stored_total = compress_source(
+        args.input.read_text(encoding="utf-8"))
     print(f"Original payload: {original_total} bytes")
     print(f"Stored payload: {stored_total} bytes")
     print(f"Saved: {original_total - stored_total} bytes ({100 * (original_total - stored_total) / original_total:.1f}%)")

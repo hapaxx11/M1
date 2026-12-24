@@ -30,6 +30,7 @@
 #include "m1_sub_ghz_api.h"
 #include "m1_power_ctl.h"
 #include "m1_esp32_hal.h"
+#include "m1_esp32_fw_update.h"
 #include "m1_esp_hosted_config.h"
 #include "m1_gpio.h"
 //#include "control.h"
@@ -1037,6 +1038,11 @@ void cmd_m1_mtest_esp32(char *pconsole, char *input_params[], uint8_t n_params, 
         case 73:
             strcpy(pconsole, lz4_block_self_test() ?
                    "ESP32 stub LZ4: PASS\r\n" : "ESP32 stub LZ4: FAIL\r\n");
+            break;
+
+        case 74:
+            strcpy(pconsole, esp32_stub_connection_self_test() ?
+                   "ESP32 stub upload: PASS\r\n" : "ESP32 stub upload: FAIL\r\n");
             break;
 
     	case 78:
