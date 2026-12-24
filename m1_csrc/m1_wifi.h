@@ -98,6 +98,7 @@ void wifi_general_hotspot(void);
 /* Legacy AT-layer stubs — gated by compile flag */
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
 bool wifi_is_connected(void);
+bool wifi_refresh_connection_state(void);
 const char *wifi_get_connected_ssid(void);
 wifi_boot_connect_state_t wifi_boot_connect_state_get(void);
 uint8_t wifi_sync_rtc(void);

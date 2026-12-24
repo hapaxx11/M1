@@ -423,7 +423,7 @@ def run_c3_firmware_flash(client: M1Hil, artifacts: Path) -> str:
 
 OPT_IN_CASE_IDS = frozenset({
     "ble-spam", "tx-menu-audit", "subghz-flex4-tx-rx", "subghz-weather-station-rx",
-    "c3-firmware-flash",
+    "c3-firmware-flash", "stm32-ota-catalog", "esp32-ota-catalog",
 })
 
 
@@ -1263,6 +1263,101 @@ def run_esp32_stub_upload(client: M1Hil, artifacts: Path) -> str:
     return "compressed stub upload and flash-size query passed; native RPC recovered without flashing"
 
 
+def _wait_ota_list(client: M1Hil, previous: bytes, timeout_s: float) -> bytes:
+    previous_title = _title_crc(previous)
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            current = _frame(client)
+        except TimeoutError:
+            current = None
+        if (current is not None and _title_crc(current) != previous_title and
+                browser_selected_top(current) >= 0):
+            return current
+        if time.monotonic() >= deadline:
+            raise AssertionError("OTA source/release list did not render before timeout")
+        time.sleep(0.2)
+
+
+def ota_catalog_source_indices(client: M1Hil, esp32: bool) -> tuple[int, int]:
+    text = client.read_file("0:/System/fw_sources.txt").decode("ascii")
+    matches = list(re.finditer(r"(?m)^Source:\s*([^\r\n]+)", text))
+    entries = []
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        block = text[match.end():end]
+
+        def value(key: str) -> str:
+            field = re.search(rf"(?m)^{re.escape(key)}:\s*([^\r\n]*)", block)
+            return field.group(1).strip() if field else ""
+
+        category = value("Category") or "firmware"
+        if category == ("esp32" if esp32 else "firmware"):
+            entries.append((value("Owner"), value("Repo")))
+
+    preferred = ("hapaxx11", "m1-esp32-brain")
+    if esp32 and preferred in entries:
+        entries.insert(0, entries.pop(entries.index(preferred)))
+    targets = (("sincere360", "M1_SiN360_ESP32"), ("hapaxx11", "m1-esp32-brain")) \
+        if esp32 else (("sincere360", "M1_SiN360"), ("hapaxx11", "M1"))
+    try:
+        return entries.index(targets[0]), entries.index(targets[1])
+    except ValueError as error:
+        raise AssertionError("required OTA source identities are not configured") from error
+
+
+def run_ota_catalog(client: M1Hil, artifacts: Path, esp32: bool) -> str:
+    try:
+        client = _reboot_settings(client)
+        settings_menu = _frame(client)
+        _click(client, "down", 5 if esp32 else 4)
+        _click(client, "ok")
+        update_menu = _wait_change(client, settings_menu, 5.0)
+        update_title = _title_crc(update_menu)
+        _click(client, "down", 3)
+        _click(client, "ok")
+        print(f"RUN  {'ESP32' if esp32 else 'STM32'} OTA source list", flush=True)
+        sources = _wait_ota_list(client, update_menu, 20.0)
+        source_title = _title_crc(sources)
+        source_indices = ota_catalog_source_indices(client, esp32)
+
+        for index in source_indices:
+            print(f"RUN  {'ESP32' if esp32 else 'STM32'} OTA source index {index}", flush=True)
+            _click(client, "down", index)
+            _click(client, "ok")
+            releases = _wait_ota_list(client, sources, 45.0)
+            print("PASS OTA release list", flush=True)
+            write_redacted_capture(
+                artifacts / (f"esp32-ota-release-{index}.png" if esp32 else
+                             f"stm32-ota-release-{index}.png"), releases)
+            _click(client, "back")
+            print("RUN  OTA return to sources", flush=True)
+            sources = _wait_title(client, source_title, 10.0)
+            print("PASS OTA source list restored", flush=True)
+
+        _click(client, "back")
+        _wait_title(client, update_title, 10.0)
+        client.info()
+    except Exception:
+        try:
+            write_redacted_capture(artifacts / "ota-failure.png", _frame(client))
+        except (OSError, RuntimeError, TimeoutError, ValueError):
+            pass
+        raise
+    finally:
+        client.close()
+
+    return "Hapax and SiN360 release catalogs reached; BACK cancelled before download"
+
+
+def run_stm32_ota_catalog(client: M1Hil, artifacts: Path) -> str:
+    return run_ota_catalog(client, artifacts, False)
+
+
+def run_esp32_ota_catalog(client: M1Hil, artifacts: Path) -> str:
+    return run_ota_catalog(client, artifacts, True)
+
+
 CASES = (
     HilCase("subghz-read-raw-start", "Sub-GHz Read Raw startup lifecycle", run_subghz_read_raw_start),
     HilCase("subghz-fsk-tuner-stability", "Sub-GHz FM238 Timing Tuner stability", run_subghz_fsk_tuner_stability),
@@ -1298,6 +1393,8 @@ CASES = (
     HilCase("esp32-sd-update-cancel", "ESP32 SD image Flash/Cancel navigation", run_esp32_sd_update_cancel),
     HilCase("esp32-stub-decode", "ESP32 stub decoder on-device known-answer test", run_esp32_stub_decode),
     HilCase("esp32-stub-upload", "ESP32 compressed stub upload and flash-size query", run_esp32_stub_upload),
+    HilCase("stm32-ota-catalog", "STM32 Hapax and SiN360 OTA catalog navigation", run_stm32_ota_catalog),
+    HilCase("esp32-ota-catalog", "ESP32 Hapax and SiN360 OTA catalog navigation", run_esp32_ota_catalog),
     HilCase("external-game-apps", "External game app launch and exit lifecycle", run_external_game_apps),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
     HilCase("subghz-menu-audit", "Recursive SubGhz menu responsiveness", run_subghz_menu_audit),

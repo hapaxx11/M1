@@ -253,6 +253,8 @@ receiver/decode/pass/fail outcomes. Never log or persist station protocol, ID,
 channel, measurements, RSSI, frequency, pulse timings, or raw display data.
 Smart ID handoff and live Honda V1/Kia decoding need an external transmitter
 and must use a bounded guided validation, not an automated single-device case.
+The opt-in `stm32-ota-catalog` and `esp32-ota-catalog` cases require a live WiFi connection and GitHub access. They open Hapax and SiN360 release lists and cancel before downloading. Missing hardware remains a SKIP; an observed catalog or network failure must remain a failed/unrun result rather than becoming a pass.
+
 `external-game-apps` launches all fourteen bundled external apps, checks CAN
 Sniffer start/stop/re-entry and Send Frame/Saved lifecycle without transmitting,
 checks native RPC while Meshtastic still owns USART1, then stages a temporary

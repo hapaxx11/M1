@@ -108,8 +108,9 @@ bool http_parse_url(const char *url, char *host, uint16_t host_size,
  * Takes the three flag values as parameters (wifi connected, ESP32 HAL
  * initialized, ESP32 SPI task initialized) instead of reading hardware state.
  *
- * Mirrors the production logic in m1_csrc/m1_http_client.c::http_is_ready():
- *   return wifi_is_connected() && m1_esp32_get_init_status() && get_esp32_main_init_status();
+ * Mirrors the production logic in m1_csrc/m1_http_client.c::http_is_ready()
+ * after wifi_refresh_connection_state() has resolved the cached/native state:
+ *   return wifi_refresh_connection_state() && m1_esp32_get_init_status() && ...;
  *
  * Regression: before the fix, http_is_ready() only checked wifi_connected and
  * task_init, missing the hal_init check.  After wifi_scan_ap() exits it calls

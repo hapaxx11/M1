@@ -419,15 +419,16 @@ bool fw_download_start(void)
 	uint8_t selected;
 	http_status_t dl_status;
 
+	m1_esp32_rpc_foreground_acquire();
+
 	/* Re-initialize ESP32 HAL if deinitialized (e.g., after exiting the WiFi
 	 * scan scene, which calls m1_esp32_deinit() on exit).  The WiFi connection
 	 * is maintained by the ESP32 hardware independently of the STM32 SPI
 	 * interface, so re-enabling the SPI resumes communication without dropping
 	 * the association.
 	 *
-	 * Only performed when WiFi is both compile-enabled and currently connected;
-	 * if WiFi is down the http_is_ready() check below will reject the request
-	 * immediately with no hardware side effects. */
+	 * Native RPC refreshes the live station state in http_is_ready(), including
+	 * after a reboot or an external connection that left the cached flag stale. */
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
 	if (wifi_is_connected())
 	{
@@ -447,6 +448,7 @@ bool fw_download_start(void)
 		vTaskDelay(pdMS_TO_TICKS(2500));
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
+		m1_esp32_rpc_foreground_release();
 		return false;
 	}
 
@@ -470,6 +472,7 @@ bool fw_download_start(void)
 		vTaskDelay(pdMS_TO_TICKS(2500));
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
+		m1_esp32_rpc_foreground_release();
 		return false;
 	}
 
@@ -479,6 +482,7 @@ source_selection:
 	{
 		xQueueReset(main_q_hdl);
 		m1_esp32_deinit();
+		m1_esp32_rpc_foreground_release();
 		return false; /* BACK pressed */
 	}
 
@@ -516,5 +520,6 @@ source_selection:
 
 	xQueueReset(main_q_hdl);
 	m1_esp32_deinit();
+	m1_esp32_rpc_foreground_release();
 	return ready;
 }

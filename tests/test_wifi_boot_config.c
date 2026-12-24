@@ -92,6 +92,21 @@ void test_auto_connect_toggle_requires_primary_and_preserves_selection(void)
     TEST_ASSERT_TRUE(config.auto_connect);
 }
 
+void test_live_connection_resolution_covers_cached_and_query_states(void)
+{
+    for (uint8_t cached = 0; cached <= 1; cached++)
+    {
+        for (uint8_t query_ok = 0; query_ok <= 1; query_ok++)
+        {
+            for (uint8_t live = 0; live <= 1; live++)
+            {
+                bool expected = query_ok ? live : cached;
+                TEST_ASSERT_EQUAL(expected, wifi_boot_resolve_connection(cached, query_ok, live));
+            }
+        }
+    }
+}
+
 void test_menu_icon_tracks_boot_connection_state(void)
 {
     TEST_ASSERT_EQUAL(WIFI_BOOT_MENU_ICON_WIFI,
@@ -125,6 +140,7 @@ int main(void)
     RUN_TEST(test_delete_before_primary_shifts_saved_index);
     RUN_TEST(test_disabling_auto_connect_preserves_primary_selection);
     RUN_TEST(test_auto_connect_toggle_requires_primary_and_preserves_selection);
+    RUN_TEST(test_live_connection_resolution_covers_cached_and_query_states);
     RUN_TEST(test_menu_icon_tracks_boot_connection_state);
     RUN_TEST(test_splash_icon_tracks_boot_connection_state);
     return UNITY_END();

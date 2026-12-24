@@ -30,6 +30,12 @@ typedef enum
     WIFI_BOOT_MENU_ICON_CLEAR
 } wifi_boot_menu_icon_t;
 
+static inline bool wifi_boot_resolve_connection(bool cached, bool query_ok,
+                                                bool live_connected)
+{
+    return query_ok ? live_connected : cached;
+}
+
 static inline wifi_boot_menu_icon_t wifi_boot_menu_icon(
     wifi_boot_connect_state_t state)
 {

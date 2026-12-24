@@ -181,6 +181,30 @@ class M1Hil:
     def delete_file(self, path: str) -> None:
         self.request(0x37, payload=path.encode("ascii"), timeout=15)
 
+    def read_file(self, path: str) -> bytes:
+        encoded_path = path.encode("ascii")
+        self.sequence = (self.sequence + 1) & 0xFF
+        sequence = self.sequence
+        self.port.write(make_frame(0x32, sequence, encoded_path))
+        self.port.flush()
+
+        data = bytearray()
+        while True:
+            command, response_sequence, response = self._read_frame(15)
+            if command == NACK:
+                raise RpcNackError(0x32, response)
+            if command != 0x33 or response_sequence != sequence:
+                continue
+            if len(response) < 4:
+                raise ValueError("invalid file-read response")
+            offset = struct.unpack("<I", response[:4])[0]
+            if offset != len(data):
+                raise ValueError("file-read offset mismatch")
+            data.extend(response[4:])
+            if len(response) - 4 < 1024:
+                return bytes(data)
+            sequence = (sequence + 1) & 0xFF
+
     def write_file(self, path: str, data: bytes, chunk_size: int = 256) -> None:
         if not path or chunk_size < 1 or chunk_size > 1024:
             raise ValueError("invalid file path or chunk size")

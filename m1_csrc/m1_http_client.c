@@ -84,7 +84,7 @@ static int parse_http_headers(const char *data, int data_len,
 bool http_is_ready(void)
 {
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
-	return wifi_is_connected() && m1_esp32_get_init_status() &&
+	return wifi_refresh_connection_state() && m1_esp32_get_init_status() &&
 	       (m1_esp32_active_transport() == ESP32_TRANSPORT_RPC ||
 	        get_esp32_main_init_status());
 #else
@@ -226,7 +226,7 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 
 	response_buf[0] = '\0';
 
-	if (!wifi_is_connected())
+	if (!wifi_refresh_connection_state())
 		return HTTP_ERR_NO_WIFI;
 	bool rpc_transport = m1_esp32_active_transport() == ESP32_TRANSPORT_RPC;
 	if (!M1_ESP32_AT_ENABLE && !rpc_transport)
@@ -1085,7 +1085,7 @@ http_status_t http_download_to_file(const char *url, const char *sd_path,
 	if (!url || !sd_path)
 		return HTTP_ERR_INVALID_ARG;
 
-	if (!wifi_is_connected())
+	if (!wifi_refresh_connection_state())
 		return HTTP_ERR_NO_WIFI;
 	bool rpc_transport = m1_esp32_active_transport() == ESP32_TRANSPORT_RPC;
 	if (!M1_ESP32_AT_ENABLE && !rpc_transport)
