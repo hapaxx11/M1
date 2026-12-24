@@ -870,6 +870,52 @@ static uint16_t esp32_get_boot_info(uint8_t *boot_msg, uint16_t boot_msg_len, ui
 
 
 
+bool esp32_stub_connection_self_test(void)
+{
+	loader_stm32_config_t config = {
+		.huart = &huart_esp,
+		.port_io0 = ESP32_IO9_GPIO_Port,
+		.pin_num_io0 = ESP32_IO9_Pin,
+		.port_rst = ESP32_RESET_GPIO_Port,
+		.pin_num_rst = ESP32_RESET_Pin,
+	};
+	GPIO_InitTypeDef GPIO_InitStruct = {0};
+	uint32_t flash_size = 0;
+	bool passed = false;
+
+	m1_esp32_rpc_foreground_acquire();
+	esp32_UART_deinit();
+	loader_port_stm32_init(&config);
+	esp32_UART_init();
+
+	GPIO_InitStruct.Pin = ESP32_IO9_Pin;
+	GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+	GPIO_InitStruct.Pull = GPIO_NOPULL;
+	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+	HAL_GPIO_Init(ESP32_IO9_GPIO_Port, &GPIO_InitStruct);
+	HAL_GPIO_WritePin(ESP32_IO9_GPIO_Port, ESP32_IO9_Pin, GPIO_PIN_SET);
+	m1_ringbuffer_reset(&esp32_rb_hdl);
+
+	m1_wdt_reset();
+	if (connect_to_target_with_stub(ESP32_UART_BAUDRATE, ESP32_UART_BAUDRATE) == ESP_LOADER_SUCCESS)
+	{
+		m1_wdt_reset();
+		passed = esp_loader_flash_detect_size(&flash_size) == ESP_LOADER_SUCCESS && flash_size != 0;
+	}
+
+	GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+	HAL_GPIO_Init(ESP32_IO9_GPIO_Port, &GPIO_InitStruct);
+	esp_loader_reset_target();
+	HAL_Delay(100);
+	esp32_UART_change_baudrate(ESP32_UART_BAUDRATE);
+	m1_ringbuffer_reset(&esp32_rb_hdl);
+	esp32_UART_deinit();
+	m1_esp32_rpc_foreground_release();
+	xQueueReset(main_q_hdl);
+
+	return passed;
+}
+
 /******************************************************************************/
 /**
   * @brief  Backup ESP32 flash to SD card.

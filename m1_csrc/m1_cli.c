@@ -30,6 +30,7 @@
 #include "m1_sub_ghz_api.h"
 #include "m1_power_ctl.h"
 #include "m1_esp32_hal.h"
+#include "m1_esp32_fw_update.h"
 #include "m1_esp_hosted_config.h"
 #include "m1_gpio.h"
 //#include "control.h"
@@ -44,6 +45,7 @@
 #include "m1_nfc.h"
 #include "battery.h"
 #include "pager_flex4_selftest.h"
+#include "lz4_block.h"
 
 /*************************** D E F I N E S ************************************/
 
@@ -1032,6 +1034,16 @@ void cmd_m1_mtest_esp32(char *pconsole, char *input_params[], uint8_t n_params, 
     			strcpy(pconsole, "ESP32 not init!\r\n");
     		}
     		break;
+
+        case 73:
+            strcpy(pconsole, lz4_block_self_test() ?
+                   "ESP32 stub LZ4: PASS\r\n" : "ESP32 stub LZ4: FAIL\r\n");
+            break;
+
+        case 74:
+            strcpy(pconsole, esp32_stub_connection_self_test() ?
+                   "ESP32 stub upload: PASS\r\n" : "ESP32 stub upload: FAIL\r\n");
+            break;
 
     	case 78:
     		M1_LOG_N(M1_LOGDB_TAG, "CLI mtest: ESP32 - reset\r\n");

@@ -56,5 +56,6 @@ void setting_esp32_start_address(void);
 void setting_esp32_firmware_update(void);
 void setting_esp32_backup_flash(void);
 void setting_esp32_check_info(void);
+bool esp32_stub_connection_self_test(void);
 
 #endif /* M1_ESP32_FW_UPDATE_H_ */

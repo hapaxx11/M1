@@ -329,6 +329,14 @@ void cmd_m1_mtest_help_esp32(void)
 	M1_LOG_N(M1_LOGDB_TAG, "Syntax: mtest 72 AT_command\r\n");
 	vTaskDelay(1); // Give the log task some time to do its job
 
+	M1_LOG_N(M1_LOGDB_TAG, "\r\n- cmd_type 73: ESP32 - stub LZ4 decoder self-test\r\n");
+	M1_LOG_N(M1_LOGDB_TAG, "Syntax: mtest 73 ref(0-255)\r\n");
+	vTaskDelay(1); // Give the log task some time to do its job
+
+	M1_LOG_N(M1_LOGDB_TAG, "\r\n- cmd_type 74: ESP32 - upload stub and detect flash size\r\n");
+	M1_LOG_N(M1_LOGDB_TAG, "Syntax: mtest 74 ref(0-255)\r\n");
+	vTaskDelay(1); // Give the log task some time to do its job
+
 	M1_LOG_N(M1_LOGDB_TAG, "\r\n- cmd_type 78: ESP32 - reset\r\n");
 	M1_LOG_N(M1_LOGDB_TAG, "Syntax: mtest 78 ref(0-255)\r\n");
 	vTaskDelay(1); // Give the log task some time to do its job

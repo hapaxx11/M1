@@ -17,10 +17,8 @@
  * ~85.8% back to ~99.98%, overflowing the STM32H573 RAM budget).
  *
  * This host-side test parses the two source files as text and fails if either
- * const qualifier is missing.  It intentionally does NOT compile the stub
- * table (it is ~140 KB of target-specific data with heavy vendored deps); a
- * text-level guard is sufficient because the const qualifiers are exactly what
- * controls the .rodata-vs-.data placement.
+ * const qualifier is missing. The separate test_lz4_block suite compiles the
+ * table and verifies every payload against its original CRC-32.
  */
 
 #include <stdio.h>

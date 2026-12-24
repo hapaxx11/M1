@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Settings: SD-card firmware updates** — Fixed STM32 image-path corruption and stale file-browser selection caching, and made valid STM32/ESP32 image selections proceed directly to a Flash/Cancel prompt. Cancelling closes the image without flashing; focused HIL coverage exercises both paths with temporary validated fixtures.
 - **UI: WiFi connecting indicators** — Replaced the ambiguous main-menu and splash/home hourglass bitmaps with clearer framed icons containing visible upper and lower sand chambers.
+- **Release build flash headroom** — Compress the ESP32 ROM-stub payloads and expand them into temporary heap memory only during upload, recovering enough FLASH for keyed release builds without removing firmware functionality. Add host regression coverage plus `esp32-stub-decode` and `esp32-stub-upload` on-device HIL cases.
 
 ## [0.9.10.0] - 2026-12-23
 
