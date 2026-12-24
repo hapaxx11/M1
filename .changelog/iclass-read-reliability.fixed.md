@@ -1,1 +1,0 @@
-**NFC: iClass/PicoPass read reliability** — Configure RFAL's dedicated PicoPass mode and timing, restore NFC-V before standard-tag fallback, preserve unreadable-block validity, and show 2Kbit capacity, Kd/legacy authentication status, and read/unread counts on the result screen.

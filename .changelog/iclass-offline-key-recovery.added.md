@@ -1,1 +1,0 @@
-**NFC: on-device iClass elite key recovery** — Capture reader authentication MACs with loclass CSNs, save checked Proxmark-compatible capture files, recover and verify custom elite keys offline with progress and cancellation, and use recovered keys for subsequent card reads.
