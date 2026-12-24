@@ -1,1 +1,0 @@
-**Firmware Download: SiN360 sources** — Added SiN360 STM32 and ESP32 GitHub releases to new and existing source catalogs. STM32 downloads use the CRC-augmented `_SD.bin` asset; ESP32 downloads use `m1_esp32_merged.bin` and its MD5 sidecar.

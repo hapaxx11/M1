@@ -1,1 +1,0 @@
-**Firmware: flash consolidation** — Unified AES-128 and AES-256 on the existing tiny-AES core and packed Sub-GHz registry flags/type/filter into one 16-bit word, retaining all protocol and crypto behavior while reclaiming flash space.
