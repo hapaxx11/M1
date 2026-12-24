@@ -99,6 +99,14 @@ static wifi_boot_config_t s_wifi_boot_config = {
 	.auto_connect = false,
 };
 
+static void wifi_set_connection_active(bool connected)
+{
+	taskENTER_CRITICAL();
+	s_wifi_connection_state = connected ? WIFI_BOOT_CONNECTED : WIFI_BOOT_CONNECT_IDLE;
+	taskEXIT_CRITICAL();
+	m1_esp32_background_owner_set(M1_ESP32_BG_OWNER_WIFI_STA, connected);
+}
+
 static void wifi_set_connected_state(const char *ssid)
 {
 	if (ssid != NULL)
@@ -110,13 +118,7 @@ static void wifi_set_connected_state(const char *ssid)
 	{
 		memset(s_wifi_stub_ssid, 0, sizeof(s_wifi_stub_ssid));
 	}
-	taskENTER_CRITICAL();
-	s_wifi_connection_state = (ssid != NULL)
-		? WIFI_BOOT_CONNECTED
-		: WIFI_BOOT_CONNECT_IDLE;
-	taskEXIT_CRITICAL();
-	m1_esp32_background_owner_set(M1_ESP32_BG_OWNER_WIFI_STA,
-	                              ssid != NULL);
+	wifi_set_connection_active(ssid != NULL);
 }
 #endif
 
@@ -6293,6 +6295,30 @@ void wifi_attack_rickroll(void)
 bool wifi_is_connected(void)
 {
 	return s_wifi_connection_state == WIFI_BOOT_CONNECTED;
+}
+
+bool wifi_refresh_connection_state(void)
+{
+	if (m1_esp32_active_transport() != ESP32_TRANSPORT_RPC)
+		return wifi_is_connected();
+
+	m1_esp32_rpc_foreground_acquire();
+	if (!m1_esp32_get_init_status())
+		m1_esp32_init();
+
+	bool live_connected = false;
+	m1_esp32_rpc_status_t status = m1_esp32_rpc_wifi_get_status(&live_connected, NULL);
+	bool cached = wifi_is_connected();
+	bool resolved = wifi_boot_resolve_connection(cached, status == M1_ESP32_RPC_OK,
+	                                             live_connected);
+	if (status == M1_ESP32_RPC_OK)
+	{
+		if (!resolved)
+			memset(s_wifi_stub_ssid, 0, sizeof(s_wifi_stub_ssid));
+		wifi_set_connection_active(resolved);
+	}
+	m1_esp32_rpc_foreground_release();
+	return resolved;
 }
 
 const char *wifi_get_connected_ssid(void)

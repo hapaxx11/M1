@@ -350,6 +350,59 @@ static void test_native_wifi_join_sets_connected_state_before_time_sync(void)
         "successful native RPC WiFi joins must set connected state before RTC sync");
 }
 
+static void test_ota_readiness_reconciles_native_wifi_state(void)
+{
+    char *wifi = read_file("m1_csrc/m1_wifi.c");
+    char *http = read_file("m1_csrc/m1_http_client.c");
+    const char *refresh = strstr(wifi, "bool wifi_refresh_connection_state(void)");
+    const char *end = refresh ? strstr(refresh, "\n}") : NULL;
+
+    TEST_ASSERT_NOT_NULL(refresh);
+    TEST_ASSERT_NOT_NULL(end);
+    assert_sequence(refresh,
+                    "m1_esp32_rpc_foreground_acquire();",
+                    "m1_esp32_rpc_wifi_get_status(&live_connected, NULL);",
+                    "m1_esp32_rpc_foreground_release();");
+    TEST_ASSERT_NOT_NULL(strstr(refresh, "wifi_boot_resolve_connection(cached,"));
+    TEST_ASSERT_NOT_NULL(strstr(refresh, "wifi_set_connection_active(resolved);"));
+    TEST_ASSERT_TRUE(strstr(refresh, "wifi_set_connection_active(resolved);") < end);
+
+    const char *ready = strstr(http, "return wifi_refresh_connection_state()");
+    TEST_ASSERT_NOT_NULL(ready);
+    TEST_ASSERT_NOT_NULL(strstr(http, "if (!wifi_refresh_connection_state())"));
+    free(http);
+    free(wifi);
+
+    static const char *const download_files[] = {
+        "m1_csrc/m1_fw_download.c",
+        "m1_csrc/m1_esp32_fw_download.c",
+    };
+    for (size_t i = 0; i < sizeof(download_files) / sizeof(download_files[0]); i++)
+    {
+        char *source = read_file(download_files[i]);
+        const char *entry = strstr(source, i == 0 ? "bool fw_download_start(void)" :
+                                   "bool esp32_fw_download_start(void)");
+        TEST_ASSERT_NOT_NULL(entry);
+        const char *acquire = strstr(entry, "m1_esp32_rpc_foreground_acquire();");
+        TEST_ASSERT_NOT_NULL(acquire);
+        assert_pair(acquire, "m1_esp32_rpc_foreground_acquire();",
+                    "if (!m1_esp32_get_init_status())");
+
+        size_t cleanup_count = 0;
+        const char *cursor = entry;
+        while ((cursor = strstr(cursor, "m1_esp32_deinit();")) != NULL)
+        {
+            const char *release = strstr(cursor, "m1_esp32_rpc_foreground_release();");
+            TEST_ASSERT_NOT_NULL(release);
+            TEST_ASSERT_TRUE(release > cursor && (release - cursor) < 80);
+            cleanup_count++;
+            cursor += strlen("m1_esp32_deinit();");
+        }
+        TEST_ASSERT_TRUE(cleanup_count >= 4);
+        free(source);
+    }
+}
+
 static void test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease(void)
 {
     char *wifi = read_file("m1_csrc/m1_wifi.c");
@@ -517,6 +570,7 @@ int main(void)
     RUN_TEST(test_ble_spam_unified_rpc_mode_map);
     RUN_TEST(test_wifi_attack_paths_use_negotiated_transport);
     RUN_TEST(test_native_wifi_join_sets_connected_state_before_time_sync);
+    RUN_TEST(test_ota_readiness_reconciles_native_wifi_state);
     RUN_TEST(test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease);
     RUN_TEST(test_wifi_boot_autoconnect_runs_after_settings_load);
     RUN_TEST(test_boot_ownership_covers_cleanup_and_quiet_initialization);

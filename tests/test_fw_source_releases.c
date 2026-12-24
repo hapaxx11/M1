@@ -215,6 +215,34 @@ static void test_missing_assets_stop_at_the_request_ceiling(void)
     TEST_ASSERT_EQUAL_UINT8(12, s_call_count);
 }
 
+static void test_latest_hapax_release_selects_flash_asset_and_preserves_order(void)
+{
+    static const char response[] =
+        "["
+        "{\"tag_name\":\"v10.1\",\"name\":\"Latest\", \"assets\":["
+        "{\"name\":\"m1-assets.zip\",\"browser_download_url\":\"https://example.invalid/assets\",\"size\":50},"
+        "{\"name\":\"M1_v10.1.bin\",\"browser_download_url\":\"https://example.invalid/plain\",\"size\":100},"
+        "{\"name\":\"M1_v10.1.elf\",\"browser_download_url\":\"https://example.invalid/elf\",\"size\":100},"
+        "{\"name\":\"M1_v10.1.hex\",\"browser_download_url\":\"https://example.invalid/hex\",\"size\":100},"
+        "{\"name\":\"M1_v10.1_wCRC.bin\",\"browser_download_url\":\"https://example.invalid/latest\",\"size\":100}]},"
+        "{\"tag_name\":\"v10.0\",\"name\":\"Previous\", \"assets\":["
+        "{\"name\":\"M1_v10.0_wCRC.bin\",\"browser_download_url\":\"https://example.invalid/previous\",\"size\":90}]}"
+        "]";
+    push_response(response);
+
+    fw_source_t source = hapax_source(2);
+    fw_release_t releases[FW_RELEASE_MAX];
+    http_status_t status = HTTP_ERR_TIMEOUT;
+    uint8_t count = fw_source_fetch_releases(&source, releases, &status);
+
+    TEST_ASSERT_EQUAL_UINT8(HTTP_OK, status);
+    TEST_ASSERT_EQUAL_UINT8(2, count);
+    TEST_ASSERT_EQUAL_STRING("v10.1", releases[0].tag);
+    TEST_ASSERT_EQUAL_STRING("M1_v10.1_wCRC.bin", releases[0].asset_name);
+    TEST_ASSERT_EQUAL_STRING("https://example.invalid/latest", releases[0].download_url);
+    TEST_ASSERT_EQUAL_STRING("v10.0", releases[1].tag);
+}
+
 static void test_sin360_release_assets_match_flashable_payloads(void)
 {
     fw_source_t source;
@@ -241,6 +269,7 @@ int main(void)
     RUN_TEST(test_oversized_page_retries_one_release_without_truncating);
     RUN_TEST(test_later_oversized_page_retries_at_the_same_offset);
     RUN_TEST(test_missing_assets_stop_at_the_request_ceiling);
+    RUN_TEST(test_latest_hapax_release_selects_flash_asset_and_preserves_order);
     RUN_TEST(test_sin360_release_assets_match_flashable_payloads);
     return UNITY_END();
 }

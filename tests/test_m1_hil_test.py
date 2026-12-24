@@ -1804,6 +1804,21 @@ class TestArtifacts(unittest.TestCase):
 
 
 class TestExternalAppValidation(unittest.TestCase):
+    def test_rpc_file_read_reassembles_bounded_chunks(self):
+        client = driver.M1Hil.__new__(driver.M1Hil)
+        client.sequence = 0
+        client.port = mock.MagicMock()
+        first = struct.pack("<I", 0) + bytes(1024)
+        second = struct.pack("<I", 1024) + b"end"
+        client._read_frame = mock.MagicMock(side_effect=((0x33, 1, first),
+                                                         (0x33, 2, second)))
+
+        result = client.read_file("0:/System/fw_sources.txt")
+
+        self.assertEqual(bytes(1024) + b"end", result)
+        self.assertEqual(0x32, client.port.write.call_args.args[0][1])
+        self.assertIn(b"0:/System/fw_sources.txt", client.port.write.call_args.args[0])
+
     def test_rpc_file_write_chunks_and_delete(self):
         client = driver.M1Hil.__new__(driver.M1Hil)
         client.request = mock.MagicMock()
@@ -1944,6 +1959,72 @@ class TestSdUpdateCancellation(unittest.TestCase):
             hil.run_esp32_stub_upload(client, pathlib.Path("."))
         client.request.assert_called_once_with(
             0x60, {0x61}, b"mtest 74 0", timeout=45)
+
+    def test_ota_list_wait_retries_transient_rpc_timeout(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(hil, "_frame", side_effect=(TimeoutError(), b"release")),
+            mock.patch.object(hil, "_title_crc", side_effect=(1, 2)),
+            mock.patch.object(hil, "browser_selected_top", return_value=12),
+            mock.patch.object(hil.time, "sleep"),
+        ):
+            self.assertEqual(b"release", hil._wait_ota_list(client, b"source", 1.0))
+
+    def test_ota_catalog_source_indices_follow_migrated_identities(self):
+        client = mock.MagicMock()
+        client.read_file.return_value = (
+            b"# Source: comments do not define entries\n"
+            b"Source: C3 Brain\nOwner: third-party\nRepo: brain\nCategory: esp32\n"
+            b"Source: Other\nOwner: third-party\nRepo: other\nCategory: esp32\n"
+            b"Source: Preferred\nOwner: hapaxx11\nRepo: m1-esp32-brain\nCategory: esp32\n"
+            b"Source: Alternative\nOwner: sincere360\nRepo: M1_SiN360_ESP32\nCategory: esp32\n"
+            b"Source: Firmware\nOwner: hapaxx11\nRepo: M1\n"
+        )
+        self.assertEqual((3, 0), hil.ota_catalog_source_indices(client, True))
+
+        client.read_file.return_value = (
+            b"Source: Official\nOwner: third-party\nRepo: official\nCategory: firmware\n"
+            b"Source: Hapax\nOwner: hapaxx11\nRepo: M1\nCategory: firmware\n"
+            b"Source: C3\nOwner: third-party\nRepo: M1\nCategory: firmware\n"
+            b"Source: SiN360\nOwner: sincere360\nRepo: M1_SiN360\nCategory: firmware\n"
+        )
+        self.assertEqual((3, 1), hil.ota_catalog_source_indices(client, False))
+
+    def test_ota_catalog_cases_cancel_before_download(self):
+        for esp32 in (False, True):
+            with self.subTest(esp32=esp32):
+                client = mock.MagicMock()
+                with (
+                    mock.patch.object(hil, "_reboot_settings", return_value=client),
+                    mock.patch.object(hil, "_frame", return_value=b"settings"),
+                    mock.patch.object(hil, "_wait_change", return_value=b"update"),
+                    mock.patch.object(hil, "_wait_ota_list",
+                                      side_effect=(b"sources", b"releases-1", b"releases-2")),
+                    mock.patch.object(hil, "_wait_title", return_value=b"sources"),
+                    mock.patch.object(hil, "_title_crc", side_effect=(10, 20)),
+                    mock.patch.object(hil, "ota_catalog_source_indices",
+                                      return_value=(2, 0) if esp32 else (3, 1)),
+                    mock.patch.object(hil, "write_redacted_capture"),
+                    mock.patch.object(hil, "_click") as click,
+                ):
+                    result = hil.run_ota_catalog(client, pathlib.Path("."), esp32)
+
+                indices = (2, 0) if esp32 else (3, 1)
+                expected = [
+                    mock.call(client, "down", 5 if esp32 else 4),
+                    mock.call(client, "ok"),
+                    mock.call(client, "down", 3),
+                    mock.call(client, "ok"),
+                ]
+                for index in indices:
+                    expected.extend((mock.call(client, "down", index),
+                                     mock.call(client, "ok"),
+                                     mock.call(client, "back")))
+                expected.append(mock.call(client, "back"))
+                self.assertEqual(expected, click.call_args_list)
+                self.assertIn("cancelled before download", result)
+                client.info.assert_called_once_with()
+                client.close.assert_called_once_with()
 
     def test_cases_select_fixture_then_back_without_flash(self):
         for esp32 in (False, True):
