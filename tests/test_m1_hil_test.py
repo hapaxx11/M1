@@ -1943,6 +1943,32 @@ class TestSdUpdateCancellation(unittest.TestCase):
                 self.assertEqual([mock.call(path) for path in expected_paths],
                                  client.delete_file.call_args_list)
 
+    def test_multipage_selection_allows_bottom_row_scrolling(self):
+        client = mock.MagicMock()
+        client.list_files.return_value = (
+            [("directory", True)]
+            + [(f"file-{index:02}.bin", False) for index in range(8)]
+            + [("target.bin", False)]
+        )
+        positions = [12, 12]
+        for next_top in (20, 28, 36, 44, 52, 52, 52, 52, 52, 52):
+            positions.extend((positions[-1], next_top))
+
+        with (
+            mock.patch.object(hil, "_frame", return_value=b"initial"),
+            mock.patch.object(hil, "_wait_change",
+                              side_effect=lambda _client, previous, _timeout: previous + b"x"),
+            mock.patch.object(hil, "browser_selected_top", side_effect=positions),
+            mock.patch.object(hil, "wait_flash_confirmation", return_value=b"confirm") as wait,
+            mock.patch.object(hil, "_click") as click,
+        ):
+            result = hil.select_browser_entry(client, "0:/Firmware", "target.bin")
+
+        self.assertEqual(b"confirm", result)
+        self.assertEqual(10, click.call_args_list.count(mock.call(client, "down")))
+        click.assert_has_calls([mock.call(client, "ok")])
+        wait.assert_called_once_with(client, 10.0)
+
     def test_new_cases_are_registered(self):
         ids = {case.test_id for case in hil.CASES}
         self.assertIn("stm32-sd-update-cancel", ids)

@@ -263,8 +263,8 @@ library.
 
 The first v1.6.0 installation must use a full factory image so the device receives
 the `otadata`, `ota_0`, and `ota_1` layout. After that migration, select an
-`app_*.bin` (or `m1-esp32-brain.bin`) downloaded by Method 2 and choose **Firmware
-Update**. If `M1_CAP_OTA` is present, the M1 streams the image to the inactive
+`app_*.bin` (or `m1-esp32-brain.bin`) downloaded by Method 2 and confirm **Flash**
+at the prompt. If `M1_CAP_OTA` is present, the M1 streams the image to the inactive
 slot using `SYS_OTA_BEGIN/DATA/END`; otherwise use a full factory image for ROM
 recovery rather than writing an app to a fixed slot, because either OTA slot may
 be boot-selected. `SYS_OTA_ABORT` discards a partial transfer on failure. New images

@@ -1174,11 +1174,12 @@ def select_browser_entry(client: M1Hil, path: str, name: str) -> bytes:
     if browser_selected_top(frame) < 0:
         raise AssertionError("browser selection was not ready")
     for _index in range(selected):
+        previous = frame
         selected_top = browser_selected_top(frame)
         _click(client, "down")
         frame = _wait_change(client, frame, 4.0)
-        if browser_selected_top(frame) == selected_top:
-            raise AssertionError("browser DOWN did not move the selected row")
+        if browser_selected_top(frame) == selected_top and frame == previous:
+            raise AssertionError("browser DOWN did not move or scroll the selection")
     _click(client, "ok")
     return wait_flash_confirmation(client, 10.0)
 
