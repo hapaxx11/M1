@@ -5604,6 +5604,26 @@ endif()
 add_test(NAME m1_amiibo COMMAND test_m1_amiibo)
 
 # ------------------------------------------------------------------
+# Module under test: bounded LZ4 decoding and generated ESP32 stub payloads
+# ------------------------------------------------------------------
+add_executable(test_lz4_block
+    test_lz4_block.c
+    ${M1_ROOT}/Esp32_serial_flasher/src/lz4_block.c
+    ${M1_ROOT}/Esp32_serial_flasher/src/esp_stubs.c
+)
+target_include_directories(test_lz4_block PRIVATE
+    ${STUBS_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${M1_ROOT}/Esp32_serial_flasher/include
+    ${M1_ROOT}/Esp32_serial_flasher/private_include
+)
+target_link_libraries(test_lz4_block PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_lz4_block PRIVATE sanitizers)
+endif()
+add_test(NAME lz4_block COMMAND test_lz4_block)
+
+# ------------------------------------------------------------------
 # Module under test: esp_stub .rodata placement guard (issue #747)
 # Source-level regression guard ensuring the ~91 KB ESP32 flasher-stub
 # table stays in flash (.rodata) and does not regress into RAM (.data).

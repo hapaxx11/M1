@@ -1909,6 +1909,21 @@ class TestSdUpdateCancellation(unittest.TestCase):
         set_pixel(80, 58)
         self.assertTrue(hil.flash_cancel_dialog_visible(frame))
 
+    def test_esp32_stub_decode_uses_safe_cli_self_test(self):
+        client = mock.MagicMock()
+        client.request.return_value = b"ESP32 stub LZ4: PASS\r\n"
+
+        result = hil.run_esp32_stub_decode(client, pathlib.Path("."))
+
+        client.request.assert_called_once_with(
+            0x60, {0x61}, b"mtest 73 0", timeout=10)
+        client.info.assert_called_once_with()
+        self.assertIn("without ESP32 flashing", result)
+
+        client.request.return_value = b"ESP32 stub LZ4: FAIL\r\n"
+        with self.assertRaisesRegex(AssertionError, "self-test failed"):
+            hil.run_esp32_stub_decode(client, pathlib.Path("."))
+
     def test_cases_select_fixture_then_back_without_flash(self):
         for esp32 in (False, True):
             with self.subTest(esp32=esp32):

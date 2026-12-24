@@ -1,0 +1,1 @@
+**Release build flash headroom** — Compress the ESP32 ROM-stub payloads and expand them into temporary heap memory only during upload, recovering enough FLASH for keyed release builds without removing firmware functionality. Add host regression coverage and an `esp32-stub-decode` on-device known-answer HIL case.

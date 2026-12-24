@@ -262,6 +262,7 @@ esp_loader_error_t load_ram_binary(const uint8_t *bin)
             seg++) {
         segments[seg].addr = *cur_seg_pos++;
         segments[seg].size = *cur_seg_pos++;
+        segments[seg].stored_size = 0;
         segments[seg].data = (uint8_t *)cur_seg_pos;
         cur_seg_pos += (segments[seg].size) / 4;
     }

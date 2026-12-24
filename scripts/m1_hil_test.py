@@ -1242,6 +1242,15 @@ def run_esp32_sd_update_cancel(client: M1Hil, artifacts: Path) -> str:
     return run_sd_update_cancel(client, artifacts, True)
 
 
+def run_esp32_stub_decode(client: M1Hil, artifacts: Path) -> str:
+    del artifacts
+    response = client.request(0x60, {0x61}, b"mtest 73 0", timeout=10)
+    if b"ESP32 stub LZ4: PASS" not in response:
+        raise AssertionError("on-device ESP32 stub decoder self-test failed")
+    client.info()
+    return "on-device LZ4 known-answer self-test passed without ESP32 flashing"
+
+
 CASES = (
     HilCase("subghz-read-raw-start", "Sub-GHz Read Raw startup lifecycle", run_subghz_read_raw_start),
     HilCase("subghz-fsk-tuner-stability", "Sub-GHz FM238 Timing Tuner stability", run_subghz_fsk_tuner_stability),
@@ -1275,6 +1284,7 @@ CASES = (
     HilCase("settings-text-scroll", "Settings Text Scroll lifecycle", run_settings_text_scroll),
     HilCase("stm32-sd-update-cancel", "STM32 SD image Flash/Cancel navigation", run_stm32_sd_update_cancel),
     HilCase("esp32-sd-update-cancel", "ESP32 SD image Flash/Cancel navigation", run_esp32_sd_update_cancel),
+    HilCase("esp32-stub-decode", "ESP32 stub decoder on-device known-answer test", run_esp32_stub_decode),
     HilCase("external-game-apps", "External game app launch and exit lifecycle", run_external_game_apps),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
     HilCase("subghz-menu-audit", "Recursive SubGhz menu responsiveness", run_subghz_menu_audit),

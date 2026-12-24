@@ -12,11 +12,11 @@
 - **Commit**: `Measure release flash baseline`
 
 ### Phase 2 — FLASH reductions
-- **Description**: Compress ESP32 ROM-stub payloads with a bounded, host-tested decoder and temporary heap allocation.
-- **Status**: 🔄 In progress
-- **Commit**: _(pending)_
+- **Description**: Compress ESP32 ROM-stub payloads with a bounded decoder, temporary heap allocation, host regression tests, and an on-device known-answer HIL case.
+- **Status**: ✅ Complete
+- **Commit**: `Compress ESP32 stub payloads to recover flash`
 
 ### Phase 3 — Verification and draft PR
 - **Description**: Run host tests, measure RAM/FLASH, validate affected hardware behavior, and prepare the PR.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: _(pending)_

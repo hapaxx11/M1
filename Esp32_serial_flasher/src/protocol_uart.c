@@ -17,8 +17,10 @@
 #include "protocol_prv.h"
 #include "esp_loader_io.h"
 #include "esp_stubs.h"
+#include "lz4_block.h"
 #include "slip.h"
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 static esp_loader_error_t check_response(const send_cmd_config *config);
@@ -44,6 +46,46 @@ esp_loader_error_t loader_initialize_conn(esp_loader_connect_args_t *connect_arg
     return err;
 }
 
+static esp_loader_error_t loader_write_stub_segment(const esp_loader_bin_segment_t *segment)
+{
+    const uint8_t *data = segment->data;
+    uint8_t *expanded = NULL;
+
+    if (segment->stored_size != 0) {
+        if (segment->stored_size >= segment->size) {
+            return ESP_LOADER_ERROR_INVALID_RESPONSE;
+        }
+        /* Only one segment, currently at most 13 KB, is expanded at a time. */
+        expanded = malloc(segment->size);
+        if (expanded == NULL) {
+            return ESP_LOADER_ERROR_FAIL;
+        }
+        if (!lz4_block_decompress(segment->data, segment->stored_size, expanded, segment->size)) {
+            free(expanded);
+            return ESP_LOADER_ERROR_INVALID_RESPONSE;
+        }
+        data = expanded;
+    }
+
+    esp_loader_error_t err = esp_loader_mem_start(segment->addr, segment->size, ESP_RAM_BLOCK);
+    if (err == ESP_LOADER_SUCCESS) {
+        size_t remain_size = segment->size;
+        const uint8_t *data_pos = data;
+        while (remain_size > 0) {
+            size_t data_size = MIN(ESP_RAM_BLOCK, remain_size);
+            err = esp_loader_mem_write(data_pos, data_size);
+            if (err != ESP_LOADER_SUCCESS) {
+                break;
+            }
+            data_pos += data_size;
+            remain_size -= data_size;
+        }
+    }
+
+    free(expanded);
+    return err;
+}
+
 esp_loader_error_t loader_run_stub(target_chip_t target)
 {
     esp_loader_error_t err;
@@ -51,21 +93,9 @@ esp_loader_error_t loader_run_stub(target_chip_t target)
 
     // Download segments
     for (uint32_t seg = 0; seg < sizeof(stub->segments) / sizeof(stub->segments[0]); seg++) {
-        err = esp_loader_mem_start(stub->segments[seg].addr, stub->segments[seg].size, ESP_RAM_BLOCK);
+        err = loader_write_stub_segment(&stub->segments[seg]);
         if (err != ESP_LOADER_SUCCESS) {
             return err;
-        }
-
-        size_t remain_size = stub->segments[seg].size;
-        const uint8_t *data_pos = stub->segments[seg].data;
-        while (remain_size > 0) {
-            size_t data_size = MIN(ESP_RAM_BLOCK, remain_size);
-            err = esp_loader_mem_write(data_pos, data_size);
-            if (err != ESP_LOADER_SUCCESS) {
-                return err;
-            }
-            data_pos += data_size;
-            remain_size -= data_size;
         }
     }
 

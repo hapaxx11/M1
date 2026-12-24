@@ -263,6 +263,7 @@ target_sources(m1_01 INTERFACE
     ../../Esp32_serial_flasher/port/stm32_port.c
     ../../Esp32_serial_flasher/src/esp_loader.c
     ../../Esp32_serial_flasher/src/esp_stubs.c
+    ../../Esp32_serial_flasher/src/lz4_block.c
     ../../Esp32_serial_flasher/src/esp_targets.c
     ../../Esp32_serial_flasher/src/md5_hash.c
     ../../Esp32_serial_flasher/src/protocol_serial.c
