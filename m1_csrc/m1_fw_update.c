@@ -21,6 +21,7 @@
 #include "m1_button_bar.h"
 #include "m1_fw_update.h"
 #include "m1_fw_update_bl.h"
+#include "fw_update_flow.h"
 #include "m1_storage.h"
 #include "m1_power_ctl.h"
 #include "m1_wdt_hw.h"
@@ -47,7 +48,7 @@ static S_M1_file_info *f_info = NULL;
 
 void firmware_update_init(void);
 void firmware_update_exit(void);
-void firmware_update_get_image_file(void);
+bool firmware_update_get_image_file(void);
 void firmware_update_start(void);
 void firmware_swap_banks(void);
 
@@ -62,7 +63,7 @@ void firmware_update_init(void)
 {
 	if ( !pfullpath )
 	{
-		pfullpath = malloc(FW_FILE_PATH_LEN_MAX + FW_FILE_NAME_LEN_MAX);
+		pfullpath = malloc(FW_UPDATE_PATH_CAPACITY(ESP_FILE_PATH_LEN_MAX, ESP_FILE_NAME_LEN_MAX));
 		if (!pfullpath)
 		{
 			fw_update_status = M1_FW_UPDATE_NOT_READY;
@@ -108,6 +109,20 @@ void firmware_update_start(void)
 	uint8_t uret, old_op_mode;
 
 	uret = M1_FW_UPDATE_NOT_READY;
+	if (fw_update_status == M1_FW_UPDATE_READY)
+	{
+		xQueueReset(main_q_hdl);
+		xQueueReset(button_events_q_hdl);
+		uint8_t choice = m1_message_box_choice(&m1_u8g2, "Flash firmware?",
+		                                       "Update inactive bank.",
+		                                       "Do not power off.", "Cancel\nFlash");
+		if (!fw_update_confirmation_is_flash(choice))
+		{
+			m1_fb_close_file(&hfile_fw);
+			fw_update_status = M1_FW_UPDATE_NOT_READY;
+			return;
+		}
+	}
 	if ( !m1_check_battery_level(FW_UPDATE_MIN_BATTERY_PCT) ) // Battery too low and not charging?
     {
 		fw_update_status = M1_FW_UPDATE_NOT_READY; // Force quit
@@ -199,7 +214,7 @@ void firmware_update_start(void)
   * @retval None
   */
 /******************************************************************************/
-static bool firmware_update_load_selected_image(bool show_success)
+static bool firmware_update_load_selected_image(void)
 {
 	uint8_t uret, ext, fret;
     uint8_t fw_payload[FW_IMAGE_CHUNK_SIZE];
@@ -211,7 +226,7 @@ static bool firmware_update_load_selected_image(bool show_success)
 	if ( !pfullpath )
 	{
 		/* storage_browse() uses ESP_* max sizes for dir_name/file_name */
-		pfullpath = malloc(ESP_FILE_PATH_LEN_MAX + ESP_FILE_NAME_LEN_MAX + 2);
+		pfullpath = malloc(FW_UPDATE_PATH_CAPACITY(ESP_FILE_PATH_LEN_MAX, ESP_FILE_NAME_LEN_MAX));
 	}
 	if ( !pfullpath )
 	{
@@ -382,22 +397,23 @@ static bool firmware_update_load_selected_image(bool show_success)
     			break;
     		}
     	} // if ( uret )
-	    else if (show_success)
-    	{
-    		m1_message_box(&m1_u8g2, "Image loaded!",
-    		               "Select Firmware update",
-    		               "to begin flashing.", " OK ");
-    	}
-    } // if ( fw_update_status==M1_FW_UPDATE_READY )
+	        } // if ( fw_update_status==M1_FW_UPDATE_READY )
 
 	xQueueReset(main_q_hdl); // Reset main q before return
 	return fw_update_status == M1_FW_UPDATE_READY;
 }
 
-void firmware_update_get_image_file(void)
+bool firmware_update_get_image_file(void)
 {
-	f_info = storage_browse(NULL);
-	(void)firmware_update_load_selected_image(true);
+	f_info = storage_browse(FW_DOWNLOAD_DIR);
+	bool ready = firmware_update_load_selected_image();
+	if (!ready && f_info->file_is_selected &&
+	    fw_update_status == M1_FW_IMAGE_FILE_TYPE_ERROR)
+	{
+		m1_message_box(&m1_u8g2, "Invalid file type!",
+		               "Select a .bin image.", NULL, " OK ");
+	}
+	return ready;
 }
 
 bool firmware_update_select_image(const char *dir_name, const char *file_name)
@@ -411,7 +427,7 @@ bool firmware_update_select_image(const char *dir_name, const char *file_name)
 	selected.file_is_selected = true;
 	selected.status = FB_OK;
 	f_info = &selected;
-	return firmware_update_load_selected_image(false);
+	return firmware_update_load_selected_image();
 }
 
 

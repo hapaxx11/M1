@@ -57,7 +57,7 @@ static void write_config(const char *text)
     TEST_ASSERT_EQUAL_INT(0, fclose(fp));
 }
 
-static void test_existing_sources_gain_hapax_and_prefer_it(void)
+static void test_existing_sources_gain_builtin_sources_and_prefer_hapax(void)
 {
     static const char old_config[] =
         "Source: C3 SPI Brain\n"
@@ -78,23 +78,55 @@ static void test_existing_sources_gain_hapax_and_prefer_it(void)
     write_config(old_config);
 
     fw_source_t sources[FW_SOURCE_MAX];
-    TEST_ASSERT_EQUAL_UINT8(3, fw_source_load_config_filtered(sources, "esp32"));
+    TEST_ASSERT_EQUAL_UINT8(4, fw_source_load_config_filtered(sources, "esp32"));
     TEST_ASSERT_EQUAL_STRING("Hapax SPI Brain", sources[0].name);
     TEST_ASSERT_EQUAL_STRING("hapaxx11", sources[0].github.owner);
     TEST_ASSERT_EQUAL_STRING("m1-esp32-brain", sources[0].github.repo);
     TEST_ASSERT_EQUAL_STRING("factory_ESP32C6-SPI.bin", sources[0].asset_filter);
     TEST_ASSERT_EQUAL_STRING("C3 SPI Brain", sources[1].name);
     TEST_ASSERT_EQUAL_STRING("Deauth ESP32 AT", sources[2].name);
+    TEST_ASSERT_EQUAL_STRING("SiN360 ESP32", sources[3].name);
+    TEST_ASSERT_EQUAL_STRING("sincere360", sources[3].github.owner);
+    TEST_ASSERT_EQUAL_STRING("M1_SiN360_ESP32", sources[3].github.repo);
+    TEST_ASSERT_EQUAL_STRING("m1_esp32_merged.bin", sources[3].asset_filter);
 }
 
 static void test_missing_file_defaults_prefer_hapax(void)
 {
     fw_source_t sources[FW_SOURCE_MAX];
-    TEST_ASSERT_EQUAL_UINT8(3, fw_source_load_config_filtered(sources, "esp32"));
+    TEST_ASSERT_EQUAL_UINT8(4, fw_source_load_config_filtered(sources, "esp32"));
     TEST_ASSERT_EQUAL_STRING("Hapax SPI Brain", sources[0].name);
     TEST_ASSERT_EQUAL_STRING("factory_ESP32C6-SPI.bin", sources[0].asset_filter);
     TEST_ASSERT_EQUAL_STRING("C3 SPI Brain", sources[1].name);
-    TEST_ASSERT_EQUAL_STRING("Deauth ESP32 AT", sources[2].name);
+    TEST_ASSERT_EQUAL_STRING("SiN360 ESP32", sources[2].name);
+    TEST_ASSERT_EQUAL_STRING("sincere360", sources[2].github.owner);
+    TEST_ASSERT_EQUAL_STRING("M1_SiN360_ESP32", sources[2].github.repo);
+    TEST_ASSERT_EQUAL_STRING("m1_esp32_merged.bin", sources[2].asset_filter);
+    TEST_ASSERT_EQUAL_STRING("Deauth ESP32 AT", sources[3].name);
+}
+
+static void assert_source_occurrences(const char *name, int expected);
+
+static void test_existing_firmware_sources_gain_sin360(void)
+{
+    static const char old_config[] =
+        "Source: Hapax\n"
+        "Type: github_release\n"
+        "Owner: hapaxx11\n"
+        "Repo: M1\n"
+        "Asset_filter: _wCRC.bin\n"
+        "Category: firmware\n"
+        "Max_releases: 5\n";
+    write_config(old_config);
+
+    fw_source_t sources[FW_SOURCE_MAX];
+    TEST_ASSERT_EQUAL_UINT8(2, fw_source_load_config_filtered(sources, "firmware"));
+    TEST_ASSERT_EQUAL_STRING("Hapax", sources[0].name);
+    TEST_ASSERT_EQUAL_STRING("SiN360", sources[1].name);
+    TEST_ASSERT_EQUAL_STRING("sincere360", sources[1].github.owner);
+    TEST_ASSERT_EQUAL_STRING("M1_SiN360", sources[1].github.repo);
+    TEST_ASSERT_EQUAL_STRING("_SD.bin", sources[1].asset_filter);
+    assert_source_occurrences("Source: SiN360\n", 1);
 }
 
 static void write_custom_sources(uint8_t count, bool hapax_last)
@@ -178,8 +210,9 @@ static void test_full_catalog_detects_hapax_beyond_loaded_sources(void)
 int main(void)
 {
     UNITY_BEGIN();
-    RUN_TEST(test_existing_sources_gain_hapax_and_prefer_it);
+    RUN_TEST(test_existing_sources_gain_builtin_sources_and_prefer_hapax);
     RUN_TEST(test_missing_file_defaults_prefer_hapax);
+    RUN_TEST(test_existing_firmware_sources_gain_sin360);
     RUN_TEST(test_seven_sources_migrate_only_once);
     RUN_TEST(test_full_custom_catalog_is_not_discarded_or_duplicated);
     RUN_TEST(test_full_catalog_detects_hapax_beyond_loaded_sources);

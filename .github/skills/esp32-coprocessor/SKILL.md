@@ -33,7 +33,7 @@ description: ESP32-C6 coprocessor reference: AT vs binary-SPI firmware variants,
 
 #### Binary SPI firmware (SiN360 alternative — sincere360)
 - **Source repo**: [`sincere360/M1_SiN360_ESP32`](https://github.com/sincere360/M1_SiN360_ESP32) (NimBLE binary SPI slave)
-- Pre-built binaries on the Releases page (`factory_ESP32C6-SPI-XIAO.bin` + `.md5`)
+- Pre-built binaries on the Releases page; the M1 OTA catalog selects the current `m1_esp32_merged.bin` + `.md5` assets. Older releases used `factory_ESP32C6-SPI-XIAO.bin`.
 - **Enables** (vs AT firmware): WiFi packet sniffers (All/Beacon/Probe/Deauth/EAPOL/SAE/Pwnagotchi), signal monitor, station scan, MAC tracker, wardrive, BLE wardrive (regular/continuous/Flock), BLE sniffers (Analyzer/Generic/Flipper/AirTag/Flock), BLE Spam (SourApple/SwiftPair/Samsung/Flipper/All/AirTag Spoof), BLE Detectors (Skimmers/Flock/Meta), WiFi attacks (Deauth/Beacon/Clone/Rickroll/Evil Portal/Probe Flood/Karma/Karma+Portal), network scanners (Ping/ARP/SSH/Telnet/Port scan), **Bad-BT/BLE HID** (v0.9.1.0+, via CMD_BLE_HID_START/STOP/STATUS/REPORT)
 - **Disables** (vs AT firmware): WiFi connect/NTP sync (stub returns "not available"), 802.15.4 scan — AT-layer modules still compile and these features will be restored once the SiN360 ESP32 firmware gains equivalent support
 - Uses a 64-byte binary SPI packet protocol (`m1_esp32_cmd.c/h`) — NOT AT text commands

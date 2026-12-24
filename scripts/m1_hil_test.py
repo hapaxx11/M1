@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -22,9 +24,15 @@ import m1_ux_audit
 from m1_hil import (
     BUTTONS, HILSkip, M1Hil, assert_active_firmware, connect, flash_host,
     firmware_crc_extension, firmware_version, write_png,
+    FW_CONFIG_MAGIC, FW_CONFIG_OFFSET, RpcNackError,
 )
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.append_crc32 import stm32_crc32
 from m1_bt_menu_audit import run as run_bt_menu_tree
-from m1_bt_menu_audit import _audit_path, _reboot_menu, _open_apps_menu, _reboot_main
+from m1_bt_menu_audit import (
+    _audit_path, _reboot_menu, _open_apps_menu, _reboot_main,
+    _click, _frame, _title_crc,
+)
 from m1_misc_menu_audit import run as run_misc_menu_tree
 from m1_nfc_menu_audit import run as run_nfc_menu_tree
 from m1_rfid_menu_audit import run as run_rfid_menu_tree
@@ -37,7 +45,7 @@ from m1_bt_menu_audit import _reboot_menu as reboot_subghz_menu
 from m1_text_scroll_audit import run as run_text_scroll_audit
 from m1_tx_menu_audit import run as run_tx_menu_tree
 from m1_wifi_menu_audit import run as run_wifi_menu_tree
-from m1_wifi_menu_audit import _open_main_menu
+from m1_wifi_menu_audit import _open_main_menu, _wait_change, _wait_title
 from m1_wifi_menu_audit import run_boot_autoconnect_toggle
 
 RESULT_START = "<!-- M1_HIL_RESULTS:START -->"
@@ -1089,6 +1097,150 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
     return "all 14 external apps plus CAN children and legacy root launch passed; RPC remained active in Meshtastic"
 
 
+SD_UPDATE_NAME = "0_hil_cancel_image.bin"
+
+
+def sd_update_directory(esp32: bool) -> str:
+    return "0:/ESP32_FW" if esp32 else "0:/Firmware"
+
+
+def sd_update_fixtures(esp32: bool) -> tuple[tuple[str, bytes], ...]:
+    path = f"{sd_update_directory(esp32)}/{SD_UPDATE_NAME}"
+    if esp32:
+        image = b"\xE9" + bytes(range(1, 16))
+        digest = hashlib.md5(image).hexdigest().upper().encode("ascii")
+        return ((path, image), (path[:-4] + ".md5", digest))
+
+    image = bytearray(b"\xFF" * FW_CONFIG_OFFSET)
+    image.extend(struct.pack(
+        "<I4BHHBBHI", FW_CONFIG_MAGIC[0], 0, 10, 9, 0,
+        0, 0, 0, 0, 0, FW_CONFIG_MAGIC[1],
+    ))
+    image.extend(b"\0" * 4)
+    image.extend(struct.pack("<I", stm32_crc32(bytes(image))))
+    return ((path, bytes(image)),)
+
+
+def flash_cancel_dialog_visible(framebuffer: bytes) -> bool:
+    if len(framebuffer) != 1024:
+        return False
+
+    def pixel(x: int, y: int) -> int:
+        return (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+
+    left_fill = all(pixel(x, y) for x in range(30, 45) for y in range(53, 55))
+    right_label = any(pixel(x, y) for x in range(72, 105) for y in range(54, 61))
+    return left_fill and right_label
+
+
+def wait_flash_confirmation(client: M1Hil, timeout_s: float) -> bytes:
+    deadline = time.monotonic() + timeout_s
+    while True:
+        current = _frame(client)
+        if flash_cancel_dialog_visible(current):
+            return current
+        if time.monotonic() >= deadline:
+            return current
+        time.sleep(0.1)
+
+
+def browser_selected_top(framebuffer: bytes) -> int:
+    def selected(y: int) -> bool:
+        return (framebuffer[120 + (y // 8) * 128] & (1 << (y % 8))) != 0
+
+    runs = []
+    start = None
+    for y in range(12, 63):
+        if selected(y) and start is None:
+            start = y
+        elif not selected(y) and start is not None:
+            runs.append((y - start, start))
+            start = None
+    if start is not None:
+        runs.append((63 - start, start))
+    return max(runs)[1] if runs else -1
+
+
+def select_browser_entry(client: M1Hil, path: str, name: str) -> bytes:
+    entries = client.list_files(path)
+    ordered = sorted(entries, key=lambda entry: (not entry[1], entry[0].casefold()))
+    selected = next(index for index, entry in enumerate(ordered, 1)
+                    if entry[0] == name and not entry[1])
+    frame = _frame(client)
+    deadline = time.monotonic() + 4.0
+    while browser_selected_top(frame) < 0 and time.monotonic() < deadline:
+        time.sleep(0.1)
+        frame = _frame(client)
+    if browser_selected_top(frame) < 0:
+        raise AssertionError("browser selection was not ready")
+    for _index in range(selected):
+        selected_top = browser_selected_top(frame)
+        _click(client, "down")
+        frame = _wait_change(client, frame, 4.0)
+        if browser_selected_top(frame) == selected_top:
+            raise AssertionError("browser DOWN did not move the selected row")
+    _click(client, "ok")
+    return wait_flash_confirmation(client, 10.0)
+
+
+def delete_sd_update_fixtures(client: M1Hil, paths: list[str]) -> None:
+    for path in paths:
+        try:
+            client.delete_file(path)
+        except (OSError, TimeoutError, RpcNackError):
+            pass
+
+
+def run_sd_update_cancel(client: M1Hil, artifacts: Path, esp32: bool) -> str:
+    fixtures = sd_update_fixtures(esp32)
+    paths = [path for path, _data in fixtures]
+    try:
+        client.make_dir(sd_update_directory(esp32))
+        names = {name for name, _dir in client.list_files(sd_update_directory(esp32))}
+        if any(path.rsplit("/", 1)[1] in names for path in paths):
+            raise AssertionError("reserved update fixture already exists")
+        for path, data in fixtures:
+            client.write_file(path, data, chunk_size=256)
+    except Exception as error:
+        delete_sd_update_fixtures(client, paths)
+        if isinstance(error, RpcNackError):
+            raise HILSkip("SD-card update fixture storage unavailable") from error
+        raise
+
+    try:
+        client = _reboot_settings(client)
+        settings_menu = _frame(client)
+        _click(client, "down", 5 if esp32 else 4)
+        _click(client, "ok")
+        update_menu = _wait_change(client, settings_menu, 5.0)
+        update_title = _title_crc(update_menu)
+        _click(client, "ok")
+        browser = _wait_change(client, update_menu, 10.0)
+        confirmation = select_browser_entry(
+            client, sd_update_directory(esp32), SD_UPDATE_NAME)
+        write_redacted_capture(
+            artifacts / ("esp32-sd-update-confirmation.png" if esp32 else
+                         "stm32-sd-update-confirmation.png"), confirmation)
+        if not flash_cancel_dialog_visible(confirmation):
+            raise AssertionError("validated image did not reach Flash/Cancel confirmation")
+        _click(client, "back")
+        _wait_title(client, update_title, 5.0)
+        client.info()
+    finally:
+        delete_sd_update_fixtures(client, paths)
+        client.close()
+
+    return "SD image selection reached Flash/Cancel; BACK cancelled before flashing"
+
+
+def run_stm32_sd_update_cancel(client: M1Hil, artifacts: Path) -> str:
+    return run_sd_update_cancel(client, artifacts, False)
+
+
+def run_esp32_sd_update_cancel(client: M1Hil, artifacts: Path) -> str:
+    return run_sd_update_cancel(client, artifacts, True)
+
+
 CASES = (
     HilCase("subghz-read-raw-start", "Sub-GHz Read Raw startup lifecycle", run_subghz_read_raw_start),
     HilCase("subghz-fsk-tuner-stability", "Sub-GHz FM238 Timing Tuner stability", run_subghz_fsk_tuner_stability),
@@ -1120,6 +1272,8 @@ CASES = (
     HilCase("c3-firmware-flash", "C3 firmware flash, boot, and Hapax restoration", run_c3_firmware_flash),
     HilCase("settings-show-keys", "Settings Show Keys lifecycle", run_settings_show_keys),
     HilCase("settings-text-scroll", "Settings Text Scroll lifecycle", run_settings_text_scroll),
+    HilCase("stm32-sd-update-cancel", "STM32 SD image Flash/Cancel navigation", run_stm32_sd_update_cancel),
+    HilCase("esp32-sd-update-cancel", "ESP32 SD image Flash/Cancel navigation", run_esp32_sd_update_cancel),
     HilCase("external-game-apps", "External game app launch and exit lifecycle", run_external_game_apps),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
     HilCase("subghz-menu-audit", "Recursive SubGhz menu responsiveness", run_subghz_menu_audit),

@@ -1,0 +1,1 @@
+**Settings: SD-card firmware updates** — Fixed STM32 image-path corruption and stale file-browser selection caching, and made valid STM32/ESP32 image selections proceed directly to a Flash/Cancel prompt. Cancelling closes the image without flashing; focused HIL coverage exercises both paths with temporary validated fixtures.

@@ -909,6 +909,7 @@ add_test(NAME submenu_widget_rollout COMMAND test_submenu_widget_rollout)
 
 add_executable(test_visual_ux
     test_visual_ux.c
+    ${M1_ROOT}/m1_csrc/m1_display_data.c
 )
 target_compile_definitions(test_visual_ux PRIVATE
     M1_ROOT="${M1_ROOT}"
@@ -3798,6 +3799,7 @@ add_executable(test_subghz_keeloq
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq_create.c
     ${M1_ROOT}/Sub_Ghz/subghz_button_override.c
     ${M1_ROOT}/m1_csrc/m1_crypto.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${STUBS_DIR}/m1_crypto_stub.c
 )
 target_include_directories(test_subghz_keeloq PRIVATE
@@ -3832,6 +3834,7 @@ add_executable(test_keeloq_mfkeys_enc
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq_mfkeys_builtin.c
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
     ${M1_ROOT}/m1_csrc/m1_crypto.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${STUBS_DIR}/m1_crypto_stub.c
 )
 target_include_directories(test_keeloq_mfkeys_enc PRIVATE
@@ -4140,6 +4143,7 @@ add_executable(test_keeloq_mfkeys_builtin
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq_mfkeys.c
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
     ${M1_ROOT}/m1_csrc/m1_crypto.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${STUBS_DIR}/m1_crypto_stub.c
     ${STUBS_DIR}/keeloq_builtin_test_data.c
 )
@@ -4532,11 +4536,13 @@ add_test(NAME file_util COMMAND test_file_util)
 add_executable(test_crypto
     test_crypto.c
     ${M1_ROOT}/m1_csrc/m1_crypto.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
 )
 target_compile_definitions(test_crypto PRIVATE M1_CRYPTO_SKIP_UID_FUNCTIONS)
 target_include_directories(test_crypto PRIVATE
     ${STUBS_DIR}
     ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/amiibo
 )
 target_link_libraries(test_crypto PRIVATE unity)
 if(TARGET sanitizers)
@@ -5448,6 +5454,7 @@ add_executable(test_espnow_crypto
     test_espnow_crypto.c
     ${M1_ROOT}/m1_csrc/espnow_crypto.c
     ${M1_ROOT}/m1_csrc/m1_crypto.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/NFC/amiibo/sha256.c
     ${STUBS_DIR}/m1_crypto_stub.c
 )
@@ -5478,6 +5485,7 @@ add_executable(test_espnow_secure
     ${M1_ROOT}/m1_csrc/espnow_crypto.c
     ${M1_ROOT}/m1_csrc/espnow_chunk.c
     ${M1_ROOT}/m1_csrc/m1_crypto.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/NFC/amiibo/sha256.c
     ${STUBS_DIR}/m1_crypto_stub.c
 )
@@ -5509,6 +5517,7 @@ add_executable(test_m1_espnow_secure_link
     ${M1_ROOT}/m1_csrc/espnow_crypto.c
     ${M1_ROOT}/m1_csrc/espnow_chunk.c
     ${M1_ROOT}/m1_csrc/m1_crypto.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
     ${M1_ROOT}/NFC/amiibo/sha256.c
     ${STUBS_DIR}/m1_crypto_stub.c
 )

@@ -35,9 +35,13 @@
 
 static void esp32_image_on_enter(M1SceneApp *app)
 {
-    (void)app;
-    setting_esp32_image_file();
+    bool ready = setting_esp32_image_file();
     app->running = true;
+    if (ready)
+    {
+        m1_scene_replace(app, SettingsSceneEsp32Update);
+        return;
+    }
     m1_scene_pop(app);
 }
 

@@ -5,7 +5,7 @@
  * byte-for-byte unmodified.
  *
  *  - AES: mbedtls_aes_setkey_enc + mbedtls_aes_crypt_ctr (CTR built here per
- *         mbedTLS semantics; tiny-AES supplies only the ECB block encrypt).
+ *         mbedTLS semantics; the shared tiny-AES core supplies ECB block encrypt).
  *  - MD:  HMAC-SHA256 streaming + one-shot.
  */
 #include <string.h>

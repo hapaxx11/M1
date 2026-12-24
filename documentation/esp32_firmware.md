@@ -236,31 +236,28 @@ The factory image is the recommended format for M1 flashing.
 1. Place `factory_ESP32C6-SPI.bin` and `factory_ESP32C6-SPI.md5` on the M1's
    SD card (any directory).
 2. Navigate to **Settings → ESP32 update → Image File** and select the `.bin`.
-3. Set **Start Address** to `0x000000` (factory image includes bootloader).
-4. Select **Firmware Update** to begin flashing.
-5. Battery must be ≥ 50%.
+3. Choose **Flash** at the confirmation prompt (factory images use offset `0x000000`).
+4. Battery must be at least the firmware's configured update threshold.
 
 The M1 puts the ESP32-C6 into ROM bootloader mode by holding IO9 (GPIO 9) low
 during reset, then flashes via UART at 921600 baud using the esp-serial-flasher
 library.
 
 > **Note:** WiFi is unavailable during flashing because the ESP32 is in
-> bootloader mode.  The OTA download feature downloads firmware to SD card
-> first, then the user flashes from SD card as a separate step.
+> bootloader mode. The download feature stages firmware on SD card, validates it,
+> and proceeds directly to the Flash/Cancel prompt when **Update** is selected.
 
 ### Method 2: Via M1's ESP32 Update → Download (OTA)
 
 1. Connect to WiFi via **WiFi → Scan + Connect**.
 2. Navigate to **Settings → ESP32 update → Download**.
-3. Select a firmware source. The built-in defaults include `C3 SPI Brain` for
-   **Hapax SPI Brain** (`hapaxx11/m1-esp32-brain`) first as the preferred
-   source, followed by the native **CD3** `m1-esp32-brain` firmware and
-   `Deauth ESP32 AT` as a **CD3-AT** alternative. Existing or custom `fw_sources.txt`
-   configurations may show older entries; manual downloads from the releases
-   page remain an alternative.
+3. Select a firmware source. The built-in defaults include **Hapax SPI Brain**
+   (`hapaxx11/m1-esp32-brain`) first as the preferred source, followed by **C3 SPI Brain**,
+   **SiN360 ESP32**, and **Deauth ESP32 AT**. Existing catalogs gain the missing built-in
+   sources non-destructively when capacity remains.
 4. Select a release version.
 5. The firmware `.bin` and `.md5` are downloaded to `0:/ESP32_FW/` on SD card.
-6. Return to **ESP32 update → Image File** to select and flash.
+6. Choose **Update**, then confirm **Flash** after validation.
 
 ### Native dual-slot self-update (brain v1.6.0+)
 
@@ -330,7 +327,7 @@ RPC session. A timeout waiting for the unmount ACK is expected when the USB
 composite device disconnects into mass-storage mode.
 
 After staging, select the image through **Settings → ESP32 update → Image File**,
-confirm **Image loaded!**, and select **Firmware Update**. Directories appear
+confirm **Flash** at the Flash/Cancel prompt. Directories appear
 before files in the browser, so verify the highlighted filename with a capture
 rather than relying on a fixed button count. Native OTA finishes its final RPC
 before the host sends one `SYS_RESET`; the ROM UART reset path is only for

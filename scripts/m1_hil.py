@@ -160,6 +160,24 @@ class M1Hil:
     def info(self) -> bytes:
         return self.request(0x03, {0x04})
 
+    def list_files(self, path: str = "0:/") -> list[tuple[str, bool]]:
+        response = self.request(0x30, {0x31}, payload=path.encode("ascii"), timeout=15)
+        try:
+            offset = response.index(0) + 1
+            entries = []
+            while offset < len(response):
+                is_dir = response[offset] != 0
+                offset += 9
+                end = response.index(0, offset)
+                entries.append((response[offset:end].decode("ascii"), is_dir))
+                offset = end + 1
+            return entries
+        except (IndexError, UnicodeError, ValueError) as error:
+            raise ValueError("invalid file-list response") from error
+
+    def make_dir(self, path: str) -> None:
+        self.request(0x38, payload=path.encode("ascii"), timeout=15)
+
     def delete_file(self, path: str) -> None:
         self.request(0x37, payload=path.encode("ascii"), timeout=15)
 

@@ -33,9 +33,13 @@
 
 static void fw_image_on_enter(M1SceneApp *app)
 {
-    (void)app;
-    firmware_update_get_image_file();
+    bool ready = firmware_update_get_image_file();
     app->running = true;
+    if (ready)
+    {
+        m1_scene_replace(app, SettingsSceneFwUpdateStart);
+        return;
+    }
     m1_scene_pop(app);
 }
 

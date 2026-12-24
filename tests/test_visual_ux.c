@@ -3,12 +3,16 @@
 #include "unity.h"
 
 #include <stdio.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
 #ifndef M1_ROOT
 #error "M1_ROOT must be defined by CMake"
 #endif
+
+extern const uint8_t menu_m1_icon_hourglass[];
+extern const uint8_t splash_icon_hourglass_10x10[];
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -427,19 +431,25 @@ void test_portrait_lists_use_display_dimensions(void)
     free(bar);
 }
 
-void test_downloads_handoff_to_preselected_update(void)
+void test_selected_images_handoff_to_preselected_update(void)
 {
     char *firmware = read_file("m1_csrc/m1_fw_download.c");
     assert_contains(firmware, "firmware_update_select_image(FW_DOWNLOAD_DIR");
     free(firmware);
     char *fw_scene = read_file("m1_csrc/m1_settings_scene_fw.c");
+    assert_contains(fw_scene, "bool ready = firmware_update_get_image_file();");
     assert_contains(fw_scene, "m1_scene_replace(app, SettingsSceneFwUpdateStart)");
     free(fw_scene);
+    char *fw_update = read_file("m1_csrc/m1_fw_update.c");
+    assert_contains(fw_update, "malloc(FW_UPDATE_PATH_CAPACITY(ESP_FILE_PATH_LEN_MAX, ESP_FILE_NAME_LEN_MAX))");
+    assert_contains(fw_update, "fw_update_confirmation_is_flash(choice)");
+    free(fw_update);
 
     char *esp32 = read_file("m1_csrc/m1_esp32_fw_download.c");
     assert_contains(esp32, "setting_esp32_select_image(ESP32_FW_DOWNLOAD_DIR");
     free(esp32);
     char *esp32_scene = read_file("m1_csrc/m1_settings_scene_esp32.c");
+    assert_contains(esp32_scene, "bool ready = setting_esp32_image_file();");
     assert_contains(esp32_scene, "m1_scene_replace(app, SettingsSceneEsp32Update)");
     free(esp32_scene);
 
@@ -447,7 +457,47 @@ void test_downloads_handoff_to_preselected_update(void)
     assert_contains(update, "static bool esp32_image_app_only");
     assert_contains(update, "esp32_ota_use_rpc_app(esp32_image_app_only");
     assert_absent(update, "esp32_ota_image_is_app(pfullpath)");
+    assert_contains(update, "FW_UPDATE_PATH_CAPACITY(ESP_FILE_PATH_LEN_MAX, ESP_FILE_NAME_LEN_MAX)");
+    assert_contains(update, "fw_update_confirmation_is_flash(choice)");
     free(update);
+}
+
+void test_file_selection_uses_sorted_index(void)
+{
+    char *browser = read_file("m1_csrc/m1_file_browser.c");
+    assert_contains(browser, "uint16_t selected_index = pfb_hdl->listing_index - 1;");
+    assert_contains(browser, "strcpy(this_file.fname, fb_sorted[selected_index].fname);");
+    assert_contains(browser, "this_file.fattrib = fb_sorted[selected_index].fattrib;");
+    free(browser);
+}
+
+static bool xbm_pixel(const uint8_t *bitmap, uint8_t width, uint8_t x, uint8_t y)
+{
+    uint8_t stride = (width + 7u) / 8u;
+    return (bitmap[y * stride + x / 8u] & (1u << (x % 8u))) != 0;
+}
+
+void test_hourglass_icons_have_frames_and_sand(void)
+{
+    for (uint8_t x = 0; x < 14; x++)
+    {
+        TEST_ASSERT_TRUE(xbm_pixel(menu_m1_icon_hourglass, 14, x, 0));
+        TEST_ASSERT_TRUE(xbm_pixel(menu_m1_icon_hourglass, 14, x, 13));
+    }
+    TEST_ASSERT_TRUE(xbm_pixel(menu_m1_icon_hourglass, 14, 6, 3));
+    TEST_ASSERT_TRUE(xbm_pixel(menu_m1_icon_hourglass, 14, 6, 10));
+    TEST_ASSERT_FALSE(xbm_pixel(menu_m1_icon_hourglass, 14, 0, 6));
+    TEST_ASSERT_FALSE(xbm_pixel(menu_m1_icon_hourglass, 14, 13, 6));
+
+    for (uint8_t x = 0; x < 10; x++)
+    {
+        TEST_ASSERT_TRUE(xbm_pixel(splash_icon_hourglass_10x10, 10, x, 0));
+        TEST_ASSERT_TRUE(xbm_pixel(splash_icon_hourglass_10x10, 10, x, 9));
+    }
+    TEST_ASSERT_TRUE(xbm_pixel(splash_icon_hourglass_10x10, 10, 4, 2));
+    TEST_ASSERT_TRUE(xbm_pixel(splash_icon_hourglass_10x10, 10, 4, 7));
+    TEST_ASSERT_FALSE(xbm_pixel(splash_icon_hourglass_10x10, 10, 0, 4));
+    TEST_ASSERT_FALSE(xbm_pixel(splash_icon_hourglass_10x10, 10, 9, 4));
 }
 
 int main(void)
@@ -468,6 +518,8 @@ int main(void)
     RUN_TEST(test_ir_universal_uses_standard_controls);
     RUN_TEST(test_update_progress_bars_are_rounded);
     RUN_TEST(test_portrait_lists_use_display_dimensions);
-    RUN_TEST(test_downloads_handoff_to_preselected_update);
+    RUN_TEST(test_selected_images_handoff_to_preselected_update);
+    RUN_TEST(test_hourglass_icons_have_frames_and_sand);
+    RUN_TEST(test_file_selection_uses_sorted_index);
     return UNITY_END();
 }

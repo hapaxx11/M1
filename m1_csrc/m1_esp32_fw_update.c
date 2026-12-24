@@ -26,6 +26,7 @@
 #include "m1_md5_hash.h"
 #include "m1_esp32_progress.h"
 #include "m1_esp32_scratch.h"
+#include "fw_update_flow.h"
 #include "m1_fw_update_bl.h"
 #include "m1_power_ctl.h"
 #include "m1_display.h"
@@ -80,7 +81,7 @@ static FIL hfile_fw;
 
 void setting_esp32_init(void);
 void setting_esp32_exit(void);
-void setting_esp32_image_file(void);
+bool setting_esp32_image_file(void);
 void setting_esp32_start_address(void);
 void setting_esp32_firmware_update(void);
 void setting_esp32_backup_flash(void);
@@ -104,7 +105,7 @@ static uint16_t esp32_get_boot_info(uint8_t *boot_msg, uint16_t boot_msg_len, ui
 void setting_esp32_init(void)
 {
 	if ( !pfullpath )
-		pfullpath = malloc(ESP_FILE_PATH_LEN_MAX + ESP_FILE_NAME_LEN_MAX);
+		pfullpath = malloc(FW_UPDATE_PATH_CAPACITY(ESP_FILE_PATH_LEN_MAX, ESP_FILE_NAME_LEN_MAX));
 	assert(pfullpath!=NULL);
 	if ( !pfilename_md5 )
 		pfilename_md5 = malloc(ESP_FILE_NAME_LEN_MAX);
@@ -153,7 +154,7 @@ void setting_esp32_exit(void)
   * @retval None
   */
 /******************************************************************************/
-static bool esp32_load_selected_image(bool show_success)
+static bool esp32_load_selected_image(void)
 {
 	uint8_t uret, ext;
     uint8_t payload[ESP32_IMAGE_CHUNK_SIZE];
@@ -166,7 +167,7 @@ static bool esp32_load_selected_image(bool show_success)
 	/* The file-browser path can free the update scratch on scene exit.
 	 * Re-ensure both buffers before validating either a browsed or downloaded image. */
 	if ( !esp32_fw_ensure_scratch(&pfullpath, &pfilename_md5,
-	                              ESP_FILE_PATH_LEN_MAX + ESP_FILE_NAME_LEN_MAX,
+	                              FW_UPDATE_PATH_CAPACITY(ESP_FILE_PATH_LEN_MAX, ESP_FILE_NAME_LEN_MAX),
 	                              ESP_FILE_NAME_LEN_MAX, malloc) )
 	{
 		esp32_update_status = M1_FW_UPDATE_NOT_READY;
@@ -351,22 +352,23 @@ static bool esp32_load_selected_image(bool show_success)
     			break;
     		}
     	} // if ( uret )
-	    else if (show_success)
-    	{
-    		m1_message_box(&m1_u8g2, "Image loaded!",
-    		               "Select Firmware update",
-    		               "to begin flashing.", " OK ");
-    	}
-    } // if ( esp32_update_status==M1_FW_UPDATE_READY )
+	        } // if ( esp32_update_status==M1_FW_UPDATE_READY )
 
 	xQueueReset(main_q_hdl); // Reset main q before return
 	return esp32_update_status == M1_FW_UPDATE_READY;
 }
 
-void setting_esp32_image_file(void)
+bool setting_esp32_image_file(void)
 {
-	f_info = storage_browse(NULL);
-	(void)esp32_load_selected_image(true);
+	f_info = storage_browse(ESP32_FW_DOWNLOAD_DIR);
+	bool ready = esp32_load_selected_image();
+	if (!ready && f_info->file_is_selected &&
+	    esp32_update_status == M1_FW_IMAGE_FILE_TYPE_ERROR)
+	{
+		m1_message_box(&m1_u8g2, "Invalid file type!",
+		               "Select a .bin image.", NULL, " OK ");
+	}
+	return ready;
 }
 
 bool setting_esp32_select_image(const char *dir_name, const char *file_name)
@@ -380,7 +382,7 @@ bool setting_esp32_select_image(const char *dir_name, const char *file_name)
 	selected.file_is_selected = true;
 	selected.status = FB_OK;
 	f_info = &selected;
-	return esp32_load_selected_image(false);
+	return esp32_load_selected_image();
 }
 
 
@@ -461,6 +463,20 @@ void setting_esp32_firmware_update(void)
 	uint8_t uret, old_op_mode;
 
 	uret = M1_FW_UPDATE_NOT_READY;
+	if (esp32_update_status == M1_FW_UPDATE_READY)
+	{
+		xQueueReset(main_q_hdl);
+		xQueueReset(button_events_q_hdl);
+		uint8_t choice = m1_message_box_choice(&m1_u8g2, "Flash ESP32?",
+		                                       "Update coprocessor.",
+		                                       "Do not power off.", "Cancel\nFlash");
+		if (!fw_update_confirmation_is_flash(choice))
+		{
+			m1_fb_close_file(&hfile_fw);
+			esp32_update_status = M1_FW_UPDATE_NOT_READY;
+			return;
+		}
+	}
 	if ( !m1_check_battery_level(FW_UPDATE_MIN_BATTERY_PCT) ) // Battery too low and not charging?
     {
     	esp32_update_status = M1_FW_UPDATE_NOT_READY; // Force quit

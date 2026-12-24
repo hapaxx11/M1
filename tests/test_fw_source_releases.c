@@ -215,6 +215,24 @@ static void test_missing_assets_stop_at_the_request_ceiling(void)
     TEST_ASSERT_EQUAL_UINT8(12, s_call_count);
 }
 
+static void test_sin360_release_assets_match_flashable_payloads(void)
+{
+    fw_source_t source;
+    memset(&source, 0, sizeof(source));
+    snprintf(source.github.owner, sizeof(source.github.owner), "sincere360");
+
+    snprintf(source.github.repo, sizeof(source.github.repo), "M1_SiN360");
+    snprintf(source.asset_filter, sizeof(source.asset_filter), "_SD.bin");
+    TEST_ASSERT_TRUE(fw_source_asset_matches_source(&source, "M1_SiN360_v0.9.1.0_SD.bin"));
+    TEST_ASSERT_FALSE(fw_source_asset_matches_source(&source, "M1_SiN360_v0.9.1.0.bin"));
+    TEST_ASSERT_FALSE(fw_source_asset_matches_source(&source, "M1_SiN360_v0.9.1.0_SD.md5"));
+
+    snprintf(source.github.repo, sizeof(source.github.repo), "M1_SiN360_ESP32");
+    snprintf(source.asset_filter, sizeof(source.asset_filter), "m1_esp32_merged.bin");
+    TEST_ASSERT_TRUE(fw_source_asset_matches_source(&source, "m1_esp32_merged.bin"));
+    TEST_ASSERT_FALSE(fw_source_asset_matches_source(&source, "m1_esp32_merged.md5"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -223,5 +241,6 @@ int main(void)
     RUN_TEST(test_oversized_page_retries_one_release_without_truncating);
     RUN_TEST(test_later_oversized_page_retries_at_the_same_offset);
     RUN_TEST(test_missing_assets_stop_at_the_request_ceiling);
+    RUN_TEST(test_sin360_release_assets_match_flashable_payloads);
     return UNITY_END();
 }

@@ -1,5 +1,6 @@
 #include "unity.h"
 #include "m1_esp32_scratch.h"
+#include "fw_update_flow.h"
 #include <stdlib.h>
 
 void setUp(void) {}
@@ -51,6 +52,23 @@ void test_ensure_scratch_partial_present(void)
     free(full); free(name);
 }
 
+void test_update_path_capacity_covers_browser_strings(void)
+{
+    const size_t directory_limit = 128;
+    const size_t filename_limit = 32;
+    const size_t longest_path = (directory_limit - 1) + 1 + (filename_limit - 1) + 1;
+    TEST_ASSERT_GREATER_OR_EQUAL_size_t(longest_path,
+        FW_UPDATE_PATH_CAPACITY(directory_limit, filename_limit));
+}
+
+void test_update_confirmation_defaults_to_cancel(void)
+{
+    TEST_ASSERT_FALSE(fw_update_confirmation_is_flash(0));
+    TEST_ASSERT_FALSE(fw_update_confirmation_is_flash(1));
+    TEST_ASSERT_TRUE(fw_update_confirmation_is_flash(2));
+    TEST_ASSERT_FALSE(fw_update_confirmation_is_flash(3));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -58,5 +76,7 @@ int main(void)
     RUN_TEST(test_ensure_scratch_no_realloc_when_present);
     RUN_TEST(test_ensure_scratch_reports_failure_on_oom);
     RUN_TEST(test_ensure_scratch_partial_present);
+    RUN_TEST(test_update_path_capacity_covers_browser_strings);
+    RUN_TEST(test_update_confirmation_defaults_to_cancel);
     return UNITY_END();
 }

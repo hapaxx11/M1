@@ -191,10 +191,10 @@ project discussion, and related project resources:
   primary network in the background; the main-menu WiFi icon and the splash/home status bar
   show an hourglass while it connects, then show WiFi on success or clear on failure. It does
   not try other saved networks as a fallback.
-- Firmware Download — browse Hapax releases and download STM32 or ESP32 images.
-  Both download flows offer **Update** on completion to validate the image and
-  enter the matching update flow. To update an ESP32 image later, select it under
-  **Settings → ESP32 update → Image File**.
+- Firmware Download — browse Hapax, C3, Monstatek, and SiN360 STM32 releases, or
+  Hapax, C3, SiN360, and Deauth ESP32 releases. Both download flows offer **Update**
+  on completion to validate the image and enter the matching **Flash/Cancel** prompt.
+  To update an ESP32 image later, select it under **Settings → ESP32 update → Image File**.
 - Set SSID/MAC/channel, Evil Portal HTML config, save/load/clear AP lists
 
 ### NFC/RFID Field Detector
