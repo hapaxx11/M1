@@ -327,6 +327,7 @@ target_sources(m1_01 INTERFACE
     ../../NFC/NFC_drv/legacy/mfkey32.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_cipher.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_des.c
+    ../../NFC/NFC_drv/legacy/picopass/picopass_loclass.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_poller.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_listener.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_listener_blocks.c
@@ -755,6 +756,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_nfc.c
     ../../m1_csrc/m1_nfc_scene.c
     ../../m1_csrc/nfc_card_info.c
+    ../../m1_csrc/nfc_iclass_status.c
     ../../m1_csrc/nfc_classify.c
     ../../m1_csrc/nfc_file_parse.c
     ../../m1_csrc/nfc_felica.c

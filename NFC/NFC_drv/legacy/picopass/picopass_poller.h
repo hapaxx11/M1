@@ -27,13 +27,15 @@ typedef enum {
  * @brief Read a PicoPass / iCLASS card.
  *
  * Full sequence: ACTALL → IDENTIFY → SELECT → READ config →
- * authenticate (tries standard + elite keys) → READ all blocks.
+ * authenticate (standard, elite, then recovered elite keys) → READ all blocks.
  *
  * @param dev   The RFAL NFC device (from discovery, type NFCV)
  * @param out   Output data structure — filled on success
  * @return PICOPASS_READ_OK on success
  */
 PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *out);
+
+void picopass_poller_set_recovered_elite_key(const uint8_t key[8]);
 
 /**
  * @brief Write a single block to an already-selected and authenticated card.

@@ -1,6 +1,7 @@
 /* See COPYING.txt for license details. */
 
 #include <stdint.h>
+#include "nfc_role.h"
 #include "common/nfc_ctx.h"
 #include "logger.h"
 
@@ -26,12 +27,6 @@ typedef struct S_M1_NfcFunc
 
     uint32_t tick_ms;   //worker loop tick
 } S_M1_NfcFunc_t;
-
-typedef enum {
-    NFC_ROLE_POLLER = 0,
-    NFC_ROLE_LISTENER,
-    NFC_ROLE_PICOPASS_LISTENER
-} NfcRole_e;
 
 
 typedef struct {

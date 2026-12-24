@@ -284,8 +284,9 @@ SOFTWARE.
 
 ## 10. PicoPass / iCLASS Cipher (GPLv3)
 
-The PicoPass key-diversification and authentication-MAC implementation is adapted
-from the maintained Flipper PicoPass application and the Proxmark3 loclass code.
+The PicoPass key-diversification, authentication-MAC, and loclass offline-recovery
+implementations are adapted from the maintained Flipper PicoPass application and
+the Proxmark3 loclass code.
 
 ### Related Files
 
@@ -293,6 +294,8 @@ from the maintained Flipper PicoPass application and the Proxmark3 loclass code.
 - `NFC/NFC_drv/legacy/picopass/picopass_cipher.h`
 - `NFC/NFC_drv/legacy/picopass/picopass_des.c` — FIPS-46-3 DES from PolarSSL
 - `NFC/NFC_drv/legacy/picopass/picopass_des.h`
+- `NFC/NFC_drv/legacy/picopass/picopass_loclass.c`
+- `NFC/NFC_drv/legacy/picopass/picopass_loclass.h`
 
 ### Original Projects
 
@@ -310,7 +313,9 @@ GNU General Public License v3.0 (GPLv3)
 ### Modifications
 
 The mbedTLS and Furi dependencies were replaced with a small local DES
-implementation, bounded stack state, and the existing M1 PicoPass API.
+implementation, bounded stack state, and the existing M1 PicoPass API. Loclass
+recovery uses caller-owned incremental state, bounded capture records, and
+all-record key verification without pthread or client-file dependencies.
 
 ---
 
@@ -444,7 +449,7 @@ Copies of applicable open source licenses are provided in the `LICENSES/` direct
 ## License Scope Clarification
 
 The LF RFID module (decoder and T5577-related implementation), OpenLogos-derived
-component, FLEX receiver, and PicoPass cipher contain portions covered under GPL licenses.
+component, FLEX receiver, PicoPass cipher, and loclass recovery contain portions covered under GPL licenses.
 
 The BQ25896 and BQ27421 drivers are licensed under LGPL-3.0 and apply only to their respective
 driver implementations.

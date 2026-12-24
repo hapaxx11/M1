@@ -60,6 +60,7 @@ typedef struct {
 typedef struct {
     PicopassBlock blocks[PICOPASS_MAX_APP_LIMIT];
     uint8_t       block_count;       /* app_limit from config */
+    uint32_t      valid_mask;        /* Successfully read or securely derived blocks */
     uint8_t       csn[8];            /* Block 0 — Card Serial Number */
     uint8_t       cfg[8];            /* Block 1 — Configuration */
     uint8_t       epurse[8];         /* Block 2 — ePurse / challenge */
@@ -69,6 +70,19 @@ typedef struct {
     bool          legacy;            /* true if AIA == FF...FF (not SE) */
     uint8_t       div_key[8];        /* Diversified key (if auth succeeded) */
 } PicopassData;
+
+static inline bool picopass_block_valid(const PicopassData *data, uint8_t block)
+{
+    return block < PICOPASS_MAX_APP_LIMIT &&
+           (data->valid_mask & ((uint32_t)1U << block)) != 0;
+}
+
+static inline void picopass_mark_block_valid(PicopassData *data, uint8_t block)
+{
+    if(block < PICOPASS_MAX_APP_LIMIT) {
+        data->valid_mask |= (uint32_t)1U << block;
+    }
+}
 
 static inline bool picopass_security_requires_auth(uint8_t fuses)
 {

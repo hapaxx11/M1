@@ -16,9 +16,6 @@
 #include "m1_settings.h"
 #include "picopass_keys.h"
 #include "rfal_rf.h"
-#include "rfal_nfcv.h"
-#include "st25r3916.h"
-#include "st25r3916_com.h"
 #include "logger.h"
 #include <string.h>
 
@@ -49,6 +46,16 @@
                         | (uint32_t)RFAL_TXRX_FLAGS_NFCV_FLAG_MANUAL \
                         | (uint32_t)RFAL_TXRX_FLAGS_AGC_ON )
 
+static uint8_t s_recovered_elite_key[8];
+static bool s_recovered_elite_key_valid;
+
+void picopass_poller_set_recovered_elite_key(const uint8_t key[8])
+{
+    s_recovered_elite_key_valid = key != NULL;
+    if (key != NULL) memcpy(s_recovered_elite_key, key, 8);
+    else memset(s_recovered_elite_key, 0, sizeof(s_recovered_elite_key));
+}
+
 /**
  * Raw PicoPass transceive. Sends tx_buf as-is (caller must include
  * any CRC bytes). Returns raw response including any CRC.
@@ -74,7 +81,7 @@ static ReturnCode pp_send_with_crc(uint8_t cmd, const uint8_t *payload,
     uint8_t frame[PP_TX_BUF_SIZE];
     uint16_t pos = 0;
 
-    if (1 + payload_len + 2 > PP_TX_BUF_SIZE) return RFAL_ERR_PARAM;
+    if (payload_len > PP_TX_BUF_SIZE - 3U) return RFAL_ERR_PARAM;
 
     frame[pos++] = cmd;
     if (payload_len > 0) {
@@ -185,7 +192,7 @@ static ReturnCode pp_cmd_readcheck_kd(uint8_t block_num, uint8_t data[8])
     tx[1] = block_num;
 
     ReturnCode err = pp_raw_trx(tx, 2, rx, sizeof(rx), &rx_len);
-    if (err != RFAL_ERR_NONE) return err;
+    if (err != RFAL_ERR_NONE && err != RFAL_ERR_CRC) return err;
     if (rx_len < 8) return RFAL_ERR_PROTO;
 
     memcpy(data, rx, 8);
@@ -205,7 +212,7 @@ static ReturnCode pp_cmd_check(const uint8_t nr[4], const uint8_t mac[4],
     memcpy(&tx[5], mac, 4);
 
     ReturnCode err = pp_raw_trx(tx, 9, rx, sizeof(rx), &rx_len);
-    if (err != RFAL_ERR_NONE) return err;
+    if (err != RFAL_ERR_NONE && err != RFAL_ERR_CRC) return err;
     if (rx_len < 4) return RFAL_ERR_PROTO;
 
     memcpy(chip_response, rx, 4);
@@ -247,7 +254,13 @@ static bool pp_try_auth_with_div(const uint8_t *div_key_in, uint8_t div_key_out[
         return false;
     }
 
-    /* Step 6: Verify chip response (optional — we trust it if CHECK didn't error) */
+    /* Verify the card's response before accepting the key. */
+    uint8_t expected_tag_mac[4];
+    picopass_iclass_calc_tag_mac(ccnr, div_key, expected_tag_mac);
+    if (memcmp(chip_resp, expected_tag_mac, sizeof(expected_tag_mac)) != 0) {
+        platformLog("[PP] CHECK response MAC mismatch\r\n");
+        return false;
+    }
     memcpy(div_key_out, div_key, 8);
     return true;
 }
@@ -263,6 +276,16 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
     memset(out, 0, sizeof(*out));
 
     platformLog("[PP] Starting PicoPass read...\r\n");
+
+    err = rfalSetMode(RFAL_MODE_POLL_PICOPASS, RFAL_BR_26p48, RFAL_BR_26p48);
+    if (err != RFAL_ERR_NONE) {
+        platformLog("[PP] PicoPass mode failed: %d\r\n", err);
+        return PICOPASS_READ_ERR_NO_CARD;
+    }
+    rfalSetErrorHandling(RFAL_ERRORHANDLING_NONE);
+    rfalSetGT(RFAL_GT_PICOPASS);
+    rfalSetFDTListen(RFAL_FDT_LISTEN_PICOPASS_POLLER);
+    rfalSetFDTPoll(RFAL_FDT_POLL_PICOPASS_POLLER);
 
     /* ─── ACTALL ─── */
     err = pp_cmd_actall();
@@ -287,6 +310,7 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
         return PICOPASS_READ_ERR_SELECT;
     }
     memcpy(out->blocks[PICOPASS_CSN_BLOCK].data, out->csn, 8);
+    picopass_mark_block_valid(out, PICOPASS_CSN_BLOCK);
     platformLog("[PP] Card selected\r\n");
 
     /* ─── READ config blocks (1, 2, 5) ─── */
@@ -296,6 +320,7 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
         return PICOPASS_READ_ERR_READ;
     }
     memcpy(out->blocks[PICOPASS_CFG_BLOCK].data, out->cfg, 8);
+    picopass_mark_block_valid(out, PICOPASS_CFG_BLOCK);
 
     err = pp_cmd_read_block(PICOPASS_EPURSE_BLOCK, out->epurse);
     if (err != RFAL_ERR_NONE) {
@@ -303,6 +328,7 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
         return PICOPASS_READ_ERR_READ;
     }
     memcpy(out->blocks[PICOPASS_EPURSE_BLOCK].data, out->epurse, 8);
+    picopass_mark_block_valid(out, PICOPASS_EPURSE_BLOCK);
 
     err = pp_cmd_read_block(PICOPASS_AIA_BLOCK, out->aia);
     if (err != RFAL_ERR_NONE) {
@@ -310,6 +336,7 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
         return PICOPASS_READ_ERR_READ;
     }
     memcpy(out->blocks[PICOPASS_AIA_BLOCK].data, out->aia, 8);
+    picopass_mark_block_valid(out, PICOPASS_AIA_BLOCK);
 
     /* ─── Determine security mode ─── */
     uint8_t fuses = out->cfg[7];
@@ -363,6 +390,15 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
             pp_cmd_select(anti_csn, out->csn);
         }
 
+        if (s_recovered_elite_key_valid && !out->auth_success) {
+            uint8_t div_key[8];
+            picopass_iclass_calc_div_key_elite(out->csn, s_recovered_elite_key, div_key);
+            if (pp_try_auth_with_div(div_key, out->div_key)) {
+                out->auth_success = true;
+                platformLog("[PP] Auth SUCCESS with recovered elite key\r\n");
+            }
+        }
+
         if (!out->auth_success) {
             platformLog("[PP] Auth FAILED with all known keys (standard + elite)\r\n");
             return PICOPASS_READ_ERR_AUTH;
@@ -387,12 +423,14 @@ PicopassReadResult picopass_poller_read(const rfalNfcDevice *dev, PicopassData *
         err = pp_cmd_read_block(blk, out->blocks[blk].data);
         if (err != RFAL_ERR_NONE) {
             platformLog("[PP] Read block %u failed: %d\r\n", blk, err);
-            /* Don't fail — just skip this block */
+            continue;
         }
+        picopass_mark_block_valid(out, blk);
     }
 
     if (out->auth_success) {
         memcpy(out->blocks[PICOPASS_KD_BLOCK].data, out->div_key, 8);
+        picopass_mark_block_valid(out, PICOPASS_KD_BLOCK);
     }
 
     platformLog("[PP] PicoPass read complete: %u blocks, secured=%d, legacy=%d\r\n",

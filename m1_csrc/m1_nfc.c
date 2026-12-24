@@ -32,7 +32,11 @@
 #include "rfal_rf.h"
 #include "legacy/mfc_crypto1.h"
 #include "legacy/mfkey32.h"
+#include "legacy/picopass/picopass_listener.h"
+#include "legacy/picopass/picopass_poller.h"
+#include "legacy/picopass/picopass_loclass.h"
 #include "nfc_card_info.h"
+#include "nfc_iclass_status.h"
 #include "nfc_ndef_parse.h"
 #include "nfc_ndef_encode.h"
 #include "nfc_ndef_authoring.h"
@@ -505,11 +509,36 @@ static void nfc_read_gui_update(uint8_t param)
 		platformLog("NFC Read Done UI Display\r\n");
 		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 		u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
-		u8g2_DrawStr(&m1_u8g2, 2, 12, NFC_Type);
-		u8g2_DrawStr(&m1_u8g2, 2, 22, NFC_Family);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 2, 32, "UID:");
-		u8g2_DrawStr(&m1_u8g2, 25, 32, NFC_UID);
+		bool iclass_summary_drawn = false;
+		nfc_run_ctx_t *c = nfc_ctx_get();
+		if (c && c->head.family == M1NFC_FAM_ICLASS && c->dump.has_dump &&
+		    c->dump.unit_size == 8) {
+			nfc_iclass_status_t status;
+			if (nfc_iclass_status_from_dump(c->dump.data, c->dump.valid_bits,
+			                               c->dump.valid_bits_bytes,
+			                               c->dump.unit_count, &status)) {
+				char read_line[32];
+				snprintf(read_line, sizeof(read_line), "Read:%u Unread:%u",
+				         (unsigned)status.read_blocks, (unsigned)status.unread_blocks);
+				u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+				u8g2_DrawStr(&m1_u8g2, 2, 12,
+				             nfc_iclass_capacity_text(c->dump.unit_count));
+				u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+				u8g2_DrawStr(&m1_u8g2, 2, 22, "CSN:");
+				u8g2_DrawStr(&m1_u8g2, 28, 22, NFC_UID);
+				u8g2_DrawStr(&m1_u8g2, 2, 32, read_line);
+				u8g2_DrawStr(&m1_u8g2, 2, 42, nfc_iclass_auth_status_text(&status));
+				iclass_summary_drawn = true;
+			}
+		}
+		if (!iclass_summary_drawn) {
+			u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+			u8g2_DrawStr(&m1_u8g2, 2, 12, NFC_Type);
+			u8g2_DrawStr(&m1_u8g2, 2, 22, NFC_Family);
+			u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+			u8g2_DrawStr(&m1_u8g2, 2, 32, "UID:");
+			u8g2_DrawStr(&m1_u8g2, 25, 32, NFC_UID);
+		}
 
 		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 		m1_draw_bottom_bar(&m1_u8g2, arrowleft_8x8, "Retry", "More", arrowright_8x8);
@@ -1014,7 +1043,7 @@ static void nfc_emulate_gui_create(uint8_t param)
         if (pp_ctx && pp_ctx->head.family == M1NFC_FAM_ICLASS) {
             /* PicoPass card — use NFC-V transparent mode listener */
             m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
-            (void)NFC_SwitchRole(NFC_ROLE_PICOPASS_LISTENER);
+            (void)NFC_SetRole(NFC_ROLE_PICOPASS_LISTENER);
             m1_app_send_q_message(nfc_worker_q_hdl, Q_EVENT_NFC_START_EMULATE);
             osDelay(50);
         } else {
@@ -4038,6 +4067,188 @@ void nfc_saved_browse_gui_init(void)
 /*============================================================================*/
 /*          N E W   M E N U   F U N C T I O N S                              */
 /*============================================================================*/
+
+static void nfc_iclass_keys_draw(const char *title, const char *line1,
+                                 const char *line2, const char *line3)
+{
+	m1_u8g2_firstpage();
+	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+	u8g2_DrawStr(&m1_u8g2, 4, 12, title);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+	u8g2_DrawStr(&m1_u8g2, 4, 28, line1);
+	u8g2_DrawStr(&m1_u8g2, 4, 40, line2);
+	u8g2_DrawStr(&m1_u8g2, 4, 52, line3);
+	m1_u8g2_nextpage();
+}
+
+static bool nfc_iclass_save_data(const void *data, uint16_t data_len,
+                                 const char *stem, const char *extension,
+                                 char *path, size_t path_size)
+{
+	if (!m1_fb_check_existence("0:/NFC") && m1_fb_make_dir("0:/NFC") != 0)
+		return false;
+
+	for (uint8_t attempt = 0; attempt < 4; attempt++) {
+		int written = snprintf(path, path_size, "0:/NFC/%s_%08lX.%s", stem,
+		                       (unsigned long)m1_rng_get(), extension);
+		if (written < 0 || (size_t)written >= path_size) return false;
+		if (m1_fb_check_existence(path)) continue;
+
+		FIL file;
+		if (m1_fb_open_new_file(&file, path) != 0) return false;
+		bool ok = m1_fb_write_to_file(&file, (const char *)data, data_len) == data_len;
+		if (m1_fb_close_file(&file) != 0) ok = false;
+		if (!ok) {
+			m1_fb_delete_file(path);
+			return false;
+		}
+		return true;
+	}
+	return false;
+}
+
+void nfc_iclass_extract_keys(void)
+{
+	S_M1_Buttons_Status bs;
+	S_M1_Main_Q_t q_item;
+	bool cancelled = false;
+	bool standard_key = false;
+
+	if (!m1_fb_check_existence("0:/NFC") && m1_fb_make_dir("0:/NFC") != 0) {
+		m1_message_box(&m1_u8g2, "iClass Keys", "Cannot open /NFC",
+		               "Check SD card", "BACK to return");
+		return;
+	}
+
+	(void)NFC_SetRole(NFC_ROLE_PICOPASS_LOCLASS);
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
+	m1_app_send_q_message(nfc_worker_q_hdl, Q_EVENT_NFC_START_EMULATE);
+	vTaskDelay(50);
+
+	uint8_t last_count = 0xFF;
+	while (1) {
+		uint8_t count = picopass_loclass_listener_count();
+		if (count != last_count) {
+			last_count = count;
+			char line[32];
+			snprintf(line, sizeof(line), "MACs: %u/%u", (unsigned)count,
+			         (unsigned)PICOPASS_LOCLASS_MAX_RECORDS);
+			nfc_iclass_keys_draw("Extract iClass", "Hold to reader", line,
+			                     "BACK to cancel");
+		}
+		if (picopass_loclass_listener_standard_key()) {
+			standard_key = true;
+			break;
+		}
+		if (count >= PICOPASS_LOCLASS_MAX_RECORDS) break;
+
+		if (xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(200)) != pdTRUE) continue;
+		if (q_item.q_evt_type == Q_EVENT_KEYPAD &&
+		    xQueueReceive(button_events_q_hdl, &bs, 0) == pdTRUE &&
+		    bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK) {
+			cancelled = true;
+			break;
+		}
+	}
+
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
+	m1_app_send_q_message(nfc_worker_q_hdl, Q_EVENT_NFC_EMULATE_STOP);
+	vTaskDelay(50);
+
+	if (standard_key) {
+		m1_message_box(&m1_u8g2, "iClass Keys", "Standard key found",
+		               "Use normal NFC Read", "BACK to return");
+		return;
+	}
+	if (cancelled) return;
+
+	const PicopassLoclassCapture *capture = picopass_loclass_listener_capture();
+	char capture_path[64];
+	bool capture_saved = false;
+	while (!capture_saved) {
+		capture_saved = nfc_iclass_save_data(capture->records,
+		                                    capture->count * sizeof(PicopassLoclassRecord),
+		                                    "iclass_capture", "bin", capture_path,
+		                                    sizeof(capture_path));
+		if (!capture_saved) {
+			uint8_t choice = m1_message_box_choice(&m1_u8g2, "Capture save failed",
+			                                      "Records kept in RAM",
+			                                      "Check SD then retry", "Cancel\nRetry");
+			if (choice != 2) return;
+		}
+	}
+
+	uint8_t recovered_key[8];
+	bool recovered = false;
+	PicopassLoclassRecord series[PICOPASS_LOCLASS_CSN_COUNT];
+	for (uint8_t phase = 0; phase < PICOPASS_LOCLASS_PER_CSN && !cancelled && !recovered;
+	     phase++) {
+		if (!picopass_loclass_capture_series(capture, phase, series)) break;
+		PicopassLoclassSolver solver;
+		if (!picopass_loclass_solver_init(&solver, series,
+		                                 PICOPASS_LOCLASS_CSN_COUNT)) break;
+
+		uint8_t last_record = 0xFF;
+		uint8_t last_percent = 0xFF;
+		while (!cancelled && solver.result == PICOPASS_LOCLASS_RUNNING) {
+			uint8_t percent = solver.candidate_end ?
+				(uint8_t)((solver.candidate * 100U) / solver.candidate_end) : 0;
+			if (solver.record_index != last_record || percent != last_percent) {
+				last_record = solver.record_index;
+				last_percent = percent;
+				char progress[32];
+				char bytes[32];
+				snprintf(progress, sizeof(progress), "K%u R%u/9 %u%%",
+				         (unsigned)(phase + 1), (unsigned)(solver.record_index + 1),
+				         (unsigned)percent);
+				snprintf(bytes, sizeof(bytes), "Prefix %u/16",
+				         (unsigned)picopass_loclass_recovered_first16(&solver));
+				nfc_iclass_keys_draw("Recovering key", progress, bytes, "BACK to cancel");
+			}
+
+			if (xQueueReceive(main_q_hdl, &q_item, 0) == pdTRUE &&
+			    q_item.q_evt_type == Q_EVENT_KEYPAD &&
+			    xQueueReceive(button_events_q_hdl, &bs, 0) == pdTRUE &&
+			    bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK) {
+				cancelled = true;
+				break;
+			}
+			picopass_loclass_solver_step(&solver, 32);
+			m1_wdt_reset();
+			vTaskDelay(1);
+		}
+		if (!cancelled && solver.result == PICOPASS_LOCLASS_COMPLETE) {
+			recovered = picopass_loclass_solver_finish(&solver, recovered_key);
+		}
+	}
+
+	if (cancelled) {
+		m1_message_box(&m1_u8g2, "iClass Keys", "Recovery cancelled",
+		               "Capture saved", "BACK to return");
+		return;
+	}
+	if (!recovered) {
+		m1_message_box(&m1_u8g2, "iClass Keys", "Recovery failed",
+		               "Capture saved; retry", "BACK to return");
+		return;
+	}
+	picopass_poller_set_recovered_elite_key(recovered_key);
+
+	char key_text[32];
+	snprintf(key_text, sizeof(key_text),
+	         "%02X%02X%02X%02X%02X%02X%02X%02X\n",
+	         recovered_key[0], recovered_key[1], recovered_key[2], recovered_key[3],
+	         recovered_key[4], recovered_key[5], recovered_key[6], recovered_key[7]);
+	char key_path[64];
+	bool key_saved = nfc_iclass_save_data(key_text, strlen(key_text),
+	                                      "iclass_key", "txt", key_path,
+	                                      sizeof(key_path));
+	memset(recovered_key, 0, sizeof(recovered_key));
+	m1_message_box(&m1_u8g2, "iClass Keys", "Key recovered",
+	               key_saved ? "Capture + key saved" : "Key active this session",
+	               "Use Read to tap card");
+}
 
 /*============================================================================*/
 /**

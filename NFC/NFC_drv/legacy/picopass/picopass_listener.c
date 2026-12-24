@@ -3,7 +3,7 @@
 /*
  * picopass_listener.c — PicoPass / iCLASS card emulation
  *
- * Emulates a PicoPass card using the ST25R3916 in NFC-V mode.
+ * Emulates a PicoPass card using the ST25R3916 in PicoPass mode.
  * Uses rfalTransceiveBlockingTxRx with manual CRC for PicoPass framing.
  *
  * The emulation state machine responds to reader commands:
@@ -21,6 +21,7 @@
 #include "picopass_listener_blocks.h"
 #include "m1_settings.h"
 #include "picopass_cipher.h"
+#include "picopass_keys.h"
 #include "common/nfc_ctx.h"
 #include "rfal_rf.h"
 #include "rfal_nfcv.h"
@@ -52,6 +53,9 @@ static struct {
     bool          secured;
     PpEmuState_t  state;
     bool          running;
+    bool          loclass_mode;
+    bool          standard_key_detected;
+    PicopassLoclassCapture loclass_capture;
 } s_emu;
 
 /* TX/RX buffers for listener */
@@ -67,6 +71,31 @@ static void compute_anti_csn(const uint8_t csn[8], uint8_t anti_csn[8])
     for (int i = 0; i < 8; i++) {
         anti_csn[i] = (uint8_t)((csn[i] >> 3) | (csn[(i + 1) % 8] << 5));
     }
+}
+
+static bool pp_listener_rfal_init(void)
+{
+    ReturnCode err = rfalNfcInitialize();
+    if (err != RFAL_ERR_NONE) return false;
+    err = rfalSetMode(RFAL_MODE_POLL_PICOPASS, RFAL_BR_26p48, RFAL_BR_26p48);
+    if (err != RFAL_ERR_NONE) return false;
+    rfalSetErrorHandling(RFAL_ERRORHANDLING_NONE);
+    rfalSetGT(RFAL_GT_PICOPASS);
+    rfalSetFDTListen(RFAL_FDT_LISTEN_PICOPASS_POLLER);
+    rfalSetFDTPoll(RFAL_FDT_POLL_PICOPASS_POLLER);
+    return true;
+}
+
+static void pp_loclass_update_csn(void)
+{
+    const uint8_t index = (s_emu.loclass_capture.count / PICOPASS_LOCLASS_PER_CSN) %
+                          PICOPASS_LOCLASS_CSN_COUNT;
+    const uint8_t *csn = picopass_loclass_csn(index);
+    memcpy(s_emu.csn, csn, 8);
+    memcpy(s_emu.blocks[PICOPASS_CSN_BLOCK].data, csn, 8);
+    compute_anti_csn(csn, s_emu.anti_csn);
+    picopass_iclass_calc_div_key(csn, picopass_key_list[0], s_emu.div_key);
+    s_emu.state = PP_EMU_STATE_IDLE;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -169,6 +198,22 @@ static bool handle_check(const uint8_t *rx, uint16_t rx_len)
     /* CHECK: CMD(1) + NR(4) + MAC(4) = 9 bytes, no CRC */
     if (rx_len < 9) return false;
 
+    if (s_emu.loclass_mode) {
+        PicopassLoclassCaptureResult result = picopass_loclass_capture_add(
+            &s_emu.loclass_capture, s_emu.csn, s_emu.epurse, &rx[1], &rx[5],
+            s_emu.div_key);
+        if (result == PICOPASS_LOCLASS_CAPTURE_STANDARD_KEY) {
+            s_emu.standard_key_detected = true;
+            return false;
+        }
+        if (result != PICOPASS_LOCLASS_CAPTURE_STORED) return false;
+        if (s_emu.loclass_capture.count < PICOPASS_LOCLASS_MAX_RECORDS &&
+            (s_emu.loclass_capture.count % PICOPASS_LOCLASS_PER_CSN) == 0) {
+            pp_loclass_update_csn();
+        }
+        return true;
+    }
+
     /* Build CCNR: ePurse(8) + NR(4) */
     uint8_t ccnr[12];
     memcpy(ccnr, s_emu.epurse, 8);
@@ -248,26 +293,59 @@ bool picopass_listener_init(void)
                                        settings_show_key_blocks());
 
     s_emu.state = PP_EMU_STATE_IDLE;
+
+    /* Initialize RFAL with PicoPass framing and timing. */
+    if (!pp_listener_rfal_init()) {
+        platformLog("[PP-EMU] RFAL init failed\r\n");
+        return false;
+    }
     s_emu.running = true;
-
-    /* Initialize RFAL in NFC-V mode for listening */
-    ReturnCode err = rfalNfcInitialize();
-    if (err != RFAL_ERR_NONE) {
-        platformLog("[PP-EMU] RFAL init failed: %d\r\n", err);
-        return false;
-    }
-
-    /* Configure for NFC-V (ISO15693) */
-    err = rfalNfcvPollerInitialize();
-    if (err != RFAL_ERR_NONE) {
-        platformLog("[PP-EMU] NFC-V init failed: %d\r\n", err);
-        return false;
-    }
 
     platformLog("[PP-EMU] Ready. blocks=%u secured=%d\r\n",
                 s_emu.block_count, s_emu.secured);
 
     return true;
+}
+
+bool picopass_loclass_listener_init(void)
+{
+    static const uint8_t config[PICOPASS_BLOCK_LEN] = {
+        0x12, 0xFF, 0xFF, 0xFF, 0x7F, 0x1F, 0xFF, 0x3C
+    };
+    memset(&s_emu, 0, sizeof(s_emu));
+    s_emu.block_count = PICOPASS_MAX_APP_LIMIT;
+    s_emu.secured = true;
+    s_emu.loclass_mode = true;
+    memcpy(s_emu.cfg, config, 8);
+    memcpy(s_emu.blocks[PICOPASS_CFG_BLOCK].data, config, 8);
+    s_emu.epurse[0] = 0xFE;
+    memset(&s_emu.epurse[1], 0xFF, 7);
+    memcpy(s_emu.blocks[PICOPASS_EPURSE_BLOCK].data, s_emu.epurse, 8);
+    memset(s_emu.blocks[PICOPASS_AIA_BLOCK].data, 0xFF, 8);
+    picopass_loclass_capture_init(&s_emu.loclass_capture);
+    pp_loclass_update_csn();
+
+    if (!pp_listener_rfal_init()) {
+        platformLog("[PP-LOC] RFAL init failed\r\n");
+        return false;
+    }
+    s_emu.running = true;
+    return true;
+}
+
+uint8_t picopass_loclass_listener_count(void)
+{
+    return s_emu.loclass_capture.count;
+}
+
+bool picopass_loclass_listener_standard_key(void)
+{
+    return s_emu.standard_key_detected;
+}
+
+const PicopassLoclassCapture *picopass_loclass_listener_capture(void)
+{
+    return &s_emu.loclass_capture;
 }
 
 void picopass_listener_process(void)
@@ -285,8 +363,8 @@ void picopass_listener_process(void)
         NULL, 0, s_emu_rx, sizeof(s_emu_rx), &rx_len,
         flags, rfalConvMsTo1fc(50));
 
-    if (err != RFAL_ERR_NONE || rx_len == 0) {
-        return; /* No data — continue polling */
+    if ((err != RFAL_ERR_NONE && err != RFAL_ERR_CRC) || rx_len == 0) {
+        return; /* No usable data — continue polling */
     }
 
     /* Dispatch command */

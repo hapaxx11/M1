@@ -13,6 +13,7 @@
 
 static inline void logUsartInit(void *husart) { (void)husart; }
 static inline int  logUsart(const char *fmt, ...) { (void)fmt; return 0; }
+static inline void platformLog(const char *fmt, ...) { (void)fmt; }
 static inline char *hex2Str(unsigned char *data, size_t len)
 {
     static char hex_stub_buf[2] = {0};

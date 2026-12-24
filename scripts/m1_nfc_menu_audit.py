@@ -34,6 +34,7 @@ TOP_LEVEL_TARGETS = (
     ("Add Manually/NTAG215", (4, 4), False),
     ("Add Manually/NTAG216", (4, 5), False),
     ("Field Detect", (5,), False),
+    ("iClass Keys", (6,), False),
     ("NDEF Maker/URL", (3, 11, 0), False),
     ("NDEF Maker/Text", (3, 11, 1), False),
     ("NDEF Maker/Phone", (3, 11, 2), False),
@@ -84,6 +85,8 @@ def _select_saved(client: M1Hil) -> int | None:
 
 def _run_saved_actions(client: M1Hil) -> tuple[M1Hil, list[str]]:
     skipped = [
+        "iClass Keys reader capture and offline recovery (requires compatible live reader and card)",
+        "Read iClass result summary (requires compatible live card)",
         "Read Save/Emulate/Card Actions (requires live card)",
         "Card Actions/Write UID and Wipe Tag (destructive)",
         "NDEF Maker/Wi-Fi security (text input required)",

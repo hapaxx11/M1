@@ -352,12 +352,13 @@ class TestRegistry(unittest.TestCase):
 
     def test_rfid_and_nfc_audits_cover_the_static_scene_trees(self):
         self.assertEqual(37, len(rfid_audit.TOP_LEVEL_TARGETS))
-        self.assertEqual(26, len(nfc_audit.TOP_LEVEL_TARGETS))
-        for module, count in ((rfid_audit, 6), (nfc_audit, 6)):
+        self.assertEqual(27, len(nfc_audit.TOP_LEVEL_TARGETS))
+        for module, count in ((rfid_audit, 6), (nfc_audit, 7)):
             labels = [label for label, _path, _edit in module.TOP_LEVEL_TARGETS]
             self.assertEqual(len(labels), len(set(labels)))
             for _label, path, _edit in module.TOP_LEVEL_TARGETS:
                 self.assertIn(path[0], range(count))
+        self.assertIn(("iClass Keys", (6,), False), nfc_audit.TOP_LEVEL_TARGETS)
 
     @mock.patch("m1_rfid_menu_audit._click")
     @mock.patch("m1_rfid_menu_audit._wait_change")

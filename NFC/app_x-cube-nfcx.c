@@ -152,9 +152,9 @@ void NFC_Listening_DeInit(void)
   //platformLog("NFC Listening DeInit\r\n");
 }
 
-/* ─── PicoPass Listener (NFC-V transparent mode emulation) ─── */
+/* ─── PicoPass Listener (transparent-mode emulation and loclass capture) ─── */
 
-void NFC_PicoPass_Listening_Init(void)
+static void NFC_PicoPass_Common_Init(bool loclass)
 {
   platformLog("PicoPass Listening Init\r\n");
 
@@ -165,12 +165,23 @@ void NFC_PicoPass_Listening_Init(void)
 
   HAL_GPIO_WritePin(EN_EXT_5V_GPIO_Port, EN_EXT_5V_Pin, GPIO_PIN_SET);
 
-  if (!picopass_listener_init()) {
+  bool ready = loclass ? picopass_loclass_listener_init() : picopass_listener_init();
+  if (!ready) {
     platformLog("PicoPass Listener init failed\r\n");
     isNFCDeviceOk = false;
   } else {
     isNFCDeviceOk = true;
   }
+}
+
+void NFC_PicoPass_Listening_Init(void)
+{
+  NFC_PicoPass_Common_Init(false);
+}
+
+void NFC_PicoPass_Loclass_Init(void)
+{
+  NFC_PicoPass_Common_Init(true);
 }
 
 void NFC_PicoPass_Listening_Process(void)

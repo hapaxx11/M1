@@ -11,16 +11,22 @@
 #define PICOPASS_LISTENER_H_
 
 #include "picopass.h"
+#include "picopass_loclass.h"
 
 /**
  * @brief Initialize PicoPass emulation from the current nfc_ctx dump.
  *
- * Sets up RFAL in NFC-V transparent mode and populates the emulation
+ * Sets up RFAL in PicoPass transparent mode and populates the emulation
  * state from the loaded PicoPass card data in nfc_ctx.
  *
  * @return true if dump is valid and emulation is ready
  */
 bool picopass_listener_init(void);
+
+bool picopass_loclass_listener_init(void);
+uint8_t picopass_loclass_listener_count(void);
+bool picopass_loclass_listener_standard_key(void);
+const PicopassLoclassCapture *picopass_loclass_listener_capture(void);
 
 /**
  * @brief Process one iteration of PicoPass emulation.

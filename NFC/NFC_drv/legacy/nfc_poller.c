@@ -567,7 +567,9 @@ void ReadCycle(void)
                                 num_blocks = PICOPASS_MAX_APP_LIMIT;
                             for (uint8_t i = 0; i < num_blocks; i++) {
                                 memcpy(&g_nfc_dump_buf[i * 8], pp_data.blocks[i].data, 8);
-                                g_nfc_valid_bits[i >> 3] |= (uint8_t)(1u << (i & 7));
+                                if (picopass_block_valid(&pp_data, i)) {
+                                    g_nfc_valid_bits[i >> 3] |= (uint8_t)(1u << (i & 7));
+                                }
                             }
                             nfc_ctx_set_dump(8, num_blocks, 0,
                                              g_nfc_dump_buf, g_nfc_valid_bits,
@@ -581,7 +583,11 @@ void ReadCycle(void)
                         }
                     }
 
-                    /* Not PicoPass — fall through to standard NFC-V read */
+                    /* Not PicoPass — restore standard NFC-V timing and CRC decoding. */
+                    ReturnCode nfcv_err = rfalNfcvPollerInitialize();
+                    if (nfcv_err != RFAL_ERR_NONE) {
+                        platformLog("NFC-V restore after PicoPass probe failed: %d\r\n", nfcv_err);
+                    }
                     strcpy(NFC_Type, "ISO15693/NFC-V");
                     SET_FAMILY("ISO15693");
 
