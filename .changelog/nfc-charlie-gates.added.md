@@ -1,1 +1,0 @@
-- Added Momentum's 281 CharlieCard gate-to-station mappings as a bundled SD resource, with numeric fallback and exact saved-card screen coverage.

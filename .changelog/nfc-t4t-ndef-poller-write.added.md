@@ -1,1 +1,0 @@
-**NFC: Type 4 Tag NDEF writing** — NDEF Maker now falls back from Type 2 to Type 4 tags when no custom key is set. It validates writable CC metadata and capacity, sends bounded MLc-aware UPDATE BINARY chunks, and commits NLEN only after the complete payload succeeds. Host tests cover CC validation and RF sequencing; physical writes require a compatible writable card.

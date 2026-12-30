@@ -1,1 +1,0 @@
-**NFC: Ultralight EV1 11/H11 generation** — Add Manually supports both 20-page variants with reference configuration and version data; Ultralight version data is now saved and stale version state is cleared for new cards.

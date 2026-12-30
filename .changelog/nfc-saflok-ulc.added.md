@@ -1,1 +1,0 @@
-- Added Saflok Ultralight C credential decoding with model-gated checksum validation, synthetic regression coverage, and four-page Info navigation.

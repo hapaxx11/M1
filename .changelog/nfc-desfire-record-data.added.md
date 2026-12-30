@@ -1,1 +1,0 @@
-**NFC: DESFire record reads** — Read record zero from free-access plaintext linear/cyclic files with native `BB`, bounded to one 48-byte record. Reuse validated RF response handling and existing data persistence/preview, with host framing/access tests and a synthetic on-device record fixture. Multi-record and larger record reads remain tracked.

@@ -1,1 +1,0 @@
-**NFC: complete NTAG4xx version persistence** — Capture the optional 29th fab-key byte and save Momentum-compatible 29-byte PICC Version data. Legacy 28-byte files remain readable and gain a zero-filled optional byte. Synthetic on-device coverage loads the full response; live-card validation still requires compatible hardware.

@@ -1,1 +1,0 @@
-**NFC: CLI protocol scanner** — `nfc scanner [-t|--tree]` performs bounded tag discovery and reports Momentum-compatible protocol names or hierarchy for NFC-A/B, Type 4A/B, Ultralight, Classic, MIFARE Plus, ISO15693/SLIX, FeliCa, and ST25TB, with complete RF cleanup.

@@ -1,1 +1,0 @@
-**Sub-GHz: replay watchdog and idle timeout** — Blocking TX now services the watchdog while waiting, aborts after ten seconds without events, returns an error, and performs normal queue/radio cleanup instead of resetting during CLI replay. Large Sub-GHz file-parser contexts use checked, bounded heap allocations to reduce CLI stack pressure.

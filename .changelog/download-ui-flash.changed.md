@@ -1,1 +1,0 @@
-**Firmware update UI: shared helpers** — Reuse source/release loading, ESP32 lifecycle, message, confirmation, progress, result, and error implementations for STM32 and ESP32 downloads, preserving the existing update UX while reducing flash usage.

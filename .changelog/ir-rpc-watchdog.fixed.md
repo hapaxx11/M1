@@ -1,1 +1,0 @@
-**Infrared RPC watchdog reliability** — Removed the RPC task's blocking one-shot/send-release waits. Both operations now complete through the existing asynchronous TX poll and immediate bounded hardware cleanup, so no IR watchdog exemption is needed. The full HIL case plus five fresh-boot stress cycles pass with final PING health and fixture cleanup.

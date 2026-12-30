@@ -1,1 +1,0 @@
-**NFC: MIFARE Plus X SL2 support** — Identify Plus X 2K/4K cards by SAK while preserving the compatible MIFARE Classic authenticated read/write/emulation path. Save and load Momentum-compatible Card Type, Security Level, and Memory Size metadata, with synthetic host and on-device saved-file coverage. Plus EV1/EV2 and other security levels remain parity work.

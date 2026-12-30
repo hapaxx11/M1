@@ -1,1 +1,0 @@
-**Infrared: shared navigation and smaller persistence code** — Quick Remote now uses the existing navigable file picker, and Universal, Quick, and Custom action menus share one submenu navigator. Last-used paths use bounded FatFs line I/O while preserving blank category entries. These consolidations preserve IR workflows and provide flash headroom for supported NFC card parsers.

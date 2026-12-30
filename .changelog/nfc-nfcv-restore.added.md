@@ -1,1 +1,0 @@
-**NFC: ISO15693/SLIX saved-block restore** — Restore Dump now writes valid NFC-V blocks with confirmation and cancellation, then reads each block back and requires exact length/data matching. Protected blocks may fail without affecting other card workflows. Includes lifecycle tests and a cancellation-only SLIX2 on-device fixture; physical writes require compatible hardware.

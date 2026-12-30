@@ -1,1 +1,0 @@
-**NFC: Larger and multi-record DESFire data** — Read up to 256 bytes per plaintext file using bounded 48-byte RF chunks, assemble all available linear/cyclic records, and save data as declared-size chunks with exact-length reload validation and legacy-file fallback. Host tests cover record planning and an on-device fixture covers 64-byte standard and two-record files.

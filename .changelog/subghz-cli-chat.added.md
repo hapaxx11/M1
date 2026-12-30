@@ -1,1 +1,0 @@
-**Sub-GHz: packet chat CLI** — Add `subghz chat [frequency] [0] [message]` with the Momentum GFSK10K profile and sync word, variable-length CRC-protected 1–60-byte packets, interactive line editing and Enter-to-send packet TX, plus Ctrl+C/BACK cleanup. The optional message supports one-shot automation.

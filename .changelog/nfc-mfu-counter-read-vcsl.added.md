@@ -1,1 +1,0 @@
-**NFC: NTAG counter reads and EV1 VCSL** — Enabled NTAG single counters now increment once per activation across ordinary and fast reads, saturate at the 24-bit maximum, and persist; EV1 listeners return the saved VCTID for bounded VCSL requests.

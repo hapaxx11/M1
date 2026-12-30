@@ -1,1 +1,0 @@
-**Radio/system math: smaller firmware** — Use exact integer synthesis for Si4463 frequency registers and float-only battery/profile calculations, and disable FatFs' unused floating-point and long-long `f_printf` formatters. Register-value fixtures cover all frequency bands and common channels.

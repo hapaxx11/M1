@@ -1,1 +1,0 @@
-**NFC: smaller private storage paths** — Compile out storage-layer trace logging that could include card UIDs and file paths. Load/save error return codes and UI behavior are preserved, while firmware flash use is reduced for additional protocol work.

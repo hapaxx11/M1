@@ -1,1 +1,0 @@
-**NFC: Flexible NDEF authentication** — NDEF Maker's confirmation screen now has a visible Key action accepting either a 4-byte NTAG password or a 16-byte Ultralight C 3DES key. Show the entered credential according to the existing key-visibility setting, authenticate before writing, and report NTAG versus ULC authentication failures distinctly.

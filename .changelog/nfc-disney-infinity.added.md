@@ -1,1 +1,0 @@
-**NFC: Disney Infinity support** — Added bounded one-block SHA-1 UID key derivation, saved-card recognition and Info, and live Classic reads with key-A/B selection before dictionary fallback. Fixed-vector and malformed-input tests plus saved-card HIL cover the workflow; physical card reception requires a compatible fixture.

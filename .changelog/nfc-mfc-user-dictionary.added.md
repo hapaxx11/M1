@@ -1,1 +1,0 @@
-**NFC: MIFARE Classic user dictionary precedence** — Streaming authenticated reads now try `NFC/system/mf_classic_dict_user.nfc` before `mf_classic_dict.nfc`, fall through at user EOF, and restart at the user dictionary on every sector/key rewind. Source regressions cover fallback and rewind wiring; physical authentication order needs a compatible card.

@@ -1,1 +1,0 @@
-**NFC: Zolotaya Korona supported-card parsing** — Added signature and strict BCD validation, full card text, region, current/previous balances, refill amount/counter/machine/timestamp, trip track/validator/timestamp, and status/sequence/discount fields. Four dedicated Info pages, synthetic host tests, and saved-card HIL cover the workflow.

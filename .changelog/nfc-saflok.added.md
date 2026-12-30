@@ -1,1 +1,0 @@
-**NFC: Saflok Classic support** — Added UID-derived keys, exact basic-access decryption, credential/flag/restriction fields, creation/expiry date rollover, and checksum reporting. Four Info pages and saved-card HIL cover the record; live reads use derived key A, `FF` key-B, then dictionary fallback. Saflok Ultralight C remains follow-up work.

@@ -1,1 +1,0 @@
-Documentation: Add first-install DFU and essential-asset instructions for users coming from stock Monstatek, C3, and SiN360. README and every generated release now explain browser/OTA installation, compatible saved-file migration, overwrite choices, and preservation of unrelated SD-card content.

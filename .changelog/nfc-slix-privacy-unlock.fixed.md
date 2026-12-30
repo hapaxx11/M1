@@ -1,1 +1,0 @@
-**NFC: correct SLIX privacy unlock transaction** — Replace the prior single-command flow with Momentum-compatible GET_RANDOM_NUMBER (B2) and XOR-protected SET_PASSWORD (B3), including response validation and temporary-key cleanup. Host tests cover random parsing and a known payload vector; live unlock requires a compatible SLIX card.

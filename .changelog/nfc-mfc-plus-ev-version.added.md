@@ -1,1 +1,0 @@
-**NFC: MIFARE Plus EV1/EV2 version reads** — Detect Plus EV hardware after wrapped NXP probing using bounded plain ISO-DEP native GET_VERSION with AF continuation. Identify EV1/EV2, 2K/4K capacity, and SL1/SL3, and persist PICC Version with model metadata. Pure parser tests and synthetic on-device EV saved-file coverage are included; live reads require compatible cards.

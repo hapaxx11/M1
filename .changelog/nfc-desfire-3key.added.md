@@ -1,1 +1,0 @@
-**NFC: 3-key 3DES DESFire authentication** — added 24-byte session keys and editing, automatic 2-key/3-key attempts with the existing single-DES fallback, complete key display under Show Keys, bounded storage, and OpenSSL-backed host vectors. Live authentication requires a compatible DESFire card.

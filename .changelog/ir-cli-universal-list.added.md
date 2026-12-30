@@ -1,1 +1,0 @@
-**Infrared: universal CLI signal listing** — `ir universal list <remote>` lists each brand once for TV, Audio, Projector, and Fan. The asset builder aggregates existing per-command signals into deterministic `IR/Universal/` files without duplicating source assets, and on-device coverage verifies duplicate suppression, invalid-name rejection, and fixture cleanup.

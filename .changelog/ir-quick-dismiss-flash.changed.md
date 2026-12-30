@@ -1,1 +1,0 @@
-**Infrared: reduced remote flash usage** — consolidated duplicate any-key/BACK dismissal loops across universal and quick remotes into one shared key-event helper, preserving TX and cancellation behavior while reclaiming 256 bytes of firmware flash.

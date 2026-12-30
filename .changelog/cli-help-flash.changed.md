@@ -1,3 +1,0 @@
-**CLI: reduced flash usage** — consolidated the ten `mtest` help functions and dispatch branches into a table-driven group handler and rewrote every group as a concise command list, reclaiming firmware space without dropping commands. Redundant `mtest` diagnostic prefixes are removed while retaining the result text, identical missing-parameter responses share one helper, and redundant command-announcement logs are removed while errors and measurements remain visible.
-
-**NFC CLI: compact command overview** — retain command-specific usage errors while shortening the general NFC command list to reclaim FLASH for protocol work.

@@ -1,1 +1,0 @@
-**NFC: SLIX2 protection metadata** — Read NXP system information with command AB, capturing Protection Pointer, Protection Condition, and EAS/PPL lock state without blocking ordinary dumps when unsupported. Save/load Momentum-compatible fields with strict boolean parsing, host tests, and synthetic on-device coverage; live reads require a compatible SLIX2 card.

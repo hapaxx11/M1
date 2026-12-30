@@ -1,1 +1,0 @@
-**NFC: SLIX privacy metadata persistence** — Load and save Momentum-compatible Capabilities, Password Privacy, and Privacy Mode fields with default-value fallback. Successful privacy unlocks retain the entered session password and clear privacy state for subsequent saves. Includes model, lifecycle, and synthetic on-device fixture coverage.

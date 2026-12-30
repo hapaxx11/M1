@@ -1,1 +1,0 @@
-**NFC: MIFARE Classic encrypted-parity poller frames** — AUTH responses and encrypted READ commands now encrypt data and parity together and transmit exact 9-bit-per-byte frames through RFAL. Host vectors verify cipher ordering, parity, 18-byte bounds, and invalid inputs; physical card validation requires a compatible fixture.

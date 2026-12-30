@@ -1,1 +1,0 @@
-**Infrared: universal brand CLI transmission** — `ir universal <remote> <signal>` transmits every saved variant for a TV, Audio, Projector, or Fan brand through generated per-brand assets and the shared bounded Send All workflow, with safe-name validation and BACK cancellation.

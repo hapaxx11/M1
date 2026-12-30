@@ -1,1 +1,0 @@
-**Sub-GHz: shared Manchester helpers** — Link single decoder, waveform-row, and bit-reversal implementations instead of emitting identical copies across protocol modules, recovering firmware flash without changing codec behavior.

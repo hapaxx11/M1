@@ -1,1 +1,0 @@
-**NFC: DESFire model identification** — Decode GET_VERSION hardware fields using Momentum's MF3ICD40, EV1, EV2, EV2 XL, and EV3 rules, and show the identified model in the metadata title while retaining version and application details. Host vectors cover known and unknown hardware; saved-card HIL covers the metadata navigation path.

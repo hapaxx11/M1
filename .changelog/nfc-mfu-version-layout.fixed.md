@@ -1,1 +1,0 @@
-**NFC: MFU GET_VERSION layout** — Correct the report field offsets to Momentum's header/vendor/product/subtype/major/minor/storage/protocol order and add realistic NTAG213 coverage. Model classification now selects UL11/UL21, NTAG213/215/216, and NTAG I2C/I2C Plus capabilities for counter, tearing, and signature output.

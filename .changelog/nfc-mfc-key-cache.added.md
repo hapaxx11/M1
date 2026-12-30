@@ -1,1 +1,0 @@
-**NFC: MIFARE Classic per-card key cache** — saved live cards write Momentum-compatible UID-specific key maps and per-sector A/B keys; subsequent reads try cached keys before the user and system dictionaries, including Mini, 2K, and 4K layouts.

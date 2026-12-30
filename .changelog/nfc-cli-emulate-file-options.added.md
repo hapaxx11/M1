@@ -1,1 +1,0 @@
-**NFC: Momentum-compatible emulation file options** — Accept `nfc emulate -f <path>` and `nfc emulate --file <path>` alongside the existing positional form, with bounded parsing and device lifecycle coverage.

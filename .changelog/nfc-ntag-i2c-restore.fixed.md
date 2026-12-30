@@ -1,1 +1,0 @@
-**NFC: NTAG I2C dump restore** — Restores now translate saved linear pages to the correct sector and physical register addresses, write configuration last, skip credential/session pages, and verify every write by read-back. NDEF Maker uses the same sector-aware verified writes and rejects records that would cross into configuration or session pages.

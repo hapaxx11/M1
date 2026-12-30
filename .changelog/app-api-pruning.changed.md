@@ -1,1 +1,0 @@
-**External apps: bounded API export table** — Source-audited all 14 bundled app ELFs and retained the 98 firmware symbols their relocations require. Removed unreferenced exports and reduced the fixed table capacity from 256 to 128 entries, reclaiming flash and static RAM while preserving bundled-app loading and core font assignments.

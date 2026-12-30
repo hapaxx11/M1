@@ -1,1 +1,0 @@
-**RFID: saved-key RPC emulation** — added deferred RPC `0x93` load, `0x94` start, `0x95` stop, `0x96` typed T5577 write, and `0x97` bounded read operations with protocol/credential responses for saved typed and RAW ASK/PSK LF-RFID keys, with strict paths/state, bounded startup, synchronous carrier teardown, USB-reset cleanup, and synthetic typed/RAW HIL coverage.

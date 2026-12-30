@@ -1,1 +1,0 @@
-**OTA: essential asset installation** — Hapax firmware downloads now also install the release-matched essentials package before offering the update. The bounded stored-ZIP installer accepts only apps, NFC resources, universal IR controls, and the Models DB; verifies every file CRC; uses temporary files and cleanup; and leaves unrelated SD-card content untouched.

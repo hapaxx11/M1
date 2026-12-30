@@ -1,1 +1,0 @@
-**Sub-GHz: Momentum-compatible carrier CLI tools** — added bounded `subghz tx_carrier` and `subghz rx_carrier` sessions with frequency validation, regional TX enforcement, BACK cancellation, RSSI reporting, complete radio cleanup, and opt-in `subghz-cli-carrier` hardware coverage.

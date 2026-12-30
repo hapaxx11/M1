@@ -1,1 +1,0 @@
-- Reused the existing reduced-charset `helvB08_tr` bold font for main-menu text and removed the duplicate full `helvB08_tf` payload. ASCII glyphs and bundled-app compatibility are preserved while freeing FLASH for the additional quick remotes.

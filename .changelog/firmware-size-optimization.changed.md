@@ -1,1 +1,0 @@
-**Build: smaller Release firmware and apps** — Enable constant folding and remove an unreachable duplicate T2T command dispatcher whose active path remains `ceT2TDirectLoop()`. The shared toolchain applies the same options to local and GitHub builds.

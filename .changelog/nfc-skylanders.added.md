@@ -1,1 +1,0 @@
-**NFC: Skylanders figure support** — Added Momentum's UID/sector key derivation, sector-zero validation, nonzero figure IDs, and an Info view with wrapped names from the bundled `skylanders.nfc` resource plus numeric fallback. Host tests include fixed key vectors and malformed cards; saved-card HIL covers lookup navigation and cleanup.

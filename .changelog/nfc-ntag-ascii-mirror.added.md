@@ -1,1 +1,0 @@
-**NFC: NTAG ASCII mirroring** — Saved NTAG213/215/216 listeners now mirror UID, counter, or combined uppercase ASCII data with mirror-page/byte bounds, counter enablement, and password-protection fallback across READ and FAST_READ.

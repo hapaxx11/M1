@@ -1,1 +1,0 @@
-**Sub-GHz: application RPC transmission** — added native load-file, press, and release commands with validated Flipper/native inputs, repeating TX, completion-event servicing, state/error responses, and release or USB-reset cleanup; added two-cycle `subghz-rpc-tx` hardware coverage.

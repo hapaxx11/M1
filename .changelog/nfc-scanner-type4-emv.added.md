@@ -1,1 +1,0 @@
-**NFC CLI: Type 4 Tag and EMV scanner detection** — unidentified ISO14443-4A cards receive bounded NDEF-AID and PPSE selects, with strict `9000` checks and Type4Tag/Emv tree results under the correct parent.

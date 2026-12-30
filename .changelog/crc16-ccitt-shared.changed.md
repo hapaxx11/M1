@@ -1,1 +1,0 @@
-**NFC/RPC: shared CCITT CRC helper** — Reused one nibble-table CRC-16/CCITT implementation for RPC framing and raw FeliCa exchange, preserving RPC behavior and reducing the shared lookup table from 256 to 16 entries.

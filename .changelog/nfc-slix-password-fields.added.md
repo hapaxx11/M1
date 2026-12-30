@@ -1,1 +1,0 @@
-**NFC: complete SLIX password metadata** — Load and save Read, Write, Privacy, Destroy, and EAS passwords using Momentum names and defaults. Per-model masks prevent unsupported fields from being emitted, malformed present values clear their valid bit, and successful privacy unlock updates the shared password set. Includes model/default tests and synthetic on-device coverage.

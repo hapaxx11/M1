@@ -1,1 +1,0 @@
-**RFID: Carrier-specific reads** — Utilities now offers Read ASK Only (125/128/134.2 kHz) and Read PSK Only (62.5 kHz). Filtered reads start on the correct carrier and restore automatic carrier cycling on exit.

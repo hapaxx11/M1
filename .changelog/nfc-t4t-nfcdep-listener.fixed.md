@@ -1,1 +1,0 @@
-**NFC: preserve NFC-A listener type and NFC-DEP selection** — saved Type 4 cards using SAK `0x60` now enter the Type 4 listener instead of the Type 2 path, and active-device configuration retains the saved SAK instead of forcing every non-Type 4 card to Type 2. Host tests and mixed-type RPC emulation cover the change.

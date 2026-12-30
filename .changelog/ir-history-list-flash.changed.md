@@ -1,1 +1,0 @@
-**Internal memory consolidation:** shared the IR Favorites/Recent path-list workflow and bounded persistence codecs, and consolidated repeated NFC Info drawing exits, preserving their UI while keeping new protocol features within the flash limit.

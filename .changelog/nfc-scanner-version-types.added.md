@@ -1,1 +1,0 @@
-**NFC CLI: specific Type 4A scanner results** — a bounded GET_VERSION probe distinguishes MfDesfire and Ntag4xx under Iso14443_4a, preserves base results on failure, and places MIFARE Plus under the correct parent.

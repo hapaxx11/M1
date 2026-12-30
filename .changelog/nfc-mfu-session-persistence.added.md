@@ -1,1 +1,0 @@
-**NFC: Ultralight session metadata** — Save and load Momentum-compatible signatures, three counters, three tearing flags, and failed-authentication counts for Ultralight/NTAG cards; older files retain zero-filled defaults.

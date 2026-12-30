@@ -1,1 +1,0 @@
-- Moved Clipper agency and zone/station labels into bundled SD resources, recovering 1,064 bytes of FLASH while retaining exact on-device label coverage and fallbacks.

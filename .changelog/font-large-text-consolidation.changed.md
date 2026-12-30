@@ -1,1 +1,0 @@
-- Consolidated the large-text macro and bundled games on the existing 17-pixel `profont17_tr` font, removing the duplicate `VCR_OSD_tu` payload while preserving text height and source-level app compatibility.

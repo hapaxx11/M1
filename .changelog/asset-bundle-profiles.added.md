@@ -1,1 +1,0 @@
-**Updater: curated asset bundles** — Essentials keeps apps, NFC resources, universal IR controls, and the Sub-GHz model database in an OTA-compatible stored ZIP. The full profile adds the useful IR remote library. Random device-specific Sub-GHz captures and sample playlists are no longer packaged; manually copied captures and playlists remain supported.

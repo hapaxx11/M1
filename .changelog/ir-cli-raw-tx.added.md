@@ -1,1 +1,0 @@
-**Infrared: Momentum-compatible RAW CLI transmission** — `ir tx RAW F:<Hz> DC:<percent> <samples...>` accepts up to 512 positive timings through interactive or USB-RPC CLI, validates carrier and duty-cycle bounds, and uses bounded transmission with cleanup. Long CLI input now preserves space for every timing and its terminating NUL.

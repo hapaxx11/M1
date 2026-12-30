@@ -1,1 +1,0 @@
-- Added Luhn-validated Social Moscow identity, OMC and validity details, plus shared Mosgortrans Metro/Ground parsing and Info navigation.

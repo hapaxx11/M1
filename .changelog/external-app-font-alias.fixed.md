@@ -1,1 +1,0 @@
-**External apps: font compatibility** — Resolve legacy `VCR_OSD_tu`, `courB08_tf`, and `helvB08_tr` symbols through existing shared font payloads and use those fonts directly in bundled apps. The external-app HIL now rejects the observed missing-symbol screen.

@@ -1,1 +1,0 @@
-- Moved all 91 CharlieCard type labels into a bundled SD resource, recovering 792 bytes of FLASH while preserving exact type display and unknown-ID fallback.

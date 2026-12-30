@@ -1,1 +1,0 @@
-**NFC: FeliCa ID-block capture** — Read FeliCa Lite/Lite-S block `0x82` after ordinary data blocks and preserve it as Momentum-compatible block 130 with an explicit validity bit for AIC identification and saved dumps. Host tests cover command layout and poller integration; physical capture requires a compatible FeliCa fixture.

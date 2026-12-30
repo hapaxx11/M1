@@ -1,1 +1,0 @@
-**NFC: preserve 10-byte NFC-A UIDs during emulation** — emulation-data storage, saved-card listener discovery, active-device data, and UID formatting now retain RFAL's full 4/7/10-byte lengths instead of reducing 10-byte identities to four bytes. Synthetic RPC and existing CLI emulation sessions cover the change.

@@ -1,1 +1,0 @@
-**NFC: Smartrider supported-card parsing** — Added Classic 1K key/block validation, balance, concession, serial, purchase and auto-load values, plus ten timestamp-sorted trip records with leap-day conversion and bounded Info history navigation. Synthetic host tests and saved-card HIL cover the workflow without real card data.

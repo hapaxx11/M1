@@ -1,1 +1,0 @@
-**NFC: Momentum-compatible saved UID order** — Always save ISO15693 UIDs E0-first and ST25TB UIDs in Momentum-normalized order while retaining wire order for RF commands. Load either ISO15693 direction, distinguish typed ST25TB files from legacy untyped M1 dumps, and normalize Flipper imports. Adds reversal, identification, and saved-card regression coverage.

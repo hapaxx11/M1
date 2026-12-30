@@ -1,1 +1,0 @@
-**Infrared: main Learn RAW fallback** — Unknown protocols now retain raw mark/space timings in the main Learn screen, show a sample count, save a Flipper-compatible RAW `.ir` record, and transmit with RIGHT using the existing bounded TX lifecycle.

@@ -1,1 +1,0 @@
-**Infrared: offline RAW decoding** — `ir decode <input> [output]` streams `.ir` files through the host-tested IRMP decoder, copies existing parsed records, preserves undecoded RAW signals, writes up to four decoded messages per RAW record, and supports console-only decoding.
