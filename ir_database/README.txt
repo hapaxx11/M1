@@ -1,7 +1,11 @@
 M1 IR Remote Database
 =====================
 
-Copy the contents of this directory to the SD card at 0:/IR/
+From v0.9.11.0, first install m1-assets-essential.zip. The Web Updater and Hapax OTA
+install it automatically. For manual installation, extract the ZIP and copy its apps/,
+NFC/, IR/, and SubGHz/ directories to the SD-card root.
+
+For the full optional IR library, copy the contents of this directory to 0:/IR/
 
 The M1 will browse these directories and .ir files from:
   Infrared > Universal Remote

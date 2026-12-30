@@ -56,7 +56,8 @@ See [`documentation/mbt.md`](documentation/mbt.md) for STM32CubeIDE and SRecord 
 | `M1_Hapax_v{ver}.bin` | Raw binary |
 | `M1_Hapax_v{ver}.hex` | Intel HEX |
 | `M1_Hapax_v{ver}_wCRC.bin` | Binary with CRC + Hapax metadata (for SD card / OTA) |
-| `m1-assets.zip` | SD-card databases, playlists, Meshtastic and twelve external game/media/tool apps in categorized folders, source notices, and licenses |
+| `m1-assets-essential.zip` | **Required from v0.9.11.0**: external apps, NFC resources, universal IR controls, Models DB, source notices, and licenses |
+| `m1-assets.zip` | Optional full IR remote library plus all essential assets; no random Sub-GHz captures or sample playlists |
 | `apps/games/*.m1app` | Relocatable 2048, Coin Flip, Dice, Flappy, Pong, Queens, RPS, Snake, Tetris, and T-Rex apps; also included in `m1-assets.zip` |
 | `apps/media/music_player.m1app` | External FMF Music Player in the Media category |
 | `apps/tools/hex_viewer.m1app` | External Hex Viewer in the Tools category |
@@ -408,8 +409,8 @@ Hapax uses GitHub Actions as its authoritative CI/CD system:
   when firmware-input path filters match. The **unit test run** (`tests.yml`)
   has its own source/test path filters.
 - Firmware or bundled-asset changes pushed or merged to `main` trigger a
-  **release build** and GitHub Release with firmware artifacts and
-  `m1-assets.zip` (`build-release.yml`); docs-only and other excluded changes
+  **release build** and GitHub Release with firmware artifacts, `m1-assets.zip`, and
+  the required `m1-assets-essential.zip` (`build-release.yml`); docs-only and other excluded changes
   do not.
 - **Doxygen API documentation** is auto-deployed to GitHub Pages (`docs.yml`)
   when its workflow runs for matching changes.
@@ -417,13 +418,16 @@ Hapax uses GitHub Actions as its authoritative CI/CD system:
   `static-analysis.yml`.
 - The **[Web Updater](https://hapaxx11.github.io/M1/)** is hosted on GitHub Pages.
   `scripts/publish_web_firmware.py` copies CRC-enabled GitHub Release images,
-  `m1-assets.zip`, and a SHA-256 manifest into the Pages artifact, so browser
-  downloads stay same-origin without CORS proxies. The ZIP is built by
+  `m1-assets.zip`, `m1-assets-essential.zip`, and a SHA-256 manifest into the Pages artifact, so browser
+  downloads stay same-origin without CORS proxies. The ZIPs are built by
   `scripts/build_web_assets.py` from the current databases, external apps, and
   source/license notices. The release workflow invokes the Pages workflow after
   retention; users flash or copy assets directly over Web Serial.
 - The M1 device itself can **download firmware over WiFi** directly from GitHub
-  Releases (Settings → FW Update → Download).
+  Releases (Settings → FW Update → Download). Hapax OTA installs the required essential
+  assets before offering the update. For first-time DFU/manual installation, extract
+  `m1-assets-essential.zip` and copy its `apps/`, `NFC/`, `IR/`, and `SubGHz/`
+  directories to the SD-card root; this is required from v0.9.11.0.
 - Firmware inputs plus external-app and SD-card asset sources (see the `paths`
   allow-list shared by `build-release.yml`, `ci.yml` and
   `prepare-changelog.yml`) trigger the build/release pipeline. Tests and

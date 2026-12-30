@@ -47,6 +47,11 @@ project discussion, and related project resources:
 > Working browser-based flashing if Hapax is already installed. Plug in via USB-C, open
 > Chrome/Edge, pick a release, and flash. For a first install from stock firmware,
 > use the DFU method below.
+>
+> **Required from v0.9.11.0:** install `m1-assets-essential.zip` onto the SD card.
+> It contains the external apps, NFC resources, universal IR controls, and Models DB
+> used by those features. Keep **Copy SD-card assets → Essentials** checked in the Web
+> Updater. A firmware-only installation does not provide these files.
 
 ## Highlights vs Stock Firmware
 
@@ -285,21 +290,26 @@ remains in both packages at `SubGHz/models_db/models.txt`.
 
 ### Getting the databases onto your SD card
 
-The release includes two asset ZIP profiles. **Essentials (recommended)** contains
+The release includes two asset ZIP profiles. **Essentials (required from v0.9.11.0)** contains
 external apps, NFC resources, universal IR controls, the Proto Pirate Models DB,
 and source notices. **Full IR remote library** adds the 1,438-file IR collection;
 neither profile includes random Sub-GHz captures or sample playlists. Essentials uses
 a stored ZIP so the same package works with both browser and on-device installation.
 
-The Web Updater checks **Copy SD-card assets** with Essentials selected by default.
+The Web Updater checks **Copy SD-card assets** with Essentials selected by default;
+keep this enabled for v0.9.11.0 and later.
 Uncheck **Install firmware** for an assets-only copy. If target files already exist,
 the updater offers one all-or-none choice to replace every matching file. Choosing
 Cancel preserves all existing files while still copying missing ones. Unrelated files
 are left untouched, and assets are copied before any selected firmware update reboots
 the M1.
 
-You can also copy `ir_database/` contents → `IR/` manually. Copy only useful
-Sub-GHz captures/playlists from their reference directories or other trusted sources.
+For a manual or first-time DFU installation, extract `m1-assets-essential.zip` and copy
+its `apps/`, `NFC/`, `IR/`, and `SubGHz/` directories into the SD-card root. Do not copy
+the ZIP file itself. The Web Updater performs the equivalent installation automatically.
+
+You can also copy `ir_database/` contents → `IR/` manually for the full library. Copy only
+useful Sub-GHz captures/playlists from their reference directories or other trusted sources.
 Smart ID signatures are part of the firmware, not a separate SD-card database.
 
 Flipper/doctor-firmware HiTag2 UID keys can be copied to `SubGHz/assets/hitag2_keys.txt`. Each key is verified against the captured hop before use. Fiat V1/V2 recovery in Proto Pirate requires two captures of the same UID with different hops and saves recovered keys to the same file.
@@ -381,7 +391,8 @@ You never need to compile firmware yourself — just pick a method below.
 
 - **Stock Monstatek, C3, or SiN360:** perform the first installation with **DFU Mode**
   and the release `.hex` file. Boot into Hapax, then open the Web Updater and install
-  once more with **Copy SD-card assets** and **Essentials** checked (the default).
+  once more with **Copy SD-card assets** and **Essentials** checked (the default). This
+  asset installation is required from v0.9.11.0, including after a DFU first install.
 - **Existing Hapax:** use the Web Updater, or **Settings → FW Update → Download** for
   OTA. Hapax OTA downloads and installs the essential assets before offering firmware.
 - **Existing files:** unrelated SD-card content is preserved. Browser installs ask before
@@ -403,7 +414,7 @@ a first install from stock firmware, use **Via DFU Mode** below.
 4. Click **Connect** and select the M1 serial device
 5. Pick a firmware release. Keep **Install firmware** checked to update firmware,
    or uncheck it to install selected data only
-6. Keep **Copy SD-card assets** and **Essentials (recommended)** selected for the core
+6. Keep **Copy SD-card assets** and **Essentials (required)** selected for the core
    apps/resources, or choose **Full IR remote library** to add all model-specific IR
    remotes. Neither package installs random Sub-GHz captures or sample playlists
 7. Click **Install**. If asset paths already exist, confirm once to replace all
@@ -444,6 +455,10 @@ brain firmware v1.6.0+ after a one-time full factory-image migration; see the
 ### Via DFU Mode (recovery / first install)
 Enter DFU mode using the hardware strap below. In STM32CubeProgrammer, select **USB**,
 connect to the device, open the firmware `.hex` release artifact, and click **Download**.
+After booting, install the essential assets through the Web Updater, or extract
+`m1-assets-essential.zip` and copy its `apps/`, `NFC/`, `IR/`, and `SubGHz/` directories
+to the SD-card root. This step is required from v0.9.11.0; the firmware image alone does
+not include those resources.
 
 ### ST-Link Connection
 

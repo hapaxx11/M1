@@ -181,6 +181,11 @@ Manchester decoder, and the OTA asset filter.
 
 ### Web Updater SD-card asset archive
 
+**Essentials are required from v0.9.11.0.** Every installation must install
+`m1-assets-essential.zip` through the Web Updater, Hapax OTA, or manual extraction that
+copies `apps/`, `NFC/`, `IR/`, and `SubGHz/` into the SD-card root. Do not present asset
+copying as optional for this or later versions. The full IR library remains optional.
+
 The release assets are built by `scripts/build_web_assets.py`. `m1-assets.zip`
 (`--profile full`) contains the useful IR remote library, apps, NFC resources, and the
 Sub-GHz model database; `m1-assets-essential.zip` (`--profile essential`) omits the

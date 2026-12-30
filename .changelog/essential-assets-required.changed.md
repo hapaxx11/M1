@@ -1,0 +1,1 @@
+Documentation: Mark `m1-assets-essential.zip` as required from v0.9.11.0 in README, the Web Updater, development guidance, and generated releases. Add explicit manual/DFU extraction instructions for copying `apps/`, `NFC/`, `IR/`, and `SubGHz/` to the SD-card root.

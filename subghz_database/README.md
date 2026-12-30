@@ -3,6 +3,8 @@
 This folder contains reference signal captures and the Proto Pirate Models DB.
 Release packages include only `models_db/models.txt`; device-specific captures are
 available here for manual selection rather than being installed indiscriminately.
+From v0.9.11.0, install the essential package so `SubGHz/models_db/models.txt` exists
+before using Proto Pirate Models DB.
 
 ## Contents
 
