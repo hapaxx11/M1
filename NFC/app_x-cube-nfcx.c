@@ -34,6 +34,9 @@
 #include "st25r3916.h"                 // ← 추가: st25r3916Deinitialize() 선언
 #include "rfal_platform.h"
 #include "rfal_nfc.h"
+
+#undef platformLog
+#define platformLog(...) ((void)0)
 /* Includes ------------------------------------------------------------------*/
 
 /** @defgroup App NFC6
@@ -61,10 +64,10 @@ bool isNFCCardRead = false;
 
 NFCTxType nfc_tx_type = NFC_TX_A; // Default to NFC-A
 
-char NFC_Family[128] = "Unknown"; //
-char NFC_Type[128] = "NFC-F"; // Default NFC Type, can be updated later
-char NFC_UID[128] = "1122334455667788"; // Default NFC UID, can be updated later
-uint8_t NFC_ID[20] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0}; // Buffer to hold NFC ID, max 20 bytes
+char NFC_Family[32] = "Unknown"; //
+char NFC_Type[32] = "NFC-F"; // Default NFC Type, can be updated later
+char NFC_UID[32] = "1122334455667788"; // Default NFC UID, can be updated later
+uint8_t NFC_ID[10] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0}; // Buffer to hold NFC ID, max 10 bytes
 uint8_t NFC_ID_LEN = 4;
 
 char NFC_ATQA[2] = {0};
@@ -142,14 +145,13 @@ void NFC_Listening_Process(void)
 void NFC_Polling_DeInit(void)
 {
   //platformLog("NFC Polling DeInit\r\n");
-  m1_app_send_q_message(main_q_hdl, Q_EVENT_NFC_READ_COMPLETE);
   rfalNfcDeactivate(RFAL_NFC_DEACTIVATE_IDLE);
   st25r3916Deinitialize();
 }
 
 void NFC_Listening_DeInit(void)
 {
-  //platformLog("NFC Listening DeInit\r\n");
+  rfalNfcDeactivate(RFAL_NFC_DEACTIVATE_IDLE);
 }
 
 /* ─── PicoPass Listener (transparent-mode emulation and loclass capture) ─── */

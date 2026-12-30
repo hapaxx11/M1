@@ -229,7 +229,7 @@ typedef struct
 {
     uint16_t    voltage_mV;
     int16_t     current_mA;
-    double      temp_degC;
+    float       temp_degC;
     uint16_t    soc_percent;
     uint16_t    soh_percent;
     uint16_t    designCapacity_mAh;

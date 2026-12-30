@@ -21,6 +21,7 @@
 #include "main.h"
 #include "app_freertos.h"
 #include "m1_esp32_fw_download.h"
+#include "m1_fw_download.h"
 #include "m1_esp32_fw_update.h"
 #include "m1_fw_source.h"
 #include "m1_http_client.h"
@@ -35,25 +36,11 @@
 #include "m1_watchdog.h"
 #include "m1_file_browser.h"
 #include "m1_log_debug.h"
-#include "m1_scene.h"
-#include "m1_submenu.h"
-#include "m1_button_bar.h"
 
 #define ESP32_DL_TAG "ESP32_DL"
 
 
-/* Display layout constants */
-#define DL_CONFIRM_TITLE_Y   10  /* Text baseline for the header title */
-#define DL_PROGRESS_BAR_X    4
-#define DL_PROGRESS_BAR_Y   30
-#define DL_PROGRESS_BAR_W  120
-#define DL_PROGRESS_BAR_H   10
-#define DL_PROGRESS_UPDATE_BYTES  8192
-#define EDL_SD_PATH_SIZE          128
-
-/* State for progress callback */
-static uint32_t s_dl_downloaded;
-static uint32_t s_dl_total;
+#define EDL_SD_PATH_SIZE 128
 
 /* Large buffers in static storage to avoid stack overflow in menu task.
  * Safe: only one blocking delegate runs at a time. */
@@ -64,179 +51,12 @@ static char         s_edl_md5_url[FW_RELEASE_URL_LEN];
 static char         s_edl_md5_name[FW_RELEASE_ASSET_LEN];
 
 /*
- * Draw a two-line message on screen.
- */
-static void edl_show_message(const char *line1, const char *line2)
-{
-	m1_u8g2_firstpage();
-	do {
-		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		if (line1)
-			u8g2_DrawStr(&m1_u8g2, 4, 20, line1);
-		if (line2)
-			u8g2_DrawStr(&m1_u8g2, 4, 36, line2);
-	} while (m1_u8g2_nextpage());
-}
-
-/*
- * Wait for OK or BACK button press.
- * Returns true if OK pressed, false if BACK pressed.
- */
-static bool edl_wait_ok_or_back(void)
-{
-	S_M1_Main_Q_t q_item;
-	S_M1_Buttons_Status btn;
-
-	for (;;)
-	{
-		if (xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY) == pdTRUE)
-		{
-			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				xQueueReceive(button_events_q_hdl, &btn, 0);
-				if (btn.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return true;
-				}
-				if (btn.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return false;
-				}
-			}
-		}
-	}
-}
-
-/*
- * Generic list selection with scrolling.
- * Uses the shared submenu model to honour the user's font size setting.
- */
-static bool edl_select_from_list(const char *title, const char **items,
-                                  uint8_t count, uint8_t *selected)
-{
-	S_M1_Main_Q_t q_item;
-	S_M1_Buttons_Status btn;
-	subghz_submenu_model_t model;
-	M1SceneApp app = {0};
-
-	if (count == 0)
-		return false;
-
-	subghz_submenu_model_init(&model, count, M1_MENU_VIS(count));
-	m1_submenu_draw(&model, title, items);
-
-	for (;;)
-	{
-		if (xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY) == pdTRUE)
-		{
-			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				xQueueReceive(button_events_q_hdl, &btn, 0);
-
-				if (btn.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
-					m1_submenu_event(&app, M1SceneEventUp, &model, NULL);
-				else if (btn.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
-					m1_submenu_event(&app, M1SceneEventDown, &model, NULL);
-				else if (btn.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					*selected = model.selected;
-					xQueueReset(main_q_hdl);
-					return true;
-				}
-				else if (btn.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return false;
-				}
-				m1_submenu_draw(&model, title, items);
-			}
-		}
-	}
-}
-
-/*
  * Draw download progress screen.
  */
-static void edl_draw_progress(const char *label, uint32_t downloaded, uint32_t total)
-{
-	char status_str[24];
-	char size_str[24];
-	uint8_t pct = 0;
-	uint8_t bar_fill;
-
-	if (total > 0)
-		pct = (uint8_t)((uint64_t)downloaded * 100 / total);
-
-	bar_fill = (uint8_t)((uint32_t)pct * DL_PROGRESS_BAR_W / 100);
-
-	snprintf(status_str, sizeof(status_str), "%s %u%%", label, pct);
-
-	if (total > 0)
-		snprintf(size_str, sizeof(size_str), "%lu / %lu KB",
-		         (unsigned long)(downloaded / 1024),
-		         (unsigned long)(total / 1024));
-	else
-		snprintf(size_str, sizeof(size_str), "%lu KB",
-		         (unsigned long)(downloaded / 1024));
-
-	m1_u8g2_firstpage();
-	do {
-		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_DrawStr(&m1_u8g2, 4, 14, status_str);
-		u8g2_DrawRFrame(&m1_u8g2, DL_PROGRESS_BAR_X, DL_PROGRESS_BAR_Y,
-		                DL_PROGRESS_BAR_W, DL_PROGRESS_BAR_H, 2);
-		if (bar_fill > 2)
-			u8g2_DrawRBox(&m1_u8g2, DL_PROGRESS_BAR_X + 1, DL_PROGRESS_BAR_Y + 1,
-			              bar_fill - 2, DL_PROGRESS_BAR_H - 2,
-			              bar_fill > 4 ? 1 : 0);
-		u8g2_DrawStr(&m1_u8g2, 4, 52, size_str);
-	} while (m1_u8g2_nextpage());
-}
-
-/*
- * Progress callback for http_download_to_file.
- */
-static bool edl_progress_callback(uint32_t downloaded, uint32_t total)
-{
-	s_dl_downloaded = downloaded;
-	s_dl_total = total;
-
-	m1_wdt_reset();
-
-	static uint32_t last_display_update = 0;
-	if (downloaded == 0)
-		last_display_update = 0;
-	if (downloaded - last_display_update >= DL_PROGRESS_UPDATE_BYTES
-	    || downloaded == 0 || (total > 0 && downloaded >= total))
-	{
-		edl_draw_progress("Downloading...", downloaded, total);
-		last_display_update = downloaded;
-	}
-
-	/* Non-blocking check for BACK button to cancel */
-	S_M1_Main_Q_t q_item;
-	S_M1_Buttons_Status btn;
-	if (xQueueReceive(main_q_hdl, &q_item, 0) == pdTRUE)
-	{
-		if (q_item.q_evt_type == Q_EVENT_KEYPAD)
-		{
-			xQueueReceive(button_events_q_hdl, &btn, 0);
-			if (btn.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				return false;
-		}
-	}
-
-	return true;
-}
-
 /*
  * Construct the .md5 URL from the .bin URL by replacing the extension.
  */
-static bool build_md5_url(const char *bin_url, char *md5_url, size_t md5_url_size)
+static bool build_md5_name(const char *bin_url, char *md5_url, size_t md5_url_size)
 {
 	size_t len = strlen(bin_url);
 
@@ -255,20 +75,6 @@ static bool build_md5_url(const char *bin_url, char *md5_url, size_t md5_url_siz
 /*
  * Construct the .md5 filename from the .bin filename.
  */
-static bool build_md5_filename(const char *bin_name, char *md5_name, size_t md5_name_size)
-{
-	size_t len = strlen(bin_name);
-
-	if (len < 4 || strcmp(bin_name + len - 4, ".bin") != 0)
-		return false;
-	if (len + 1 > md5_name_size)
-		return false;
-
-	memcpy(md5_name, bin_name, len - 4);
-	memcpy(md5_name + len - 4, ".md5", 5);
-	return true;
-}
-
 /*
  * Main entry point for ESP32 firmware download UI.
  */
@@ -283,245 +89,82 @@ bool esp32_fw_download_start(void)
 	uint8_t selected;
 	http_status_t dl_status;
 	bool ready = false;
+	uint32_t downloaded = 0;
 
-	m1_esp32_rpc_foreground_acquire();
-
-	/* Re-initialize ESP32 HAL if deinitialized (e.g., after exiting the WiFi
-	 * scan scene, which calls m1_esp32_deinit() on exit).  The WiFi connection
-	 * is maintained by the ESP32 hardware independently of the STM32 SPI
-	 * interface, so re-enabling the SPI resumes communication without dropping
-	 * the association.
-	 *
-	 * Native RPC refreshes the live station state in http_is_ready(), including
-	 * after a reboot or an external connection that left the cached flag stale. */
-#ifdef M1_APP_WIFI_CONNECT_ENABLE
-	if (wifi_is_connected())
-	{
-		if (!m1_esp32_get_init_status())
-			m1_esp32_init();
-		if (m1_esp32_active_transport() != ESP32_TRANSPORT_RPC &&
-		    !get_esp32_main_init_status())
-			esp32_main_init();
-	}
-#endif
-
-	/* Step 1: Check WiFi */
-	if (!http_is_ready())
-	{
-		edl_show_message("WiFi not connected", "Connect first");
-		m1_wdt_reset();
-		vTaskDelay(pdMS_TO_TICKS(2500));
-		xQueueReset(main_q_hdl);
-		m1_esp32_deinit();
-		m1_esp32_rpc_foreground_release();
+	/* Step 1: Acquire ESP32 and check WiFi. */
+	if (!fw_download_ui_begin())
 		return false;
-	}
 
 	/* Step 2: Load ESP32 firmware sources */
-	edl_show_message("Loading sources...", NULL);
-	source_count = fw_source_load_config_filtered(sources, "esp32");
+	source_count = fw_download_ui_load_sources(sources, "esp32");
 	if (source_count == 0)
-	{
-		/*
-		 * The file exists (fw_source_load_config creates it if missing)
-		 * but has no 'esp32' category entries — it predates category
-		 * support.  Append the defaults non-destructively and retry.
-		 */
-		fw_source_append_category_defaults("esp32");
-		source_count = fw_source_load_config_filtered(sources, "esp32");
-	}
-	if (source_count == 0)
-	{
-		edl_show_message("No ESP32 sources", "Check fw_sources.txt");
-		m1_wdt_reset();
-		vTaskDelay(pdMS_TO_TICKS(2500));
-		xQueueReset(main_q_hdl);
-		m1_esp32_deinit();
-		m1_esp32_rpc_foreground_release();
-		return false;
-	}
+		return fw_download_ui_finish(false);
 
 source_selection:
 	;
 	/* Step 3: Show source list */
-	const char *src_names[FW_SOURCE_MAX];
-	for (uint8_t i = 0; i < source_count; i++)
-		src_names[i] = sources[i].name;
-
-	if (!edl_select_from_list("ESP32 FW Source", src_names, source_count, &selected))
+	if (!fw_download_ui_select_source(sources, source_count, &selected, "ESP32 FW Source"))
 	{
-		xQueueReset(main_q_hdl);
-		m1_esp32_deinit();
-		m1_esp32_rpc_foreground_release();
-		return false;
+		return fw_download_ui_finish(false);
 	}
 
 	/* Step 4: Fetch releases */
-	edl_show_message("Fetching releases...", sources[selected].name);
-	m1_wdt_reset();
-	http_status_t http_err = HTTP_OK;
-	release_count = fw_source_fetch_releases(&sources[selected], releases, &http_err);
+	release_count = fw_download_ui_load_releases(&sources[selected], releases);
 	if (release_count == 0)
-	{
-		const char *reason = http_status_str(http_err);
-		if (!reason && http_err == HTTP_OK)
-			reason = "No matching assets";
-		edl_show_message("No releases found", reason);
-		vTaskDelay(pdMS_TO_TICKS(2000));
 		goto source_selection;
-	}
 
 	/* Step 5: Show release list */
 	uint8_t rel_sel;
-	const char *rel_names[FW_RELEASE_MAX];
-	char rel_display[FW_RELEASE_MAX][FW_RELEASE_NAME_LEN];
-	for (uint8_t i = 0; i < release_count; i++)
-	{
-		if (releases[i].tag[0])
-			snprintf(rel_display[i], sizeof(rel_display[i]), "%s", releases[i].tag);
-		else
-			snprintf(rel_display[i], sizeof(rel_display[i]), "%s", releases[i].name);
-		rel_names[i] = rel_display[i];
-	}
-
-	if (!edl_select_from_list("Select Release", rel_names, release_count, &rel_sel))
+	if (!fw_download_ui_select_release(releases, release_count, &rel_sel))
 		goto source_selection;
 
 	/* Step 6: Confirm download */
-	{
-		const fw_release_t *rel = &releases[rel_sel];
-		char size_str[24];
-
-		if (rel->asset_size >= 1024 * 1024)
-			snprintf(size_str, sizeof(size_str), "Size: %lu.%02lu MB",
-			         (unsigned long)(rel->asset_size / (1024 * 1024)),
-			         (unsigned long)((rel->asset_size % (1024 * 1024)) * 100 / (1024 * 1024)));
-		else if (rel->asset_size > 0)
-			snprintf(size_str, sizeof(size_str), "Size: %lu KB",
-			         (unsigned long)(rel->asset_size / 1024));
-		else
-			strncpy(size_str, "Size: unknown", sizeof(size_str));
-
-		char name_str[25];
-		strncpy(name_str, rel->asset_name, 22);
-		name_str[22] = '\0';
-		if (strlen(rel->asset_name) > 22)
-			strcpy(name_str + 20, "..");
-
-		m1_u8g2_firstpage();
-		do {
-			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-			u8g2_DrawStr(&m1_u8g2, 2, DL_CONFIRM_TITLE_Y, "Download ESP32 FW");
-			u8g2_DrawHLine(&m1_u8g2, 0, 12, M1_LCD_DISPLAY_WIDTH);
-			u8g2_DrawStr(&m1_u8g2, 4, 24, name_str);
-			u8g2_DrawStr(&m1_u8g2, 4, 34, size_str);
-			u8g2_DrawStr(&m1_u8g2, 4, 44, rel->tag);
-			m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Fetch", NULL, NULL);
-		} while (m1_u8g2_nextpage());
-
-		if (!edl_wait_ok_or_back())
-			goto source_selection;
-	}
+	if (!fw_download_ui_confirm_download(&releases[rel_sel], "Download ESP32 FW"))
+		goto source_selection;
 
 	/* Step 7: Download .bin */
 	{
 		const fw_release_t *rel = &releases[rel_sel];
 
-		m1_fb_make_dir(ESP32_FW_DOWNLOAD_DIR);
-
-		snprintf(sd_path, EDL_SD_PATH_SIZE, "%s/%s",
-		         ESP32_FW_DOWNLOAD_DIR, rel->asset_name);
-
-		s_dl_downloaded = 0;
-		s_dl_total = rel->asset_size;
-
-		edl_draw_progress("Downloading...", 0, rel->asset_size);
-
-		dl_status = http_download_to_file(rel->download_url, sd_path,
-		                                   edl_progress_callback, 60);
+		dl_status = fw_download_ui_fetch(rel->download_url, ESP32_FW_DOWNLOAD_DIR,
+		                                 rel->asset_name, rel->asset_size, &downloaded);
 
 		if (dl_status != HTTP_OK)
 		{
-			const char *err_msg;
-			switch (dl_status)
-			{
-				case HTTP_ERR_NO_WIFI:        err_msg = "WiFi not connected"; break;
-				case HTTP_ERR_DNS_FAIL:       err_msg = "DNS lookup failed"; break;
-				case HTTP_ERR_CONNECT_FAIL:   err_msg = "Connection failed"; break;
-				case HTTP_ERR_TIMEOUT:        err_msg = "Download timed out"; break;
-				case HTTP_ERR_HTTP_ERROR:      err_msg = "Server error"; break;
-				case HTTP_ERR_SD_WRITE_FAIL:  err_msg = "SD write error"; break;
-				case HTTP_ERR_SD_OPEN_FAIL:   err_msg = "Cannot create file"; break;
-				case HTTP_ERR_CANCELLED:      err_msg = "Cancelled"; break;
-				case HTTP_ERR_NO_MEM:         err_msg = "ESP32 out of memory"; break;
-				case HTTP_ERR_UNSUPPORTED_TRANSPORT: err_msg = "Update ESP32 firmware"; break;
-				default:                       err_msg = "Download failed"; break;
-			}
-			edl_show_message("Error:", err_msg);
-			m1_wdt_reset();
-			vTaskDelay(pdMS_TO_TICKS(3000));
-			xQueueReset(main_q_hdl);
-			m1_esp32_deinit();
-			m1_esp32_rpc_foreground_release();
-			return false;
+			fw_download_ui_show_error(dl_status);
+			return fw_download_ui_finish(false);
 		}
 
 		/* Step 8: Download .md5 sidecar */
-		if (!build_md5_url(rel->download_url, md5_url, FW_RELEASE_URL_LEN) ||
-		    !build_md5_filename(rel->asset_name, md5_name, FW_RELEASE_ASSET_LEN))
+		if (!build_md5_name(rel->download_url, md5_url, FW_RELEASE_URL_LEN) ||
+		    !build_md5_name(rel->asset_name, md5_name, FW_RELEASE_ASSET_LEN))
 		{
-			edl_show_message("BIN downloaded", "MD5 name error");
+			fw_download_ui_show_message("BIN downloaded", "MD5 name error");
 			m1_wdt_reset();
 			vTaskDelay(pdMS_TO_TICKS(3000));
-			xQueueReset(main_q_hdl);
-			m1_esp32_deinit();
-			m1_esp32_rpc_foreground_release();
-			return false;
+			return fw_download_ui_finish(false);
 		}
 
 		snprintf(sd_path, EDL_SD_PATH_SIZE, "%s/%s",
 		         ESP32_FW_DOWNLOAD_DIR, md5_name);
 
-		edl_show_message("Downloading MD5...", md5_name);
+		fw_download_ui_show_message("Downloading MD5...", md5_name);
 		m1_wdt_reset();
 
 		dl_status = http_download_to_file(md5_url, sd_path, NULL, 30);
 
 		if (dl_status != HTTP_OK)
 		{
-			edl_show_message("BIN OK, MD5 failed", "Flash manually");
+			fw_download_ui_show_message("BIN OK, MD5 failed", "Flash manually");
 			m1_wdt_reset();
 			vTaskDelay(pdMS_TO_TICKS(3000));
-			xQueueReset(main_q_hdl);
-			m1_esp32_deinit();
-			m1_esp32_rpc_foreground_release();
-			return false;
+			return fw_download_ui_finish(false);
 		}
 
 		/* Step 9: Show success */
-		char msg[32];
-		snprintf(msg, sizeof(msg), "%lu KB downloaded",
-		         (unsigned long)(s_dl_downloaded / 1024));
-
-		m1_u8g2_firstpage();
-		do {
-			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-			u8g2_DrawStr(&m1_u8g2, 4, 16, "Download complete!");
-			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-			u8g2_DrawStr(&m1_u8g2, 4, 28, msg);
-			u8g2_DrawStr(&m1_u8g2, 4, 38, rel->asset_name);
-			u8g2_DrawStr(&m1_u8g2, 4, 48, "Ready to update");
-			m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Update", NULL, NULL);
-		} while (m1_u8g2_nextpage());
-
-		if (edl_wait_ok_or_back())
+		if (fw_download_ui_offer_update(rel, downloaded))
 			ready = setting_esp32_select_image(ESP32_FW_DOWNLOAD_DIR, rel->asset_name);
 	}
 
-	xQueueReset(main_q_hdl);
-	m1_esp32_deinit();
-	m1_esp32_rpc_foreground_release();
-	return ready;
+	return fw_download_ui_finish(ready);
 }

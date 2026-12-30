@@ -6,11 +6,27 @@
 #include "nfc_classic_key.h"
 #include "m1_settings.h"
 #include "nfc_role.h"
+#include "nfc_detect_reader.h"
 
 #include <string.h>
 
 void setUp(void) {}
 void tearDown(void) {}
+
+void test_listener_preserves_all_rfal_uid_lengths(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(4, nfc_listener_uid_bytes(4));
+    TEST_ASSERT_EQUAL_UINT8(7, nfc_listener_uid_bytes(7));
+    TEST_ASSERT_EQUAL_UINT8(10, nfc_listener_uid_bytes(10));
+    TEST_ASSERT_EQUAL_UINT8(4, nfc_listener_uid_bytes(0));
+    TEST_ASSERT_EQUAL_UINT8(4, nfc_listener_uid_bytes(8));
+    TEST_ASSERT_EQUAL_UINT8(4, nfc_listener_uid_bytes(255));
+    TEST_ASSERT_TRUE(nfc_listener_is_t4t_sak(0x20));
+    TEST_ASSERT_TRUE(nfc_listener_is_t4t_sak(0x60));
+    TEST_ASSERT_FALSE(nfc_listener_is_t4t_sak(0x40));
+    TEST_ASSERT_FALSE(nfc_listener_is_t4t_sak(0x00));
+    TEST_ASSERT_FALSE(nfc_listener_is_t4t_sak(0x08));
+}
 
 void test_listener_routes_only_t2t_personas_to_direct_loop(void)
 {
@@ -165,6 +181,22 @@ void test_emulate_start_preserves_picopass_roles(void)
                       nfc_emulate_start_role(NFC_ROLE_PICOPASS_LOCLASS));
 }
 
+void test_detect_reader_uses_card_identity_not_dump_completion(void)
+{
+    TEST_ASSERT_FALSE(nfc_detect_reader_card_usable(false, false));
+    TEST_ASSERT_FALSE(nfc_detect_reader_card_usable(false, true));
+    TEST_ASSERT_FALSE(nfc_detect_reader_card_usable(true, false));
+    TEST_ASSERT_TRUE(nfc_detect_reader_card_usable(true, true));
+}
+
+void test_mfc_listener_requires_key_unless_capturing_nonces(void)
+{
+    TEST_ASSERT_FALSE(nfc_mfc_listener_auth_permitted(false, false));
+    TEST_ASSERT_TRUE(nfc_mfc_listener_auth_permitted(true, false));
+    TEST_ASSERT_TRUE(nfc_mfc_listener_auth_permitted(false, true));
+    TEST_ASSERT_TRUE(nfc_mfc_listener_auth_permitted(true, true));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -175,8 +207,11 @@ int main(void)
     RUN_TEST(test_classic_trailer_masking_preserves_access_bits_and_other_blocks);
     RUN_TEST(test_classic_key_validation_rejects_unknown_selected_bytes_only);
     RUN_TEST(test_classic_key_validation_uses_unit_validity_without_byte_map);
+    RUN_TEST(test_listener_preserves_all_rfal_uid_lengths);
     RUN_TEST(test_listener_routes_only_t2t_personas_to_direct_loop);
     RUN_TEST(test_readcheck_key_blocks_are_scrubbed_without_losing_other_data);
     RUN_TEST(test_emulate_start_preserves_picopass_roles);
+    RUN_TEST(test_detect_reader_uses_card_identity_not_dump_completion);
+    RUN_TEST(test_mfc_listener_requires_key_unless_capturing_nonces);
     return UNITY_END();
 }

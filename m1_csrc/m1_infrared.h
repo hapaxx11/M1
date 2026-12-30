@@ -109,14 +109,28 @@ void menu_infrared_init(void);
 void infrared_universal_remotes(void);
 void esl_scene_entry(void);
 void infrared_learn_new_remote(void);
+void infrared_debug_rx(void);
 void infrared_saved_remotes(void);
 bool infrared_capture_one_signal(IRMP_DATA *out_data);
 void infrared_decode_sys_init(void);
 void infrared_decode_sys_deinit(void);
 void infrared_encode_sys_init(void);
 void infrared_encode_sys_deinit(void);
-void infrared_send_raw_signal(const flipper_ir_signal_t *sig);
-uint16_t *infrared_raw_ota_buffer(void);
+bool infrared_parsed_start(const IRMP_DATA *data);
+bool infrared_raw_start(const flipper_ir_signal_t *sig);
+bool infrared_signal_start(const flipper_ir_signal_t *signal);
+bool infrared_tx_ok_held(void);
+bool infrared_wait_tx_completion(bool parsed);
+bool infrared_send_parsed_signal(const IRMP_DATA *data);
+bool infrared_send_raw_signal(const flipper_ir_signal_t *sig);
+#define IR_RPC_SELECTOR_INDEX 0U
+#define IR_RPC_SELECTOR_NAME  1U
+bool ir_rpc_load(const char *path);
+bool ir_rpc_button(const uint8_t *selector, uint16_t length, bool once);
+bool ir_rpc_release(void);
+void ir_rpc_poll(void);
+void ir_rpc_cleanup(void);
+bool ir_rpc_loaded(void);
 /* Diagnostic: drive a solid 38 kHz carrier on the external TX pin (PA9) and show
    the TIM1/GPIO register state. Triggered from Settings -> External IR (OK). */
 void infrared_ext_tx_selftest(void);
@@ -133,6 +147,7 @@ extern volatile S_M1_IR_Det IrRx_Edge_Det;
 extern TIM_HandleTypeDef    Timerhdl_IrCarrier;
 extern TIM_HandleTypeDef    Timerhdl_IrTx;
 extern TIM_HandleTypeDef    Timerhdl_IrRx;
+extern IRMP_DATA irmp_data;
 
 extern volatile uint8_t ir_ota_data_tx_active;
 extern uint16_t ir_ota_data_tx_len;

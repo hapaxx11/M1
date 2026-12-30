@@ -31,7 +31,7 @@ typedef struct S_M1_NfcFunc
 
 typedef struct {
     uint8_t uid[10];
-    uint8_t uid_len;     // 4 or 7
+    uint8_t uid_len;     // 4, 7, or 10
     uint8_t atqa[2];     // SENS_RES(ATQA)
     uint8_t sak;         // SEL_RES(SAK)
     bool    valid;
@@ -100,13 +100,21 @@ void nfc_worker_task(void *arg);
 bool NFC_SetRole(NfcRole_e role);
 
 /**
- * @brief NFC_SwitchRole - Switch NFC role with cleanup and initialization
+ * @brief NFC_SwitchRole - Select the next role and clean up the current role
+ *
+ * Initialization is deferred to the worker's INITIALIZE state.
  * 
  * @param[in] role NFC role to switch to
  * @retval true If successful
  * @retval false If failed
  */
 bool NFC_SwitchRole(NfcRole_e role);
+
+/**
+ * @brief Stop NFC work, release hardware, and destroy the worker task and queue.
+ */
+void nfc_worker_shutdown(void);
+bool nfc_worker_ready(void);
 
 /**
  * @brief nfc_run_ctx_init - Initialize NFC context

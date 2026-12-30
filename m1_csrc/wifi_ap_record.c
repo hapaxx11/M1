@@ -12,6 +12,7 @@
 #include "wifi_ap_record.h"
 
 #include <string.h>
+#include <ctype.h>
 #include <stdio.h>   /* sprintf */
 #include <stdlib.h>  /* qsort */
 
@@ -66,23 +67,14 @@ void wifi_bssid_fmt(const uint8_t bssid[6], char out[18])
 
 bool wifi_bssid_parse(const char *s, uint8_t bssid[6])
 {
-    unsigned int b[6];
-
-    if (!s || !bssid)
-        return false;
-
-    if (sscanf(s, "%02x:%02x:%02x:%02x:%02x:%02x",   /* NOLINT */
-               &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) != 6)
-        return false;
-
-    if (strlen(s) != 17u)
-        return false;
-
-    for (uint8_t i = 0u; i < 6u; i++)
-    {
-        if (b[i] > 0xFFu)
+    if (!s || !bssid || strlen(s) != 17U) return false;
+    for (uint8_t i = 0U; i < 6U; i++) {
+        const char *pair = s + i * 3U;
+        if (!isxdigit((unsigned char)pair[0]) || !isxdigit((unsigned char)pair[1]) ||
+            (i < 5U && pair[2] != ':'))
             return false;
-        bssid[i] = (uint8_t)b[i];
+        char text[3] = {pair[0], pair[1], '\0'};
+        bssid[i] = (uint8_t)strtoul(text, NULL, 16);
     }
     return true;
 }

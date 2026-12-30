@@ -35,6 +35,15 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
         self.assertIn("APP_FILE_MAX_ENTRIES 256u", self.picker)
         self.assertIn("m1app_dir_read(dir, index++", self.picker)
         self.assertNotIn("main_q_hdl", self.picker)
+    def test_app_api_is_bounded_to_repo_symbol_demand(self):
+        self.assertIn("API_MAX_SYMBOLS  128", self.app_api)
+        for symbol in ("m1app_dir_read", "HAL_FDCAN_Start", "game_poll_button",
+                       "m1app_malloc", "u8g2_font_5x8_tr", "strcpy"):
+            self.assertIn(f'"{symbol}"', self.app_api)
+        for symbol in ("flipper_nfc_load", "m1_field_detect_start", "badusb_type_string",
+                       "u8g2_font_resoledmedium_tr", "u8g2_font_spleen5x8_mf"):
+            self.assertNotIn(f'"{symbol}"', self.app_api)
+
     def test_legacy_root_apps_remain_visible(self):
         self.assertIn("if (apps_any_in_dir(APPS_DIR))", self.app_manager)
         self.assertIn('"Games", "Media", "GPIO", "Tools", "Legacy"', self.app_manager)

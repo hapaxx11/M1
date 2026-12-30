@@ -21,6 +21,7 @@
 #include "m1_sdcard_detect.h"
 #include "m1_esp32_hal.h"
 #include "m1_cli.h"
+#include "cli_abort.h"
 #include "m1_sub_ghz.h"
 #include "m1_sub_ghz_api.h"
 #include "subghz_rx_edge_filter.h"
@@ -284,7 +285,8 @@ void USART1_IRQHandler(void)
 		{ // add device ID
 			logdb_rx_buffer[1] = TASK_NOTIFY_USART1;
 			//send the char to the command line task
-			xTaskNotifyFromISR(cmdLineTaskHandle, (uint32_t)logdb_rx_buffer[0], eSetValueWithOverwrite , &xHigherPriorityTaskWoken);
+			cli_abort_set_from_isr(logdb_rx_buffer[0]);
+				xTaskNotifyFromISR(cmdLineTaskHandle, (uint32_t)logdb_rx_buffer[0], eSetValueWithOverwrite , &xHigherPriorityTaskWoken);
 		}
 		portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 #endif // #ifdef M1_DEBUG_CLI_ENABLE

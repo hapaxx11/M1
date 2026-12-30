@@ -45,3 +45,12 @@ def select_first_file(client: M1Hil) -> bool:
         if _has_file_icon(_frame(client)):
             return True
     return False
+
+
+def select_named_file(client: M1Hil, directory: str, name: str) -> bool:
+    entries = client.list_files(directory)
+    ordered = sorted(entries, key=lambda entry: (not entry[1], entry[0].casefold()))
+    selected = next(index for index, entry in enumerate(ordered, 1)
+                    if entry[0] == name and not entry[1])
+    _click(client, "down", selected)
+    return _has_file_icon(_frame(client))

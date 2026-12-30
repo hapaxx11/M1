@@ -11,12 +11,14 @@
 extern SubGhzKeyParams replay_captured_params;
 extern SubGhzKeyExtension replay_captured_extension;
 extern uint8_t replay_captured_raw[40];
+extern uint8_t replay_captured_repetitions;
 
 void setUp(void)
 {
     memset(&replay_captured_params, 0, sizeof(replay_captured_params));
     memset(&replay_captured_extension, 0, sizeof(replay_captured_extension));
     memset(replay_captured_raw, 0, sizeof(replay_captured_raw));
+    replay_captured_repetitions = 0;
     remove("/tmp/test_replay_tmp.sgh");
 }
 
@@ -167,6 +169,29 @@ static void test_elero_replay_preserves_complete_raw_frame(void)
     }
 }
 
+static void test_repeat_field_controls_generic_replay(void)
+{
+    const flipper_subghz_key_capture_t capture = {
+        .frequency = 433920000, .preset = "FuriHalSubGhzPresetOok650Async",
+        .protocol = "Princeton", .bit_count = 24, .key = 0x74BADE, .te = 403,
+    };
+    for (uint8_t native = 0; native < 2u; native++) {
+        const char *path = native ? "/tmp/replay_repeat.sgh" : "/tmp/replay_repeat.sub";
+        TEST_ASSERT_TRUE(flipper_subghz_save_key_capture(path, native, &capture));
+        FILE *file = fopen(path, "ab");
+        TEST_ASSERT_NOT_NULL(file);
+        fprintf(file, "Repeat: 7\n");
+        fclose(file);
+        TEST_ASSERT_EQUAL_UINT8(0, subghz_replay_flipper_to_tmp(path));
+        TEST_ASSERT_EQUAL_UINT32(7, replay_captured_params.repeat);
+        TEST_ASSERT_EQUAL_UINT8(7, replay_captured_repetitions);
+        TEST_ASSERT_EQUAL_UINT8(0, subghz_replay_flipper_to_tmp_repeat(path, 2));
+        TEST_ASSERT_EQUAL_UINT32(2, replay_captured_params.repeat);
+        TEST_ASSERT_EQUAL_UINT8(2, replay_captured_repetitions);
+        remove(path);
+    }
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -175,5 +200,6 @@ int main(void)
     RUN_TEST(test_honda_v10_and_mitsubishi_v1_replay_keep_auxiliary_words);
     RUN_TEST(test_audi_v3_replay_preserves_check_and_credentials);
     RUN_TEST(test_elero_replay_preserves_complete_raw_frame);
+    RUN_TEST(test_repeat_field_controls_generic_replay);
     return UNITY_END();
 }

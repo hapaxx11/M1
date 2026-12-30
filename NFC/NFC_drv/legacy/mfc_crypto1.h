@@ -15,6 +15,8 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include "mfc_layout.h"
 
 /* Crypto-1 LFSR state (48-bit) */
 typedef struct {
@@ -40,13 +42,17 @@ uint32_t crypto1_word(crypto1_state_t *s, uint32_t in, uint8_t is_encrypted);
 /* Generate parity bit for one byte using cipher stream */
 uint8_t crypto1_parity_bit(crypto1_state_t *s);
 
+/* Encrypt a frame and pack 8 data bits plus encrypted parity per byte. */
+bool mfc_crypto1_pack_frame(crypto1_state_t *state,
+                            const uint8_t *plain, uint8_t length,
+                            uint8_t *packed, size_t capacity, uint16_t *bit_length);
+
 /* PRNG successor: step the MIFARE Classic PRNG n times */
 uint32_t mfc_prng_successor(uint32_t x, uint32_t n);
 
 /* --- High-level MIFARE Classic operations --- */
 
 #define MFC_KEY_LEN         6
-#define MFC_BLOCK_SIZE      16
 #define MFC_AUTH_CMD_A      0x60
 #define MFC_AUTH_CMD_B      0x61
 
@@ -73,5 +79,10 @@ bool mfc_auth(crypto1_state_t *state,
 bool mfc_read_block_crypto(crypto1_state_t *state,
                            uint8_t blockNo,
                            uint8_t out[MFC_BLOCK_SIZE]);
+
+/* Write one block using an authenticated state, including both ACK phases. */
+bool mfc_write_block_crypto(crypto1_state_t *state,
+                            uint8_t blockNo,
+                            const uint8_t data[MFC_BLOCK_SIZE]);
 
 #endif /* MFC_CRYPTO1_H_ */

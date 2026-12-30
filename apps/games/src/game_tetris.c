@@ -515,7 +515,7 @@ static void tet_draw(void)
     }
 
     /* Side panel: next piece, score, level, lines */
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
 
     u8g2_DrawStr(&m1_u8g2, TET_PANEL_X, 8, "NEXT");
 
@@ -570,7 +570,7 @@ static void tet_draw_title(void)
     u8g2_SetFont(&m1_u8g2, M1_DISP_LARGE_FONT_2B);
     u8g2_DrawStr(&m1_u8g2, 18, 25, "TETRIS");
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
     u8g2_DrawStr(&m1_u8g2, 22, 42, "Press OK to start");
     m1_button_bar_draw(arrowleft_8x8, "Move", ok_circle_8x8, "Rot",
                        arrowright_8x8, NULL);

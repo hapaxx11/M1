@@ -199,6 +199,62 @@ void test_mfkey32_vector_crypto1_keystream_nonzero(void)
     TEST_ASSERT_NOT_EQUAL(0u, s.even);
 }
 
+static uint8_t packed_bit(const uint8_t *data, uint16_t position)
+{
+    return (data[position >> 3] >> (position & 7U)) & 1U;
+}
+
+void test_crypto1_pack_frame_matches_word_cipher_and_encrypted_parity(void)
+{
+    const uint8_t plain[8] = {0x10, 0x32, 0x54, 0x76, 0x98, 0xBA, 0xDC, 0xFE};
+    crypto1_state_t packed_state;
+    crypto1_state_t word_state;
+    crypto1_state_t parity_state;
+    crypto1_init(&packed_state, 0xA0A1A2A3A4A5ull);
+    crypto1_init(&word_state, 0xA0A1A2A3A4A5ull);
+    crypto1_init(&parity_state, 0xA0A1A2A3A4A5ull);
+
+    uint8_t packed[9];
+    uint16_t bits = 0;
+    TEST_ASSERT_TRUE(mfc_crypto1_pack_frame(
+        &packed_state, plain, sizeof(plain), packed, sizeof(packed), &bits));
+    TEST_ASSERT_EQUAL_UINT16(72, bits);
+    for (uint8_t i = 0; i < sizeof(plain); i++) {
+        if (i % 4U == 0) {
+            uint32_t expected = crypto1_word(&word_state, 0, 0);
+            for (uint8_t j = 0; j < 4U; j++) {
+                uint8_t expected_byte = plain[i + j] ^ (uint8_t)(expected >> (24U - j * 8U));
+                uint8_t actual = 0;
+                for (uint8_t bit = 0; bit < 8U; bit++)
+                    actual |= packed_bit(packed, (uint16_t)(i + j) * 9U + bit) << bit;
+                TEST_ASSERT_EQUAL_HEX8(expected_byte, actual);
+            }
+        }
+        (void)crypto1_byte(&parity_state, 0, 0);
+        uint8_t expected_parity = (uint8_t)__builtin_parity(plain[i]) ^
+                                  crypto1_parity_bit(&parity_state);
+        TEST_ASSERT_EQUAL_UINT8(expected_parity, packed_bit(packed, (uint16_t)i * 9U + 8U));
+    }
+}
+
+void test_crypto1_pack_frame_bounds_and_invalid_inputs(void)
+{
+    uint8_t plain[18] = {0};
+    uint8_t packed[21];
+    uint16_t bits = 0;
+    crypto1_state_t state;
+    crypto1_init(&state, 0xA0A1A2A3A4A5ull);
+    TEST_ASSERT_TRUE(mfc_crypto1_pack_frame(
+        &state, plain, sizeof(plain), packed, sizeof(packed), &bits));
+    TEST_ASSERT_EQUAL_UINT16(162, bits);
+    TEST_ASSERT_FALSE(mfc_crypto1_pack_frame(&state, plain, 18, packed, 20, &bits));
+    TEST_ASSERT_FALSE(mfc_crypto1_pack_frame(&state, plain, 0, packed, sizeof(packed), &bits));
+    TEST_ASSERT_FALSE(mfc_crypto1_pack_frame(NULL, plain, 1, packed, sizeof(packed), &bits));
+    TEST_ASSERT_FALSE(mfc_crypto1_pack_frame(&state, NULL, 1, packed, sizeof(packed), &bits));
+    TEST_ASSERT_FALSE(mfc_crypto1_pack_frame(&state, plain, 1, NULL, sizeof(packed), &bits));
+    TEST_ASSERT_FALSE(mfc_crypto1_pack_frame(&state, plain, 1, packed, sizeof(packed), NULL));
+}
+
 /* -------------------------------------------------------------------------- */
 
 int main(void)
@@ -220,6 +276,8 @@ int main(void)
 
     RUN_TEST(test_mfkey32_vector_prng_consistency);
     RUN_TEST(test_mfkey32_vector_crypto1_keystream_nonzero);
+    RUN_TEST(test_crypto1_pack_frame_matches_word_cipher_and_encrypted_parity);
+    RUN_TEST(test_crypto1_pack_frame_bounds_and_invalid_inputs);
 
     return UNITY_END();
 }

@@ -28,6 +28,8 @@
 #include "irsnd.h"
 #include "m1_system.h"
 #include "m1_gpio.h"
+#include "m1_rpc.h"
+#include "m1_wdt_hw.h"
 #include "ff.h"
 
 #ifdef M1_APP_FILE_IMPORT_ENABLE
@@ -68,13 +70,12 @@ static TimerHandle_t ir_tx_timer_hdl = NULL;
 /* Shared OTA buffer for raw IR transmission (used by universal + custom). */
 static uint16_t s_ir_raw_ota_buffer[FLIPPER_IR_RAW_MAX_SAMPLES];
 
-uint16_t *infrared_raw_ota_buffer(void)
-{
-	return s_ir_raw_ota_buffer;
-}
-
 static IRMP_DATA 			irmp_loopback_data;
 static uint8_t				new_remote_learned;
+static char *s_ir_rpc_path;
+static flipper_ir_signal_t *s_ir_rpc_signal;
+static bool s_ir_rpc_sending;
+static bool s_ir_rpc_once;
 
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
@@ -93,7 +94,7 @@ static void infrared_encode_timer_cb(TimerHandle_t xTimer);
 
 #ifdef M1_APP_FILE_IMPORT_ENABLE
 static bool ir_find_next_filename(char *path, size_t path_size);
-static bool ir_save_learned_signal(const IRMP_DATA *data);
+static bool ir_save_learned_signal(const IRMP_DATA *data, const flipper_ir_signal_t *raw);
 #endif
 
 /*************** F U N C T I O N   I M P L E M E N T A T I O N ****************/
@@ -266,38 +267,74 @@ void infrared_universal_remotes(void)
 
 
 
-/*============================================================================*/
-/**
-  * @brief
-  * @param
-  * @retval
-  */
-/*============================================================================*/
-void infrared_learn_new_remote(void)
+static void infrared_show_reading(void)
 {
-	S_M1_Buttons_Status this_button_status;
-	S_M1_Main_Q_t q_item;
-	BaseType_t ret;
-	char ir_data[24];
-
-	infrared_decode_sys_init();
-	irmp_init();
-
-	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
-
-	/* Draw initial "Reading..." screen */
 	m1_u8g2_firstpage();
 	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 	u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
 	u8g2_DrawXBMP(&m1_u8g2, 2, 2, 48, 25, remote_48x25);
 	u8g2_DrawStr(&m1_u8g2, 60, 20, "Reading...");
 	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-
 	m1_u8g2_nextpage();
+}
+
+static void infrared_show_captured(uint16_t raw_count, bool debug)
+{
+	char ir_data[24];
+
+	m1_u8g2_firstpage();
+	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+	u8g2_DrawStr(&m1_u8g2, 4, 10, "Signal Captured");
+	u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_B);
+	if (new_remote_learned == 2)
+	{
+		u8g2_DrawStr(&m1_u8g2, 4, 22, "RAW");
+		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+		snprintf(ir_data, sizeof(ir_data), "Samples: %u",
+		         (unsigned)raw_count);
+		u8g2_DrawStr(&m1_u8g2, 4, 32, ir_data);
+	}
+	else
+	{
+		u8g2_DrawStr(&m1_u8g2, 4, 22, irmp_protocol_names[irmp_data.protocol]);
+		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+		snprintf(ir_data, sizeof(ir_data), "Addr: 0x%04X", irmp_data.address);
+		u8g2_DrawStr(&m1_u8g2, 4, 32, ir_data);
+		snprintf(ir_data, sizeof(ir_data), "Cmd:  0x%04X", irmp_data.command);
+		u8g2_DrawStr(&m1_u8g2, 4, 42, ir_data);
+		if (debug && (irmp_data.flags & IRMP_FLAG_REPETITION))
+			u8g2_DrawStr(&m1_u8g2, 4, 52, "R");
+	}
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+#ifdef M1_APP_FILE_IMPORT_ENABLE
+	if (debug)
+		m1_button_bar_draw(arrowleft_8x8, "Back", NULL, NULL, NULL, NULL);
+	else
+		m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Save", arrowright_8x8, "Send");
+#endif
+	m1_u8g2_nextpage();
+}
+
+static void infrared_receive(bool debug)
+{
+	S_M1_Buttons_Status this_button_status;
+	S_M1_Main_Q_t q_item;
+	BaseType_t ret;
+	flipper_ir_raw_feed_t raw_feed;
+
+	flipper_ir_raw_feed_init(&raw_feed, "Raw", 38000, 0.33f);
+	infrared_decode_sys_init();
+	irmp_init();
+
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
+
+	infrared_show_reading();
 
 	while (1)
 	{
-		ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
+		m1_wdt_reset();
+		ret = xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(50));
 		if (ret != pdTRUE)
 			continue;
 
@@ -312,23 +349,32 @@ void infrared_learn_new_remote(void)
 				memcpy(&irmp_loopback_data, &irmp_data, sizeof(IRMP_DATA));
 				new_remote_learned = 1;
 
-				/* Show decoded signal with save hint */
-				m1_u8g2_firstpage();
-				u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-				u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-				u8g2_DrawStr(&m1_u8g2, 4, 10, "Signal Captured:");
-				u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_B);
-				u8g2_DrawStr(&m1_u8g2, 4, 22, irmp_protocol_names[irmp_data.protocol]);
-				u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-				snprintf(ir_data, sizeof(ir_data), "Addr: 0x%04X", irmp_data.address);
-				u8g2_DrawStr(&m1_u8g2, 4, 32, ir_data);
-				snprintf(ir_data, sizeof(ir_data), "Cmd:  0x%04X", irmp_data.command);
-				u8g2_DrawStr(&m1_u8g2, 4, 42, ir_data);
-				u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-#ifdef M1_APP_FILE_IMPORT_ENABLE
-				m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Save", NULL, NULL);
-#endif
-				m1_u8g2_nextpage();
+				infrared_show_captured(raw_feed.sig.raw.sample_count, debug);
+			}
+			else if (new_remote_learned == 0)
+			{
+				uint32_t te = q_item.q_data.ir_rx_data.ir_edge_te;
+				uint8_t dir = q_item.q_data.ir_rx_data.ir_edge_dir;
+				if (te > IRMP_TIMEOUT_TIME)
+				{
+					if (raw_feed.sig.raw.sample_count >= 8U &&
+					    flipper_ir_raw_feed_finish(&raw_feed))
+					{
+						new_remote_learned = 2;
+						infrared_show_captured(raw_feed.sig.raw.sample_count, debug);
+					}
+				}
+				else if (te != 0U)
+				{
+					flipper_ir_raw_feed_push(&raw_feed,
+						dir == EDGE_DET_RISING ? (int32_t)te : -(int32_t)te);
+				}
+			}
+			if (debug && new_remote_learned)
+			{
+				new_remote_learned = 0;
+				raw_feed.sig.raw.sample_count = 0;
+				raw_feed.overflow = false;
 			}
 		}
 		else if (q_item.q_evt_type == Q_EVENT_KEYPAD)
@@ -343,14 +389,30 @@ void infrared_learn_new_remote(void)
 				xQueueReset(main_q_hdl);
 				break;
 			}
-			else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK ||
-			         this_button_status.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK)
+			else if (!debug &&
+			         (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK ||
+			          this_button_status.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK))
 			{
 #ifdef M1_APP_FILE_IMPORT_ENABLE
 				if (new_remote_learned)
 				{
+					if (this_button_status.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK)
+					{
+						infrared_decode_sys_deinit();
+						xQueueReset(main_q_hdl);
+						if (new_remote_learned == 2)
+							infrared_send_raw_signal(&raw_feed.sig);
+						else
+							infrared_send_parsed_signal(&irmp_loopback_data);
+						infrared_decode_sys_init();
+						irmp_init();
+						m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
+						infrared_show_captured(raw_feed.sig.raw.sample_count, debug);
+						continue;
+					}
 					/* Save the learned signal as a .ir file */
-					bool saved = ir_save_learned_signal(&irmp_loopback_data);
+					bool saved = ir_save_learned_signal(&irmp_loopback_data,
+						new_remote_learned == 2 ? &raw_feed.sig : NULL);
 
 					/* Show save result */
 					m1_u8g2_firstpage();
@@ -372,14 +434,7 @@ void infrared_learn_new_remote(void)
 					m1_buzzer_notification();
 					vTaskDelay(pdMS_TO_TICKS(1500));
 
-					/* Return to "Reading..." */
-					m1_u8g2_firstpage();
-					u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-					u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-					u8g2_DrawXBMP(&m1_u8g2, 2, 2, 48, 25, remote_48x25);
-					u8g2_DrawStr(&m1_u8g2, 60, 20, "Reading...");
-					u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-					m1_u8g2_nextpage();
+					infrared_show_reading();
 				}
 				else
 #endif /* M1_APP_FILE_IMPORT_ENABLE */
@@ -393,8 +448,19 @@ void infrared_learn_new_remote(void)
 			}
 		}
 	}
-} // void infrared_learn_new_remote(void)
+} // void infrared_receive(bool debug)
 
+
+void infrared_learn_new_remote(void)
+{
+	infrared_receive(false);
+}
+
+
+void infrared_debug_rx(void)
+{
+	infrared_receive(true);
+}
 
 
 /*============================================================================*/
@@ -421,18 +487,7 @@ bool infrared_capture_one_signal(IRMP_DATA *out_data)
 
 	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
 
-	/* Show "Learning" screen */
-	m1_u8g2_firstpage();
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
-	u8g2_DrawStr(&m1_u8g2, 4, 11, "Learning Signal");
-	u8g2_DrawHLine(&m1_u8g2, 0, 12, 128);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-	u8g2_DrawStr(&m1_u8g2, 4, 28, "Point remote at M1");
-	u8g2_DrawStr(&m1_u8g2, 4, 39, "then press a button.");
-	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-	m1_draw_bottom_bar(&m1_u8g2, NULL, NULL, NULL, NULL);
-	m1_u8g2_nextpage();
+	infrared_show_reading();
 
 	while (1)
 	{
@@ -655,14 +710,14 @@ static bool ir_find_next_filename(char *path, size_t path_size)
  * Returns true on success.
  */
 /*============================================================================*/
-static bool ir_save_learned_signal(const IRMP_DATA *data)
+static bool ir_save_learned_signal(const IRMP_DATA *data, const flipper_ir_signal_t *raw)
 {
 	flipper_file_t ff;
 	flipper_ir_signal_t sig;
 	char path[64];
 	const char *proto_name;
 
-	if (data == NULL)
+	if (data == NULL && raw == NULL)
 		return false;
 
 	if (!ir_find_next_filename(path, sizeof(path)))
@@ -677,10 +732,16 @@ static bool ir_save_learned_signal(const IRMP_DATA *data)
 		return false;
 	}
 
-	/* Populate the signal structure */
+	if (raw != NULL)
+	{
+		sig = *raw;
+		if (sig.name[0] == '\0')
+			snprintf(sig.name, FLIPPER_IR_NAME_MAX_LEN, "Raw");
+	}
+	else
+	{
 	memset(&sig, 0, sizeof(sig));
 	sig.type = FLIPPER_IR_SIGNAL_PARSED;
-	sig.valid = true;
 
 	/* Build a descriptive name from protocol */
 	proto_name = flipper_ir_irmp_to_proto(data->protocol);
@@ -690,6 +751,8 @@ static bool ir_save_learned_signal(const IRMP_DATA *data)
 	sig.parsed.address = data->address;
 	sig.parsed.command = data->command;
 	sig.parsed.flags = data->flags;
+	}
+	sig.valid = true;
 
 	if (!flipper_ir_write_signal(&ff, &sig))
 	{
@@ -1056,28 +1119,94 @@ void infrared_encode_sys_deinit(void)
 
 
 
-/*============================================================================*/
-/*
- * Transmit a raw Flipper .ir signal and block until completion or cancel.
- *
- * Converts the signed mark/space timing array into the OTA uint16_t format
- * (LSB=1 mark, LSB=0 space) and drives TIM16 directly, matching the raw path
- * used by m1_ir_universal.c. Returns when the ISR posts Q_EVENT_IRRED_TX,
- * the user presses BACK, or a 3-second safety deadline expires.
- */
-/*============================================================================*/
-void infrared_send_raw_signal(const flipper_ir_signal_t *sig)
+bool infrared_parsed_start(const IRMP_DATA *data)
+{
+	if (data == NULL || data->protocol == IRMP_UNKNOWN_PROTOCOL)
+		return false;
+
+	irmp_data = *data;
+	infrared_encode_sys_init();
+	if (!irsnd_generate_tx_data(irmp_data))
+	{
+		infrared_encode_sys_deinit();
+		return false;
+	}
+	infrared_transmit(1);
+	infrared_transmit(0);
+	return true;
+}
+
+bool infrared_wait_tx_completion(bool parsed)
 {
 	S_M1_Main_Q_t q;
+	bool tx_event_seen = false;
+	bool completed = false;
+	uint32_t deadline = HAL_GetTick() + 3000;
+
+	while ((int32_t)(HAL_GetTick() - deadline) < 0)
+	{
+		if (parsed && infrared_transmit(0) == IR_TX_COMPLETED)
+		{
+			completed = tx_event_seen;
+			break;
+		}
+		if (xQueueReceive(main_q_hdl, &q, pdMS_TO_TICKS(50)) == pdTRUE)
+		{
+			if (q.q_evt_type == Q_EVENT_IRRED_TX)
+			{
+				tx_event_seen = true;
+				if (!parsed)
+				{
+					completed = true;
+					break;
+				}
+			}
+			else if (q.q_evt_type == Q_EVENT_KEYPAD)
+			{
+				S_M1_Buttons_Status bs;
+				if (xQueueReceive(button_events_q_hdl, &bs, 0) == pdTRUE &&
+				    bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+					break;
+			}
+		}
+	}
+
+	if (!completed)
+	{
+		ir_ota_data_tx_active = FALSE;
+		__HAL_TIM_DISABLE(&Timerhdl_IrTx);
+		irsnd_off();
+		if (parsed)
+			m1_ir_ota_frame_post_process(0xFF);
+	}
+	infrared_encode_sys_deinit();
+	xQueueReset(main_q_hdl);
+	return completed;
+}
+
+bool infrared_send_parsed_signal(const IRMP_DATA *data)
+{
+	return infrared_parsed_start(data) && infrared_wait_tx_completion(true);
+}
+
+/*============================================================================*/
+/*
+ * Start a raw Flipper .ir signal without waiting for completion.
+ *
+ * Converts the signed mark/space timing array into the shared OTA uint16_t
+ * buffer (LSB=1 mark, LSB=0 space) and starts TIM16 directly.
+ */
+/*============================================================================*/
+bool infrared_raw_start(const flipper_ir_signal_t *sig)
+{
 	uint16_t i;
 	uint16_t ota_len;
 	uint32_t duration;
-	uint8_t tx_done = 0;
 
 	if (sig == NULL || !sig->valid || sig->type != FLIPPER_IR_SIGNAL_RAW ||
 	    sig->raw.sample_count == 0)
 	{
-		return;
+		return false;
 	}
 
 	ota_len = sig->raw.sample_count;
@@ -1123,39 +1252,133 @@ void infrared_send_raw_signal(const flipper_ir_signal_t *sig)
 	if (ota_len > 1)
 		Timerhdl_IrTx.Instance->ARR = s_ir_raw_ota_buffer[++ir_ota_data_tx_counter];
 
-	uint32_t deadline = HAL_GetTick() + 3000;
-	while (!tx_done)
-	{
-		if (HAL_GetTick() >= deadline)
-			break;
+	return true;
+}
 
-		if (xQueueReceive(main_q_hdl, &q, pdMS_TO_TICKS(50)) == pdTRUE)
-		{
-			if (q.q_evt_type == Q_EVENT_IRRED_TX)
-			{
-				tx_done = 1;
-			}
-			else if (q.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				S_M1_Buttons_Status bs;
-				if (xQueueReceive(button_events_q_hdl, &bs, 0) == pdTRUE &&
-				    bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-					break;
-			}
-		}
-	}
+bool infrared_send_raw_signal(const flipper_ir_signal_t *sig)
+{
+	bool completed;
 
-	if (!tx_done)
-	{
-		ir_ota_data_tx_active = FALSE;
-		__HAL_TIM_DISABLE(&Timerhdl_IrTx);
-		irsnd_off();
-	}
-
+	if (!infrared_raw_start(sig))
+		return false;
+	completed = infrared_wait_tx_completion(false);
 	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
+	return completed;
+}
+
+bool infrared_signal_start(const flipper_ir_signal_t *signal)
+{
+	if (!signal || !signal->valid) return false;
+	if (signal->type == FLIPPER_IR_SIGNAL_RAW) return infrared_raw_start(signal);
+	if (signal->type != FLIPPER_IR_SIGNAL_PARSED) return false;
+
+	IRMP_DATA data = {0};
+	data.protocol = signal->parsed.protocol;
+	data.address = signal->parsed.address;
+	data.command = signal->parsed.command;
+	data.flags = signal->parsed.flags;
+	return infrared_parsed_start(&data);
+}
+
+bool infrared_tx_ok_held(void)
+{
+	return HAL_GPIO_ReadPin(BUTTON_OK_GPIO_Port, BUTTON_OK_Pin) == BUTTON_PRESS_STATE ||
+	       m1_rpc_ok_held;
+}
+
+static void ir_rpc_stop_signal(void)
+{
+	if (!s_ir_rpc_signal) return;
+	ir_ota_data_tx_active = FALSE;
+	__HAL_TIM_DISABLE(&Timerhdl_IrTx);
+	irsnd_off();
+	if (s_ir_rpc_signal->type == FLIPPER_IR_SIGNAL_PARSED)
+		m1_ir_ota_frame_post_process(0xFF);
 	infrared_encode_sys_deinit();
-	xQueueReset(main_q_hdl);
-} // void infrared_send_raw_signal(void)
+	free(s_ir_rpc_signal);
+	s_ir_rpc_signal = NULL;
+	s_ir_rpc_sending = false;
+	s_ir_rpc_once = false;
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
+}
+
+bool ir_rpc_load(const char *path)
+{
+	if (!path || s_ir_rpc_path || flipper_ir_count_signals(path) == 0) return false;
+	char *copy = malloc(strlen(path) + 1U);
+	if (!copy) return false;
+	strcpy(copy, path);
+	s_ir_rpc_path = copy;
+	return true;
+}
+
+bool ir_rpc_button(const uint8_t *selector, uint16_t length, bool once)
+{
+	if (!s_ir_rpc_path || s_ir_rpc_signal || !selector || length < 2U) return false;
+	uint16_t index = 0;
+	char name[FLIPPER_IR_NAME_MAX_LEN];
+	const char *name_ptr = NULL;
+	if (selector[0] == IR_RPC_SELECTOR_INDEX) {
+		if (length != 3U) return false;
+		index = (uint16_t)selector[1] | ((uint16_t)selector[2] << 8U);
+	} else if (selector[0] == IR_RPC_SELECTOR_NAME) {
+		if (length > sizeof(name)) return false;
+		memcpy(name, selector + 1, length - 1U);
+		name[length - 1U] = '\0';
+		name_ptr = name;
+	} else {
+		return false;
+	}
+
+	flipper_ir_signal_t *signal = malloc(sizeof(*signal));
+	if (!signal) return false;
+	if (!flipper_ir_find_signal(s_ir_rpc_path, index, name_ptr, signal)) {
+		free(signal);
+		return false;
+	}
+	s_ir_rpc_signal = signal;
+	if (!infrared_signal_start(s_ir_rpc_signal)) {
+		ir_rpc_stop_signal();
+		return false;
+	}
+	s_ir_rpc_sending = true;
+	s_ir_rpc_once = once;
+	return true;
+}
+
+bool ir_rpc_release(void)
+{
+	if (!s_ir_rpc_sending) return false;
+	ir_rpc_stop_signal();
+	return true;
+}
+
+void ir_rpc_poll(void)
+{
+	if (!s_ir_rpc_sending || !s_ir_rpc_signal) return;
+	bool parsed = s_ir_rpc_signal->type == FLIPPER_IR_SIGNAL_PARSED;
+	bool complete = parsed ? infrared_transmit(0) == IR_TX_COMPLETED : !ir_ota_data_tx_active;
+	if (complete) {
+		if (s_ir_rpc_once) {
+			ir_rpc_stop_signal();
+			return;
+		}
+		infrared_encode_sys_deinit();
+		if (!infrared_signal_start(s_ir_rpc_signal)) ir_rpc_stop_signal();
+	}
+}
+
+void ir_rpc_cleanup(void)
+{
+	ir_rpc_stop_signal();
+	free(s_ir_rpc_path);
+	s_ir_rpc_path = NULL;
+}
+
+bool ir_rpc_loaded(void)
+{
+	return s_ir_rpc_path != NULL;
+}
 
 
 

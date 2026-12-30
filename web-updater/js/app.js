@@ -34,6 +34,7 @@ import {
     downloadFirmware,
     downloadAsset,
     fetchReleases,
+    selectAssetBundle,
     verifyAsset,
     verifyFirmware,
 } from './github-releases.js';
@@ -91,7 +92,7 @@ function cacheElements() {
         'local-file-input', 'local-file-name',
         'btn-flash', 'flash-section',
         'chk-install-firmware',
-        'chk-install-assets', 'asset-package-note',
+        'chk-install-assets', 'asset-package', 'asset-package-note',
         'progress-section', 'progress-bar', 'progress-text', 'progress-detail',
         'log-output',
         'browser-warning',
@@ -280,6 +281,10 @@ function updateProgress(percent, text, detail = '') {
     elements['progress-detail'].textContent = detail;
 }
 
+function selectedAssetsBundle(release = getSelectedRelease()) {
+    return selectAssetBundle(release, elements['asset-package']?.value);
+}
+
 function updateFlashButton() {
     elements['chk-install-firmware'].disabled = isFlashing;
     updateAssetsOption();
@@ -289,7 +294,7 @@ function updateFlashButton() {
     const installFw = elements['chk-install-firmware']?.checked ?? true;
     const selectedRelease = getSelectedRelease();
     const hasSelectedData = elements['chk-install-assets']?.checked &&
-        selectedRelease?.assetsBundle;
+        selectedAssetsBundle(selectedRelease);
     const canFw = installFw && (hasRelease || hasLocalFile);
     const canDataOnly = !installFw && hasSelectedData;
     elements['btn-flash'].disabled =
@@ -304,12 +309,18 @@ function getSelectedRelease() {
 }
 
 function updateAssetsOption() {
-    const asset = getSelectedRelease()?.assetsBundle;
+    const release = getSelectedRelease();
+    const asset = selectedAssetsBundle(release);
     const checkbox = elements['chk-install-assets'];
+    const selector = elements['asset-package'];
     checkbox.disabled = !asset || isFlashing;
+    selector.disabled = !asset || isFlashing;
     if (!asset) checkbox.checked = false;
+    const essential = selector.value !== 'full' && release?.assetsEssentialBundle;
     elements['asset-package-note'].textContent = asset
-        ? `${formatSize(asset.size)} · databases, playlists, apps and source notices`
+        ? `${formatSize(asset.size)} · ${essential ?
+            'apps, NFC resources, universal IR and model metadata' :
+            'full IR remote library, apps and source notices'}`
         : 'Select a release with an asset bundle.';
 }
 
@@ -513,7 +524,7 @@ async function handleFlash() {
 
         let files = [];
         if (installAssets) {
-            const asset = release?.assetsBundle;
+            const asset = selectedAssetsBundle(release);
             if (!asset) {
                 throw new Error('The selected release does not provide the SD-card asset bundle');
             }
@@ -729,6 +740,10 @@ function init() {
     // Flash option checkboxes
     elements['chk-install-firmware'].addEventListener('change', updateFlashButton);
     elements['chk-install-assets'].addEventListener('change', updateFlashButton);
+    elements['asset-package'].addEventListener('change', () => {
+        updateAssetsOption();
+        updateFlashButton();
+    });
 
     // Android: show troubleshooting tips and USB permission button
     if (isAndroid) {

@@ -12,8 +12,13 @@
 #include "nfc_classify.h"
 #include "nfc_card_info.h"
 #include "nfc_ntag.h"
+#include "nfc_slix.h"
 #include "rfal_nfc.h"
 #include "legacy/nfc_driver.h"   // Use Emu_SetNfcA, Emu_Clear
+
+/* Card dumps and credentials must not be emitted through debug logging. */
+#undef platformLog
+#define platformLog(...) do { if (0) M1_LOG_I("NFC", __VA_ARGS__); } while (0)
 
 /* --------- (Optional) Mutex usage setting ---------
  * If needed, define NFC_CTX_USE_MUTEX in project settings and
@@ -65,6 +70,8 @@ static const char* family_to_title(uint8_t family)
 #ifdef M1NFC_FAM_T4T
     if (family == M1NFC_FAM_T4T)        return "Type 4A";
 #endif
+    if (family == M1NFC_FAM_NTAG4XX)    return "NTAG4xx";
+    if (family == M1NFC_FAM_EMV)        return "EMV";
 #ifdef M1NFC_FAM_DESFIRE
     if (family == M1NFC_FAM_DESFIRE)    return "DESFire";
 #endif
@@ -138,6 +145,7 @@ nfc_run_ctx_t* nfc_ctx_get(void)
 void nfc_run_ctx_init(nfc_run_ctx_t* c)
 {
     if (!c) return;
+    s_t2t_version_len = 0;
     memset(c, 0, sizeof(*c));
 
     /* File/state: Not yet selected → Start in error state */
@@ -193,6 +201,7 @@ void nfc_ctx_begin_live(void)
     g_nfc_ctx.file.source_kind = LIVE_CARD;
     g_nfc_ctx.file.path[0]     = '\0';    /* No file path */
     g_nfc_ctx.file.sys_error   = 0;       /* Valid state */
+    g_nfc_ctx.t2t.ultralight_c = false;
     nfc_ctx_clear_dump();   // Clear previously loaded dump
     nfc_ctx_unlock();
 }
@@ -235,6 +244,30 @@ void nfc_ctx_refresh_ui(void)
 {
     nfc_ctx_lock();
     const char* t = family_to_title(g_nfc_ctx.head.family);
+    nfc_mfc_plus_info_t plus;
+    char plus_title[NFC_TITLE_MAX];
+    if (nfc_mfc_plus_identify_card(g_nfc_ctx.head.a.sak, g_nfc_ctx.head.a.atqa[0],
+                                   g_nfc_ctx.head.a.ats, g_nfc_ctx.head.a.ats_len,
+                                   g_nfc_ctx.desfire.version,
+                                   g_nfc_ctx.desfire.version_valid ?
+                                       NFC_DESFIRE_VERSION_SIZE : 0U, &plus)) {
+        snprintf(plus_title, sizeof(plus_title), "Plus %s SL%u",
+                 nfc_mfc_plus_type_name(plus.type), plus.security_level);
+        t = plus_title;
+    }
+    if (g_nfc_ctx.head.family == M1NFC_FAM_NTAG4XX) {
+        const char *model = ntag4xx_type_name(g_nfc_ctx.desfire.version,
+                                              sizeof(g_nfc_ctx.desfire.version));
+        if (model) t = model;
+    }
+    if (g_nfc_ctx.head.family == M1NFC_FAM_15693) {
+        const char *model = nfc_slix_type_name(g_nfc_ctx.head.uid, g_nfc_ctx.head.uid_len);
+        if (model) t = model;
+    }
+    if (g_nfc_ctx.head.family == M1NFC_FAM_ST25TB) {
+        const nfc_st25tb_features_t *features = nfc_st25tb_features(g_nfc_ctx.st25tb.type);
+        if (features) t = features->type_name;
+    }
     strncpy(g_nfc_ctx.ui.title_text, t, sizeof(g_nfc_ctx.ui.title_text)-1);
     g_nfc_ctx.ui.title_text[sizeof(g_nfc_ctx.ui.title_text)-1] = '\0';
 
@@ -264,6 +297,8 @@ void nfc_ctx_clear_dump(void)
     g_nfc_ctx.dump.byte_valid_bits = NULL;
     g_nfc_ctx.dump.max_seen_unit = 0;
     g_nfc_ctx.dump.has_dump      = false;
+    g_nfc_ctx.mfc_key_a_mask     = 0;
+    g_nfc_ctx.mfc_key_b_mask     = 0;
     nfc_ctx_unlock();
 }
 
@@ -383,14 +418,27 @@ uint8_t FillNfcContextFromDevice(const rfalNfcDevice* dev)
             c->head.a.atqa[1]  = cr.atqa[1];
             c->head.a.has_sak  = cr.has_sak;
             c->head.a.sak      = cr.sak;
-            c->head.a.ats_len  = 0;
+            if (dev->rfInterface == RFAL_NFC_INTERFACE_ISODEP) {
+                uint8_t ats_len = dev->proto.isoDep.activation.A.Listener.ATSLen;
+                if (ats_len > sizeof(c->head.a.ats)) ats_len = sizeof(c->head.a.ats);
+                memcpy(c->head.a.ats,
+                       &dev->proto.isoDep.activation.A.Listener.ATS, ats_len);
+                c->head.a.ats_len = ats_len;
+            }
             c->head.family     = nfc_classify_family_from_nfca(c->head.a.sak, c->head.a.atqa);
             break;
         }
 
         case RFAL_NFC_LISTEN_TYPE_NFCB:
             c->head.tech = M1NFC_TECH_B;
-            c->head.family = M1NFC_FAM_GENERIC;
+            memcpy(c->head.b.application_data, &dev->dev.nfcb.sensbRes.appData,
+                   sizeof(c->head.b.application_data));
+            memcpy(c->head.b.protocol_info, &dev->dev.nfcb.sensbRes.protInfo,
+                   sizeof(c->head.b.protocol_info));
+            c->head.b.has_metadata = dev->dev.nfcb.sensbResLen >= 12U;
+            c->head.b.is_iso_dep = c->head.b.has_metadata &&
+                                   dev->rfInterface == RFAL_NFC_INTERFACE_ISODEP;
+            c->head.family = c->head.b.is_iso_dep ? M1NFC_FAM_T4T : M1NFC_FAM_GENERIC;
             break;
         case RFAL_NFC_LISTEN_TYPE_NFCF:
             c->head.tech = M1NFC_TECH_F;
@@ -476,7 +524,7 @@ void nfc_ctx_sync_emu(void)
         }
 #endif
 #ifdef M1NFC_FAM_T4T
-        if (c->head.family == M1NFC_FAM_T4T
+        if (c->head.family == M1NFC_FAM_T4T || c->head.family == M1NFC_FAM_NTAG4XX
 #ifdef M1NFC_FAM_DESFIRE
             || c->head.family == M1NFC_FAM_DESFIRE
 #endif
@@ -963,6 +1011,84 @@ void nfc_ctx_clear_manual_pwd(void)
 {
     s_manual_pwd_set = false;
     memset(s_manual_pwd, 0, 4);
+}
+
+bool nfc_ctx_set_auth_key_sized(const uint8_t *key, uint8_t key_size,
+                                nfc_auth_key_owner_t owner)
+{
+    if (!key || (owner == NFC_AUTH_KEY_ULC && key_size != 16U) ||
+        (owner == NFC_AUTH_KEY_DESFIRE && key_size != 16U && key_size != 24U) ||
+        (owner != NFC_AUTH_KEY_ULC && owner != NFC_AUTH_KEY_DESFIRE))
+        return false;
+    nfc_ctx_lock();
+    memcpy(g_nfc_ctx.auth.key, key, key_size);
+    memset(g_nfc_ctx.auth.key + key_size, 0, sizeof(g_nfc_ctx.auth.key) - key_size);
+    g_nfc_ctx.auth.key_size = key_size;
+    g_nfc_ctx.auth.owner = owner;
+    nfc_ctx_unlock();
+    return true;
+}
+
+void nfc_ctx_set_auth_key(const uint8_t key[16], nfc_auth_key_owner_t owner)
+{
+    nfc_ctx_set_auth_key_sized(key, 16U, owner);
+}
+
+uint8_t nfc_ctx_get_auth_key_sized(uint8_t *key_out, uint8_t capacity,
+                                   nfc_auth_key_owner_t owner)
+{
+    if (!key_out) return 0;
+    nfc_ctx_lock();
+    uint8_t size = g_nfc_ctx.auth.owner == owner ? g_nfc_ctx.auth.key_size : 0U;
+    if (size > capacity) size = 0;
+    if (size > 0U) memcpy(key_out, g_nfc_ctx.auth.key, size);
+    nfc_ctx_unlock();
+    return size;
+}
+
+bool nfc_ctx_get_auth_key(uint8_t key_out[16], nfc_auth_key_owner_t owner)
+{
+    return nfc_ctx_get_auth_key_sized(key_out, 16U, owner) == 16U;
+}
+
+void nfc_ctx_set_auth_owner(nfc_auth_key_owner_t owner)
+{
+    nfc_ctx_lock();
+    memset(&g_nfc_ctx.auth, 0, sizeof(g_nfc_ctx.auth));
+    g_nfc_ctx.auth.owner = owner;
+    nfc_ctx_unlock();
+}
+
+bool nfc_ctx_auth_pending(nfc_auth_key_owner_t owner)
+{
+    nfc_ctx_lock();
+    bool pending = g_nfc_ctx.auth.owner == owner;
+    nfc_ctx_unlock();
+    return pending;
+}
+
+void nfc_ctx_clear_auth_key(void)
+{
+    nfc_ctx_lock();
+    g_nfc_ctx.auth.owner = NFC_AUTH_KEY_NONE;
+    g_nfc_ctx.auth.key_size = 0;
+    memset(g_nfc_ctx.auth.key, 0, sizeof(g_nfc_ctx.auth.key));
+    nfc_ctx_unlock();
+}
+
+void nfc_ctx_set_ulc_auth_status(uint8_t status)
+{
+    nfc_ctx_lock();
+    g_nfc_ctx.t2t.ulc_auth_status = status;
+    nfc_ctx_unlock();
+}
+
+uint8_t nfc_ctx_get_ulc_auth_status(void)
+{
+    nfc_ctx_lock();
+    uint8_t status = g_nfc_ctx.t2t.ulc_auth_status;
+    nfc_ctx_unlock();
+    return status;
 }
 
 void nfc_ctx_set_captured_pwd(const uint8_t pwd[4])

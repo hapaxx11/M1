@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import zlib
+
 import m1_ux_audit
 from m1_hil import M1Hil, connect
 from m1_resume import log_pass, resume_targets
@@ -59,7 +61,16 @@ def _open_settings(client: M1Hil) -> None:
     _open_settings_menu(client)
 
 
-def _audit_power_reboot(client: M1Hil) -> M1Hil:
+POWER_REBOOT_TEXT_CRC = 0x80E74AAE
+
+
+def _check_power_reboot_font(frame: bytes) -> None:
+    actual = zlib.crc32(frame[5 * 128:7 * 128])
+    if actual != POWER_REBOOT_TEXT_CRC:
+        raise AssertionError(f"Reboot font region changed unexpectedly: {actual:08X}")
+
+
+def _audit_power_reboot(client: M1Hil, open_main: bool = True) -> M1Hil:
     client = _reboot_settings(client)
     port = client.port.port
     baud = client.port.baudrate
@@ -70,10 +81,12 @@ def _audit_power_reboot(client: M1Hil) -> M1Hil:
     _click(client, "ok")
     confirmation = _wait_change(client, before, 4.0)
     m1_ux_audit.observe(confirmation)
+    _check_power_reboot_font(confirmation)
     _click(client, "right")
     client.close()
     fresh = connect(port, baud, timeout=20)
-    _open_main_menu(fresh)
+    if open_main:
+        _open_main_menu(fresh)
     return fresh
 
 
@@ -144,6 +157,28 @@ def _audit_color_editor(client: M1Hil, selection: int) -> None:
         raise AssertionError("color editor did not close")
     _click(client, "back")
     _wait_title(client, expected_title, 8.0)
+
+
+def run_text_size(client: M1Hil) -> str:
+    client = _reboot_settings(client)
+    expected_title = _title_crc(_frame(client))
+    original = _open_lcd_row(client, 7)
+    _click(client, "right")
+    first = _wait_change(client, original, 4.0)
+    if first == original:
+        raise AssertionError("Text Size did not change")
+    _click(client, "right")
+    second = _wait_change(client, first, 4.0)
+    if second == first or second == original:
+        raise AssertionError("Text Size did not reach a distinct setting")
+    _click(client, "right")
+    restored = _wait_change(client, second, 4.0)
+    if restored != original:
+        raise AssertionError("Text Size was not restored")
+    _click(client, "back")
+    _wait_title(client, expected_title, 4.0)
+    client.info()
+    return "Text Size visible changes, full cycle, restoration, and RPC passed"
 
 
 def run(client: M1Hil) -> str:

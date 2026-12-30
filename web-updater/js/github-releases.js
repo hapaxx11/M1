@@ -8,6 +8,15 @@
  */
 
 const DEFAULT_MANIFEST_URL = 'firmware/releases.json';
+const ASSET_BUNDLE_NAMES = {
+    assetsBundle: 'm1-assets.zip',
+    assetsEssentialBundle: 'm1-assets-essential.zip',
+};
+
+export function selectAssetBundle(release, profile = 'essential') {
+    if (!release) return null;
+    return profile === 'full' ? release.assetsBundle || null : release.assetsEssentialBundle || null;
+}
 
 function validateAsset(asset, pageUrl, label) {
     if (!asset ||
@@ -38,14 +47,16 @@ function validateManifest(payload) {
             throw new Error('Invalid firmware manifest: incomplete release or asset');
         }
         validateAsset(asset, pageUrl, 'firmware');
-        if (release.assetsBundle !== undefined) {
-            if (release.assetsBundle.name !== 'm1-assets.zip') {
+        for (const [field, name] of Object.entries(ASSET_BUNDLE_NAMES)) {
+            const bundle = release[field];
+            if (bundle === undefined) continue;
+            if (bundle.name !== name) {
                 throw new Error('Invalid firmware manifest: unexpected asset bundle name');
             }
-            if (release.assetsBundle.size > 64 * 1024 * 1024) {
+            if (bundle.size > 64 * 1024 * 1024) {
                 throw new Error('Invalid firmware manifest: asset bundle exceeds size limit');
             }
-            validateAsset(release.assetsBundle, pageUrl, 'SD-card asset bundle');
+            validateAsset(bundle, pageUrl, 'SD-card asset bundle');
         }
         return release;
     });

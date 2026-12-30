@@ -23,53 +23,6 @@
 #define FLIPPER_IR_FILETYPE     "IR signals file"
 #define FLIPPER_IR_MIN_VERSION  1
 
-//************************** S T R U C T U R E S *******************************
-
-/**
- * @brief  Protocol mapping entry: Flipper name <-> IRMP protocol ID
- */
-typedef struct {
-	const char *flipper_name;
-	uint8_t     irmp_id;
-} ir_proto_map_t;
-
-/***************************** V A R I A B L E S ******************************/
-
-/**
- * Protocol mapping table between Flipper Zero protocol names and IRMP IDs.
- * The IRMP protocol IDs come from irmpprotocols.h.
- */
-static const ir_proto_map_t ir_proto_table[] = {
-	{ "NEC",        IRMP_NEC_PROTOCOL },         /* 2  */
-	{ "NECext",     IRMP_NEC_PROTOCOL },          /* 2  (extended addressing mode) */
-	{ "NEC42",      IRMP_NEC42_PROTOCOL },        /* 28 */
-	{ "NEC42ext",   IRMP_NEC42_PROTOCOL },        /* 28 (extended addressing mode) */
-	{ "NEC16",      IRMP_NEC16_PROTOCOL },        /* 27 */
-	{ "Samsung32",  IRMP_SAMSUNG32_PROTOCOL },    /* 10 */
-	{ "RC5",        IRMP_RC5_PROTOCOL },          /* 7  */
-	{ "RC5X",       IRMP_RC5_PROTOCOL },          /* 7  (RC5 extended, same decoder) */
-	{ "RC6",        IRMP_RC6_PROTOCOL },          /* 9  */
-	{ "SIRC",       IRMP_SIRCS_PROTOCOL },        /* 1  */
-	{ "SIRC15",     IRMP_SIRCS_PROTOCOL },        /* 1  (15-bit mode) */
-	{ "SIRC20",     IRMP_SIRCS_PROTOCOL },        /* 1  (20-bit mode) */
-	{ "Kaseikyo",   IRMP_KASEIKYO_PROTOCOL },     /* 5  */
-	{ "Matsushita", IRMP_MATSUSHITA_PROTOCOL },   /* 4  */
-	{ "RCA",        IRMP_RCA_PROTOCOL },          /* 62 */
-	{ "Pioneer",    IRMP_PIONEER_PROTOCOL },      /* 63 */
-	{ "Denon",      IRMP_DENON_PROTOCOL },         /* 8  */
-	{ "JVC",        IRMP_JVC_PROTOCOL },           /* 20 */
-	{ "Sharp",      IRMP_DENON_PROTOCOL },         /* 8  (Sharp uses same as Denon) */
-	{ "Panasonic",  IRMP_KASEIKYO_PROTOCOL },      /* 5  (Panasonic uses Kaseikyo) */
-	{ "LG",         IRMP_LGAIR_PROTOCOL },         /* 40 */
-	{ "Samsung",    IRMP_SAMSUNG32_PROTOCOL },     /* 10 (Flipper has no separate Samsung; all are Samsung32) */
-	{ "Apple",      IRMP_APPLE_PROTOCOL },         /* 11 */
-	{ "Nokia",      IRMP_NOKIA_PROTOCOL },         /* 16 */
-	{ "Bose",       IRMP_BOSE_PROTOCOL },          /* 31 */
-	{ "Samsung48",  IRMP_SAMSUNG48_PROTOCOL },    /* 41 */
-	{ "RCMM",       IRMP_RCMM32_PROTOCOL },       /* 36 */
-	{ NULL,         IRMP_UNKNOWN_PROTOCOL }
-};
-
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
 static int ff_strcasecmp(const char *a, const char *b);
@@ -82,10 +35,6 @@ static const char *ff_get_val_wrap(void *ctx);
 
 /*************** F U N C T I O N   I M P L E M E N T A T I O N ****************/
 
-/*============================================================================*/
-/**
- * @brief  Case-insensitive string comparison (portable)
- */
 static int ff_strcasecmp(const char *a, const char *b)
 {
 	while (*a && *b)
@@ -128,18 +77,7 @@ static uint16_t ff_hex_bytes_to_uint16_le(const uint8_t *bytes, uint8_t count)
  */
 uint8_t flipper_ir_proto_to_irmp(const char *name)
 {
-	const ir_proto_map_t *entry;
-
-	if (name == NULL)
-		return IRMP_UNKNOWN_PROTOCOL;
-
-	for (entry = ir_proto_table; entry->flipper_name != NULL; entry++)
-	{
-		if (ff_strcasecmp(name, entry->flipper_name) == 0)
-			return entry->irmp_id;
-	}
-
-	return IRMP_UNKNOWN_PROTOCOL;
+	return ir_map_flipper_protocol_icase(name);
 }
 
 /*============================================================================*/
@@ -150,15 +88,7 @@ uint8_t flipper_ir_proto_to_irmp(const char *name)
  */
 const char *flipper_ir_irmp_to_proto(uint8_t irmp_id)
 {
-	const ir_proto_map_t *entry;
-
-	for (entry = ir_proto_table; entry->flipper_name != NULL; entry++)
-	{
-		if (entry->irmp_id == irmp_id)
-			return entry->flipper_name;
-	}
-
-	return "Unknown";
+	return ir_map_irmp_protocol(irmp_id);
 }
 
 /*============================================================================*/
@@ -173,12 +103,17 @@ bool flipper_ir_open(flipper_file_t *ctx, const char *path)
 	if (!ff_open(ctx, path))
 		return false;
 
-	if (!ff_validate_header(ctx, FLIPPER_IR_FILETYPE, FLIPPER_IR_MIN_VERSION))
+	if (ff_validate_header(ctx, FLIPPER_IR_FILETYPE, FLIPPER_IR_MIN_VERSION))
+		return true;
+
+	ff_close(ctx);
+	if (!ff_open(ctx, path))
+		return false;
+	if (!ff_validate_header(ctx, "IR library file", FLIPPER_IR_MIN_VERSION))
 	{
 		ff_close(ctx);
 		return false;
 	}
-
 	return true;
 }
 
@@ -342,7 +277,7 @@ static bool ff_parse_kv_wrap(void *ctx) { return ff_parse_kv((flipper_file_t *)c
 static const char *ff_get_key_wrap(void *ctx)   { return ff_get_key((flipper_file_t *)ctx); }
 static const char *ff_get_val_wrap(void *ctx)   { return ff_get_value((flipper_file_t *)ctx); }
 
-static const ir_block_reader_t s_ff_reader = {
+const ir_block_reader_t flipper_ir_reader = {
 	ff_next_wrap, ff_is_sep_wrap, ff_parse_kv_wrap, ff_get_key_wrap, ff_get_val_wrap
 };
 
@@ -350,7 +285,56 @@ bool flipper_ir_read_signal(flipper_file_t *ctx, flipper_ir_signal_t *out)
 {
 	if (ctx == NULL)
 		return false;
-	return flipper_ir_parse_block(&s_ff_reader, ctx, out);
+	return flipper_ir_parse_block(&flipper_ir_reader, ctx, out);
+}
+
+bool flipper_ir_find_raw(flipper_file_t *ctx, const char *name,
+                         flipper_ir_signal_t *out)
+{
+	if (ctx == NULL || name == NULL || out == NULL)
+		return false;
+	while (flipper_ir_read_signal(ctx, out)) {
+		if (out->valid && out->type == FLIPPER_IR_SIGNAL_RAW &&
+		    out->raw.sample_count > 0 && strcmp(out->name, name) == 0)
+			return true;
+	}
+	return false;
+}
+
+bool flipper_ir_find_signal(const char *path, uint16_t index, const char *name,
+                            flipper_ir_signal_t *out)
+{
+	flipper_file_t file;
+	uint16_t current = 0;
+	if (!path || !out || !flipper_ir_open(&file, path)) return false;
+	while (flipper_ir_read_signal(&file, out)) {
+		if ((name && strcmp(out->name, name) == 0) || (!name && current == index)) {
+			ff_close(&file);
+			return true;
+		}
+		current++;
+	}
+	ff_close(&file);
+	return false;
+}
+
+uint16_t flipper_ir_load_commands(const char *path, ir_universal_cmd_t *out,
+                                  uint16_t capacity)
+{
+	flipper_file_t ff;
+	uint16_t count = 0;
+
+	if (path == NULL || out == NULL || capacity == 0 || !flipper_ir_open(&ff, path))
+		return 0;
+	while (count < capacity) {
+		if (ir_cmd_parse(&flipper_ir_reader, &ff, &out[count])) {
+			count++;
+		} else if (ff.eof) {
+			break;
+		}
+	}
+	ff_close(&ff);
+	return count;
 }
 
 
@@ -638,6 +622,109 @@ bool flipper_ir_delete_signal(const char *path, uint16_t idx)
 	if (path == NULL)
 		return false;
 	return flipper_ir_stream_rewrite(path, idx, true, NULL, NULL);
+}
+
+bool flipper_ir_move_signal(const char *path, uint16_t from_idx, uint16_t to_idx)
+{
+	char tmp[FLIPPER_IR_PATH_MAX + 2];
+	flipper_file_t src, dst;
+	flipper_ir_signal_t sig;
+	flipper_ir_signal_t *held;
+	uint16_t count = 0;
+	bool held_valid = false;
+	bool ok = true;
+
+	if (path == NULL)
+		return false;
+	if (from_idx == to_idx)
+		return flipper_ir_count_signals(path) > from_idx;
+	held = malloc(sizeof(*held));
+	if (held == NULL)
+		return false;
+	if (snprintf(tmp, sizeof(tmp), "%s~", path) >= (int)(sizeof(tmp) - 1) ||
+	    !flipper_ir_open(&src, path))
+	{
+		free(held);
+		return false;
+	}
+	if (!ff_open_write(&dst, tmp))
+	{
+		ff_close(&src);
+		free(held);
+		return false;
+	}
+	if (!flipper_ir_write_header(&dst))
+	{
+		ff_close(&src);
+		ff_close(&dst);
+		free(held);
+		(void)f_unlink(tmp);
+		return false;
+	}
+
+	uint16_t target = 0U;
+	while (target <= from_idx && flipper_ir_read_signal(&src, &sig))
+	{
+		if (target == from_idx) {
+			*held = sig;
+			held_valid = true;
+		}
+		target++;
+		memset(&sig, 0, sizeof(sig));
+	}
+	ff_close(&src);
+	if (!held_valid || !flipper_ir_open(&src, path))
+	{
+		ff_close(&dst);
+		free(held);
+		(void)f_unlink(tmp);
+		return false;
+	}
+
+	while (flipper_ir_read_signal(&src, &sig))
+	{
+		if (from_idx > to_idx && count == to_idx)
+			ok = held_valid && flipper_ir_write_signal(&dst, held);
+		if (ok && count != from_idx)
+			ok = flipper_ir_write_signal(&dst, &sig);
+		if (ok && from_idx < to_idx && count == to_idx)
+			ok = held_valid && flipper_ir_write_signal(&dst, held);
+		count++;
+		if (!ok)
+			break;
+		memset(&sig, 0, sizeof(sig));
+	}
+	if (count <= from_idx || count <= to_idx)
+		ok = false;
+	ff_close(&src);
+	if (!ff_close(&dst))
+		ok = false;
+
+	if (ok)
+	{
+		char bak[FLIPPER_IR_PATH_MAX + 6];
+		if (snprintf(bak, sizeof(bak), "%s.bak", path) >= (int)(sizeof(bak) - 1))
+		{
+			ok = false;
+		}
+		else
+		{
+			(void)f_unlink(bak);
+			if (f_rename(path, bak) != FR_OK || f_rename(tmp, path) != FR_OK)
+			{
+				(void)f_rename(bak, path);
+				ok = false;
+			}
+			else
+			{
+				(void)f_unlink(bak);
+			}
+		}
+	}
+	if (!ok)
+		(void)f_unlink(tmp);
+	free(held);
+	return ok;
 }
 
 bool flipper_ir_append_signal(const char *path, const flipper_ir_signal_t *sig)

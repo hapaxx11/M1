@@ -10,6 +10,7 @@
 #define T5577_BLOCKS_IN_PAGE_1 4
 #define T5577_MAXBLOCK_SHIFT 5
 #define T5577_SST_TERM (1 << 3)
+#define T5577_PWD (1 << 4)
 #define T5577_TRANS_BL_1_2 (2 << T5577_MAXBLOCK_SHIFT)
 #define T5577_TRANS_BL_1_3 (3 << T5577_MAXBLOCK_SHIFT)
 #define T5577_TRANS_BL_1_4 (4 << T5577_MAXBLOCK_SHIFT)
@@ -45,5 +46,6 @@ typedef struct {
 } LFRFIDProgram;
 
 void t5577_execute_write(LFRFIDProgram *data, int block);
+void t5577_execute_write_with_password(LFRFIDProgram *data, uint32_t new_password);
 
 #endif /* T5577_H_ */

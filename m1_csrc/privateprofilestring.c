@@ -43,7 +43,6 @@
 #include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
-#include <errno.h>
 
 #include "stm32h5xx_hal.h"
 #include "main.h"
@@ -53,6 +52,7 @@
 #include "ff.h"
 #include "ff_gen_drv.h"
 #include "privateprofilestring.h"
+#include "profile_float.h"
 
 /*************************** D E F I N E S ************************************/
  #define DEFUALT_LINE_LENGTH    (512)
@@ -310,8 +310,9 @@ bool isValidHeaderField(ParsedValue *data, const char* filetype, const char* ver
          }
          token[t] = '\0';
 
-         unsigned int value;
-         if (sscanf(token, "%x", &value) == 1) {
+         char *end;
+         unsigned long value = strtoul(token, &end, 16);
+         if (token[0] != '\0' && *end == '\0' && value <= UINT8_MAX) {
              out[count++] = (uint8_t)value;
          }
      }
@@ -389,9 +390,10 @@ bool isValidHeaderField(ParsedValue *data, const char* filetype, const char* ver
 
      case VALUE_TYPE_INT:
      {
-         int tmp;
-         if (sscanf(text, "%d", &tmp) == 1) {
-             val->v.i32 = tmp;
+         char *end;
+         long tmp = strtol(text, &end, 10);
+         if (text[0] != '\0' && *end == '\0' && tmp >= INT32_MIN && tmp <= INT32_MAX) {
+             val->v.i32 = (int32_t)tmp;
              return true;
          }
          return false;
@@ -399,8 +401,9 @@ bool isValidHeaderField(ParsedValue *data, const char* filetype, const char* ver
 
      case VALUE_TYPE_UINT32:
      {
-         unsigned int tmp;
-         if (sscanf(text, "%u", &tmp) == 1) {
+         char *end;
+         unsigned long tmp = strtoul(text, &end, 10);
+         if (text[0] != '\0' && text[0] != '-' && *end == '\0' && tmp <= UINT32_MAX) {
              val->v.u32 = (uint32_t)tmp;
              return true;
          }
@@ -409,35 +412,8 @@ bool isValidHeaderField(ParsedValue *data, const char* filetype, const char* ver
 
      case VALUE_TYPE_BOOL:
          return parse_bool_text(text, &val->v.b);
-#if 1
      case VALUE_TYPE_FLOAT:
-     {
-    	 char *endptr;
-         float f;
-         errno = 0;
-
-         f = strtod(text,&endptr);
-
-         if (endptr == text) {
-
-             return false;
-         }
-
-         if (errno == ERANGE) {
-
-             return false;
-         }
-
-         if (*endptr != '\0') {
-             //ex : "123.45abc")
-             return false;
-         }
-
-         val->v.f = trunc(f * 1000.0) / 1000.0;
-         return true;
-
-     }
-#endif
+         return profile_float_parse(text, &val->v.f);
      case VALUE_TYPE_STRING:
          if (val->buf == NULL || val->max_len <= 0)
              return false;

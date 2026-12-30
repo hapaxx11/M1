@@ -47,29 +47,24 @@ binary when section garbage collection is enabled.
 
 | Font | Macro / API | Role | Ascent | Lowercase |
 |------|-------------|------|--------|-----------|
-| `u8g2_font_resoledmedium_tr` | `M1_DISP_MAIN_MENU_FONT_N` + API | Main menu normal text | 7 | Yes |
-| `u8g2_font_helvB08_tf` | `M1_DISP_MAIN_MENU_FONT_B` + API | Main menu bold text | 8 | Yes |
-| `u8g2_font_helvB08_tr` | `M1_POWERUP_LOGO_FONT` + API | Splash screen "M1 Hapax" | 8 | Yes |
-| `u8g2_font_NokiaSmallPlain_tf` | `M1_DISP_SUB_MENU_FONT_N` + API | Sub-menu normal text | 7 | Yes |
-| `u8g2_font_squeezed_b7_tr` | `M1_DISP_SUB_MENU_FONT_B` + API | Sub-menu bold text | 7 | Yes |
+| `u8g2_font_squeezed_r7_tr` | `M1_DISP_MAIN_MENU_FONT_N` + virtual keyboard | Main-menu/keyboard normal text; shares the sub-menu payload | 7 | Yes |
+| `u8g2_font_squeezed_r7_tr` (`NokiaSmallPlain_tf` alias) | `M1_DISP_SUB_MENU_FONT_N` + API | Sub-menu and external-app normal text | 7 | Yes |
+| `u8g2_font_squeezed_b7_tr` | Main/run/sub-menu bold + splash + API | Shared bold text | 7 | Yes |
 | `u8g2_font_profont12_mr` | `M1_DISP_FUNC_MENU_FONT_N` + API | Function menu monospace (Medium) | 8 | Yes |
-| `u8g2_font_spleen5x8_mf` | API only | Legacy medium font (kept for script compat) | 6 | Yes |
-| `u8g2_font_nine_by_five_nbp_tf` | `M1_DISP_FUNC_MENU_FONT_N2` + API | Function menu larger | 9 | Yes |
+| `u8g2_font_profont17_tr` | `M1_DISP_FUNC_MENU_FONT_N2` | Function menu larger; shares the large-text payload | 11 | Yes |
 | `u8g2_font_courB08_tf` | `M1_DISP_RUN_MENU_FONT_B` + API | Running menu bold | 6 | Yes |
-| `u8g2_font_Terminal_tr` | `M1_DISP_RUN_ERROR_FONT_1B` + API | Error messages | 9 | Yes |
-| `u8g2_font_lubB08_tf` | `M1_DISP_RUN_ERROR_FONT_2B` + API | Error messages bold | 9 | Yes |
-| `u8g2_font_victoriabold8_8r` | `M1_DISP_RUN_WARNING_FONT_1B` | Power warnings (wide bold) | 8 | Yes |
-| `u8g2_font_pcsenior_8f` | `M1_DISP_RUN_WARNING_FONT_2B` + API | Warning messages | 7 | Yes |
+| `u8g2_font_Terminal_tr` | `M1_DISP_RUN_ERROR_FONT_1B` | Error messages | 9 | Yes |
+| `u8g2_font_lubB08_tf` | `M1_DISP_RUN_ERROR_FONT_2B` | Error messages bold | 9 | Yes |
+| `u8g2_font_profont17_tr` | `M1_DISP_RUN_WARNING_FONT_1B` | Power warnings; shares the existing large-text payload | 11 | Yes |
+| `u8g2_font_pcsenior_8f` | `M1_DISP_RUN_WARNING_FONT_2B` | Warning messages | 7 | Yes |
 | `u8g2_font_samim_10_t_all` | `M1_DISP_RUN_WARNING_FONT_3` | **Defined but unused** | — | Yes |
-| `u8g2_font_profont17_tr` | `M1_DISP_LARGE_FONT_1B` + API | Large readable text | 11 | Yes |
-| `u8g2_font_VCR_OSD_tu` | `M1_DISP_LARGE_FONT_2B` + API | Large uppercase display | 12 | **No** |
-| `u8g2_font_spleen8x16_mf` | `M1_DISP_LARGE_FONT_3B` + API | Large monospace | 11 | Yes |
-| `u8g2_font_Pixellari_tu` | `M1_MAIN_LOGO_FONT_1B` + API | Main logo / heading | 10 | **No** |
-| `u8g2_font_4x6_tr` | API + external 2048 | BadUSB and external 2048 tiny text | 5 | Yes |
-| `u8g2_font_5x8_tr` | API only | BadUSB small text | 6 | Yes |
-| `u8g2_font_6x10_tr` | API only | BadUSB small readable | 7 | Yes |
-| `u8g2_font_10x20_mr` | API only | BadUSB large monospace | 14 | Yes |
-| `u8g2_font_finderskeepers_tf` | API only | BadUSB game-style | 7 | Yes |
+| `u8g2_font_profont17_tr` | `M1_DISP_LARGE_FONT_1B` + API + `VCR_OSD_tu` compatibility alias | Large readable text | 11 | Yes |
+| `u8g2_font_VCR_OSD_tu` | Compatibility alias only | Aliases `profont17_tr`; no separate payload | 11 | Yes |
+| `u8g2_font_spleen8x16_mf` | `M1_DISP_LARGE_FONT_3B` | Large monospace | 11 | Yes |
+| `u8g2_font_4x6_tr` | API + external 2048 | External 2048 tiny text | 5 | Yes |
+| `u8g2_font_5x8_tr` (`6x10_tr` compatibility alias) | API + bundled games + main-menu M1 label | Small external-app and logo text; shares one payload | 6 | Yes |
+| `u8g2_font_10x20_mr` | Direct display call | Large monospace display text | 14 | Yes |
+| `u8g2_font_squeezed_b7_tr` (`finderskeepers_tf`, `courB08_tf`, and `helvB08_tr` aliases) | API + bundled games | Shared game text; same ascent and lowercase coverage | 7 | Yes |
 
 **Where the font is bound determines which code files must be updated when
 changing it:**
@@ -111,8 +106,9 @@ The setting is stored as `m1_menu_style` (declared in `m1_system.h`, defined in
 |-----------------|--------|------------|---------------|------|
 | 0 (default)     | Small  | 8 px       | 6             | `M1_DISP_SUB_MENU_FONT_N` (`NokiaSmallPlain`) |
 | 1               | Medium | 10 px      | 5             | `M1_DISP_FUNC_MENU_FONT_N` (`profont12`) |
-| 2               | Large  | 13 px      | 4             | `M1_DISP_FUNC_MENU_FONT_N2` (`nine_by_five_nbp`) |
+| 2               | Large  | 13 px      | 4             | `M1_DISP_FUNC_MENU_FONT_N2` (`profont17`) |
 
+Text Size changes recompute `scroll` with `m1_menu_scroll_selected()` so cycling back to a larger visible-row capacity restores the original visible slice. `settings-text-size` covers the full visible cycle and restoration.
 The visible-item counts and area constants describe 128×64 landscape. Portrait
 menus use the same row heights and fonts, but derive their visible-row count,
 highlight width, title width, and scrollbar position from the current display

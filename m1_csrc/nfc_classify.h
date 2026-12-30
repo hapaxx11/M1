@@ -20,6 +20,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -71,6 +72,31 @@ typedef struct {
  *              an unrecognised SAK. DESFire requires a separate APDU probe.
  */
 uint8_t nfc_classify_family(uint8_t sak, const uint8_t atqa[2]);
+uint8_t nfc_mfc_plus_sl2_size(uint8_t sak);
+
+#define NFC_MFC_PLUS_TYPE_UNKNOWN 0U
+#define NFC_MFC_PLUS_TYPE_S       1U
+#define NFC_MFC_PLUS_TYPE_X       2U
+#define NFC_MFC_PLUS_TYPE_SE      3U
+#define NFC_MFC_PLUS_TYPE_EV1     4U
+#define NFC_MFC_PLUS_TYPE_EV2     5U
+
+typedef struct {
+    uint8_t type;
+    uint8_t size;
+    uint8_t security_level;
+} nfc_mfc_plus_info_t;
+
+bool nfc_mfc_plus_identify(uint8_t sak, uint8_t atqa0,
+                           const uint8_t *ats, size_t ats_len,
+                           nfc_mfc_plus_info_t *info);
+const char *nfc_mfc_plus_type_name(uint8_t type);
+bool nfc_mfc_plus_ev_identify(const uint8_t *version, size_t length, uint8_t sak,
+                              nfc_mfc_plus_info_t *info);
+bool nfc_mfc_plus_identify_card(uint8_t sak, uint8_t atqa0,
+                                const uint8_t *ats, size_t ats_len,
+                                const uint8_t *version, size_t version_len,
+                                nfc_mfc_plus_info_t *info);
 
 /**
  * Build a full classification result from raw NFC-A anticollision data.

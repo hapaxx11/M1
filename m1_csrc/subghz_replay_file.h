@@ -23,5 +23,6 @@ extern S_M1_SubGHz_Scan_Config subghz_scan_config;
 
 S_M1_SubGHz_Band subghz_freq_hz_to_band(uint32_t freq_hz);
 uint8_t subghz_replay_flipper_to_tmp(const char *sub_path);
+uint8_t subghz_replay_flipper_to_tmp_repeat(const char *sub_path, uint8_t repeat_override);
 
 #endif

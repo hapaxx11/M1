@@ -172,6 +172,41 @@ class TestPublishWebFirmware(unittest.TestCase):
             )
             self.assertEqual(bundle_asset["sha256"], hashlib.sha256(bundle_data).hexdigest())
 
+    def test_publishes_essential_and_complete_asset_bundles(self):
+        payloads = {
+            "m1-assets.zip": b"synthetic-complete-assets",
+            "m1-assets-essential.zip": b"synthetic-essential-assets",
+        }
+        release = dict(self.release)
+        release["assets"] = self.release["assets"] + [
+            {
+                "id": 30 + index,
+                "name": name,
+                "size": len(data),
+                "url": f"https://api.github.test/assets/bundle-{index}",
+            }
+            for index, (name, data) in enumerate(payloads.items())
+        ]
+
+        def reader(url, accept, token=None):
+            if accept == "application/vnd.github+json":
+                return json.dumps([release]).encode()
+            if url.endswith("/bundle-0"):
+                return payloads["m1-assets.zip"]
+            if url.endswith("/bundle-1"):
+                return payloads["m1-assets-essential.zip"]
+            return self.image
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            releases = publisher.publish_firmware("example/project", Path(temp_dir), reader=reader)
+
+        for field, name in publisher.ASSET_BUNDLES.items():
+            data = payloads[name]
+            asset = releases[0][field]
+            self.assertEqual(asset["name"], name)
+            self.assertEqual(asset["size"], len(data))
+            self.assertEqual(asset["sha256"], hashlib.sha256(data).hexdigest())
+
     def test_rejects_asset_bundle_size_mismatch(self):
         release = dict(self.release)
         release["assets"] = self.release["assets"] + [{

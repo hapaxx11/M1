@@ -143,11 +143,16 @@ typedef enum {
 #include "lfrfid_carrier.h"
 
 extern volatile lfrfid_carrier_t lfrfid_current_carrier;
+void lfrfid_set_read_mode(lfrfid_read_mode_t mode);
+void lfrfid_raw_capture_attach(StreamBufferHandle_t stream);
+void lfrfid_raw_capture_detach(void);
+uint32_t lfrfid_raw_capture_overruns(void);
 
 extern lfrfid_state_t lfrfid_state;
 
 extern LFRFID_TAG_INFO lfrfid_tag_info;
 extern LFRFID_TAG_INFO *lfrfid_tag_info_back;
+extern uint32_t lfrfid_write_password;
 extern LFRFIDProgram *lfrfid_program;
 extern uint32_t lfrfid_write_count;
 
@@ -156,6 +161,8 @@ void safe_free(void **pp);
 //void lfrfidThread(void *param);
 void lfrfid_Init(void);
 void lfrfid_DeInit(void);
+void lfrfid_emulate_stop_sync(void);
+bool lfrfid_read_active(void);
 bool lfrfid_tpms_activation_request(bool active);
 
 void bytes_to_u32_array(BitOrder order, const uint8_t in_data[], uint32_t out_data[], int size);

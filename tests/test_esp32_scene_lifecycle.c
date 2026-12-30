@@ -383,24 +383,23 @@ static void test_ota_readiness_reconciles_native_wifi_state(void)
         const char *entry = strstr(source, i == 0 ? "bool fw_download_start(void)" :
                                    "bool esp32_fw_download_start(void)");
         TEST_ASSERT_NOT_NULL(entry);
-        const char *acquire = strstr(entry, "m1_esp32_rpc_foreground_acquire();");
-        TEST_ASSERT_NOT_NULL(acquire);
-        assert_pair(acquire, "m1_esp32_rpc_foreground_acquire();",
-                    "if (!m1_esp32_get_init_status())");
-
-        size_t cleanup_count = 0;
-        const char *cursor = entry;
-        while ((cursor = strstr(cursor, "m1_esp32_deinit();")) != NULL)
-        {
-            const char *release = strstr(cursor, "m1_esp32_rpc_foreground_release();");
-            TEST_ASSERT_NOT_NULL(release);
-            TEST_ASSERT_TRUE(release > cursor && (release - cursor) < 80);
-            cleanup_count++;
-            cursor += strlen("m1_esp32_deinit();");
-        }
-        TEST_ASSERT_TRUE(cleanup_count >= 4);
+        TEST_ASSERT_NOT_NULL(strstr(entry, "if (!fw_download_ui_begin())"));
+        TEST_ASSERT_NOT_NULL(strstr(entry, "fw_download_ui_finish("));
+        TEST_ASSERT_NULL(strstr(entry, "m1_esp32_rpc_foreground_acquire();"));
+        TEST_ASSERT_NULL(strstr(entry, "m1_esp32_deinit();"));
+        TEST_ASSERT_NULL(strstr(entry, "m1_esp32_rpc_foreground_release();"));
         free(source);
     }
+
+    char *shared = read_file("m1_csrc/m1_fw_download.c");
+    const char *begin = strstr(shared, "bool fw_download_ui_begin(void)");
+    TEST_ASSERT_NOT_NULL(begin);
+    assert_pair(begin, "m1_esp32_rpc_foreground_acquire();",
+                "if (!m1_esp32_get_init_status())");
+    const char *finish = strstr(shared, "bool fw_download_ui_finish(bool ready)");
+    TEST_ASSERT_NOT_NULL(finish);
+    assert_pair(finish, "m1_esp32_deinit();", "m1_esp32_rpc_foreground_release();");
+    free(shared);
 }
 
 static void test_wifi_boot_autoconnect_runs_in_background_with_foreground_lease(void)

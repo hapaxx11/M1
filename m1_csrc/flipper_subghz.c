@@ -700,6 +700,11 @@ static bool subghz_parse_key(flipper_file_t *ctx, flipper_subghz_signal_t *out)
 		{
 			out->te = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
 		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Repeat") == 0)
+		{
+			uint32_t repeat = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+			out->repeat = repeat <= 255u ? repeat : 0u;
+		}
 		else if (subghz_strcasecmp(ff_get_key(ctx), "Manufacture") == 0)
 		{
 			/* KeeLoq-family manufacturer-key name — carried
@@ -830,6 +835,11 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
 		{
 			/* M1 uses "BT:" (bit time) where Flipper uses "TE:" */
 			out->te = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+		}
+		else if (subghz_strcasecmp(ff_get_key(ctx), "Repeat") == 0)
+		{
+			uint32_t repeat = (uint32_t)strtoul(ff_get_value(ctx), NULL, 10);
+			out->repeat = repeat <= 255u ? repeat : 0u;
 		}
 		else if ((subghz_strcasecmp(ff_get_key(ctx), "Key_2") == 0 ||
 		          subghz_strcasecmp(ff_get_key(ctx), "Key2") == 0) &&
@@ -1093,7 +1103,8 @@ static bool m1sgh_parse_packet(flipper_file_t *ctx, flipper_subghz_signal_t *out
  */
 bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 {
-	flipper_file_t ff;
+	flipper_file_t *ffp;
+#define ff (*ffp)
 	bool result = false;
 	char filetype_val[48]; /* saved before version read overwrites ff.value */
 	char version_val[16];  /* saved before next read may overwrite it */
@@ -1103,19 +1114,27 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 
 	memset(out, 0, sizeof(flipper_subghz_signal_t));
 
+	/* Keep the 1 KiB+ file context off small CLI/caller stacks. */
+	ffp = malloc(sizeof(*ffp));
+	if (!ffp) return false;
 	if (!ff_open(&ff, path))
+	{
+		free(ffp);
 		return false;
+	}
 
 	/* Read and check Filetype line */
 	if (!ff_read_line(&ff) || !ff_parse_kv(&ff))
 	{
 	ff_close(&ff);
+		free(ffp);
 		return false;
 	}
 
 	if (strcmp(ff_get_key(&ff), "Filetype") != 0)
 	{
 		ff_close(&ff);
+		free(ffp);
 		return false;
 	}
 
@@ -1127,12 +1146,14 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 	if (!ff_read_line(&ff) || !ff_parse_kv(&ff))
 	{
 		ff_close(&ff);
+		free(ffp);
 		return false;
 	}
 
 	if (strcmp(ff_get_key(&ff), "Version") != 0)
 	{
 		ff_close(&ff);
+		free(ffp);
 		return false;
 	}
 
@@ -1454,7 +1475,9 @@ bool flipper_subghz_load(const char *path, flipper_subghz_signal_t *out)
 		out->counter = (out->key >> 3) & 0x1Fu;
 	}
 	ff_close(&ff);
+	free(ffp);
 	return result;
+#undef ff
 }
 
 bool flipper_subghz_load_key_file(const char *path, flipper_subghz_key_file_t *out)
@@ -1478,6 +1501,7 @@ bool flipper_subghz_load_key_file(const char *path, flipper_subghz_key_file_t *o
 		out->bit_count = signal->bit_count;
 		out->key = signal->key;
 		out->te = signal->te;
+		out->repeat = signal->repeat;
 		out->serial = signal->serial;
 		out->button = signal->button;
 		out->counter = signal->counter;
@@ -1545,7 +1569,8 @@ bool flipper_subghz_is_m1_native_header(const char *filetype_val,
  */
 bool flipper_subghz_probe(const char *path, flipper_subghz_probe_t *out)
 {
-	flipper_file_t ff;
+	flipper_file_t *ffp;
+#define ff (*ffp)
 	char filetype_val[48];
 	char version_val[16];
 	bool done_freq = false;
@@ -1557,14 +1582,21 @@ bool flipper_subghz_probe(const char *path, flipper_subghz_probe_t *out)
 	memset(out, 0, sizeof(*out));
 	out->modulation = MODULATION_OOK; /* safe default */
 
+	/* Keep the 1 KiB+ file context off small CLI/caller stacks. */
+	ffp = malloc(sizeof(*ffp));
+	if (!ffp) return false;
 	if (!ff_open(&ff, path))
+	{
+		free(ffp);
 		return false;
+	}
 
 	/* Filetype line */
 	if (!ff_read_line(&ff) || !ff_parse_kv(&ff) ||
 	    strcmp(ff_get_key(&ff), "Filetype") != 0)
 	{
 		ff_close(&ff);
+		free(ffp);
 		return false;
 	}
 	strncpy(filetype_val, ff_get_value(&ff), sizeof(filetype_val) - 1);
@@ -1575,6 +1607,7 @@ bool flipper_subghz_probe(const char *path, flipper_subghz_probe_t *out)
 	    strcmp(ff_get_key(&ff), "Version") != 0)
 	{
 		ff_close(&ff);
+		free(ffp);
 		return false;
 	}
 	strncpy(version_val, ff_get_value(&ff), sizeof(version_val) - 1);
@@ -1620,7 +1653,9 @@ bool flipper_subghz_probe(const char *path, flipper_subghz_probe_t *out)
 	}
 
 	ff_close(&ff);
+	free(ffp);
 	return (out->frequency > 0);
+#undef ff
 }
 
 
@@ -1755,6 +1790,8 @@ bool flipper_subghz_save(const char *path, const flipper_subghz_signal_t *sig)
 
 		if (result && sig->te > 0)
 			result = ff_write_kv_uint32(&ff, "TE", sig->te);
+		if (result && sig->repeat > 0)
+			result = ff_write_kv_uint32(&ff, "Repeat", sig->repeat);
 	}
 
 	ff_close(&ff);
@@ -1873,6 +1910,8 @@ bool flipper_subghz_save_m1native(const char *path, const flipper_subghz_signal_
 
 	if (result && sig->te > 0)
 		result = ff_write_kv_uint32(&ff, "BT", sig->te);
+	if (result && sig->repeat > 0)
+		result = ff_write_kv_uint32(&ff, "Repeat", sig->repeat);
 
 	ff_close(&ff);
 	return result;
@@ -1896,9 +1935,11 @@ bool flipper_subghz_save_m1native(const char *path, const flipper_subghz_signal_
  * @param  te        Timing element (0 to omit)
  * @return true on success
  */
-bool flipper_subghz_save_key(const char *path, uint32_t frequency,
+static bool flipper_subghz_save_key_fields(const char *path, uint32_t frequency,
                               const char *preset, const char *protocol,
-                              uint32_t bit_count, uint64_t key, uint32_t te)
+                              uint32_t bit_count, uint64_t key, uint32_t te,
+                              uint32_t repeat, uint64_t key_2,
+                              uint8_t key_2_len)
 {
 	flipper_file_t ff;
 	bool result = true;
@@ -1941,12 +1982,36 @@ bool flipper_subghz_save_key(const char *path, uint32_t frequency,
 		         (unsigned int)( key        & 0xFF));
 		result = ff_write_kv_str(&ff, "Key", key_str);
 	}
+	if (result && key_2_len > 0)
+	{
+		subghz_format_key_2(key_str, sizeof(key_str), key_2, key_2_len);
+		result = ff_write_kv_str(&ff, "Key_2", key_str);
+	}
 
 	if (result && te > 0)
 		result = ff_write_kv_uint32(&ff, "TE", te);
+	if (result && repeat > 0)
+		result = ff_write_kv_uint32(&ff, "Repeat", repeat);
 
 	ff_close(&ff);
 	return result;
+}
+
+bool flipper_subghz_save_key(const char *path, uint32_t frequency,
+                              const char *preset, const char *protocol,
+                              uint32_t bit_count, uint64_t key, uint32_t te)
+{
+	return flipper_subghz_save_key_fields(path, frequency, preset, protocol,
+	                                      bit_count, key, te, 0, 0, 0);
+}
+
+bool flipper_subghz_save_key_repeat(const char *path, uint32_t frequency,
+                                    const char *preset, const char *protocol,
+                                    uint32_t bit_count, uint64_t key,
+                                    uint32_t te, uint32_t repeat)
+{
+	return flipper_subghz_save_key_fields(path, frequency, preset, protocol,
+	                                      bit_count, key, te, repeat, 0, 0);
 }
 
 /*============================================================================*/
@@ -1968,59 +2033,9 @@ bool flipper_subghz_save_key_with_key2(const char *path,
                                         uint8_t     key_2_len,
                                         uint32_t    te)
 {
-	flipper_file_t ff;
-	bool result = true;
-	char key_str[32];
-
-	if (path == NULL)
-		return false;
-
-	if (!ff_open_write(&ff, path))
-		return false;
-
-	result = ff_write_kv_str(&ff, "Filetype", FLIPPER_SUBGHZ_KEY_FILETYPE);
-
-	if (result)
-		result = ff_write_kv_uint32(&ff, "Version", 1);
-
-	if (result)
-		result = ff_write_kv_uint32(&ff, "Frequency", frequency);
-
-	if (result && preset && preset[0] != '\0')
-		result = ff_write_kv_str(&ff, "Preset", preset);
-
-	if (result && protocol && protocol[0] != '\0')
-		result = ff_write_kv_str(&ff, "Protocol", protocol);
-
-	if (result)
-		result = ff_write_kv_uint32(&ff, "Bit", bit_count);
-
-	if (result)
-	{
-		snprintf(key_str, sizeof(key_str),
-		         "%02X %02X %02X %02X %02X %02X %02X %02X",
-		         (unsigned int)((key >> 56) & 0xFF),
-		         (unsigned int)((key >> 48) & 0xFF),
-		         (unsigned int)((key >> 40) & 0xFF),
-		         (unsigned int)((key >> 32) & 0xFF),
-		         (unsigned int)((key >> 24) & 0xFF),
-		         (unsigned int)((key >> 16) & 0xFF),
-		         (unsigned int)((key >>  8) & 0xFF),
-		         (unsigned int)( key        & 0xFF));
-		result = ff_write_kv_str(&ff, "Key", key_str);
-	}
-
-	if (result)
-	{
-		subghz_format_key_2(key_str, sizeof(key_str), key_2, key_2_len);
-		result = ff_write_kv_str(&ff, "Key_2", key_str);
-	}
-
-	if (result && te > 0)
-		result = ff_write_kv_uint32(&ff, "TE", te);
-
-	ff_close(&ff);
-	return result;
+	return flipper_subghz_save_key_fields(path, frequency, preset, protocol,
+	                                      bit_count, key, te, 0,
+	                                      key_2, key_2_len);
 }
 
 /*============================================================================*/

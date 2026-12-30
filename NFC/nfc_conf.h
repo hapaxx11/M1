@@ -140,10 +140,10 @@ extern bool       isNFCDeviceOk;
 extern bool       isNFCCardFound;
 
 extern NFCTxType  nfc_tx_type;
-extern char       NFC_Family[128];//+251104
-extern char       NFC_Type[128];
-extern char       NFC_UID[128];
-extern uint8_t    NFC_ID[20];
+extern char       NFC_Family[32];//+251104
+extern char       NFC_Type[32];
+extern char       NFC_UID[32];
+extern uint8_t    NFC_ID[10];
 extern uint8_t    NFC_ID_LEN;
 
 extern char    NFC_ATQA[2];

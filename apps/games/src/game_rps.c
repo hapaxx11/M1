@@ -61,7 +61,7 @@ static void draw_rock(int x, int y, int selected)
         u8g2_DrawCircle(&m1_u8g2, x + 12, y + 12, 12, U8G2_DRAW_ALL);
 
     u8g2_SetDrawColor(&m1_u8g2, selected ? 0 : 1);
-    u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
     u8g2_DrawStr(&m1_u8g2, x + 8, y + 16, "R");
     u8g2_SetDrawColor(&m1_u8g2, 1);
 }
@@ -80,7 +80,7 @@ static void draw_paper(int x, int y, int selected)
         u8g2_DrawFrame(&m1_u8g2, x, y, 24, 24);
 
     u8g2_SetDrawColor(&m1_u8g2, selected ? 0 : 1);
-    u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
     u8g2_DrawStr(&m1_u8g2, x + 8, y + 16, "P");
     u8g2_SetDrawColor(&m1_u8g2, 1);
 }
@@ -106,7 +106,7 @@ static void draw_scissors(int x, int y, int selected)
         u8g2_DrawLine(&m1_u8g2, x + 20, y + 4, x + 4, y + 20);
     }
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
     u8g2_DrawStr(&m1_u8g2, x + 8, y + 16, "S");
     u8g2_SetDrawColor(&m1_u8g2, 1);
 }
@@ -272,7 +272,7 @@ void game_rps_run(void)
             case STATE_REVEAL:
             {
                 /* Countdown animation — show "3..2..1.." */
-                u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+                u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
                 char countdown[8];
                 int n = 3 - (reveal_timer / 3);
                 if (n < 1) n = 1;
@@ -297,11 +297,11 @@ void game_rps_run(void)
                 draw_choice(90, 22, cpu_choice, 0);
 
                 /* VS */
-                u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+                u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
                 u8g2_DrawStr(&m1_u8g2, 55, 38, "VS");
 
                 /* Result text */
-                u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+                u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
                 if (outcome == 1)
                     u8g2_DrawStr(&m1_u8g2, 34, 48, "You WIN!");
                 else if (outcome == 2)

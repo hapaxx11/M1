@@ -177,7 +177,9 @@ uint8_t subghz_decode_pcsg_generic(uint16_t a, uint16_t b) { (void)a; (void)b; r
 uint8_t subghz_decode_phoenix_v2(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_pocsag(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_power_smart(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+#ifndef M1_TEST_REAL_PRINCETON_DECODE
 uint8_t subghz_decode_princeton(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
+#endif
 uint8_t subghz_decode_revers_rb2(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_roger(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
 uint8_t subghz_decode_scher_khan_logicar(uint16_t a, uint16_t b) { (void)a; (void)b; return 1; }
@@ -260,7 +262,24 @@ uint16_t get_diff(uint16_t n_a, uint16_t n_b)
     return (n_a > n_b) ? (n_a - n_b) : (n_b - n_a);
 }
 
+#ifdef M1_TEST_REAL_PRINCETON_DECODE
+bool subghz_decenc_read(SubGHz_Dec_Info_t *out, bool raw)
+{
+    (void)raw;
+    if (subghz_decenc_ctl.n64_decodedvalue == 0) return false;
+    out->protocol = subghz_decenc_ctl.ndecodedprotocol;
+    out->key = subghz_decenc_ctl.n64_decodedvalue;
+    out->bit_len = subghz_decenc_ctl.ndecodedbitlength;
+    out->te = subghz_decenc_ctl.ndecodeddelay;
+    out->serial_number = subghz_decenc_ctl.n32_serialnumber;
+    out->rolling_code = subghz_decenc_ctl.n32_rollingcode;
+    out->key2 = subghz_decenc_ctl.n32_key2;
+    out->button_id = subghz_decenc_ctl.n8_buttonid;
+    return true;
+}
+#else
 bool subghz_decenc_read(SubGHz_Dec_Info_t *out, bool raw) { (void)out; (void)raw; return false; }
+#endif
 
 #ifndef SUBGHZ_SIGNAL_FORMAT_REAL
 #include <stddef.h>

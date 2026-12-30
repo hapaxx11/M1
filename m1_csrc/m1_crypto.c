@@ -67,6 +67,13 @@ void m1_crypto_generate_iv(uint8_t iv[M1_CRYPTO_IV_SIZE])
 uint32_t m1_crypto_encrypt_with_key(uint8_t *buf, uint32_t plaintext_len,
                                     uint32_t buf_size, const uint8_t *key)
 {
+	return m1_crypto_encrypt_with_key_iv(buf, plaintext_len, buf_size, key, NULL);
+}
+
+uint32_t m1_crypto_encrypt_with_key_iv(uint8_t *buf, uint32_t plaintext_len,
+                                       uint32_t buf_size, const uint8_t *key,
+                                       const uint8_t *provided_iv)
+{
 	struct AES_ctx ctx;
 	uint8_t iv[M1_CRYPTO_IV_SIZE];
 	uint8_t pad_byte;
@@ -82,7 +89,10 @@ uint32_t m1_crypto_encrypt_with_key(uint8_t *buf, uint32_t plaintext_len,
 	if (total_out > buf_size)
 		return 0;
 
-	m1_crypto_generate_iv(iv);
+	if (provided_iv)
+		memcpy(iv, provided_iv, M1_CRYPTO_IV_SIZE);
+	else
+		m1_crypto_generate_iv(iv);
 	AES256_init_ctx(&ctx, key);
 	AES_ctx_set_iv(&ctx, iv);
 

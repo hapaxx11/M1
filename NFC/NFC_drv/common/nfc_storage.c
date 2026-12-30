@@ -2,10 +2,14 @@
 
 
 #include <string.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <stdlib.h>
 #include "nfc_storage.h"
 #include "nfc_file_parse.h"
+#include "nfc_classify.h"
+#include "nfc_ntag.h"
 #include "m1_sdcard.h"
 #include "nfc_fileio.h"
 #include "nfc_ctx.h"
@@ -13,6 +17,10 @@
 #include "privateprofilestring.h"  /* INI style parsing for header */
 #include "logger.h"     /* platformLog */
 #include "m1_amiibo.h"  /* amiibo master-key re-signing */
+
+/* Storage returns errors to callers without logging card paths or identifiers. */
+#undef platformLog
+#define platformLog(...) ((void)0)
 
 #define NFC_STORAGE_MIN_DUMP_UNITS  1
 
@@ -71,6 +79,251 @@ static int parse_device_type(const char* s, nfc_family_info_t* out)
     return rc;
 }
 
+static bool nfc_desfire_load_key_metadata(nfc_desfire_info_t *info,
+                                           const char *file_path, uint8_t app)
+{
+    if (!info || (app != 0xFFU && app >= NFC_DESFIRE_APP_LIMIT)) return false;
+    bool picc = app == 0xFFU;
+    uint8_t *flags = picc ? &info->key_flags : &info->app_key_flags[app];
+    uint8_t *max_keys = picc ? &info->max_keys : &info->app_max_keys[app];
+    uint8_t *key_type = picc ? &info->key_type : &info->app_key_types[app];
+    uint8_t *versions = picc ? info->key_versions : info->app_key_versions[app];
+    uint8_t *version_count = picc ? &info->key_version_count :
+                             &info->app_key_version_counts[app];
+    *version_count = 0;
+
+    char key_name[40];
+    if (picc) snprintf(key_name, sizeof(key_name), "DESFire key settings");
+    else snprintf(key_name, sizeof(key_name), "App %02X key settings", app);
+    uint8_t settings[2];
+    ParsedValue data = {
+        .type = VALUE_TYPE_HEX_ARRAY,
+        .buf = settings,
+        .max_len = sizeof(settings),
+    };
+    if (!GetPrivateProfileHex(&data, key_name, file_path) ||
+        !nfc_desfire_key_settings_parse(settings, data.v.hex.out_len,
+                                        flags, max_keys, key_type))
+        return false;
+    if (picc) info->key_valid = true;
+    else info->app_key_valid |= (uint8_t)(1U << app);
+
+    for (uint8_t key = 0; key < *max_keys && key < NFC_DESFIRE_KEY_MAX; key++) {
+        if (picc) snprintf(key_name, sizeof(key_name), "DESFire key %02X version", key);
+        else snprintf(key_name, sizeof(key_name), "App %02X key %02X version", app, key);
+        uint8_t version;
+        data.buf = &version;
+        data.max_len = 1;
+        if (!GetPrivateProfileHex(&data, key_name, file_path) ||
+            !nfc_desfire_key_version_parse(&version, data.v.hex.out_len, &versions[key]))
+            break;
+        (*version_count)++;
+    }
+    return true;
+}
+
+static void nfc_nfcv_load_security(nfc_run_ctx_t *c, const char *file_path)
+{
+    c->nfcv_security_count = 0;
+    ParsedValue data = {.type = VALUE_TYPE_UINT32};
+    if (!GetPrivateProfileUint(&data, "Block Count", file_path) ||
+        data.v.u32 == 0 || data.v.u32 > sizeof(c->nfcv_security))
+        return;
+    uint16_t expected = (uint16_t)data.v.u32;
+    if (nfcfio_open_read(&c->parser.io, file_path) != 1) return;
+    uint16_t loaded = 0;
+    bool valid = true;
+    while (nfcfio_getline(&c->parser.io, c->parser.line, sizeof(c->parser.line)) >= 0) {
+        if (strncmp(c->parser.line, "Security Status:", 16) != 0) continue;
+        uint16_t remaining = expected - loaded;
+        uint16_t chunk = remaining > 16U ? 16U : remaining;
+        size_t parsed = 0;
+        if (chunk == 0 || nfc_parse_hex_bytes(c->parser.line + 16,
+                &c->nfcv_security[loaded], chunk, &parsed) != 0 || parsed != chunk) {
+            valid = false;
+            break;
+        }
+        loaded += chunk;
+    }
+    nfcfio_close(&c->parser.io);
+    if (valid && loaded == expected) c->nfcv_security_count = expected;
+}
+
+static bool nfc_t4t_load_ndef(nfc_run_ctx_t *c, const char *file_path)
+{
+    ParsedValue data = {.type = VALUE_TYPE_UINT32};
+    if (!GetPrivateProfileUint(&data, "NDEF Data Size", file_path)) return false;
+    if (data.v.u32 > NFC_T2T_NDEF_MAX_LEN) return false;
+    uint16_t expected = (uint16_t)data.v.u32;
+    if (expected == 0) {
+        nfc_ctx_set_t2t_ndef(g_nfc_dump_buf, 0);
+        return true;
+    }
+    if (nfcfio_open_read(&c->parser.io, file_path) != 1) return false;
+
+    uint16_t offset = 0;
+    bool valid = true;
+    while (nfcfio_getline(&c->parser.io, c->parser.line, sizeof(c->parser.line)) >= 0) {
+        if (strncmp(c->parser.line, "NDEF Data:", 10) != 0) continue;
+        uint16_t remaining = expected - offset;
+        uint16_t chunk = remaining > 16U ? 16U : remaining;
+        size_t parsed = 0;
+        if (chunk == 0 || nfc_parse_hex_bytes(c->parser.line + 10,
+                &g_nfc_dump_buf[offset], chunk, &parsed) != 0 || parsed != chunk) {
+            valid = false;
+            break;
+        }
+        offset += chunk;
+    }
+    nfcfio_close(&c->parser.io);
+    valid = valid && offset == expected;
+    if (valid) nfc_ctx_set_t2t_ndef(g_nfc_dump_buf, expected);
+    return valid;
+}
+
+static uint16_t nfc_desfire_load_file_data(nfc_run_ctx_t *c, const char *file_path,
+        const char *key, const nfc_desfire_file_settings_info_t *settings,
+        uint16_t offset, uint16_t capacity)
+{
+    if (!c || !settings || offset >= NFC_DUMP_BUF_SIZE) return 0;
+    if (capacity > NFC_DESFIRE_FILE_DATA_MAX) capacity = NFC_DESFIRE_FILE_DATA_MAX;
+    if (capacity > NFC_DUMP_BUF_SIZE - offset) capacity = NFC_DUMP_BUF_SIZE - offset;
+
+    char size_key[48];
+    snprintf(size_key, sizeof(size_key), "%s size", key);
+    ParsedValue data = {.type = VALUE_TYPE_UINT32};
+    if (!GetPrivateProfileUint(&data, size_key, file_path)) {
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        data.buf = &g_nfc_dump_buf[offset];
+        data.max_len = capacity;
+        return GetPrivateProfileHex(&data, key, file_path) &&
+               nfc_desfire_file_data_size_valid(settings, data.v.hex.out_len, capacity) ?
+               data.v.hex.out_len : 0;
+    }
+    if (!nfc_desfire_file_data_size_valid(settings, data.v.u32, capacity)) return 0;
+    uint16_t expected = (uint16_t)data.v.u32;
+    if (nfcfio_open_read(&c->parser.io, file_path) != 1) return 0;
+
+    uint16_t loaded = 0;
+    bool valid = true;
+    size_t key_len = strlen(key);
+    while (nfcfio_getline(&c->parser.io, c->parser.line, sizeof(c->parser.line)) >= 0) {
+        if (strncmp(c->parser.line, key, key_len) != 0 || c->parser.line[key_len] != ':')
+            continue;
+        uint16_t remaining = expected - loaded;
+        uint16_t chunk = remaining > NFC_DESFIRE_READ_CHUNK ? NFC_DESFIRE_READ_CHUNK : remaining;
+        size_t parsed = 0;
+        if (chunk == 0 || nfc_parse_hex_bytes(c->parser.line + key_len + 1U,
+                &g_nfc_dump_buf[offset + loaded], chunk, &parsed) != 0 || parsed != chunk) {
+            valid = false;
+            break;
+        }
+        loaded += chunk;
+    }
+    nfcfio_close(&c->parser.io);
+    return valid && loaded == expected ? expected : 0;
+}
+
+typedef enum {
+    NFC_EMV_LOAD_TEXT,
+    NFC_EMV_LOAD_HEX,
+    NFC_EMV_LOAD_CODE,
+    NFC_EMV_LOAD_UINT,
+} nfc_emv_load_kind_t;
+
+typedef struct {
+    const char *key;
+    uint32_t field;
+    uint16_t offset;
+    uint8_t size;
+    nfc_emv_load_kind_t kind;
+} nfc_emv_load_field_t;
+
+#define NFC_EMV_LOAD_TEXT_FIELD(key, member, size, field) \
+    {key, field, offsetof(nfc_emv_application_t, member), size, NFC_EMV_LOAD_TEXT}
+#define NFC_EMV_LOAD_HEX_FIELD(key, member, size, field) \
+    {key, field, offsetof(nfc_emv_application_t, member), size, NFC_EMV_LOAD_HEX}
+
+static const nfc_emv_load_field_t nfc_emv_load_fields[] = {
+    NFC_EMV_LOAD_TEXT_FIELD("Cardholder name", cardholder_name,
+                            NFC_EMV_CARDHOLDER_MAX, NFC_EMV_FIELD_CARDHOLDER),
+    NFC_EMV_LOAD_TEXT_FIELD("Application name", application_name,
+                            NFC_EMV_TEXT_MAX, NFC_EMV_FIELD_NAME),
+    NFC_EMV_LOAD_TEXT_FIELD("Application label", application_label,
+                            NFC_EMV_TEXT_MAX, NFC_EMV_FIELD_LABEL),
+    NFC_EMV_LOAD_HEX_FIELD("Application interchange profile", application_interchange_profile,
+                           2, NFC_EMV_FIELD_AIP),
+    {"Country code", NFC_EMV_FIELD_COUNTRY, offsetof(nfc_emv_application_t, country_code),
+     2, NFC_EMV_LOAD_CODE},
+    {"Currency code", NFC_EMV_FIELD_CURRENCY, offsetof(nfc_emv_application_t, currency_code),
+     2, NFC_EMV_LOAD_CODE},
+    NFC_EMV_LOAD_HEX_FIELD("Expiration year", expiration_year, 1, NFC_EMV_FIELD_EXPIRATION),
+    NFC_EMV_LOAD_HEX_FIELD("Expiration month", expiration_month, 1, NFC_EMV_FIELD_EXPIRATION),
+    NFC_EMV_LOAD_HEX_FIELD("Expiration day", expiration_day, 1, NFC_EMV_FIELD_EXPIRATION),
+    NFC_EMV_LOAD_HEX_FIELD("Effective year", effective_year, 1, NFC_EMV_FIELD_EFFECTIVE),
+    NFC_EMV_LOAD_HEX_FIELD("Effective month", effective_month, 1, NFC_EMV_FIELD_EFFECTIVE),
+    NFC_EMV_LOAD_HEX_FIELD("Effective day", effective_day, 1, NFC_EMV_FIELD_EFFECTIVE),
+    {"PIN try counter", NFC_EMV_FIELD_PIN_COUNTER,
+     offsetof(nfc_emv_application_t, pin_try_counter), 1, NFC_EMV_LOAD_UINT},
+};
+
+static bool nfc_emv_read_variable(nfc_emv_application_t *app, const char *length_key,
+                                  const char *data_key, uint8_t *dest, uint8_t *length,
+                                  uint8_t capacity, uint32_t field, const char *file_path)
+{
+    ParsedValue data = {.type = VALUE_TYPE_UINT32};
+    if (!GetPrivateProfileUint(&data, length_key, file_path)) return true;
+    if (data.v.u32 > capacity) return false;
+    *length = (uint8_t)data.v.u32;
+    if (*length == 0) return true;
+    data.type = VALUE_TYPE_HEX_ARRAY;
+    data.buf = dest;
+    data.max_len = *length;
+    if (!GetPrivateProfileHex(&data, data_key, file_path) || data.v.hex.out_len != *length)
+        return false;
+    app->present |= field;
+    return true;
+}
+
+static bool nfc_emv_load(nfc_run_ctx_t *c, const char *file_path)
+{
+    nfc_emv_application_t *app = &c->emv;
+    app->pin_try_counter = 0xFFU;
+    if (!nfc_emv_read_variable(app, "PAN length", "PAN", app->pan, &app->pan_len,
+                               NFC_EMV_PAN_MAX, NFC_EMV_FIELD_PAN, file_path) ||
+        !nfc_emv_read_variable(app, "AID length", "AID", app->aid, &app->aid_len,
+                               NFC_EMV_AID_MAX, NFC_EMV_FIELD_AID, file_path))
+        return false;
+
+    for (uint8_t i = 0; i < sizeof(nfc_emv_load_fields) / sizeof(nfc_emv_load_fields[0]); i++) {
+        const nfc_emv_load_field_t *field = &nfc_emv_load_fields[i];
+        void *dest = (uint8_t *)app + field->offset;
+        ParsedValue data;
+        if (field->kind == NFC_EMV_LOAD_TEXT) {
+            data.type = VALUE_TYPE_STRING;
+            data.buf = dest;
+            data.max_len = field->size + 1U;
+            if (!GetPrivateProfileString(&data, field->key, file_path)) continue;
+        } else if (field->kind == NFC_EMV_LOAD_UINT) {
+            data.type = VALUE_TYPE_UINT32;
+            if (!GetPrivateProfileUint(&data, field->key, file_path)) continue;
+            if (data.v.u32 > 0xFFU) return false;
+            *(uint8_t *)dest = (uint8_t)data.v.u32;
+        } else {
+            uint8_t code[2];
+            data.type = VALUE_TYPE_HEX_ARRAY;
+            data.buf = field->kind == NFC_EMV_LOAD_CODE ? code : dest;
+            data.max_len = field->size;
+            if (!GetPrivateProfileHex(&data, field->key, file_path)) continue;
+            if (data.v.hex.out_len != field->size) return false;
+            if (field->kind == NFC_EMV_LOAD_CODE)
+                *(uint16_t *)dest = (uint16_t)((uint16_t)code[0] << 8) | code[1];
+        }
+        app->present |= field->field;
+    }
+    return true;
+}
+
 /*============================================================================*/
 /**
  * @brief Parse header section using INI style parsing (hybrid approach)
@@ -93,6 +346,7 @@ static nfc_storage_result_t nfc_storage_parse_header_ini(
     ParsedValue data;
     bool saw_filetype = false;
     bool saw_devtype  = false;
+    bool plus_device  = false;
 
     memset(faminfo, 0, sizeof(*faminfo));
 
@@ -131,12 +385,21 @@ static nfc_storage_result_t nfc_storage_parse_header_ini(
         platformLog("Unsupported Device type: %s\r\n", (char*)data.buf);
         return NFC_STORAGE_ERR_UNSUP;
     }
+    plus_device = faminfo->family == M1NFC_FAM_T4T &&
+                  strncmp(data.buf, "Mifare Plus", 11) == 0;
+    if (plus_device && GetPrivateProfileString(&data, "Security Level", file_path) &&
+        (strcmp(data.buf, "SL1") == 0 || strcmp(data.buf, "SL2") == 0)) {
+        faminfo->family = M1NFC_FAM_CLASSIC;
+        faminfo->unit_size = 16;
+    }
     c->head.tech   = faminfo->tech;
     c->head.family = faminfo->family;
+    c->t2t.ultralight_c = strcmp(data.buf, "Mifare Ultralight C") == 0;
     saw_devtype    = true;
 
     if (faminfo->family == M1NFC_FAM_15693 &&
-        GetPrivateProfileString(&data, "Block size", file_path) &&
+        (GetPrivateProfileString(&data, "Block Size", file_path) ||
+         GetPrivateProfileString(&data, "Block size", file_path)) &&
         nfc_parse_block_size(data.buf, &faminfo->unit_size) != 0) {
         return NFC_STORAGE_ERR_FORMAT;
     }
@@ -168,8 +431,9 @@ static nfc_storage_result_t nfc_storage_parse_header_ini(
     }
     // Copy parsed UID to context (like RFID does)
     memcpy(c->head.uid, tmp_uid, c->head.uid_len);
-    platformLog("[NFC Storage] UID final: len=%d, bytes=%s\r\n", 
-                c->head.uid_len, hex2Str(c->head.uid, c->head.uid_len));
+    if (faminfo->family == M1NFC_FAM_15693 && c->head.uid_len == 8 &&
+        c->head.uid[0] == 0xE0U)
+        nfc_uid_reverse(c->head.uid, c->head.uid_len);
 
     /* 4) Parse ATQA (optional, Tech A only) */
     if (faminfo->tech == M1NFC_TECH_A) {
@@ -203,6 +467,30 @@ static nfc_storage_result_t nfc_storage_parse_header_ini(
         }
     }
 
+    if (faminfo->tech == M1NFC_TECH_B && faminfo->family != M1NFC_FAM_ST25TB) {
+        char application_data[24];
+        data.type = VALUE_TYPE_STRING;
+        data.buf = application_data;
+        data.max_len = sizeof(application_data);
+        bool has_application = GetPrivateProfileString(&data, "Application data", file_path);
+        data.buf = buf;
+        data.max_len = sizeof(buf);
+        bool has_protocol = GetPrivateProfileString(&data, "Protocol info", file_path);
+        if (has_application || has_protocol) {
+            if (!nfc_nfcb_parse_metadata(has_application ? application_data : NULL,
+                                         has_protocol ? buf : NULL,
+                                         c->head.b.application_data, c->head.b.protocol_info))
+                return NFC_STORAGE_ERR_FORMAT;
+            c->head.b.has_metadata = true;
+        }
+        c->head.b.is_iso_dep = faminfo->family == M1NFC_FAM_T4T;
+        if (c->head.b.is_iso_dep && !c->head.b.has_metadata)
+            return NFC_STORAGE_ERR_FORMAT;
+    }
+
+    if (faminfo->family == M1NFC_FAM_EMV && !nfc_emv_load(c, file_path))
+        return NFC_STORAGE_ERR_FORMAT;
+
     /* 7) Parse "Mifare version" (Flipper v2/v3 format: GET_VERSION bytes) */
     if (faminfo->family == M1NFC_FAM_ULTRALIGHT) {
         uint8_t ver_buf[8];
@@ -211,7 +499,267 @@ static nfc_storage_result_t nfc_storage_parse_header_ini(
         data.type = VALUE_TYPE_HEX_ARRAY;
         if (GetPrivateProfileHex(&data, "Mifare version", file_path) && data.v.hex.out_len == 8) {
             nfc_ctx_set_t2t_version(ver_buf, 8);
-            platformLog("[NFC] Mifare version from file: %s\r\n", hex2Str(ver_buf, 8));
+        }
+        data.buf = c->t2t.signature;
+        data.max_len = sizeof(c->t2t.signature);
+        if (GetPrivateProfileHex(&data, "Signature", file_path) &&
+            data.v.hex.out_len != sizeof(c->t2t.signature))
+            return NFC_STORAGE_ERR_FORMAT;
+        char key[16];
+        for (uint8_t i = 0; i < 3U; i++) {
+            snprintf(key, sizeof(key), "Counter %u", i);
+            data.type = VALUE_TYPE_UINT32;
+            if (GetPrivateProfileUint(&data, key, file_path))
+                c->t2t.counters[i] = data.v.u32;
+            snprintf(key, sizeof(key), "Tearing %u", i);
+            data.type = VALUE_TYPE_HEX_ARRAY;
+            data.buf = &c->t2t.tearing[i];
+            data.max_len = 1;
+            if (GetPrivateProfileHex(&data, key, file_path) && data.v.hex.out_len != 1)
+                return NFC_STORAGE_ERR_FORMAT;
+        }
+        data.type = VALUE_TYPE_UINT32;
+        if (GetPrivateProfileUint(&data, "Failed authentication attempts", file_path))
+            c->t2t.auth_attempts = data.v.u32;
+    }
+
+    if (faminfo->tech == M1NFC_TECH_F) {
+        data.buf = c->felica.pmm;
+        data.max_len = sizeof(c->felica.pmm);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        c->felica.pmm_valid = GetPrivateProfileHex(&data, "PMM", file_path) &&
+                              data.v.hex.out_len == sizeof(c->felica.pmm);
+
+        uint8_t systems[NFC_FELICA_SYSTEM_MAX * 2U];
+        data.buf = systems;
+        data.max_len = sizeof(systems);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        bool have_systems = GetPrivateProfileHex(&data, "System codes", file_path);
+        int system_bytes = (int)data.v.hex.out_len;
+        if (have_systems && system_bytes >= 2 && system_bytes % 2 == 0) {
+            c->felica.system_count = (uint8_t)(data.v.hex.out_len / 2U);
+            for (uint8_t i = 0; i < c->felica.system_count; i++)
+                c->felica.system_codes[i] = ((uint16_t)systems[i * 2U] << 8) |
+                                            systems[i * 2U + 1U];
+        }
+
+        uint8_t values[NFC_FELICA_SERVICE_MAX * 2U];
+        data.buf = values;
+        data.max_len = sizeof(values);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        if (GetPrivateProfileHex(&data, "Service codes", file_path) &&
+            data.v.hex.out_len >= 2 && data.v.hex.out_len % 2 == 0) {
+            c->felica.service_count = (uint8_t)(data.v.hex.out_len / 2);
+            for (uint8_t i = 0; i < c->felica.service_count; i++)
+                c->felica.service_codes[i] = ((uint16_t)values[i * 2U] << 8) |
+                                             values[i * 2U + 1U];
+        }
+
+        uint8_t area_values[NFC_FELICA_AREA_MAX * 4U];
+        data.buf = area_values;
+        data.max_len = sizeof(area_values);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        if (GetPrivateProfileHex(&data, "Area codes", file_path) &&
+            data.v.hex.out_len >= 4 && data.v.hex.out_len % 4 == 0) {
+            c->felica.area_count = (uint8_t)(data.v.hex.out_len / 4);
+            for (uint8_t i = 0; i < c->felica.area_count; i++) {
+                c->felica.areas[i].code = ((uint16_t)area_values[i * 4U] << 8) |
+                                          area_values[i * 4U + 1U];
+                c->felica.areas[i].end = ((uint16_t)area_values[i * 4U + 2U] << 8) |
+                                         area_values[i * 4U + 3U];
+            }
+        }
+    }
+
+    if (faminfo->family == M1NFC_FAM_15693) {
+        c->nfcv_system_flags = 0;
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        data.max_len = 1;
+        data.buf = &c->nfcv_dsfid;
+        if (GetPrivateProfileHex(&data, "DSFID", file_path) && data.v.hex.out_len == 1)
+            c->nfcv_system_flags |= 0x01U;
+        data.buf = &c->nfcv_afi;
+        if (GetPrivateProfileHex(&data, "AFI", file_path) && data.v.hex.out_len == 1)
+            c->nfcv_system_flags |= 0x02U;
+        data.buf = &c->nfcv_ic_ref;
+        if (GetPrivateProfileHex(&data, "IC Reference", file_path) && data.v.hex.out_len == 1)
+            c->nfcv_system_flags |= 0x08U;
+        c->slix_password_valid = nfc_slix_password_features(c->head.uid, c->head.uid_len);
+        nfc_slix_passwords_init(c->slix_passwords);
+        c->slix_privacy = false;
+        c->slix_accept_all_passwords = false;
+        c->slix_nxp_info_valid = false;
+        c->slix_signature_valid = false;
+        memset(&c->slix_nxp_info, 0, sizeof(c->slix_nxp_info));
+        if (nfc_slix2_present(c->head.uid, c->head.uid_len)) {
+            data.buf = c->slix_signature;
+            data.max_len = sizeof(c->slix_signature);
+            data.type = VALUE_TYPE_HEX_ARRAY;
+            c->slix_signature_valid = GetPrivateProfileHex(&data, "Signature", file_path) &&
+                                      data.v.hex.out_len == sizeof(c->slix_signature);
+            data.buf = &c->slix_nxp_info.pointer;
+            data.max_len = 1;
+            bool have_pointer = GetPrivateProfileHex(&data, "Protection Pointer", file_path) &&
+                                data.v.hex.out_len == 1;
+            data.buf = &c->slix_nxp_info.condition;
+            bool have_condition = GetPrivateProfileHex(&data, "Protection Condition", file_path) &&
+                                  data.v.hex.out_len == 1;
+            c->slix_nxp_info_valid = have_pointer && have_condition;
+            data.buf = buf;
+            data.max_len = sizeof(buf);
+            data.type = VALUE_TYPE_STRING;
+            bool locked;
+            if (GetPrivateProfileString(&data, "Lock EAS", file_path) &&
+                nfc_slix_bool_parse(data.buf, &locked)) {
+                if (locked) c->slix_nxp_info.lock_bits |= NFC_SLIX_LOCK_EAS;
+            }
+            if (GetPrivateProfileString(&data, "Lock PPL", file_path) &&
+                nfc_slix_bool_parse(data.buf, &locked)) {
+                if (locked) c->slix_nxp_info.lock_bits |= NFC_SLIX_LOCK_PPL;
+            }
+        }
+        static const char *const password_keys[NFC_SLIX_PASSWORD_COUNT] = {
+            "Password Read", "Password Write", "Password Privacy", "Password Destroy", "Password EAS",
+        };
+        for (uint8_t type = 0; type < NFC_SLIX_PASSWORD_COUNT; type++) {
+            uint8_t mask = 1U << type;
+            if ((c->slix_password_valid & mask) == 0) continue;
+            data.buf = c->slix_passwords[type];
+            data.max_len = sizeof(c->slix_passwords[type]);
+            data.type = VALUE_TYPE_HEX_ARRAY;
+            if (GetPrivateProfileHex(&data, password_keys[type], file_path) &&
+                data.v.hex.out_len != sizeof(c->slix_passwords[type]))
+                c->slix_password_valid &= (uint8_t)~mask;
+        }
+        data.buf = buf;
+        data.max_len = sizeof(buf);
+        data.type = VALUE_TYPE_STRING;
+        if (GetPrivateProfileString(&data, "Capabilities", file_path))
+            c->slix_accept_all_passwords = strcmp(data.buf, "AcceptAllPasswords") == 0;
+        if (GetPrivateProfileString(&data, "Privacy Mode", file_path))
+            nfc_slix_bool_parse(data.buf, &c->slix_privacy);
+    }
+
+    if (faminfo->family == M1NFC_FAM_ST25TB) {
+        c->st25tb.type = NFC_ST25TB_TYPE_UNKNOWN;
+        c->st25tb.system_otp_valid = false;
+        data.buf = buf;
+        data.max_len = sizeof(buf);
+        data.type = VALUE_TYPE_STRING;
+        if (GetPrivateProfileString(&data, "ST25TB Type", file_path)) {
+            for (uint8_t type = 0; type < NFC_ST25TB_TYPE_NUM; type++) {
+                const nfc_st25tb_features_t *features = nfc_st25tb_features(type);
+                if (strcmp(data.buf, features->type_name) == 0) {
+                    c->st25tb.type = type;
+                    nfc_uid_reverse(c->head.uid, c->head.uid_len);
+                    break;
+                }
+            }
+        }
+        data.buf = c->st25tb.system_otp;
+        data.max_len = sizeof(c->st25tb.system_otp);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        c->st25tb.system_otp_valid = GetPrivateProfileHex(&data, "System OTP Block", file_path) &&
+                                     data.v.hex.out_len == sizeof(c->st25tb.system_otp);
+    }
+
+    if (faminfo->family == M1NFC_FAM_NTAG4XX) {
+        c->desfire.version[NFC_DESFIRE_VERSION_SIZE] = 0;
+        data.buf = c->desfire.version;
+        data.max_len = sizeof(c->desfire.version);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        c->desfire.version_valid = GetPrivateProfileHex(&data, "PICC Version", file_path) &&
+                                   ntag4xx_version_valid(c->desfire.version, data.v.hex.out_len);
+    }
+
+    if (faminfo->family == M1NFC_FAM_T4T) nfc_t4t_load_ndef(c, file_path);
+
+    if (plus_device) {
+        data.buf = c->desfire.version;
+        data.max_len = sizeof(c->desfire.version);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        nfc_mfc_plus_info_t plus;
+        c->desfire.version_valid = GetPrivateProfileHex(&data, "PICC Version", file_path) &&
+            nfc_mfc_plus_ev_identify(c->desfire.version, data.v.hex.out_len,
+                                     c->head.a.sak, &plus);
+    }
+
+    if (faminfo->family == M1NFC_FAM_DESFIRE) {
+        data.buf = c->desfire.version;
+        data.max_len = sizeof(c->desfire.version);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        c->desfire.version_valid = GetPrivateProfileHex(&data, "DESFire version", file_path) &&
+                                   data.v.hex.out_len == NFC_DESFIRE_VERSION_SIZE;
+
+        uint8_t applications[NFC_DESFIRE_APP_LIMIT * 3U];
+        data.buf = applications;
+        data.max_len = sizeof(applications);
+        data.type = VALUE_TYPE_HEX_ARRAY;
+        bool have_applications = GetPrivateProfileHex(&data, "DESFire applications", file_path);
+        int application_bytes = (int)data.v.hex.out_len;
+        if (have_applications && application_bytes >= 0 && application_bytes % 3 == 0) {
+            c->desfire.app_count = (uint8_t)(data.v.hex.out_len / 3);
+            for (uint8_t i = 0; i < c->desfire.app_count; i++)
+                memcpy(c->desfire.app_ids[i], &applications[i * 3U], 3U);
+        }
+
+        data.buf = buf;
+        data.max_len = sizeof(buf);
+        data.type = VALUE_TYPE_STRING;
+        if (GetPrivateProfileString(&data, "DESFire free bytes", file_path)) {
+            char *end;
+            unsigned long free_bytes = strtoul(data.buf, &end, 10);
+            if (((char *)data.buf)[0] != '\0' && *end == '\0' && free_bytes <= UINT32_MAX) {
+                c->desfire.free_bytes = (uint32_t)free_bytes;
+                c->desfire.free_valid = true;
+            }
+        }
+        nfc_desfire_load_key_metadata(&c->desfire, file_path, 0xFFU);
+
+        for (uint8_t app = 0; app < c->desfire.app_count &&
+             app < NFC_DESFIRE_APP_LIMIT; app++) {
+            char key[40];
+            nfc_desfire_load_key_metadata(&c->desfire, file_path, app);
+
+            snprintf(key, sizeof(key), "App %02X files", app);
+            uint8_t file_ids[NFC_DESFIRE_FILE_MAX];
+            data.buf = file_ids;
+            data.max_len = sizeof(file_ids);
+            data.type = VALUE_TYPE_HEX_ARRAY;
+            if (!GetPrivateProfileHex(&data, key, file_path)) continue;
+            size_t file_count = 0;
+            if (!nfc_desfire_file_ids_parse(file_ids, data.v.hex.out_len,
+                                            c->desfire.file_ids[app], &file_count))
+                continue;
+            c->desfire.file_counts[app] = (uint8_t)file_count;
+
+            for (uint8_t file = 0; file < c->desfire.file_counts[app]; file++) {
+                snprintf(key, sizeof(key), "App %02X file %02X settings",
+                         app, c->desfire.file_ids[app][file]);
+                uint8_t settings_data[NFC_DESFIRE_FILE_SETTINGS_MAX];
+                data.buf = settings_data;
+                data.max_len = sizeof(settings_data);
+                data.type = VALUE_TYPE_HEX_ARRAY;
+                if (!GetPrivateProfileHex(&data, key, file_path)) continue;
+                nfc_desfire_file_settings_info_t settings;
+                if (nfc_desfire_file_settings_parse(settings_data, data.v.hex.out_len, &settings)) {
+                    memcpy(c->desfire.file_settings[app][file], settings_data,
+                           data.v.hex.out_len);
+                    c->desfire.file_settings_len[app][file] = (uint8_t)data.v.hex.out_len;
+                    if (c->desfire.data_bytes < NFC_DUMP_BUF_SIZE) {
+                        snprintf(key, sizeof(key), "App %02X file %02X data",
+                                 app, c->desfire.file_ids[app][file]);
+                        uint16_t offset = c->desfire.data_bytes;
+                        uint16_t data_len = nfc_desfire_load_file_data(c, file_path, key,
+                            &settings, offset, NFC_DUMP_BUF_SIZE - offset);
+                        if (data_len > 0) {
+                            c->desfire.file_data_offsets[app][file] = offset;
+                            c->desfire.file_data_lengths[app][file] = data_len;
+                            c->desfire.data_bytes += data_len;
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -260,6 +808,14 @@ static nfc_storage_result_t nfc_storage_parse_body(
 {
     if (!dump_buf || dump_buf_bytes == 0)
         return NFC_STORAGE_ERR_NO_BUFFER;
+
+    if (faminfo->family == M1NFC_FAM_DESFIRE) {
+        uint32_t length = c->desfire.data_bytes;
+        nfc_ctx_set_dump(1, length, 0, dump_buf, NULL,
+                         length > 0 ? length - 1U : 0U, length > 0);
+        c->dump.valid_bits_bytes = 0;
+        return NFC_STORAGE_OK;
+    }
 
     uint16_t unit_size = faminfo->unit_size;
     if (unit_size == 0) unit_size = 4;
@@ -339,6 +895,7 @@ nfc_storage_result_t nfc_storage_load_file(
     /* Initialize header/dump */
     memset(&c->head, 0, sizeof(c->head));
     nfc_ctx_clear_dump();
+    c->t2t.ultralight_c = false;
     c->parser.parse_error = 0;
 
     /* ---------- Phase 1: Parse header using INI style ---------- */
@@ -362,6 +919,8 @@ nfc_storage_result_t nfc_storage_load_file(
     nfcfio_close(&c->parser.io);
 
     if (ret == NFC_STORAGE_OK) {
+        if (faminfo.family == M1NFC_FAM_15693)
+            nfc_nfcv_load_security(c, path);
         /* Fix PACK for NTAG215 amiibo: page 134 bytes 0-1 must be 0x80 0x80 */
         if (c->head.family == M1NFC_FAM_ULTRALIGHT &&
             c->dump.unit_size == 4 && c->dump.max_seen_unit >= 134 &&

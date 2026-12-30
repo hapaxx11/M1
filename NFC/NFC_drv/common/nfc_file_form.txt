@@ -2,8 +2,12 @@ See COPYING.txt for license details.
 
 Filetype: M1 NFC device
 Version: 4
-Device type: <Mifare Classic|Ultralight/NTAG|DESFire|ISO14443-4A|Felica|ISO15693>
-UID: <HEX bytes>
+Device type: <Mifare Classic|Mifare Plus|Ultralight/NTAG|DESFire|NTAG4xx|ISO14443-4A|ISO14443-3B|ISO14443-4B|Felica|ISO15693>
+UID: <HEX bytes; Momentum-normalized order, including ISO15693 and typed ST25TB>
+
+# ISO14443-3B / ISO14443-4B (Momentum field names and byte layout)
+Application data: <4 HEX bytes: AFI, CRC_B of AID, number of applications>
+Protocol info: <3 HEX bytes: bit rates, FSCI/protocol type, FWI/ADC/frame options>
 # The following items are recorded if possible in the Tech A family
 ATQA: <xx yy>
 SAK: <zz>
@@ -13,6 +17,11 @@ Notes: <text>
 
 
 # Ultralight/NTAG(Type 2)
+Signature: <32 HEX bytes; zero-filled for legacy files without a captured signature>
+Mifare version: <8 HEX GET_VERSION bytes when available>
+Counter 0: <uint32; repeat for counters 1 and 2>
+Tearing 0: <1 HEX byte; repeat for flags 1 and 2>
+Failed authentication attempts: <uint32>
 Page 0: <b0 b1 b2 b3>
 Page 1: <...>
 ...
@@ -26,7 +35,80 @@ Block 1: <16Byte>
 ...
 
 
+# MIFARE Plus S/X/SE (SL1/SL2 uses the Classic 16-byte Block format)
+ATS: <raw response HEX bytes, including TL/T0/interface/historical bytes>
+Card Type: Mifare Plus <S|X|SE>
+Security Level: <SL1|SL2|SL3>
+Memory Size: <1K|2K|4K>
+PICC Version: <28 HEX bytes for EV1/EV2>
+
+# ST25TB (Block 0 through the type-specific final block)
+ST25TB Type: <512AT|512AC|X512|2K|4K|X4K>
+System OTP Block: <4 HEX bytes>
+Block 0: <4 HEX bytes>
+...
+
+# ISO15693 / NFC-V (repeat Security Status at 16 bytes per line)
+Block Count: <block count>
+Block Size: <bytes per block>
+DSFID: <optional 1 HEX byte>
+AFI: <optional 1 HEX byte>
+IC Reference: <optional 1 HEX byte>
+Security Status: <up to 16 HEX bytes per line>
+
+# SLIX / ISO15693 privacy-capable models
+Capabilities: <Default|AcceptAllPasswords>
+Password Read: <4 HEX bytes; supported models>
+Password Write: <4 HEX bytes; supported models>
+Password Privacy: <4 HEX bytes; supported models>
+Password Destroy: <4 HEX bytes; supported models>
+Password EAS: <4 HEX bytes; supported models>
+Privacy Mode: <true|false>
+
+# SLIX2 / ISO15693
+Signature: <32 HEX bytes>
+Protection Pointer: <1 HEX byte>
+Protection Condition: <1 HEX byte>
+Lock EAS: <true|false>
+Lock PPL: <true|false>
+
+# EMV / ISO14443-4A (Momentum field names)
+Cardholder name: <optional text>
+Application name: <optional text>
+Application label: <optional text>
+PAN length: <bytes, up to 10>
+PAN: <packed BCD HEX bytes>
+AID length: <bytes, up to 16>
+AID: <HEX bytes>
+Application interchange profile: <2 HEX bytes>
+Country code: <2 HEX bytes>
+Currency code: <2 HEX bytes>
+Expiration year: <1 HEX byte>
+Expiration month: <1 HEX byte>
+Expiration day: <1 HEX byte>
+Effective year: <1 HEX byte>
+Effective month: <1 HEX byte>
+Effective day: <1 HEX byte>
+PIN try counter: <0..255>
+
+# Type 4 Tag NDEF (repeat NDEF Data at 16 bytes per line)
+NDEF Data Size: <message byte count>
+NDEF Data: <up to 16 HEX bytes>
+
+# NTAG4xx / ISO14443-4A
+PICC Version: <29 HEX bytes; 28-byte imports are accepted and the fab-key byte is zero-filled>
+
 # DESFire / ISO14443-4A
+DESFire version: <28 HEX bytes>
+DESFire applications: 01 02 03
+DESFire key settings: 0F 8E
+DESFire key 00 version: 10
+App 00 key settings: 0B 82
+App 00 key 00 version: 20
+App 00 files: 00 01
+App 00 file 00 settings: 00 00 E0 E0 80 00 00
+App 00 file 00 data size: <total data bytes, up to 256>
+App 00 file 00 data: <up to 48 HEX bytes; repeat for each chunk>
 Application 000001: <meta...>  # Select
 File 01 Size: 000080           # Select
 File 01 Data: <HEX...>         # Select

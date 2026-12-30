@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import time
+
 import m1_ux_audit
 from m1_hil import M1Hil, connect
 from m1_resume import log_pass, resume_targets, should_run
@@ -21,17 +23,21 @@ IR_TARGETS = (
     ("Infrared/Universal/Projector", (0, 3), False),
     ("Infrared/Universal/Fan", (0, 4), False),
     ("Infrared/Universal/LED", (0, 5), False),
-    ("Infrared/Universal/Browse IRDB", (0, 6), False),
-    ("Infrared/Universal/Search IRDB", (0, 7), False),
-    ("Infrared/Universal/Learned", (0, 8), False),
-    ("Infrared/Universal/Create Remote", (0, 9), False),
-    ("Infrared/Universal/Favorites", (0, 10), False),
-    ("Infrared/Universal/Recent", (0, 11), False),
+    ("Infrared/Universal/Blu-ray/DVD", (0, 6), False),
+    ("Infrared/Universal/Monitor", (0, 7), False),
+    ("Infrared/Universal/Digital Sign", (0, 8), False),
+    ("Infrared/Universal/Browse IRDB", (0, 9), False),
+    ("Infrared/Universal/Search IRDB", (0, 10), False),
+    ("Infrared/Universal/Learned", (0, 11), False),
+    ("Infrared/Universal/Create Remote", (0, 12), False),
+    ("Infrared/Universal/Favorites", (0, 13), False),
+    ("Infrared/Universal/Recent", (0, 14), False),
     ("Infrared/Learn", (1,), False),
     ("Infrared/Replay", (2,), False),
     ("Infrared/Custom Remote", (3,), False),
     ("Infrared/ESL/Broadcast", (4, 0), False),
     ("Infrared/ESL/Target", (4, 1), False),
+    ("Infrared/Debug RX", (5,), False),
 )
 
 GPIO_TARGETS = (
@@ -60,7 +66,8 @@ CUSTOM_REMOTE_ACTIONS = (
 
 CUSTOM_BUTTON_ACTIONS = (
     ("Infrared/Custom Button/Rename (cancel)", 1),
-    ("Infrared/Custom Button/Delete (cancel)", 2),
+    ("Infrared/Custom Button/Move (cancel)", 2),
+    ("Infrared/Custom Button/Delete (cancel)", 3),
 )
 
 
@@ -97,6 +104,84 @@ def _run_ir_saved_actions(client: M1Hil) -> tuple[M1Hil, int, list[str]]:
                         ancestor_titles=(command_title,))
         log_pass(label)
     return client, len(IR_SAVED_ACTIONS), []
+
+
+def _select_custom_remote(client: M1Hil, name: str) -> None:
+    files = [entry for entry, is_dir in client.list_files("0:/IR/Custom") if not is_dir]
+    selected = files.index(name) + 1
+    _click(client, "down", selected)
+
+
+def run_ir_custom_move(client: M1Hil, artifacts=None) -> str:
+    del artifacts
+    path = "0:/IR/Custom/_hil_move.ir"
+    owned = False
+    try:
+        client.make_dir("0:/IR")
+        client.make_dir("0:/IR/Custom")
+        if any(name == path.rsplit("/", 1)[1]
+               for name, is_dir in client.list_files("0:/IR/Custom") if not is_dir):
+            raise AssertionError("reserved IR move fixture already exists")
+        data = b"Filetype: IR signals file\nVersion: 1\n"
+        for index in range(3):
+            data += (f"\n#\nname: Sig{index}\ntype: parsed\nprotocol: NEC\n"
+                     f"address: 0{index} 00 00 00\ncommand: 0{index + 1} 00 00 00\n").encode()
+        client.write_file(path, data)
+        owned = True
+        client = _open_custom_root(client)
+        _select_custom_remote(client, "_hil_move.ir")
+        _click(client, "ok")
+        _click(client, "down", 3)
+        _click(client, "ok")
+        _click(client, "down", 2)
+        _click(client, "ok")
+        _click(client, "down", 2)
+        _click(client, "ok")
+        _frame(client)
+        converted = client.read_file(path)
+        import re
+        names = re.findall(rb"name: (\S+)", converted)
+        if names != [b"Sig1", b"Sig2", b"Sig0"]:
+            raise AssertionError("IR button move produced the wrong order")
+        _click(client, "down", 3)
+        _click(client, "ok")
+        client.request(0x20, {0x06}, payload=b"\x00", timeout=10)
+        try:
+            time.sleep(0.4)
+        finally:
+            client.request(0x21, {0x06}, payload=b"\x00", timeout=10)
+        _frame(client)
+        _click(client, "back")
+    finally:
+        if owned:
+            client.delete_file(path)
+    return "Custom Remote first-to-last move, held Send release, file order, and cleanup passed"
+
+
+def run_ir_learn_cancel(client: M1Hil, artifacts=None) -> str:
+    del artifacts
+    for _attempt in range(2):
+        client = _reboot_menu(client, 3)
+        _click(client, "down")
+        _click(client, "ok")
+        _frame(client)
+        _click(client, "back")
+        _frame(client)
+    return "Infrared Learn entry/cancel/re-entry passed; live RAW capture needs a remote fixture"
+
+
+def run_ir_debug_rx(client: M1Hil, artifacts=None) -> str:
+    del artifacts
+    for _attempt in range(2):
+        client = _reboot_menu(client, 3)
+        _click(client, "down", 5)
+        _click(client, "ok")
+        m1_ux_audit.observe(_frame(client))
+        client.info()
+        _click(client, "back")
+        _frame(client)
+    client.info()
+    return "Infrared Debug RX entry/BACK/re-entry and RPC health passed; live capture needs a remote fixture"
 
 
 def _open_custom_root(client: M1Hil) -> M1Hil:

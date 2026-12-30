@@ -168,7 +168,7 @@ static void messages_draw(M1SceneApp *app)
         }
     }
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_NokiaSmallPlain_tf);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
     m1_draw_text(&m1_u8g2, 2, 62, 120, s_status, TEXT_ALIGN_CENTER);
     m1_u8g2_nextpage();
 }

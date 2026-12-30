@@ -13,6 +13,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 /* =========================================================================
  * Internal helpers (extracted from nfc_storage.c statics)
@@ -46,6 +47,16 @@ static int hex_nibble(char c)
     if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
     if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
     return -1;
+}
+
+static int nfc_prefix_cmp(const char *s, const char *prefix, size_t length)
+{
+    for (size_t i = 0; i < length; i++) {
+        int a = tolower((unsigned char)s[i]);
+        int b = tolower((unsigned char)prefix[i]);
+        if (a != b) return a - b;
+    }
+    return 0;
 }
 
 /* =========================================================================
@@ -116,6 +127,8 @@ int nfc_parse_hex_bytes(const char *s, uint8_t *out, size_t max, size_t *out_len
 #define FAM_FELICA       6
 #define FAM_ST25TB       7
 #define FAM_GENERIC      8
+#define FAM_NTAG4XX      9
+#define FAM_EMV         10
 
 int nfc_parse_device_type(const char *s, nfc_family_info_t *out)
 {
@@ -123,92 +136,138 @@ int nfc_parse_device_type(const char *s, nfc_family_info_t *out)
     memset(out, 0, sizeof(*out));
 
     /* M1 format */
-    if (strncmp(s, "Classic", 7) == 0) {
+    if (nfc_prefix_cmp(s, "Classic", 7) == 0) {
         out->tech = TECH_A; out->family = FAM_CLASSIC; out->unit_size = 16;
         return 0;
     }
 
     /* Flipper format: "Mifare Classic 1K", "Mifare Classic 4K" */
-    if (strncmp(s, "Mifare Classic", 14) == 0) {
+    if (nfc_prefix_cmp(s, "Mifare Classic", 14) == 0 ||
+        nfc_prefix_cmp(s, "Mifare Mini", 11) == 0 || nfc_prefix_cmp(s, "MF1S", 4) == 0) {
         out->tech = TECH_A; out->family = FAM_CLASSIC; out->unit_size = 16;
         return 0;
     }
 
-    if (strncmp(s, "Ultralight/NTAG", 15) == 0) {
+    if (nfc_prefix_cmp(s, "Ultralight/NTAG", 15) == 0) {
         out->tech = TECH_A; out->family = FAM_ULTRALIGHT; out->unit_size = 4;
         return 0;
     }
 
+    if (nfc_prefix_cmp(s, "NTAG4xx", 7) == 0) {
+        out->tech = TECH_A; out->family = FAM_NTAG4XX; out->unit_size = 4;
+        return 0;
+    }
+
     /* Flipper format: "NTAG215", "NTAG213", "NTAG216", "NTAG203" */
-    if (strncmp(s, "NTAG", 4) == 0) {
+    if (nfc_prefix_cmp(s, "NTAG", 4) == 0 || nfc_prefix_cmp(s, "NT3H", 4) == 0 ||
+        nfc_prefix_cmp(s, "MF0UL", 5) == 0) {
         out->tech = TECH_A; out->family = FAM_ULTRALIGHT; out->unit_size = 4;
         return 0;
     }
 
     /* Flipper format: "Mifare Ultralight", "Mifare Ultralight EV1 ..." */
-    if (strncmp(s, "Mifare Ultralight", 17) == 0) {
+    if (nfc_prefix_cmp(s, "Mifare Ultralight", 17) == 0) {
         out->tech = TECH_A; out->family = FAM_ULTRALIGHT; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "ISO14443-3A", 11) == 0) {
+    if (nfc_prefix_cmp(s, "ISO14443-3A", 11) == 0) {
         out->tech = TECH_A; out->family = FAM_ULTRALIGHT; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "ISO14443A", 9) == 0) {
+    if (nfc_prefix_cmp(s, "ISO14443A", 9) == 0) {
         out->tech = TECH_A; out->family = FAM_GENERIC; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "DESFire", 7) == 0 || strncmp(s, "Mifare DESFire", 14) == 0) {
+    if (nfc_prefix_cmp(s, "DESFire", 7) == 0 || nfc_prefix_cmp(s, "Mifare DESFire", 14) == 0) {
         out->tech = TECH_A; out->family = FAM_DESFIRE; out->unit_size = 16;
         return 0;
     }
 
-    if (strncmp(s, "Mifare Plus", 11) == 0 || strncmp(s, "ISO14443-4A", 11) == 0) {
+    if (nfc_prefix_cmp(s, "Mifare Plus", 11) == 0 || nfc_prefix_cmp(s, "ISO14443-4A", 11) == 0) {
         out->tech = TECH_A; out->family = FAM_T4T; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "ISO14443-4B", 11) == 0) {
+    if (nfc_prefix_cmp(s, "EMV", 3) == 0) {
+        out->tech = TECH_A; out->family = FAM_EMV; out->unit_size = 4;
+        return 0;
+    }
+
+    if (nfc_prefix_cmp(s, "ISO14443-4B", 11) == 0) {
         out->tech = TECH_B; out->family = FAM_T4T; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "ISO14443-3B", 11) == 0 || strncmp(s, "ISO14443B", 9) == 0) {
+    if (nfc_prefix_cmp(s, "ISO14443-3B", 11) == 0 || nfc_prefix_cmp(s, "ISO14443B", 9) == 0) {
         out->tech = TECH_B; out->family = FAM_GENERIC; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "FeliCa", 6) == 0 || strncmp(s, "Felica", 6) == 0 ||
-        strncmp(s, "Suica", 5) == 0 || strncmp(s, "PASMO", 5) == 0) {
+    if (nfc_prefix_cmp(s, "FeliCa", 6) == 0 ||
+        nfc_prefix_cmp(s, "Suica", 5) == 0 || nfc_prefix_cmp(s, "PASMO", 5) == 0) {
         out->tech = TECH_F; out->family = FAM_FELICA; out->unit_size = 16;
         return 0;
     }
 
-    if (strncmp(s, "ST25TB", 6) == 0 || strncmp(s, "SRI", 3) == 0 ||
-        strncmp(s, "SRi", 3) == 0) {
+    if (nfc_prefix_cmp(s, "ST25TA", 6) == 0 ||
+        (nfc_prefix_cmp(s, "ST25", 4) == 0 && s[4] == '\0')) {
+        out->tech = TECH_A; out->family = FAM_GENERIC; out->unit_size = 4;
+        return 0;
+    }
+
+    if (nfc_prefix_cmp(s, "ST25TB", 6) == 0 || nfc_prefix_cmp(s, "SRI", 3) == 0) {
         out->tech = TECH_B; out->family = FAM_ST25TB; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "SLI", 3) == 0) {
+    if (nfc_prefix_cmp(s, "SLI", 3) == 0) {
         out->tech = TECH_V; out->family = FAM_15693; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "ISO15693", 8) == 0) {
+    if (nfc_prefix_cmp(s, "ISO15693", 8) == 0) {
         out->tech = TECH_V; out->family = FAM_15693; out->unit_size = 4;
         return 0;
     }
 
-    if (strncmp(s, "PicoPass", 8) == 0) {
+    if (nfc_prefix_cmp(s, "PicoPass", 8) == 0) {
         out->tech = TECH_V; out->family = FAM_ICLASS; out->unit_size = 8;
         return 0;
     }
 
     return -1;
+}
+
+bool nfc_uid_reverse(uint8_t *uid, size_t uid_len)
+{
+    if (!uid || uid_len == 0) return false;
+    for (size_t i = 0; i < uid_len / 2U; i++) {
+        uint8_t tmp = uid[i];
+        uid[i] = uid[uid_len - i - 1U];
+        uid[uid_len - i - 1U] = tmp;
+    }
+    return true;
+}
+
+bool nfc_nfcb_parse_metadata(const char *application_data, const char *protocol_info,
+                             uint8_t application_out[4], uint8_t protocol_out[3])
+{
+    uint8_t application[4];
+    uint8_t protocol[3];
+    size_t application_len = 0;
+    size_t protocol_len = 0;
+    if (!application_data || !protocol_info || !application_out || !protocol_out ||
+        nfc_parse_hex_bytes(application_data, application, sizeof(application),
+                            &application_len) != 0 ||
+        nfc_parse_hex_bytes(protocol_info, protocol, sizeof(protocol), &protocol_len) != 0 ||
+        application_len != sizeof(application) || protocol_len != sizeof(protocol))
+        return false;
+    memcpy(application_out, application, sizeof(application));
+    memcpy(protocol_out, protocol, sizeof(protocol));
+    return true;
 }
 
 int nfc_parse_block_size(const char *s, uint16_t *out)
@@ -349,7 +408,9 @@ nfc_parse_result_t nfc_parse_body_with_validity(
             char *colon = strchr(line, ':');
             if (!colon) continue;
             *colon = '\0';
-            if (sscanf(line, "Block %lu", &idx) != 1) continue;
+            char *index_end;
+            idx = strtoul(line + 6, &index_end, 10);
+            if (index_end != colon) continue;
 
             char *data_str = colon + 1;
             while (*data_str == ' ' || *data_str == '\t') data_str++;
@@ -388,7 +449,9 @@ nfc_parse_result_t nfc_parse_body_with_validity(
             char *colon = strchr(line, ':');
             if (!colon) continue;
             *colon = '\0';
-            if (sscanf(line, "Page %lu", &idx) != 1) continue;
+            char *index_end;
+            idx = strtoul(line + 5, &index_end, 10);
+            if (index_end != colon) continue;
 
             char *data_str = colon + 1;
             while (*data_str == ' ' || *data_str == '\t') data_str++;

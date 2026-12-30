@@ -37,6 +37,7 @@
 #include <string.h>
 #include "unity.h"
 #include "m1_sub_ghz_decenc.h"
+#include "subghz_raw_decoder.h"
 #include "subghz_protocol_registry.h"
 #include "subghz_weather_parse.h"
 
@@ -1301,6 +1302,40 @@ void test_generic_weather_accepts_valid_checksum(void)
 /* main                                                                    */
 /* ======================================================================= */
 
+static bool offline_princeton_try(const uint16_t *pulse_buf, uint16_t pulse_count,
+                                   SubGhzRawDecodeResult *result, void *user_ctx)
+{
+    (void)user_ctx;
+    memcpy(subghz_decenc_ctl.pulse_times, pulse_buf, pulse_count * sizeof(uint16_t));
+    if (subghz_decode_princeton(0, pulse_count) != 0)
+        return false;
+    result->protocol = 0;
+    result->key = subghz_decenc_ctl.n64_decodedvalue;
+    result->bit_len = subghz_decenc_ctl.ndecodedbitlength;
+    return true;
+}
+
+void test_princeton_offline_captured_frames_with_gaps(void)
+{
+    subghz_protocols_list_ptr[0].te_tolerance = 30;
+    subghz_protocols_list_ptr[0].data_bits = 24;
+    TEST_ASSERT_EQUAL_UINT16(48, build_flipper_princeton_frame());
+
+    int16_t samples[98];
+    for (uint8_t frame = 0; frame < 2; frame++) {
+        for (uint8_t i = 0; i < 48; i++) {
+            const uint16_t value = subghz_decenc_ctl.pulse_times[i];
+            samples[frame * 49 + i] = i % 2 == 0 ? value : -(int16_t)value;
+        }
+        samples[frame * 49 + 48] = -10000;
+    }
+    SubGhzRawDecodeResult result;
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_raw_offline(
+        samples, 98, 433920000, &result, 1, offline_princeton_try, NULL));
+    TEST_ASSERT_EQUAL_HEX32(0x555503, result.key);
+    TEST_ASSERT_EQUAL_UINT8(2, result.repeat_count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1343,6 +1378,7 @@ int main(void)
 
     /* Princeton RAW decode — worst-case jitter in initial pulses */
     RUN_TEST(test_princeton_raw_extreme_jitter_initial_pulses);
+    RUN_TEST(test_princeton_offline_captured_frames_with_gaps);
 
     /* Holtek_HT12X 12-bit — 1:3 ratio, reads timing from protocol list */
     RUN_TEST(test_holtek_roundtrip_typical_key);

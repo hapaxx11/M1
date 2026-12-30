@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 #include "irmp.h"
 
 /* =========================================================================
@@ -70,6 +71,46 @@ typedef struct {
  * @return IRMP_*_PROTOCOL constant, or 0 for unknown/NULL input.
  */
 uint8_t ir_map_flipper_protocol(const char *name);
+
+/* Case-insensitive variant used by the public Flipper compatibility API. */
+uint8_t ir_map_flipper_protocol_icase(const char *name);
+
+/* Return the canonical Flipper name for an IRMP protocol, or "Unknown". */
+const char *ir_map_irmp_protocol(uint8_t irmp_id);
+
+/* Parse the bounded decoded "ir rx" listener command. */
+#define IR_CLI_DECODE_PATH_MAX 128U
+
+typedef struct {
+    char input[IR_CLI_DECODE_PATH_MAX];
+    char output[IR_CLI_DECODE_PATH_MAX];
+} ir_cli_decode_request_t;
+
+bool ir_cli_parse_decode(const char *command, ir_cli_decode_request_t *request);
+bool ir_cli_parse_rx(const char *command, bool *raw);
+
+/* Parse Momentum-compatible "ir tx <protocol> <hex address> <hex command>". */
+bool ir_cli_parse_tx(const char *command, IRMP_DATA *out);
+
+/* Parse "ir tx RAW F:<Hz> DC:<percent> <sample...>" without allocating memory. */
+bool ir_cli_parse_raw_tx(const char *command, uint32_t *frequency,
+                         uint8_t *duty_percent, int32_t *samples,
+                         uint16_t capacity, uint16_t *sample_count);
+
+static inline bool ir_cli_universal_is_list(const char *command)
+{
+	return command != NULL && strncmp(command, "ir universal list", 17) == 0 &&
+	       (command[17] == ' ' || command[17] == '\0');
+}
+
+/* Return true for an exact Momentum remote name with an aggregate asset. */
+bool ir_cli_universal_remote(const char *remote);
+
+/* Universal brand filenames use only ASCII alphanumerics, underscore, and hyphen. */
+bool ir_cli_universal_signal(const char *signal);
+bool ir_cli_parse_universal(const char *command, bool *list,
+                            char *remote, size_t remote_size,
+                            char *signal, size_t signal_size);
 
 /* =========================================================================
  * File-name helpers

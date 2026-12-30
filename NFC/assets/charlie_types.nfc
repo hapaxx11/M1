@@ -1,0 +1,94 @@
+Filetype: Flipper NFC resources
+Version: 1
+# Card type: Label
+367: Adult
+366: SV Adult
+418: Student
+419: Senior
+420: TAP
+417: Blind
+426: Child
+410: Employee no passback
+414: Employee passback
+415: Retiree
+416: Police/Fire
+135: 30d Local Bus
+136: 30d Inner Express
+137: 30d Outer Express
+138: 30d LinkPass
+139: 30d Senior LinkPass
+148: 30d TAP LinkPass
+150: Monthly Student
+424: Monthly TAP
+425: Monthly Senior
+421: Senior TAP/Permit
+422: Senior TAP 30d
+166: 30d CR Zone 1A
+167: 30d CR Zone 1
+168: 30d CR Zone 2
+169: 30d CR Zone 3
+170: 30d CR Zone 4
+171: 30d CR Zone 5
+172: 30d CR Zone 6
+173: 30d CR Zone 7
+174: 30d CR Zone 8
+175: 30d Interzone 1
+176: 30d Interzone 2
+177: 30d Interzone 3
+178: 30d Interzone 4
+179: 30d Interzone 5
+180: 30d Interzone 6
+181: 30d Interzone 7
+182: 30d Interzone 8
+140: 1Way Adult 1 zones
+141: 1Way Adult 2 zones
+142: 1Way Adult 3 zones
+143: 1Way Adult 4 zones
+144: 1Way Adult 5 zones
+145: 1Way Adult 6 zones
+146: 1Way Adult 7 zones
+147: 1Way Adult 8 zones
+428: 1Way Half Zone 1
+429: 1Way Half Zone 2
+430: 1Way Half Zone 3
+431: 1Way Half Zone 4
+432: 1Way Half Zone 5
+433: 1Way Half Zone 6
+434: 1Way Half Zone 7
+435: 1Way Half Zone 8
+436: 1Way Half Interzone 1
+437: 1Way Half Interzone 2
+438: 1Way Half Interzone 3
+439: 1Way Half Interzone 4
+440: 1Way Half Interzone 5
+441: 1Way Half Interzone 6
+442: 1Way Half Interzone 7
+443: 1Way Half Interzone 8
+509: Group Interzone 1
+510: Group Interzone 2
+511: Group Interzone 3
+512: Group Interzone 4
+513: Group Interzone 5
+514: Group Interzone 6
+515: Group Interzone 7
+516: Group Interzone 8
+952: Student Zone 1/month
+953: Student Zone 2/month
+954: Student Zone 3/month
+955: Student Zone 4/month
+956: Student Zone 5/month
+957: Student Zone 6/month
+958: Student Zone 7/month
+959: Student Zone 8/month
+960: Student Zone 9/month
+961: Student Zone 10/month
+963: Student Interzone 1
+964: Student Interzone 2
+965: Student Interzone 3
+966: Student Interzone 4
+967: Student Interzone 5
+968: Student Interzone 6
+969: Student Interzone 7
+970: Student Interzone 8
+971: Student Interzone 9
+972: Student Interzone 10

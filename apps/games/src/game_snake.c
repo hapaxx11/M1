@@ -268,7 +268,7 @@ static void snake_draw(void)
     }
 
     /* Draw score at top-right, small font so it doesn't overlap much */
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
 
     /* Use snprintf to format score */
     buf[0] = '\0';
@@ -315,7 +315,7 @@ static void snake_draw_title(void)
     u8g2_SetFont(&m1_u8g2, M1_DISP_LARGE_FONT_2B);
     u8g2_DrawStr(&m1_u8g2, 30, 25, "SNAKE");
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
     u8g2_DrawStr(&m1_u8g2, 22, 42, "Press OK to start");
     u8g2_DrawStr(&m1_u8g2, 25, 56, "BACK to go back");
 

@@ -56,3 +56,33 @@ bool rfid_t5577_password_clear_write(
     }
     return true;
 }
+
+bool rfid_t5577_password_set_write(
+    uint8_t index,
+    const LFRFIDProgram *program,
+    uint32_t new_password,
+    rfid_t5577_password_write_t *write)
+{
+    if (!program || !write || program->type != LFRFIDProgramTypeT5577 ||
+        program->t5577.max_blocks == 0 || program->t5577.max_blocks >= T5577_BLOCK_COUNT ||
+        index > program->t5577.max_blocks)
+        return false;
+
+    *write = (rfid_t5577_password_write_t) {
+        .page = 0u,
+        .lock_bit = false,
+        .with_password = false,
+        .password = 0u,
+    };
+    if (index + 1u < program->t5577.max_blocks) {
+        write->block = index + 1u;
+        write->data = program->t5577.block_data[index + 1u];
+    } else if (index + 1u == program->t5577.max_blocks) {
+        write->block = T5577_BLOCK_COUNT - 1u;
+        write->data = new_password;
+    } else {
+        write->block = 0u;
+        write->data = program->t5577.block_data[0] | T5577_PWD;
+    }
+    return true;
+}

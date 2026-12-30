@@ -27,6 +27,7 @@ enum {
     InfraredSceneReplay,
     InfraredSceneEsl,
     InfraredSceneCustom,
+    InfraredSceneDebug,
     InfraredSceneCount
 };
 
@@ -72,6 +73,14 @@ static void custom_on_enter(M1SceneApp *app)
     m1_scene_pop(app);
 }
 
+static void debug_on_enter(M1SceneApp *app)
+{
+    (void)app;
+    infrared_debug_rx();
+    app->running = true;
+    m1_scene_pop(app);
+}
+
 /*--- Handler tables -------------------------------------------------------*/
 
 static const M1SceneHandlers universal_handlers = { .on_enter = universal_on_enter };
@@ -79,10 +88,11 @@ static const M1SceneHandlers learn_handlers     = { .on_enter = learn_on_enter  
 static const M1SceneHandlers replay_handlers    = { .on_enter = replay_on_enter    };
 static const M1SceneHandlers esl_handlers       = { .on_enter = esl_on_enter       };
 static const M1SceneHandlers custom_handlers    = { .on_enter = custom_on_enter    };
+static const M1SceneHandlers debug_handlers     = { .on_enter = debug_on_enter     };
 
 /*--- Menu scene -----------------------------------------------------------*/
 
-#define MENU_ITEM_COUNT  5
+#define MENU_ITEM_COUNT  6
 
 static const char *const menu_labels[MENU_ITEM_COUNT] = {
     "Universal Remotes",
@@ -90,6 +100,7 @@ static const char *const menu_labels[MENU_ITEM_COUNT] = {
     "Replay",
     "Custom Remote",
     "ESL Tags",
+    "Debug RX",
 };
 
 static const uint8_t menu_targets[MENU_ITEM_COUNT] = {
@@ -98,6 +109,7 @@ static const uint8_t menu_targets[MENU_ITEM_COUNT] = {
     InfraredSceneReplay,
     InfraredSceneCustom,
     InfraredSceneEsl,
+    InfraredSceneDebug,
 };
 
 static subghz_submenu_model_t s_ir_menu_model;
@@ -140,6 +152,7 @@ static const M1SceneHandlers *const scene_registry[InfraredSceneCount] = {
     [InfraredSceneReplay]    = &replay_handlers,
     [InfraredSceneEsl]       = &esl_handlers,
     [InfraredSceneCustom]    = &custom_handlers,
+    [InfraredSceneDebug]     = &debug_handlers,
 };
 
 /*--- Entry point ----------------------------------------------------------*/

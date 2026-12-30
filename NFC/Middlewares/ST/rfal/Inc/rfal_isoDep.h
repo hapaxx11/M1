@@ -323,6 +323,7 @@ typedef struct
     uint8_t     sfgi;                                  /*!< Start-Up Frame Guard Time Integer        */
     bool        didSupport;                            /*!< DID Supported                            */
     uint8_t     ta;                                    /*!< Max supported bitrate both direction     */
+    uint8_t     t0;                                    /*!< TA/TB/TC presence bits                   */
     uint8_t     *hb;                                   /*!< Historical Bytes data                    */
     uint8_t     hbLen;                                 /*!< Historical Bytes Length                  */
 } rfalIsoDepAtsParam;

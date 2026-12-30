@@ -148,9 +148,9 @@ void test_blocking_wrapper_flushes_main_queue_before_returning(void)
      * checking the wrapper contract instead of silently widening its scope. */
     char *helper = slice_between(content,
                                  "static void subghz_replay_blocking_reset_queue(void)",
-                                 "static uint8_t subghz_replay_run_blocking(void)");
+                                 "static uint8_t subghz_replay_run_blocking(bool repeat_on_idle)");
     char *wrapper = slice_between(content,
-                                  "static uint8_t subghz_replay_run_blocking(void)",
+                                  "static uint8_t subghz_replay_run_blocking(bool repeat_on_idle)",
                                   "uint8_t sub_ghz_replay_datafile(");
     char *content_norm = normalize_ws(content);
     char *helper_norm = normalize_ws(helper);
@@ -198,7 +198,7 @@ void test_flipper_conversion_sets_prepared_replay_path_before_success(void)
     char *content = read_file("m1_csrc/subghz_replay_file.c");
     char *scene = read_file("m1_csrc/m1_sub_ghz.c");
     char *converter = slice_between(content,
-                                    "uint8_t subghz_replay_flipper_to_tmp(",
+                                    "uint8_t subghz_replay_flipper_to_tmp_repeat(",
                                     "#undef FLIPPER_SUB_LINE_MAX");
     char *filename = strstr(converter, "strncpy((char *)datfile_info.dat_filename");
     char *success = strstr(converter, "return 0;");
@@ -220,7 +220,7 @@ void test_flipper_conversion_uses_validated_key_file_metadata(void)
 {
     char *content = read_file("m1_csrc/subghz_replay_file.c");
     char *converter = slice_between(content,
-                                    "uint8_t subghz_replay_flipper_to_tmp(",
+                                    "uint8_t subghz_replay_flipper_to_tmp_repeat(",
                                     "#undef FLIPPER_SUB_LINE_MAX");
 
     TEST_ASSERT_NOT_NULL(strstr(converter,
@@ -256,12 +256,130 @@ void test_transmitter_polls_ok_release_before_burst_completion(void)
     free(content);
 }
 
+void test_cli_one_shot_mode_preserves_legacy_auto_restart(void)
+{
+    char *content = read_file("m1_csrc/m1_sub_ghz.c");
+    char *normalized = normalize_ws(content);
+
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "sub_ghz_replay_continue_async(repeat_on_idle);"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "return sub_ghz_replay_flipper_file_mode(sub_path, true, 0);"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "sub_ghz_replay_flipper_file_mode(path, false, repeat)"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "if (!repeat_on_idle) exit_code = 8;"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "if (!repeat_on_idle) exit_code = 8;"));
+
+    free(normalized);
+    free(content);
+}
+
+void test_cli_decode_initializes_decoder_before_registry_use(void)
+{
+    char *content = read_file("m1_csrc/m1_cli.c");
+    char *decode = slice_between(content,
+                                 "static void cli_subghz_decode_raw(",
+                                 "BaseType_t cmd_subghz(");
+    char *normalized = normalize_ws(decode);
+    char *init = strstr(normalized, "subghz_decenc_init();");
+    char *reset = strstr(normalized, "subghz_pulse_handler_reset();");
+    char *registry = strstr(normalized, "count = subghz_decode_raw_offline(");
+
+    TEST_ASSERT_NOT_NULL(init);
+    TEST_ASSERT_NOT_NULL(reset);
+    TEST_ASSERT_NOT_NULL(registry);
+    TEST_ASSERT_TRUE(init < registry && reset < registry);
+
+    free(normalized);
+    free(decode);
+    free(content);
+}
+
+void test_cli_file_tx_uses_one_shot_dispatch_and_repeat_override(void)
+{
+    char *content = read_file("m1_csrc/m1_sub_ghz.c");
+    char *file_tx = slice_between(content, "uint8_t sub_ghz_replay_file_once(",
+                                  "/*============================================================================*/");
+    char *normalized = normalize_ws(file_tx);
+
+    TEST_ASSERT_NOT_NULL(strstr(normalized, "flipper_subghz_probe(path, &probe)"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "sub_ghz_replay_flipper_file_mode(path, false, repeat)"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "flipper_subghz_emulate_path(probe.is_noise, probe.is_m1_native"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "sub_ghz_replay_prepare_datafile(path, probe.frequency, probe.modulation)"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized, "subghz_replay_run_blocking(false)"));
+
+    free(normalized);
+    free(file_tx);
+    free(content);
+}
+
+void test_blocking_replay_services_watchdog_and_times_out_idle_tx(void)
+{
+    char *content = read_file("m1_csrc/m1_sub_ghz.c");
+    char *wrapper = slice_between(content,
+                                  "static uint8_t subghz_replay_run_blocking(bool repeat_on_idle)",
+                                  "uint8_t sub_ghz_replay_datafile(");
+    char *normalized = normalize_ws(wrapper);
+
+    TEST_ASSERT_NOT_NULL(strstr(normalized, "pdMS_TO_TICKS(100)"));
+    TEST_ASSERT_NULL(strstr(normalized, "xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY)"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized, "m1_wdt_reset();"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized, "HAL_GetTick() - idle_since >= 10000U"));
+    TEST_ASSERT_NOT_NULL(strstr(normalized, "exit_code = 6; sub_ghz_replay_abort(); running = false;"));
+
+    free(normalized);
+    free(wrapper);
+    free(content);
+}
+
+void test_rpc_tx_completion_and_cleanup_wiring(void)
+{
+    char *rpc = read_file("m1_csrc/m1_rpc.c");
+    char *menu = read_file("m1_csrc/m1_menu.c");
+    char *rpc_normalized = normalize_ws(rpc);
+    char *menu_normalized = normalize_ws(menu);
+
+    TEST_ASSERT_NOT_NULL(strstr(rpc_normalized,
+        "sub_ghz_replay_continue_async(true) != SUBGHZ_REPLAY_ASYNC_RUNNING"));
+    TEST_ASSERT_NOT_NULL(strstr(rpc_normalized, "sub_ghz_replay_abort();"));
+    TEST_ASSERT_NOT_NULL(strstr(rpc_normalized, "f_unlink(FLIPPER_SUB_TMP_SGH);"));
+    TEST_ASSERT_NOT_NULL(strstr(menu_normalized,
+        "if (q_item.q_evt_type == Q_EVENT_SUBGHZ_TX)"));
+    TEST_ASSERT_NOT_NULL(strstr(menu_normalized, "m1_rpc_subghz_tx_event();"));
+
+    free(menu_normalized);
+    free(rpc_normalized);
+    free(menu);
+    free(rpc);
+}
+
+void test_rpc_stack_covers_key_conversion(void)
+{
+    char *content = read_file("m1_csrc/m1_rpc.c");
+    char *normalized = normalize_ws(content);
+    TEST_ASSERT_NOT_NULL(strstr(normalized,
+        "m1_rpc_task, \"m1_rpc_task_n\", M1_TASK_STACK_SIZE_5120,"));
+    free(normalized);
+    free(content);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_rpc_stack_covers_key_conversion);
     RUN_TEST(test_transmitter_polls_ok_release_before_burst_completion);
     RUN_TEST(test_async_abort_does_not_reset_main_queue);
     RUN_TEST(test_blocking_wrapper_flushes_main_queue_before_returning);
+    RUN_TEST(test_cli_one_shot_mode_preserves_legacy_auto_restart);
+    RUN_TEST(test_cli_decode_initializes_decoder_before_registry_use);
+    RUN_TEST(test_cli_file_tx_uses_one_shot_dispatch_and_repeat_override);
+    RUN_TEST(test_blocking_replay_services_watchdog_and_times_out_idle_tx);
+    RUN_TEST(test_rpc_tx_completion_and_cleanup_wiring);
     RUN_TEST(test_prepare_flipper_validates_source_and_output_pointers);
     RUN_TEST(test_flipper_conversion_sets_prepared_replay_path_before_success);
     RUN_TEST(test_flipper_conversion_uses_validated_key_file_metadata);

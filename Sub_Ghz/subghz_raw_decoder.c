@@ -61,9 +61,6 @@ static bool try_packet(const uint16_t *pulse_buf,
 {
     *matched = false;
 
-    if (*decode_count >= max_results)
-        return false;
-
     SubGhzRawDecodeResult result;
     memset(&result, 0, sizeof(result));
 
@@ -90,6 +87,8 @@ static bool try_packet(const uint16_t *pulse_buf,
         return false;
     }
 
+    if (*decode_count >= max_results)
+        return false;
     result.repeat_count = 1;
     results[(*decode_count)++] = result;
     return true;
@@ -123,7 +122,9 @@ uint8_t subghz_decode_raw_offline_ext(const int16_t *raw_data,
     if (!raw_data || raw_count == 0 || !results || max_results == 0 || !try_decode)
         return 0;
 
-    uint16_t pulse_buf[PACKET_PULSE_COUNT_MAX];
+    uint16_t *pulse_buf = malloc(PACKET_PULSE_COUNT_MAX * sizeof(*pulse_buf));
+    if (pulse_buf == NULL)
+        return 0;
     uint16_t pulse_count = 0;
     uint8_t decode_count = 0;
 
@@ -185,5 +186,6 @@ uint8_t subghz_decode_raw_offline_ext(const int16_t *raw_data,
                    try_decode, user_ctx, &matched);
     }
 
+    free(pulse_buf);
     return decode_count;
 }

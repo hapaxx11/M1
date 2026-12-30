@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include "unity.h"
 #include "m1_pcap_capture.h"
 #include "wifi_pcapng.h"
@@ -173,12 +174,14 @@ void test_open_path_rejects_null(void)
 void test_session_open_auto_picks_index_zero(void)
 {
     /* The ff stub's f_stat always returns FR_NO_FILE, so the auto picker lands
-     * on index 0 and f_open creates "capture/sniff000.pcapng" relative to CWD.
-     * Run from /tmp with the capture dir present. */
-    TEST_ASSERT_EQUAL_INT(0, chdir("/tmp"));
-    (void)system("mkdir -p /tmp/capture");
+     * on index 0 and f_open creates "capture/sniff000.pcapng" relative to CWD. */
+    char workdir[] = "/tmp/m1-pcap-auto-XXXXXX";
+    TEST_ASSERT_NOT_NULL(mkdtemp(workdir));
+    TEST_ASSERT_EQUAL_INT(0, chdir(workdir));
+    TEST_ASSERT_EQUAL_INT(0, mkdir("capture", 0700));
 
     m1_pcap_session_t s;
+    ff_stub_stat_result = FR_NO_FILE;
     TEST_ASSERT_TRUE(m1_pcap_session_open(&s));
     TEST_ASSERT_EQUAL_STRING("capture/sniff000.pcapng", s.path);
     const uint8_t f[3] = { 0x48, 0x00, 0x11 };
@@ -186,10 +189,13 @@ void test_session_open_auto_picks_index_zero(void)
     m1_pcap_session_close(&s);
 
     uint8_t buf[128];
-    size_t got = slurp("/tmp/capture/sniff000.pcapng", buf, sizeof(buf));
+    size_t got = slurp("capture/sniff000.pcapng", buf, sizeof(buf));
     TEST_ASSERT_TRUE(got > WIFI_PCAPNG_SHB_LEN);
     TEST_ASSERT_EQUAL_UINT32(WIFI_PCAPNG_BT_SHB, rd32(buf));
-    remove("/tmp/capture/sniff000.pcapng");
+    TEST_ASSERT_EQUAL_INT(0, remove("capture/sniff000.pcapng"));
+    TEST_ASSERT_EQUAL_INT(0, rmdir("capture"));
+    TEST_ASSERT_EQUAL_INT(0, chdir("/tmp"));
+    TEST_ASSERT_EQUAL_INT(0, rmdir(workdir));
 }
 
 void test_session_open_aborts_on_stat_error(void)

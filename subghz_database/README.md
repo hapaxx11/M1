@@ -1,8 +1,10 @@
 # M1 Sub-GHz SD Card Files
 
-This folder is copied to `SubGHz/` on the M1 SD card by the firmware release
-packaging step.  It contains signal capture databases and supporting tools for
-Sub-GHz features.
+This folder contains reference signal captures and the Proto Pirate Models DB.
+Release packages include only `models_db/models.txt`; device-specific captures are
+available here for manual selection rather than being installed indiscriminately.
+From v0.9.11.0, install the essential package so `SubGHz/models_db/models.txt` exists
+before using Proto Pirate Models DB.
 
 ## Contents
 

@@ -14,6 +14,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "cli_args.h"
 
 /* =========================================================================
  * Month / weekday lookup tables
@@ -30,6 +31,23 @@ static const struct { const char *abbr; uint8_t iso; } s_weekdays[] = {
     { "Fri", 5 }, { "Sat", 6 }, { "Sun", 7 }
 };
 
+static bool ntp_uint(const char **cursor, uint32_t *value, char separator)
+{
+    const char *start = cli_skip_spaces(*cursor);
+    char *end;
+    unsigned long parsed = strtoul(start, &end, 10);
+    if (end == start || parsed > UINT32_MAX) return false;
+    if (separator == ':') {
+        if (*end != ':') return false;
+        end++;
+    } else if (separator == ' ' && *end != ' ' && *end != '\t') {
+        return false;
+    }
+    *value = (uint32_t)parsed;
+    *cursor = end;
+    return true;
+}
+
 /* =========================================================================
  * Public API
  * =========================================================================*/
@@ -39,7 +57,7 @@ bool wifi_ntp_parse_time(const char *response, clock_time_t *out)
     const char *p;
     char day_name[4];
     char mon_name[4];
-    int day, hour, minute, second, year;
+    uint32_t day, hour, minute, second, year;
     uint8_t month = 0;
     uint8_t weekday = 0;
 
@@ -60,11 +78,12 @@ bool wifi_ntp_parse_time(const char *response, clock_time_t *out)
 
     /* Epoch/unsynced (year 1970) is rejected by the year range check below. */
 
-    /* Parse asctime format: "Day Mon DD HH:MM:SS YYYY"
-     * sscanf with %3s captures exactly 3 chars for day/month name. */
-    if (sscanf(p, "%3s %3s %d %d:%d:%d %d",       /* NOLINT */
-               day_name, mon_name, &day,
-               &hour, &minute, &second, &year) != 7)
+    p = cli_path_token(p, day_name, sizeof(day_name));
+    if (!p) return false;
+    p = cli_path_token(cli_skip_spaces(p), mon_name, sizeof(mon_name));
+    if (!p || !ntp_uint(&p, &day, ' ') || !ntp_uint(&p, &hour, ':') ||
+        !ntp_uint(&p, &minute, ':') || !ntp_uint(&p, &second, ' ') ||
+        !ntp_uint(&p, &year, '\0'))
         return false;
 
     /* Validate ranges */
@@ -72,11 +91,11 @@ bool wifi_ntp_parse_time(const char *response, clock_time_t *out)
         return false;
     if (day < 1 || day > 31)
         return false;
-    if (hour < 0 || hour > 23)
+    if (hour > 23)
         return false;
-    if (minute < 0 || minute > 59)
+    if (minute > 59)
         return false;
-    if (second < 0 || second > 59)
+    if (second > 59)
         return false;
 
     /* Look up month */

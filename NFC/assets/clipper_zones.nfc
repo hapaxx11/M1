@@ -1,0 +1,71 @@
+Filetype: Flipper NFC resources
+Version: 1
+# Agency:Zone: Name
+0001:0000: City Street
+0004:0001: Colma
+0004:0002: Daly City
+0004:0003: Balboa Park
+0004:0004: Glen Park
+0004:0005: 24th St Mission
+0004:0006: 16th St Mission
+0004:0007: Civic Center/UN Plaza
+0004:0008: Powell St
+0004:0009: Montgomery St
+0004:000A: Embarcadero
+0004:000B: West Oakland
+0004:000C: 12th St/Oakland City Center
+0004:000D: 19th St/Oakland
+0004:000E: MacArthur
+0004:000F: Rockridge
+0004:0010: Orinda
+0004:0011: Lafayette
+0004:0012: Walnut Creek
+0004:0013: Pleasant Hill/Contra Costa Centre
+0004:0014: Concord
+0004:0015: North Concord/Martinez
+0004:0016: Pittsburg/Bay Point
+0004:0017: Ashby
+0004:0018: Downtown Berkeley
+0004:0019: North Berkeley
+0004:001A: El Cerrito Plaza
+0004:001B: El Cerrito Del Norte
+0004:001C: Richmond
+0004:001D: Lake Merrit
+0004:001E: Fruitvale
+0004:001F: Coliseum
+0004:0020: San Leandro
+0004:0021: Bay Fair
+0004:0022: Hayward
+0004:0023: South Hayward
+0004:0024: Union City
+0004:0025: Fremont
+0004:0026: Castro Valley
+0004:0027: Dublin/Pleasanton
+0004:0028: South San Francisco
+0004:0029: San Bruno
+0004:002A: SFO Airport
+0004:002B: Millbrae
+0004:002C: West Dublin/Pleasanton
+0004:002D: OAK Airport
+0004:002E: Warm Springs/South Fremont
+0004:002F: Milpitas
+0004:0030: Berryessa/North San Jose
+0006:0001: Zone 1
+0006:0002: Zone 2
+0006:0003: Zone 3
+0006:0004: Zone 4
+0006:0005: Zone 5
+0006:0006: Zone 6
+0012:0000: City Street
+0012:0005: Embarcadero
+0012:0006: Montgomery
+0012:0007: Powell
+0012:0008: Civic Center
+0012:0009: Van Ness
+0012:000A: Church
+0012:000B: Castro
+0012:000C: Forest Hill
+0012:000D: West Portal
+0012:0019: Union Square/Market Street
+0012:001A: Chinatown - Rose Pak
+0012:001B: Yerba Buena/Moscone

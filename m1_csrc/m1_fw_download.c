@@ -17,6 +17,7 @@
 #include "app_freertos.h"
 #include "m1_fw_download.h"
 #include "m1_fw_source.h"
+#include "m1_ota_assets.h"
 #include "m1_http_client.h"
 #include "m1_esp32_rpc.h"
 #include "m1_wifi.h"
@@ -47,24 +48,19 @@
 #define DL_PROGRESS_UPDATE_BYTES  8192  /* Update display every 8KB */
 
 /* Forward declarations */
-static bool dl_show_source_list(fw_source_t *sources, uint8_t count, uint8_t *selected);
-static bool dl_show_release_list(fw_release_t *releases, uint8_t count, uint8_t *selected);
-static bool dl_confirm_download(const fw_release_t *release);
-static http_status_t dl_perform_download(const fw_release_t *release);
+bool fw_download_ui_select_source(const fw_source_t *sources, uint8_t count,
+                                  uint8_t *selected, const char *title);
 static bool dl_progress_callback(uint32_t downloaded, uint32_t total);
-static bool dl_show_result(http_status_t status, const fw_release_t *release);
-static void dl_show_message(const char *line1, const char *line2);
-static bool dl_wait_ok_or_back(void);
+__attribute__((noinline)) void fw_download_ui_show_message(const char *line1, const char *line2);
+bool fw_download_ui_wait_ok_or_back(void);
 
 /* State for progress callback (used by dl_progress_callback) */
 static uint32_t s_dl_downloaded;
-static uint32_t s_dl_total;
-static bool s_dl_cancelled;
 
 /*
  * Draw a two-line message on screen.
  */
-static void dl_show_message(const char *line1, const char *line2)
+__attribute__((noinline)) void fw_download_ui_show_message(const char *line1, const char *line2)
 {
 	m1_u8g2_firstpage();
 	do {
@@ -81,7 +77,7 @@ static void dl_show_message(const char *line1, const char *line2)
  * Wait for OK or BACK button press.
  * Returns true if OK pressed, false if BACK pressed.
  */
-static bool dl_wait_ok_or_back(void)
+bool fw_download_ui_wait_ok_or_back(void)
 {
 	S_M1_Main_Q_t q_item;
 	S_M1_Buttons_Status btn;
@@ -112,7 +108,7 @@ static bool dl_wait_ok_or_back(void)
  * Generic list selection with scrolling.
  * Returns true if user selected (index in *selected), false if BACK pressed.
  */
-static bool dl_select_from_list(const char *title, const char **items, uint8_t count, uint8_t *selected)
+bool fw_download_ui_select_from_list(const char *title, const char **items, uint8_t count, uint8_t *selected)
 {
 	S_M1_Main_Q_t q_item;
 	S_M1_Buttons_Status btn;
@@ -157,20 +153,21 @@ static bool dl_select_from_list(const char *title, const char **items, uint8_t c
 /*
  * Show the source selection screen.
  */
-static bool dl_show_source_list(fw_source_t *sources, uint8_t count, uint8_t *selected)
+bool fw_download_ui_select_source(const fw_source_t *sources, uint8_t count,
+                                  uint8_t *selected, const char *title)
 {
 	const char *names[FW_SOURCE_MAX];
 	for (uint8_t i = 0; i < count; i++)
 		names[i] = sources[i].name;
 
-	return dl_select_from_list("Select Source", names, count, selected);
+	return fw_download_ui_select_from_list(title, names, count, selected);
 }
 
 /*
  * Show the release selection screen.
  */
-static bool dl_show_release_list(fw_release_t *releases, uint8_t count,
-                                  uint8_t *selected)
+bool fw_download_ui_select_release(const fw_release_t *releases, uint8_t count,
+                                   uint8_t *selected)
 {
 	const char *names[FW_RELEASE_MAX];
 	char display_names[FW_RELEASE_MAX][FW_RELEASE_NAME_LEN];
@@ -185,13 +182,13 @@ static bool dl_show_release_list(fw_release_t *releases, uint8_t count,
 		names[i] = display_names[i];
 	}
 
-	return dl_select_from_list("Select Release", names, count, selected);
+	return fw_download_ui_select_from_list("Select Release", names, count, selected);
 }
 
 /*
  * Show the download confirmation screen.
  */
-static bool dl_confirm_download(const fw_release_t *release)
+bool fw_download_ui_confirm_download(const fw_release_t *release, const char *title)
 {
 	char size_str[24];
 
@@ -224,7 +221,7 @@ static bool dl_confirm_download(const fw_release_t *release)
 		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 
 		/* Title */
-		u8g2_DrawStr(&m1_u8g2, 2, DL_CONFIRM_TITLE_Y, "Confirm Download");
+		u8g2_DrawStr(&m1_u8g2, 2, DL_CONFIRM_TITLE_Y, title);
 		u8g2_DrawHLine(&m1_u8g2, 0, 12, M1_LCD_DISPLAY_WIDTH);
 
 		/* File info */
@@ -236,7 +233,7 @@ static bool dl_confirm_download(const fw_release_t *release)
 		m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Fetch", NULL, NULL);
 	} while (m1_u8g2_nextpage());
 
-	return dl_wait_ok_or_back();
+	return fw_download_ui_wait_ok_or_back();
 }
 
 /*
@@ -295,7 +292,6 @@ static void dl_draw_progress(uint32_t downloaded, uint32_t total)
 static bool dl_progress_callback(uint32_t downloaded, uint32_t total)
 {
 	s_dl_downloaded = downloaded;
-	s_dl_total = total;
 
 	m1_wdt_reset();
 
@@ -320,7 +316,6 @@ static bool dl_progress_callback(uint32_t downloaded, uint32_t total)
 			xQueueReceive(button_events_q_hdl, &btn, 0);
 			if (btn.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
 			{
-				s_dl_cancelled = true;
 				return false; /* cancel download */
 			}
 		}
@@ -332,80 +327,140 @@ static bool dl_progress_callback(uint32_t downloaded, uint32_t total)
 /*
  * Perform the actual download of a firmware release.
  */
-static http_status_t dl_perform_download(const fw_release_t *release)
+http_status_t fw_download_ui_fetch(const char *url, const char *directory,
+                                   const char *name, uint32_t size,
+                                   uint32_t *downloaded)
 {
 	char sd_path[128];
 
-	/* Ensure download directory exists */
-	m1_fb_make_dir(FW_DOWNLOAD_DIR);
+	m1_fb_make_dir(directory);
+	snprintf(sd_path, sizeof(sd_path), "%s/%s", directory, name);
 
-	/* Build SD card path */
-	snprintf(sd_path, sizeof(sd_path), "%s/%s", FW_DOWNLOAD_DIR, release->asset_name);
-
-	s_dl_cancelled = false;
 	s_dl_downloaded = 0;
-	s_dl_total = release->asset_size;
+	dl_draw_progress(0, size);
 
-	/* Show initial progress */
-	dl_draw_progress(0, release->asset_size);
-
-	/* Download! */
-	return http_download_to_file(release->download_url, sd_path,
-	                              dl_progress_callback, 60);
+	http_status_t status = http_download_to_file(url, sd_path, dl_progress_callback, 60);
+	if (downloaded)
+		*downloaded = s_dl_downloaded;
+	return status;
 }
+
+#define DL_OTA_ZIP_PATH FW_DOWNLOAD_DIR "/m1-assets-essential.zip"
 
 /*
  * Show download result and offer to flash.
  */
-static bool dl_show_result(http_status_t status, const fw_release_t *release)
+bool fw_download_ui_offer_update(const fw_release_t *release, uint32_t downloaded)
 {
-	if (status == HTTP_OK)
+	char msg[32];
+	snprintf(msg, sizeof(msg), "%lu KB downloaded", (unsigned long)(downloaded / 1024));
+
+	m1_u8g2_firstpage();
+	do {
+		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+		u8g2_DrawStr(&m1_u8g2, 4, 16, "Download complete!");
+		u8g2_DrawStr(&m1_u8g2, 4, 28, msg);
+		u8g2_DrawStr(&m1_u8g2, 4, 38, release->asset_name);
+		u8g2_DrawStr(&m1_u8g2, 4, 48, "Ready to update");
+		m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Update", NULL, NULL);
+	} while (m1_u8g2_nextpage());
+	return fw_download_ui_wait_ok_or_back();
+}
+
+void fw_download_ui_show_error(http_status_t status)
+{
+	if (status == HTTP_ERR_CANCELLED)
 	{
-		char msg[32];
-		snprintf(msg, sizeof(msg), "%lu KB downloaded",
-		         (unsigned long)(s_dl_downloaded / 1024));
-
-		m1_u8g2_firstpage();
-		do {
-			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-			u8g2_DrawStr(&m1_u8g2, 4, 16, "Download complete!");
-			u8g2_DrawStr(&m1_u8g2, 4, 28, msg);
-			u8g2_DrawStr(&m1_u8g2, 4, 38, release->asset_name);
-			u8g2_DrawStr(&m1_u8g2, 4, 48, "Ready to update");
-			m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Update", NULL, NULL);
-		} while (m1_u8g2_nextpage());
-
-		return dl_wait_ok_or_back();
+		fw_download_ui_show_message("Download cancelled", NULL);
+		vTaskDelay(pdMS_TO_TICKS(2000));
+		return;
 	}
-	else if (status == HTTP_ERR_CANCELLED)
+	const char *err_msg;
+	switch (status)
 	{
-		dl_show_message("Download cancelled", NULL);
+		case HTTP_ERR_NO_WIFI:        err_msg = "WiFi not connected"; break;
+		case HTTP_ERR_DNS_FAIL:       err_msg = "DNS lookup failed"; break;
+		case HTTP_ERR_CONNECT_FAIL:   err_msg = "Connection failed"; break;
+		case HTTP_ERR_TIMEOUT:        err_msg = "Download timed out"; break;
+		case HTTP_ERR_HTTP_ERROR:     err_msg = "Server error"; break;
+		case HTTP_ERR_SD_WRITE_FAIL:  err_msg = "SD write error"; break;
+		case HTTP_ERR_SD_OPEN_FAIL:   err_msg = "Cannot create file"; break;
+		case HTTP_ERR_REDIRECT_LOOP:  err_msg = "Too many redirects"; break;
+		case HTTP_ERR_PARSE_FAIL:     err_msg = "Bad server response"; break;
+		case HTTP_ERR_NO_MEM:         err_msg = "ESP32 out of memory"; break;
+		case HTTP_ERR_UNSUPPORTED_TRANSPORT: err_msg = "Update ESP32 firmware"; break;
+		default:                       err_msg = "Download failed"; break;
+	}
+	fw_download_ui_show_message("Error:", err_msg);
+	m1_wdt_reset();
+	vTaskDelay(pdMS_TO_TICKS(3000));
+}
+
+uint8_t fw_download_ui_load_sources(fw_source_t *sources, const char *category)
+{
+	fw_download_ui_show_message("Loading sources...", NULL);
+	uint8_t count = fw_source_load_config_filtered(sources, category);
+	if (count == 0)
+	{
+		fw_source_append_category_defaults(category);
+		count = fw_source_load_config_filtered(sources, category);
+	}
+	if (count == 0)
+	{
+		fw_download_ui_show_message(strcmp(category, "esp32") == 0 ?
+		                            "No ESP32 sources" : "No sources found",
+		                            "Check fw_sources.txt");
+		m1_wdt_reset();
+		vTaskDelay(pdMS_TO_TICKS(2500));
+	}
+	return count;
+}
+
+uint8_t fw_download_ui_load_releases(const fw_source_t *source, fw_release_t *releases)
+{
+	fw_download_ui_show_message("Fetching releases...", source->name);
+	m1_wdt_reset();
+	http_status_t status = HTTP_OK;
+	uint8_t count = fw_source_fetch_releases(source, releases, &status);
+	if (count == 0)
+	{
+		const char *reason = http_status_str(status);
+		if (!reason && status == HTTP_OK)
+			reason = "No matching assets";
+		fw_download_ui_show_message("No releases found", reason);
 		vTaskDelay(pdMS_TO_TICKS(2000));
 	}
-	else
+	return count;
+}
+
+bool fw_download_ui_finish(bool ready)
+{
+	xQueueReset(main_q_hdl);
+	m1_esp32_deinit();
+	m1_esp32_rpc_foreground_release();
+	return ready;
+}
+
+bool fw_download_ui_begin(void)
+{
+	m1_esp32_rpc_foreground_acquire();
+#ifdef M1_APP_WIFI_CONNECT_ENABLE
+	if (wifi_is_connected())
 	{
-		const char *err_msg;
-		switch (status)
-		{
-			case HTTP_ERR_NO_WIFI:        err_msg = "WiFi not connected"; break;
-			case HTTP_ERR_DNS_FAIL:       err_msg = "DNS lookup failed"; break;
-			case HTTP_ERR_CONNECT_FAIL:   err_msg = "Connection failed"; break;
-			case HTTP_ERR_TIMEOUT:        err_msg = "Download timed out"; break;
-			case HTTP_ERR_HTTP_ERROR:      err_msg = "Server error"; break;
-			case HTTP_ERR_SD_WRITE_FAIL:  err_msg = "SD write error"; break;
-			case HTTP_ERR_SD_OPEN_FAIL:   err_msg = "Cannot create file"; break;
-			case HTTP_ERR_REDIRECT_LOOP:  err_msg = "Too many redirects"; break;
-			case HTTP_ERR_PARSE_FAIL:     err_msg = "Bad server response"; break;
-			case HTTP_ERR_NO_MEM:         err_msg = "ESP32 out of memory"; break;
-			case HTTP_ERR_UNSUPPORTED_TRANSPORT: err_msg = "Update ESP32 firmware"; break;
-			default:                       err_msg = "Download failed"; break;
-		}
-		dl_show_message("Error:", err_msg);
-		m1_wdt_reset();
-		vTaskDelay(pdMS_TO_TICKS(3000));
+		if (!m1_esp32_get_init_status())
+			m1_esp32_init();
+		if (m1_esp32_active_transport() != ESP32_TRANSPORT_RPC &&
+		    !get_esp32_main_init_status())
+			esp32_main_init();
 	}
-	return false;
+#endif
+	if (http_is_ready())
+		return true;
+	fw_download_ui_show_message("WiFi not connected", "Connect first");
+	m1_wdt_reset();
+	vTaskDelay(pdMS_TO_TICKS(2500));
+	return fw_download_ui_finish(false);
 }
 
 /*
@@ -419,107 +474,63 @@ bool fw_download_start(void)
 	uint8_t selected;
 	http_status_t dl_status;
 
-	m1_esp32_rpc_foreground_acquire();
-
-	/* Re-initialize ESP32 HAL if deinitialized (e.g., after exiting the WiFi
-	 * scan scene, which calls m1_esp32_deinit() on exit).  The WiFi connection
-	 * is maintained by the ESP32 hardware independently of the STM32 SPI
-	 * interface, so re-enabling the SPI resumes communication without dropping
-	 * the association.
-	 *
-	 * Native RPC refreshes the live station state in http_is_ready(), including
-	 * after a reboot or an external connection that left the cached flag stale. */
-#ifdef M1_APP_WIFI_CONNECT_ENABLE
-	if (wifi_is_connected())
-	{
-		if (!m1_esp32_get_init_status())
-			m1_esp32_init();
-		if (m1_esp32_active_transport() != ESP32_TRANSPORT_RPC &&
-		    !get_esp32_main_init_status())
-			esp32_main_init();
-	}
-#endif
-
-	/* Step 1: Check WiFi */
-	if (!http_is_ready())
-	{
-		dl_show_message("WiFi not connected", "Connect first");
-		m1_wdt_reset();
-		vTaskDelay(pdMS_TO_TICKS(2500));
-		xQueueReset(main_q_hdl);
-		m1_esp32_deinit();
-		m1_esp32_rpc_foreground_release();
+	/* Step 1: Acquire ESP32 and check WiFi. */
+	if (!fw_download_ui_begin())
 		return false;
-	}
 
 	/* Step 2: Load source configuration (M1 firmware sources only) */
-	dl_show_message("Loading sources...", NULL);
-	source_count = fw_source_load_config_filtered(sources, "firmware");
+	source_count = fw_download_ui_load_sources(sources, "firmware");
 	if (source_count == 0)
-	{
-		/*
-		 * The file exists (fw_source_load_config creates it if missing)
-		 * but has no 'firmware' category entries — it predates category
-		 * support.  Append the defaults non-destructively and retry.
-		 */
-		fw_source_append_category_defaults("firmware");
-		source_count = fw_source_load_config_filtered(sources, "firmware");
-	}
-	if (source_count == 0)
-	{
-		dl_show_message("No sources found", "Check fw_sources.txt");
-		m1_wdt_reset();
-		vTaskDelay(pdMS_TO_TICKS(2500));
-		xQueueReset(main_q_hdl);
-		m1_esp32_deinit();
-		m1_esp32_rpc_foreground_release();
-		return false;
-	}
+		return fw_download_ui_finish(false);
 
 source_selection:
 	/* Step 3: Show source list */
-	if (!dl_show_source_list(sources, source_count, &selected))
+	if (!fw_download_ui_select_source(sources, source_count, &selected, "Select Source"))
 	{
-		xQueueReset(main_q_hdl);
-		m1_esp32_deinit();
-		m1_esp32_rpc_foreground_release();
-		return false; /* BACK pressed */
+		return fw_download_ui_finish(false); /* BACK pressed */
 	}
 
 	/* Step 4: Fetch releases for selected source */
-	dl_show_message("Fetching releases...", sources[selected].name);
-	m1_wdt_reset();
-	http_status_t http_err = HTTP_OK;
-	release_count = fw_source_fetch_releases(&sources[selected], releases, &http_err);
+	release_count = fw_download_ui_load_releases(&sources[selected], releases);
 	if (release_count == 0)
-	{
-		const char *reason = http_status_str(http_err);
-		if (!reason && http_err == HTTP_OK)
-			reason = "No matching assets";
-		dl_show_message("No releases found", reason);
-		vTaskDelay(pdMS_TO_TICKS(2000));
 		goto source_selection;
-	}
 
 	/* Step 5: Show release list */
 	uint8_t rel_sel;
-	if (!dl_show_release_list(releases, release_count, &rel_sel))
+	if (!fw_download_ui_select_release(releases, release_count, &rel_sel))
 		goto source_selection; /* BACK → return to source list */
 
 	/* Step 6: Confirm download */
-	if (!dl_confirm_download(&releases[rel_sel]))
+	if (!fw_download_ui_confirm_download(&releases[rel_sel], "Confirm Download"))
 		goto source_selection; /* BACK → return to source list */
 
-	/* Step 7: Download */
-	dl_status = dl_perform_download(&releases[rel_sel]);
+	/* Step 7: Download Hapax firmware and its essential assets. */
+	uint32_t firmware_downloaded = 0;
+	dl_status = fw_download_ui_fetch(releases[rel_sel].download_url, FW_DOWNLOAD_DIR,
+	                                 releases[rel_sel].asset_name,
+	                                 releases[rel_sel].asset_size, &firmware_downloaded);
+	if (dl_status == HTTP_OK &&
+	    strcmp(sources[selected].github.owner, "hapaxx11") == 0 &&
+	    strcmp(sources[selected].github.repo, "M1") == 0)
+	{
+		char asset_url[FW_RELEASE_URL_LEN];
+		if (!m1_ota_assets_essential_url(releases[rel_sel].download_url,
+		                                 asset_url, sizeof(asset_url)))
+			dl_status = HTTP_ERR_INVALID_ARG;
+		else
+			dl_status = fw_download_ui_fetch(asset_url, FW_DOWNLOAD_DIR,
+			                                 "m1-assets-essential.zip", 0, NULL);
+		if (dl_status == HTTP_OK && !m1_ota_assets_install(DL_OTA_ZIP_PATH))
+			dl_status = HTTP_ERR_SD_WRITE_FAIL;
+	}
 
 	/* Step 8: Show result and load the downloaded image when Update is chosen. */
-	bool ready = dl_show_result(dl_status, &releases[rel_sel]) &&
-	             firmware_update_select_image(FW_DOWNLOAD_DIR,
-	                                          releases[rel_sel].asset_name);
+	bool ready = false;
+	if (dl_status == HTTP_OK)
+		ready = fw_download_ui_offer_update(&releases[rel_sel], firmware_downloaded) &&
+		        firmware_update_select_image(FW_DOWNLOAD_DIR, releases[rel_sel].asset_name);
+	else
+		fw_download_ui_show_error(dl_status);
 
-	xQueueReset(main_q_hdl);
-	m1_esp32_deinit();
-	m1_esp32_rpc_foreground_release();
-	return ready;
+	return fw_download_ui_finish(ready);
 }

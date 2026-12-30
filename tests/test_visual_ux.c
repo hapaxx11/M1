@@ -50,8 +50,6 @@ void test_selectors_use_shared_submenu_model(void)
     const char *files[] = {
         "m1_csrc/m1_esl_scene.c",
         "m1_csrc/m1_fw_download.c",
-        "m1_csrc/m1_esp32_fw_download.c",
-        "m1_csrc/m1_ir_custom.c",
         "m1_csrc/m1_sub_ghz.c",
     };
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i)
@@ -62,6 +60,15 @@ void test_selectors_use_shared_submenu_model(void)
         assert_absent(content, "m1_scene_draw_menu(");
         free(content);
     }
+    char *esp32_download = read_file("m1_csrc/m1_esp32_fw_download.c");
+    assert_contains(esp32_download, "fw_download_ui_select_source");
+    assert_contains(esp32_download, "fw_download_ui_select_release");
+    assert_absent(esp32_download, "m1_scene_draw_menu(");
+    free(esp32_download);
+    char *custom = read_file("m1_csrc/m1_ir_custom.c");
+    assert_contains(custom, "ir_universal_menu_pick");
+    assert_absent(custom, "m1_scene_draw_menu(");
+    free(custom);
 }
 
 void test_headers_are_not_inverted(void)
@@ -240,8 +247,8 @@ void test_review_layout_reflow_and_feedback(void)
     assert_contains(analyzer, "u8g2_DrawStr(&m1_u8g2, 2, 51, line);");
     free(analyzer);
 
-    char *download = read_file("m1_csrc/m1_esp32_fw_download.c");
-    assert_contains(download, "u8g2_DrawStr(&m1_u8g2, 4, 38, rel->asset_name);");
+    char *download = read_file("m1_csrc/m1_fw_download.c");
+    assert_contains(download, "u8g2_DrawStr(&m1_u8g2, 4, 38, release->asset_name);");
     assert_contains(download, "u8g2_DrawStr(&m1_u8g2, 4, 48, \"Ready to update\");");
     assert_contains(download, "ok_circle_8x8, \"Update\"");
     free(download);
@@ -307,7 +314,9 @@ void test_excluded_scenes_follow_visual_standards(void)
 
     char *nfc = read_file("m1_csrc/m1_nfc.c");
     assert_absent(nfc, "BACK=exit");
-    assert_contains(nfc, "ok_circle_8x8, \"Options\"");
+    assert_contains(nfc, "ok_circle_8x8, action");
+    assert_contains(nfc,
+        "nfc_extra_draw_result(\"MF Classic Read\", line1, line2, \"Options\")");
     free(nfc);
 }
 
@@ -318,7 +327,7 @@ void test_caption_and_countdown_reflow(void)
     assert_contains(download, "ok_circle_8x8, \"Update\"");
     free(download);
     char *esp32 = read_file("m1_csrc/m1_esp32_fw_download.c");
-    assert_contains(esp32, "ok_circle_8x8, \"Fetch\"");
+    assert_contains(esp32, "fw_download_ui_confirm_download(&releases[rel_sel], \"Download ESP32 FW\")");
     free(esp32);
     char *game = read_file("apps/games/src/game_2048.c");
     assert_contains(game, "ok_circle_8x8, \"Next\"");
@@ -358,8 +367,7 @@ void test_ir_universal_uses_standard_controls(void)
     free(universal);
 
     char *quick = read_file("m1_csrc/m1_ir_quick_remote.c");
-    assert_contains(quick, "m1_submenu_draw");
-    assert_contains(quick, "m1_submenu_event");
+    assert_contains(quick, "ir_universal_menu_pick");
     assert_absent(quick, "OK:Send");
     assert_absent(quick, "Hold:Menu");
     assert_absent(quick, "M1_DISP_RUN_MENU_FONT_B");
@@ -370,7 +378,6 @@ void test_update_progress_bars_are_rounded(void)
 {
     const char *files[] = {
         "m1_csrc/m1_fw_download.c",
-        "m1_csrc/m1_esp32_fw_download.c",
         "m1_csrc/m1_fw_update_bl.c",
         "m1_csrc/m1_esp32_fw_update.c",
     };
@@ -395,7 +402,7 @@ void test_update_progress_bars_are_rounded(void)
     assert_contains(stm_update, "fillw > 2 ? 1 : 0");
     free(stm_update);
     char *esp_download = read_file("m1_csrc/m1_esp32_fw_download.c");
-    assert_contains(esp_download, "bar_fill > 4 ? 1 : 0");
+    assert_contains(esp_download, "fw_download_ui_fetch");
     free(esp_download);
 
     char *firmware = read_file("m1_csrc/m1_fw_download.c");
@@ -471,6 +478,17 @@ void test_file_selection_uses_sorted_index(void)
     free(browser);
 }
 
+void test_update_image_pickers_browse_the_sd_root(void)
+{
+    char *firmware = read_file("m1_csrc/m1_fw_update.c");
+    assert_contains(firmware, "f_info = storage_browse(NULL);");
+    free(firmware);
+
+    char *esp32 = read_file("m1_csrc/m1_esp32_fw_update.c");
+    assert_contains(esp32, "f_info = storage_browse(NULL);");
+    free(esp32);
+}
+
 static bool xbm_pixel(const uint8_t *bitmap, uint8_t width, uint8_t x, uint8_t y)
 {
     uint8_t stride = (width + 7u) / 8u;
@@ -500,6 +518,88 @@ void test_hourglass_icons_have_frames_and_sand(void)
     TEST_ASSERT_FALSE(xbm_pixel(splash_icon_hourglass_10x10, 10, 9, 4));
 }
 
+void test_unused_spleen_font_is_not_linked_through_app_api(void)
+{
+    char *api = read_file("m1_csrc/m1_app_api.c");
+    assert_absent(api, "u8g2_font_spleen5x8_mf");
+    free(api);
+}
+
+void test_main_menu_logo_uses_shared_font(void)
+{
+    char *display = read_file("m1_csrc/m1_display.h");
+    assert_contains(display, "#define M1_MAIN_LOGO_FONT_1B\t\t\tu8g2_font_5x8_tr");
+    assert_contains(display, "#define M1_DISP_MAIN_MENU_FONT_N\t\tu8g2_font_squeezed_r7_tr");
+    assert_contains(display, "M1_DISP_SUB_MENU_FONT_N\t\t\tu8g2_font_squeezed_r7_tr");
+    assert_absent(display, "#define M1_MAIN_LOGO_FONT_1B\t\t\tu8g2_font_Pixellari_tu");
+    free(display);
+}
+
+void test_bold_font_is_shared_across_builtin_apps(void)
+{
+    const char *paths[] = {
+        "m1_csrc/m1_display.h",
+        "m1_csrc/m1_app_api.c",
+        "apps/meshtastic/src/compat.h",
+        "apps/games/src/m1_games.h",
+    };
+    for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+        char *content = read_file(paths[i]);
+        assert_contains(content, "u8g2_font_squeezed_b7_tr");
+        if (strstr(paths[i], "m1_app_api.c") == NULL)
+            assert_absent(content, "u8g2_font_helvB08_tr");
+        free(content);
+    }
+}
+
+void test_power_warnings_share_the_existing_large_font(void)
+{
+    char *display = read_file("m1_csrc/m1_display.h");
+    assert_contains(display, "#define M1_DISP_RUN_WARNING_FONT_1B\t\tu8g2_font_profont17_tr");
+    assert_absent(display, "u8g2_font_victoriabold8_8r");
+    free(display);
+}
+
+void test_smartrider_history_selection_precedes_t2t_scroll_guard(void)
+{
+    char *nfc = read_file("m1_csrc/m1_nfc.c");
+    char *handler = strstr(nfc, "Processes button events in the NFC info view:");
+    TEST_ASSERT_NOT_NULL(handler);
+    char *down = strstr(handler, "else if(this_button_status.event[BUTTON_DOWN_KP_ID]==BUTTON_EVENT_CLICK");
+    TEST_ASSERT_NOT_NULL(down);
+    char *history = strstr(down,
+        "else if (ctx && ctx->head.family == M1NFC_FAM_CLASSIC && s_info_detail_page >= 1U)");
+    char *scroll = strstr(down, "uint16_t total = nfc_ctx_get_t2t_page_count();");
+    TEST_ASSERT_NOT_NULL(history);
+    TEST_ASSERT_NOT_NULL(scroll);
+    TEST_ASSERT_TRUE_MESSAGE(history < scroll, "Smartrider history must run before Type 2 scrolling");
+    free(nfc);
+}
+
+void test_game_text_font_alias_uses_shared_payload(void)
+{
+    const char *games[] = {
+        "apps/games/src/game_2048.c", "apps/games/src/game_snake.c",
+        "apps/games/src/game_tetris.c", "apps/games/src/game_trex.c",
+    };
+    for (size_t i = 0; i < sizeof(games) / sizeof(games[0]); i++) {
+        char *content = read_file(games[i]);
+        assert_contains(content, "u8g2_font_squeezed_b7_tr");
+        assert_absent(content, "u8g2_font_finderskeepers_tf");
+        free(content);
+    }
+    char *api = read_file("m1_csrc/m1_app_api.c");
+    assert_contains(api, "\"u8g2_font_finderskeepers_tf\",   (void *)u8g2_font_squeezed_b7_tr");
+    assert_contains(api, "\"u8g2_font_VCR_OSD_tu\",           (void *)u8g2_font_profont17_tr");
+    assert_contains(api, "\"u8g2_font_courB08_tf\",           (void *)u8g2_font_squeezed_b7_tr");
+    assert_contains(api, "\"u8g2_font_helvB08_tr\",           (void *)u8g2_font_squeezed_b7_tr");
+    assert_contains(api, "\"u8g2_font_NokiaSmallPlain_tf\",  (void *)u8g2_font_squeezed_r7_tr");
+    free(api);
+    char *games_header = read_file("apps/games/src/m1_games.h");
+    assert_contains(games_header, "#define M1_DISP_LARGE_FONT_2B u8g2_font_profont17_tr");
+    free(games_header);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -521,5 +621,12 @@ int main(void)
     RUN_TEST(test_selected_images_handoff_to_preselected_update);
     RUN_TEST(test_hourglass_icons_have_frames_and_sand);
     RUN_TEST(test_file_selection_uses_sorted_index);
+    RUN_TEST(test_update_image_pickers_browse_the_sd_root);
+    RUN_TEST(test_smartrider_history_selection_precedes_t2t_scroll_guard);
+    RUN_TEST(test_unused_spleen_font_is_not_linked_through_app_api);
+    RUN_TEST(test_main_menu_logo_uses_shared_font);
+    RUN_TEST(test_bold_font_is_shared_across_builtin_apps);
+    RUN_TEST(test_power_warnings_share_the_existing_large_font);
+    RUN_TEST(test_game_text_font_alias_uses_shared_payload);
     return UNITY_END();
 }

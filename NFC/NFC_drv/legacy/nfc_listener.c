@@ -7,7 +7,7 @@
  * 
  * [Purpose]
  * - Implements NFC-A Type 2 Tag (T2T) card emulation
- * - Handles T2T commands (READ, GET_VERSION, FAST_READ, WRITE, etc.)
+ * - Handles T2T commands (READ, GET_VERSION, FAST_READ, WRITE, ULC AUTH, etc.)
  * - Synchronous transmission for strict timing requirements (FDT: 86~177μs)
  * 
  * [State Machine]
@@ -30,7 +30,7 @@
  *    - rfalNfcDataExchangeGetStatus() checks if data exists
  *    - Transition to DATAEXCHANGE state
  * 
- * 4. T2T Command Processing (CeHandleT2TCmdRx()):
+ * 4. T2T Command Processing (ceT2TDirectLoop()):
  *    - 0x30 (READ): Build page response, sync TX (500μs FWT)
  *    - 0x3A (FAST_READ): Build multi-page response, sync TX
  *    - 0x60 (GET_VERSION): Send version info, sync TX
@@ -66,12 +66,26 @@
 #include "nfc_listener.h"
 #include "common/nfc_ctx.h"
 #include "common/nfc_classic_key.h"
+#include "nfc_felica.h"
 #include "lfrfid.h"
 #include "rfal_nfc.h"
 #include "mfc_crypto1.h"
 #include "mfc_layout.h"
 #include "nfc_ntag.h"
+#include "nfc_mfu_info.h"
+#include "nfc_ulc_auth.h"
+#include "m1_rng.h"
 #include "m1_settings.h"
+#include "nfc_detect_reader.h"
+#include "nfc_t4t_listener.h"
+#include "nfc_nfcv_listener.h"
+#include "nfc_slix_listener.h"
+#include "rfal_nfcv.h"
+#include "m1_rng.h"
+
+/* Listener status is reported through the UI without card-content trace logs. */
+#undef platformLog
+#define platformLog(...) ((void)0)
 
 #define NOTINIT             0     
 #define IDLE                1     
@@ -94,6 +108,10 @@ volatile bool     mfkey_capture_enabled = false;
  */
 static uint16_t g_ceTxLenBytes = 0U;
 static bool     g_ceTxPending  = false;
+static nfc_ulc_listener_auth_t s_ulc_listener_auth;
+static nfc_t4t_listener_t s_t4t_listener;
+static nfcv_listener_t s_nfcv_listener;
+static nfc_slix_listener_t s_slix_listener;
 
 static rfalNfcDiscoverParam discParam;
 static uint8_t              state = NOTINIT;
@@ -359,6 +377,76 @@ static uint16_t ceDirectRx(uint8_t *buf, uint16_t bufSize)
     }
 }
 
+static bool ceULCGetKey(uint8_t key[NFC_ULC_AUTH_KEY_SIZE])
+{
+    if (nfc_ctx_get_t2t_page_count() != 48U) return false;
+    if (nfc_ctx_get_auth_key(key, NFC_AUTH_KEY_ULC)) return true;
+
+    bool pages_valid = true;
+    bool nonzero = false;
+    for (uint8_t page = 44U; page < 48U; page++) {
+        if (!nfc_ctx_get_t2t_page(page, &key[(page - 44U) * 4U])) {
+            pages_valid = false;
+            break;
+        }
+        for (uint8_t i = 0; i < 4U; i++)
+            nonzero |= key[(page - 44U) * 4U + i] != 0U;
+    }
+    if (pages_valid && nonzero) return true;
+    memcpy(key, nfc_ulc_auth_sample_key, NFC_ULC_AUTH_KEY_SIZE);
+    return true;
+}
+
+static bool ceULCPageAccess(uint16_t page, bool write)
+{
+    if (nfc_ctx_get_t2t_page_count() != 48U) return true;
+    uint8_t auth0_page[4] = {0};
+    uint8_t auth1_page[4] = {0};
+    nfc_ctx_get_t2t_page(42U, auth0_page);
+    nfc_ctx_get_t2t_page(43U, auth1_page);
+    return nfc_ulc_listener_page_access(page, write, auth0_page[0], auth1_page[0],
+                                        s_ulc_listener_auth.authenticated);
+}
+
+static __attribute__((noinline)) bool ceULCAuthCommand(const uint8_t *cmd, uint16_t cmd_len)
+{
+    uint8_t key[NFC_ULC_AUTH_KEY_SIZE];
+    uint8_t response[NFC_ULC_AUTH_BLOCK_SIZE + 1U];
+    bool ok = false;
+    if (cmd[0] == 0x1A && cmd_len == 2U && ceULCGetKey(key)) {
+        uint8_t rnd_b[NFC_ULC_AUTH_BLOCK_SIZE];
+        for (uint8_t i = 0; i < sizeof(rnd_b); i++) rnd_b[i] = (uint8_t)m1_rng_get();
+        ok = nfc_ulc_listener_auth_start(&s_ulc_listener_auth, key, rnd_b, response);
+    } else if (cmd[0] == 0xAF && cmd_len == NFC_ULC_AUTH_REQUEST_SIZE + 1U &&
+               ceULCGetKey(key)) {
+        ok = nfc_ulc_listener_auth_finish(&s_ulc_listener_auth, key, &cmd[1], response);
+    }
+    memset(key, 0, sizeof(key));
+    if (!ok) {
+        nfc_ulc_listener_auth_reset(&s_ulc_listener_auth);
+        return ceDirectTxShort(0x00);
+    }
+    return ceDirectTx(response, sizeof(response));
+}
+
+static __attribute__((noinline)) bool ceT2TWritePage(uint16_t page, uint8_t sector,
+    uint16_t requested, nfc_mfu_access_t *access, const uint8_t data[4])
+{
+    if (!ceULCPageAccess(requested, true)) return false;
+    uint16_t page_count = nfc_ctx_get_t2t_page_count();
+    uint16_t lock_page = nfc_mfu_dynamic_lock_page(page_count, access->config_page);
+    uint8_t static_page[4], dynamic_page[4], current[4], output[4];
+    const uint8_t *static_data = nfc_ctx_get_t2t_page(2U, static_page) ? static_page : NULL;
+    const uint8_t *dynamic_data = lock_page != UINT16_MAX &&
+        nfc_ctx_get_t2t_page(lock_page, dynamic_page) ? dynamic_page : NULL;
+    const uint8_t *current_data = nfc_ctx_get_t2t_page(page, current) ? current : NULL;
+    if (!nfc_mfu_prepare_write(access, page_count, sector, requested, static_data,
+                               dynamic_data, current_data, data, output))
+        return false;
+    nfc_ctx_set_t2t_page(page, output);
+    return true;
+}
+
 /*============================================================================*/
 /**
  * @brief T2T CE hardware loop — runs after RFAL activation, bypasses RFAL
@@ -368,12 +456,41 @@ static uint16_t ceDirectRx(uint8_t *buf, uint16_t bufSize)
  * the command/response cycle — only direct ST25R3916 register access.
  */
 /*============================================================================*/
-static void ceT2TDirectLoop(const uint8_t *firstCmd, uint16_t firstCmdLen)
+static __attribute__((noinline)) void ceT2TDirectLoop(const uint8_t *firstCmd, uint16_t firstCmdLen)
 {
     uint8_t rxBuf[32];
     const uint8_t *cmd;
     uint16_t cmdLen;
     bool firstPass = true;
+    const uint16_t pageCnt = nfc_ctx_get_t2t_page_count();
+    uint8_t version[8];
+    const bool have_version = nfc_ctx_get_t2t_version(version);
+    nfc_mfu_caps_t caps = {0};
+    const bool have_caps = have_version &&
+                           nfc_mfu_version_capabilities(version, sizeof(version), &caps);
+    const bool i2c = have_version && ntag_i2c_model(pageCnt, version);
+    ntag_sector_state_t sector = {0};
+    nfc_mfu_access_t access = {
+        .enabled = have_caps && (caps.counter_count > 0U || (i2c && caps.signature)),
+        .config_page = i2c ? 227U : (pageCnt >= 4U ? pageCnt - 4U : 0U),
+    };
+    const bool compatible_write = !i2c &&
+        (pageCnt == 16U || pageCnt == 20U || pageCnt == 41U || pageCnt == 42U ||
+         pageCnt == 45U || pageCnt == 48U || pageCnt == 135U || pageCnt == 231U);
+    if (access.enabled) {
+        uint8_t config[4], control[4];
+        if (nfc_ctx_get_t2t_page(access.config_page, config) &&
+            nfc_ctx_get_t2t_page(access.config_page + 1U, control)) {
+            access.auth0 = config[3];
+            access.access = control[0];
+            access.vctid = control[1];
+            access.mirror_config = config[0];
+            access.mirror_page = config[2];
+        } else {
+            access.auth0 = 0U;
+            access.access = 0xC0U;
+        }
+    }
 
     /* Process first command that arrived during activation */
     cmd    = firstCmd;
@@ -387,97 +504,236 @@ static void ceT2TDirectLoop(const uint8_t *firstCmd, uint16_t firstCmdLen)
         }
         firstPass = false;
 
-        if (cmdLen < 1) continue;
+        if (cmdLen < 1) goto command_silent;
+        if (access.write_pending) {
+            access.write_pending = false;
+            bool written = cmdLen == 16U && ceT2TWritePage(access.write_page, 0U,
+                access.write_page, &access, cmd);
+            if (!written) goto command_nak;
+            if (!ceDirectTxShort(0x0A)) return;
+            continue;
+        }
+        ntag_sector_response_t sector_response =
+            ntag_sector_select_step(&sector, i2c, cmd, cmdLen);
+        if (sector_response != NTAG_SECTOR_NOT_HANDLED) {
+            if (sector_response == NTAG_SECTOR_ACK) {
+                if (!ceDirectTxShort(0x0A)) return;
+            } else if (sector_response == NTAG_SECTOR_NAK) {
+                goto command_nak;
+            }
+            continue;
+        }
         uint8_t c = cmd[0];
+        if (s_ulc_listener_auth.awaiting_reader && c != 0xAF)
+            nfc_ulc_listener_auth_reset(&s_ulc_listener_auth);
 
         switch (c) {
             case 0x30: {  /* READ */
-                if (cmdLen < 2) continue;
+                if (cmdLen < 2) goto command_silent;
                 uint8_t startPage = cmd[1];
-                uint16_t pageCnt  = nfc_ctx_get_t2t_page_count();
+                if (i2c && ntag_i2c_page(pageCnt, sector.sector, startPage) == UINT16_MAX) {
+                    goto command_nak;
+                }
+                if (!ceULCPageAccess(startPage, false) ||
+                    !nfc_mfu_page_access(&access, startPage, false)) {
+                    goto command_nak;
+                }
                 uint16_t txLen = 0;
                 uint8_t pg[4];
+                nfc_mfu_mirror_start(&access, caps.counter_first, nfc_ctx_get()->head.uid,
+                    nfc_ctx_get()->head.uid_len, startPage, nfc_ctx_get()->t2t.counters[2]);
                 for (uint8_t i = 0; i < 4; i++) {
                     uint16_t p = (uint16_t)startPage + i;
-                    if (pageCnt > 0 && p >= pageCnt) p = p % pageCnt;
-                    if (!nfc_ctx_get_t2t_page(p, pg)) memset(pg, 0, 4);
-                    /* PWD and PACK are write-only on password-capable tags. */
+                    if (i2c) p = ntag_i2c_page(pageCnt, sector.sector, p);
+                    else if (pageCnt > 0 && p >= pageCnt) p = p % pageCnt;
+                    if (p == UINT16_MAX || !ceULCPageAccess(p, false) ||
+                        !nfc_mfu_page_access(&access, p, false) ||
+                        !nfc_ctx_get_t2t_page(p, pg))
+                        memset(pg, 0, 4);
                     ntag_mask_password_page(pageCnt, p, pg, settings_show_key_blocks());
+                    nfc_mfu_mirror_page(&access, p, pg);
                     memcpy(&g_ceTxBuf[txLen], pg, 4);
                     txLen += 4;
                 }
+                nfc_mfu_single_counter_read(&access, caps.counter_first,
+                    &nfc_ctx_get()->t2t.counters[2]);
                 if (!ceDirectTx(g_ceTxBuf, txLen)) return;
                 break;
             }
 
             case 0x3A: {  /* FAST_READ */
-                if (cmdLen < 3) continue;
+                if (cmdLen < 3) goto command_silent;
                 uint8_t sp = cmd[1], ep = cmd[2];
-                uint16_t pageCnt = nfc_ctx_get_t2t_page_count();
-                if (ep < sp || sp >= pageCnt) continue;
-                if (ep >= pageCnt) ep = (uint8_t)(pageCnt - 1);
+                if (ep < sp) goto command_silent;
+                if (i2c) {
+                    if (ntag_i2c_page(pageCnt, sector.sector, sp) == UINT16_MAX ||
+                        ntag_i2c_page(pageCnt, sector.sector, ep) == UINT16_MAX) {
+                        goto command_nak;
+                    }
+                } else {
+                    if (sp >= pageCnt) goto command_silent;
+                    if (ep >= pageCnt) ep = (uint8_t)(pageCnt - 1);
+                }
+                if (!ceULCPageAccess(sp, false) || !ceULCPageAccess(ep, false) ||
+                    !nfc_mfu_page_access(&access, sp, false) ||
+                    !nfc_mfu_page_access(&access, ep, false)) {
+                    goto command_nak;
+                }
                 uint16_t txLen = 0;
                 uint8_t pg[4];
+                nfc_mfu_mirror_start(&access, caps.counter_first, nfc_ctx_get()->head.uid,
+                    nfc_ctx_get()->head.uid_len, sp, nfc_ctx_get()->t2t.counters[2]);
                 for (uint16_t i = sp; i <= ep; i++) {
                     if (txLen + 4 > sizeof(g_ceTxBuf)) break;
-                    if (!nfc_ctx_get_t2t_page(i, pg)) memset(pg, 0, 4);
-                    /* Mask PWD/PACK pages */
-                    ntag_mask_password_page(pageCnt, i, pg, settings_show_key_blocks());
+                    uint16_t p = i2c ? ntag_i2c_page(pageCnt, sector.sector, i) : i;
+                    if (p == UINT16_MAX || !nfc_ctx_get_t2t_page(p, pg)) memset(pg, 0, 4);
+                    ntag_mask_password_page(pageCnt, p, pg, settings_show_key_blocks());
+                    nfc_mfu_mirror_page(&access, p, pg);
                     memcpy(&g_ceTxBuf[txLen], pg, 4);
                     txLen += 4;
                 }
+                nfc_mfu_single_counter_read(&access, caps.counter_first,
+                    &nfc_ctx_get()->t2t.counters[2]);
                 if (!ceDirectTx(g_ceTxBuf, txLen)) return;
                 break;
             }
 
             case 0x60: {  /* GET_VERSION */
-                uint8_t ver[8];
-                if (!nfc_ctx_get_t2t_version(ver)) continue;
-                if (!ceDirectTx(ver, 8)) return;
+                if (!have_version) goto command_silent;
+                if (!ceDirectTx(version, 8)) return;
                 break;
             }
 
-            case 0x1B: {  /* PWD_AUTH → capture password, return PACK */
-                if (cmdLen >= 5) { /* cmd(1) + pwd(4) */
-                    nfc_ctx_set_captured_pwd(&cmd[1]);
+            case 0x1A:
+            case 0xAF: {
+                if (!ceULCAuthCommand(cmd, cmdLen)) return;
+                break;
+            }
+
+            case 0x1B: {  /* PWD_AUTH */
+                if (cmdLen != 5U || !access.enabled) goto command_silent;
+                nfc_ctx_set_captured_pwd(&cmd[1]);
+                uint8_t password[4];
+                const uint8_t *expected = nfc_ctx_get_t2t_page(pageCnt - 2U, password) ?
+                                          password : NULL;
+                nfc_mfu_auth_result_t auth = nfc_mfu_authenticate(
+                    expected, &cmd[1], access.access & 7U, i2c && version[5] == 2U,
+                    &nfc_ctx_get()->t2t.auth_attempts, &access.authenticated);
+                if (auth == NFC_MFU_AUTH_SUCCESS) {
+                    if (!nfc_ctx_get_t2t_page(pageCnt - 1U, password)) {
+                        access.authenticated = false;
+                        goto command_nak;
+                    }
+                    g_ceTxBuf[0] = password[0];
+                    g_ceTxBuf[1] = password[1];
+                    if (!ceDirectTx(g_ceTxBuf, 2)) return;
+                } else if (!ceDirectTxShort(auth == NFC_MFU_AUTH_LIMIT ? 0x04 : 0x00)) {
+                    return;
                 }
-                uint8_t pg[4];
-                g_ceTxBuf[0] = 0x00;
-                g_ceTxBuf[1] = 0x00;
-                uint16_t pack_page = (uint16_t)(nfc_ctx_get_t2t_page_count() - 2U);
-                if (nfc_ctx_get_t2t_page(pack_page, pg)) {
-                    g_ceTxBuf[0] = pg[0];
-                    g_ceTxBuf[1] = pg[1];
-                }
-                if (!ceDirectTx(g_ceTxBuf, 2)) return;
+                break;
+            }
+
+            case 0x4B: {  /* VCSL */
+                if (cmdLen != 21U || !have_caps || version[2] != 0x03U ||
+                    caps.counter_first != 0U)
+                    goto command_silent;
+                g_ceTxBuf[0] = access.vctid;
+                if (!ceDirectTx(g_ceTxBuf, 1)) return;
                 break;
             }
 
             case 0x39: {  /* READ_CNT */
-                g_ceTxBuf[0] = g_ceTxBuf[1] = g_ceTxBuf[2] = 0x00;
+                if (cmdLen != 2U || !have_caps || cmd[1] < caps.counter_first ||
+                    cmd[1] >= caps.counter_first + caps.counter_count) {
+                    goto command_nak;
+                }
+                if (caps.counter_first == 2U &&
+                    ((access.access & 0x10U) == 0U ||
+                     ((access.access & 0x08U) != 0U && !access.authenticated))) {
+                    goto command_nak;
+                }
+                uint32_t value = nfc_ctx_get()->t2t.counters[cmd[1]];
+                g_ceTxBuf[0] = (uint8_t)value;
+                g_ceTxBuf[1] = (uint8_t)(value >> 8U);
+                g_ceTxBuf[2] = (uint8_t)(value >> 16U);
                 if (!ceDirectTx(g_ceTxBuf, 3)) return;
                 break;
             }
 
             case 0x3C: {  /* READ_SIG */
-                memset(g_ceTxBuf, 0x00, 32);
+                if (cmdLen != 2U || !have_caps || !caps.signature) goto command_silent;
+                memcpy(g_ceTxBuf, nfc_ctx_get()->t2t.signature, 32);
                 if (!ceDirectTx(g_ceTxBuf, 32)) return;
                 break;
             }
 
+            case 0x3E: {  /* CHECK_TEARING */
+                if (cmdLen != 2U || !have_caps || version[2] != 0x03U ||
+                    caps.counter_first != 0U || cmd[1] >= 3U) {
+                    goto command_nak;
+                }
+                g_ceTxBuf[0] = nfc_ctx_get()->t2t.tearing[cmd[1]];
+                if (!ceDirectTx(g_ceTxBuf, 1)) return;
+                break;
+            }
+
+            case 0xA5: {  /* INCR_CNT */
+                if (cmdLen != 6U || !have_caps || version[2] != 0x03U ||
+                    caps.counter_first != 0U || caps.counter_count != 3U)
+                    goto command_silent;
+                if (cmd[1] >= 3U ||
+                    !nfc_mfu_counter_add(&nfc_ctx_get()->t2t.counters[cmd[1]], &cmd[2])) {
+                    goto command_nak;
+                }
+                if (!ceDirectTxShort(0x0A)) return;
+                break;
+            }
+
+            case 0xA0: {  /* COMPAT_WRITE phase 1 */
+                if (cmdLen != 2U || !compatible_write || cmd[1] < 2U ||
+                    cmd[1] >= pageCnt) {
+                    goto command_nak;
+                }
+                access.write_page = cmd[1];
+                access.write_pending = true;
+                if (!ceDirectTxShort(0x0A)) return;
+                break;
+            }
+
+            case 0xA6: {  /* FAST_WRITE; SRAM contents are not emulated */
+                if (cmdLen != 67U || !i2c || !caps.signature) goto command_silent;
+                if (cmd[1] != 0xF0U || cmd[2] != 0xFFU) {
+                    goto command_nak;
+                }
+                if (!ceDirectTxShort(0x0A)) return;
+                break;
+            }
+
             case 0xA2: {  /* WRITE → 4-bit ACK */
-                if (cmdLen < 6) continue;
-                uint8_t wdata[4];
-                memcpy(wdata, &cmd[2], 4);
-                nfc_ctx_set_t2t_page(cmd[1], wdata);
+                if (cmdLen != 6U) goto command_silent;
+                uint16_t page = i2c ? ntag_i2c_page(pageCnt, sector.sector, cmd[1]) : cmd[1];
+                if (page == UINT16_MAX ||
+                    !ceT2TWritePage(page, sector.sector, cmd[1], &access, &cmd[2])) {
+                    goto command_nak;
+                }
                 if (!ceDirectTxShort(0x0A)) return;
                 break;
             }
 
             default:
-                /* Unknown command — ignore (no response = NAK behavior) */
-                break;
+                goto command_silent;
         }
+        continue;
+
+command_silent:
+        access.authenticated = false;
+        nfc_ulc_listener_auth_reset(&s_ulc_listener_auth);
+        continue;
+
+command_nak:
+        access.authenticated = false;
+        nfc_ulc_listener_auth_reset(&s_ulc_listener_auth);
+        if (!ceDirectTxShort(0x00)) return;
     }
 }
 
@@ -498,6 +754,7 @@ static struct {
     MfcCePhase_t    phase;
     uint32_t        nT;
     uint32_t        uid32;
+    bool            key_valid;
 } s_mfcCe;
 
 /* Determine sector number from block number */
@@ -594,23 +851,26 @@ static bool CeHandleMfcCmdRx(const uint8_t *rx, uint16_t rxBits)
         }
 
         uint8_t key[MFC_KEY_LEN];
-        if (!ceMfc_GetKeyForBlock(blockNo, cmd, key)) {
+        bool key_valid = ceMfc_GetKeyForBlock(blockNo, cmd, key);
+        if (!nfc_mfc_listener_auth_permitted(key_valid, mfkey_capture_enabled)) {
             platformLog("[CE-MFC] no key for block %u\r\n", blockNo);
             return false;
         }
+        s_mfcCe.key_valid = key_valid;
 
         /* Generate nT from HAL tick */
         extern uint32_t HAL_GetTick(void);
         s_mfcCe.nT = HAL_GetTick() * 0x19660D + 0x3C6EF35F;
 
-        /* Initialize Crypto-1 cipher */
-        uint64_t key64 = 0;
-        for (int i = 0; i < MFC_KEY_LEN; i++)
-            key64 = (key64 << 8) | key[i];
-        crypto1_init(&s_mfcCe.cs, key64);
-
-        /* Feed uid XOR nT into cipher to set up state */
-        crypto1_word(&s_mfcCe.cs, s_mfcCe.uid32 ^ s_mfcCe.nT, 0);
+        /* Initialize Crypto-1 when the key is known. Detect Reader can still
+         * transmit nT and capture the reader response without one. */
+        if (key_valid) {
+            uint64_t key64 = 0;
+            for (int i = 0; i < MFC_KEY_LEN; i++)
+                key64 = (key64 << 8) | key[i];
+            crypto1_init(&s_mfcCe.cs, key64);
+            crypto1_word(&s_mfcCe.cs, s_mfcCe.uid32 ^ s_mfcCe.nT, 0);
+        }
 
         /* Send nT (4 bytes, no CRC, standard parity — correct for this frame) */
         uint8_t nTbuf[4];
@@ -664,6 +924,15 @@ static bool CeHandleMfcCmdRx(const uint8_t *rx, uint16_t rxBits)
             mfkey_sample_count++;
             platformLog("[MFKEY] captured nonce #%u: sector=%u keyType=%02X\r\n",
                         mfkey_sample_count, ceMfc_SectorOfBlock(s_mfcLastAuthBlk), s_mfcLastAuthCmd);
+        }
+
+        if (!s_mfcCe.key_valid) {
+            s_mfcCe.phase = MFC_CE_IDLE;
+            err = rfalNfcDataExchangeStart(NULL, 0, &s_ceRxData, &s_ceRxRcvLen, RFAL_FWT_NONE);
+            if (err == RFAL_ERR_NONE) {
+                s_cePhase = CE_PHASE_WAIT_RX;
+            }
+            return true;
         }
 
         /* Decrypt nR: keystream = crypto1_word(enR, is_encrypted=1) */
@@ -861,7 +1130,7 @@ static void CeApplyDiscParamToActiveDev( rfalNfcDevice *dev )
 
     dev->type = RFAL_NFC_LISTEN_TYPE_NFCA;
 
-    uint8_t uidLen = (discParam.lmConfigPA.nfcidLen == RFAL_LM_NFCID_LEN_07) ? 7U : 4U;
+    uint8_t uidLen = nfc_listener_uid_bytes(discParam.lmConfigPA.nfcidLen);
 
     if (dev->nfcid != NULL) {
         dev->nfcidLen = uidLen;
@@ -874,7 +1143,7 @@ static void CeApplyDiscParamToActiveDev( rfalNfcDevice *dev )
     dev->dev.nfca.sensRes.anticollisionInfo = discParam.lmConfigPA.SENS_RES[0];
     dev->dev.nfca.sensRes.platformInfo      = discParam.lmConfigPA.SENS_RES[1];
     dev->dev.nfca.selRes.sak                = discParam.lmConfigPA.SEL_RES;
-    dev->dev.nfca.type = (g_persona == EMU_PERSONA_T4T) ? RFAL_NFCA_T4T : RFAL_NFCA_T2T;
+    dev->dev.nfca.type = discParam.lmConfigPA.SEL_RES;
     dev->dev.nfca.isSleep = false;
     platformLog("[CE] Applied Discovery Param to Active Dev\r\n");
 }
@@ -959,174 +1228,77 @@ bool SendGetVersion(const uint8_t *rx, uint16_t rxLenB)
     return true;
 }
 
-/*============================================================================*/
-/**
- * @brief CeBuildT2TReadResp - Build T2T READ response
- * 
- * Builds response for T2T READ command (0x30) by reading 4 pages from context.
- * 
- * @param[in] rx Received data buffer
- * @param[in] rxBits Received data length in bits
- * @retval RFAL_ERR_NONE Success
- * @retval RFAL_ERR_PARAM Invalid parameters
- */
-/*============================================================================*/
-static ReturnCode CeBuildT2TReadResp(const uint8_t *rx, uint16_t rxBits)
+static bool CeHandleT4TApduRx(const uint8_t *rx, uint16_t rxBits)
 {
-    if (!rx || rxBits < 16) return RFAL_ERR_PARAM;
-
     uint16_t rxBytes = rfalConvBitsToBytes(rxBits);
-    if (rxBytes < 2) return RFAL_ERR_PARAM;
-
-    uint8_t startPage = rx[1];
-    uint16_t txLen = 0;
-    uint16_t pageCnt = nfc_ctx_get_t2t_page_count();
-
-    /* Prepare 4 pages of data — NTAG215 wraps from last page back to page 0 */
-    for (uint8_t i = 0; i < 4; i++) {
-        uint16_t page = (uint16_t)startPage + i;
-        uint16_t bufOffset = txLen;
-
-        /* Wrap around at page boundary (NTAG215 spec) */
-        if (pageCnt > 0 && page >= pageCnt) {
-            page = page % pageCnt;
-        }
-
-        if (!nfc_ctx_get_t2t_page(page, &g_ceTxBuf[bufOffset])) {
-            g_ceTxBuf[bufOffset]     = 0x00;
-            g_ceTxBuf[bufOffset + 1] = 0x00;
-            g_ceTxBuf[bufOffset + 2] = 0x00;
-            g_ceTxBuf[bufOffset + 3] = 0x00;
-        }
-        ntag_mask_password_page(pageCnt, page, &g_ceTxBuf[bufOffset],
-                                settings_show_key_blocks());
-        txLen += 4;
+    g_ceTxLenBytes = nfc_t4t_listener_handle(&s_t4t_listener, rx, rxBytes,
+                                             g_ceTxBuf, sizeof(g_ceTxBuf));
+    if (g_ceTxLenBytes == 0U) return false;
+    ReturnCode err = rfalNfcDataExchangeStart(g_ceTxBuf,
+                        rfalConvBytesToBits(g_ceTxLenBytes), &s_ceRxData,
+                        &s_ceRxRcvLen, RFAL_FWT_NONE);
+    if (err != RFAL_ERR_NONE) {
+        g_ceTxLenBytes = 0U;
+        return false;
     }
-
-    g_ceTxLenBytes = (uint16_t)txLen;
-    return RFAL_ERR_NONE;
+    s_cePhase = CE_PHASE_DATAEX;
+    return true;
 }
 
-
-/*============================================================================*/
-/**
- * @brief CeHandleT2TCmdRx - Dispatch T2T commands
- * 
- * Handles T2T commands from reader:
- * - 0x30 (READ): Read 4 pages
- * - 0x3A (FAST_READ): Read multiple pages
- * - 0x60 (GET_VERSION): Send version info
- * - 0xA2 (WRITE): Write one page
- * - Others: Simple ACK responses
- * 
- * @param[in] rx Received data buffer
- * @param[in] rxBits Received data length in bits
- * @retval true If command was handled successfully
- * @retval false If command was not handled or error occurred
- */
-/*============================================================================*/
-static bool CeHandleT2TCmdRx(const uint8_t *rx, uint16_t rxBits)
+static bool CeHandleFelicaRx(const uint8_t *rx, uint16_t rxBits)
 {
-    if (!rx || rxBits < 8) return false;
-    
-    uint16_t rxBytes = rfalConvBitsToBytes(rxBits);
-    if (rxBytes < 1) return false;
-    
-    uint8_t cmd = rx[0];
-    ReturnCode err;
-    //uint32_t fwt;
-    
-    switch (cmd) {
-        case 0x30: {
-            /* READ: 4 pages */
-            err = CeBuildT2TReadResp(rx, rxBits);
-            if (err != RFAL_ERR_NONE || g_ceTxLenBytes == 0U) return false;
-            return ceDirectTx(g_ceTxBuf, g_ceTxLenBytes);
-        }
-
-        case 0x3A: {
-            /* FAST_READ: pages startPage..endPage inclusive */
-            if (rxBytes < 3) return false;
-            uint8_t startPage = rx[1];
-            uint8_t endPage   = rx[2];
-            uint16_t pageCnt  = nfc_ctx_get_t2t_page_count();
-            if (endPage < startPage) return false;
-            if (endPage >= pageCnt)  endPage = (uint8_t)(pageCnt - 1);
-
-            uint16_t numPages = (uint16_t)(endPage - startPage + 1);
-            uint16_t txLen = 0;
-            uint8_t pageBuf[4];
-            for (uint16_t i = 0; i < numPages; i++) {
-                if (txLen + 4U > sizeof(g_ceTxBuf)) break;
-                uint16_t page = (uint16_t)startPage + i;
-                if (!nfc_ctx_get_t2t_page(page, pageBuf))
-                    memset(pageBuf, 0, 4);
-                ntag_mask_password_page(pageCnt, page, pageBuf,
-                                        settings_show_key_blocks());
-                memcpy(&g_ceTxBuf[txLen], pageBuf, 4);
-                txLen += 4;
-            }
-            return ceDirectTx(g_ceTxBuf, txLen);
-        }
-
-        case 0x60: {
-            /* GET_VERSION */
-            uint8_t ver[8];
-            if (!nfc_ctx_get_t2t_version(ver)) return false;
-            return ceDirectTx(ver, 8);
-        }
-
-        case 0xA2: {
-            /* WRITE: save page, respond ACK */
-            if (rxBytes < 6) return false;
-            uint8_t wdata[4];
-            memcpy(wdata, &rx[2], 4);
-            nfc_ctx_set_t2t_page(rx[1], wdata);
-            return ceDirectTxShort(0x0A);
-        }
-
-        case 0x1B: {
-            /* PWD_AUTH: reader sends 4-byte password, we return 2-byte PACK */
-            /* Capture the password the reader sent us */
-            if (rxBytes >= 5) { /* cmd(1) + pwd(4) */
-                nfc_ctx_set_captured_pwd(&rx[1]);
-            }
-            uint8_t pageBuf[4];
-            g_ceTxBuf[0] = 0x00;
-            g_ceTxBuf[1] = 0x00;
-            uint16_t pack_page = (uint16_t)(nfc_ctx_get_t2t_page_count() - 2U);
-            if (nfc_ctx_get_t2t_page(pack_page, pageBuf)) {
-                g_ceTxBuf[0] = pageBuf[0];
-                g_ceTxBuf[1] = pageBuf[1];
-            }
-            return ceDirectTx(g_ceTxBuf, 2);
-        }
-
-        case 0x39: {
-            /* READ_CNT: 3-byte counter */
-            g_ceTxBuf[0] = g_ceTxBuf[1] = g_ceTxBuf[2] = 0x00;
-            return ceDirectTx(g_ceTxBuf, 3);
-        }
-
-        case 0x3C: {
-            /* READ_SIG: 32-byte ECC signature */
-            memset(g_ceTxBuf, 0x00, 32);
-            return ceDirectTx(g_ceTxBuf, 32);
-        }
-
-        case 0xC2:
-        case 0x53:
-        case 0x57:
-        case 0xE0: {
-            /* Misc: ACK */
-            return ceDirectTxShort(0x0A);
-        }
-
-        default:
-            return false;
+    nfc_run_ctx_t *ctx = nfc_ctx_get();
+    if (!ctx || !ctx->dump.data || ctx->dump.unit_size != FELICA_BLOCK_SIZE) return false;
+    felica_listener_memory_t memory = {
+        .blocks = ctx->dump.data,
+        .block_count = ctx->dump.unit_count > 0xFFFFU ? 0xFFFFU : (uint16_t)ctx->dump.unit_count,
+        .valid_bits = ctx->dump.valid_bits,
+        .valid_bits_bytes = ctx->dump.valid_bits_bytes > 0xFFFFU ?
+                            0xFFFFU : (uint16_t)ctx->dump.valid_bits_bytes,
+    };
+    g_ceTxLenBytes = felica_listener_handle_request(rx, rfalConvBitsToBytes(rxBits),
+        ctx->head.uid, &memory, g_ceTxBuf, sizeof(g_ceTxBuf));
+    if (g_ceTxLenBytes == 0U) return false;
+    ReturnCode err = rfalNfcDataExchangeStart(g_ceTxBuf,
+                        rfalConvBytesToBits(g_ceTxLenBytes), &s_ceRxData,
+                        &s_ceRxRcvLen, RFAL_FWT_NONE);
+    if (err != RFAL_ERR_NONE) {
+        g_ceTxLenBytes = 0U;
+        return false;
     }
+    s_cePhase = CE_PHASE_DATAEX;
+    return true;
 }
 
+static void NfcvListenerCycle(void)
+{
+    if (s_listener_stop) {
+        rfalNfcDeactivate(RFAL_NFC_DEACTIVATE_IDLE);
+        s_listener_stop = false;
+        state = IDLE;
+        return;
+    }
+
+    uint8_t rx[560];
+    uint16_t rx_len = 0U;
+    ReturnCode err = rfalTransceiveBlockingTxRx(NULL, 0U, rx, sizeof(rx), &rx_len,
+                                                RFAL_TXRX_FLAGS_DEFAULT,
+                                                rfalConvMsTo1fc(5U));
+    if (err != RFAL_ERR_NONE || rx_len == 0U) return;
+
+    bool wait_for_eof = false;
+    uint16_t tx_len = (uint16_t)nfcv_listener_handle_request(
+        &s_nfcv_listener, rx, rx_len, g_ceTxBuf, sizeof(g_ceTxBuf), &wait_for_eof);
+    if (tx_len == 0U) return;
+    if (wait_for_eof) {
+        rx_len = 0U;
+        err = rfalTransceiveBlockingTxRx(NULL, 0U, rx, sizeof(rx), &rx_len,
+                                        RFAL_TXRX_FLAGS_DEFAULT, rfalConvMsTo1fc(2U));
+        if (err != RFAL_ERR_NONE || rx_len != 0U) return;
+    }
+    (void)rfalTransceiveBlockingTx(g_ceTxBuf, tx_len, NULL, 0U, NULL,
+                                   RFAL_TXRX_FLAGS_DEFAULT, rfalConvMsTo1fc(5U));
+}
 
 /*============================================================================*/
 /**
@@ -1152,6 +1324,7 @@ bool ListenIni(void)
     s_listener_stop = false;
     s_wasActivated  = false;
     s_firstRxPending = false;
+    nfc_ulc_listener_auth_reset(&s_ulc_listener_auth);
     state           = IDLE;
 
     for (int i = 0; i < 2; i++) {
@@ -1161,6 +1334,48 @@ bool ListenIni(void)
         vTaskDelay(5);
     }
     if (err != RFAL_ERR_NONE) return false;
+
+    nfc_run_ctx_t *ctx = nfc_ctx_get();
+    if (ctx && ctx->head.tech == M1NFC_TECH_V) {
+        if (ctx->head.family != M1NFC_FAM_15693 || ctx->head.uid_len != NFCV_LISTENER_UID_SIZE ||
+            !ctx->dump.has_dump || !ctx->dump.data || ctx->dump.unit_size == 0U ||
+            ctx->dump.unit_size > UINT8_MAX || ctx->dump.unit_count == 0U ||
+            ctx->dump.unit_count > NFC_DUMP_MAX_UNITS)
+            return false;
+        memset(&s_nfcv_listener, 0, sizeof(s_nfcv_listener));
+        s_nfcv_listener.uid = ctx->head.uid;
+        s_nfcv_listener.blocks = ctx->dump.data;
+        s_nfcv_listener.block_count = (uint16_t)ctx->dump.unit_count;
+        s_nfcv_listener.block_size = (uint8_t)ctx->dump.unit_size;
+        s_nfcv_listener.valid_bits = ctx->dump.valid_bits;
+        s_nfcv_listener.valid_bits_bytes = ctx->dump.valid_bits_bytes;
+        s_nfcv_listener.security = ctx->nfcv_security;
+        s_nfcv_listener.security_count = ctx->nfcv_security_count > sizeof(ctx->nfcv_security) ?
+                                         sizeof(ctx->nfcv_security) : ctx->nfcv_security_count;
+        s_nfcv_listener.system_flags = ctx->nfcv_system_flags;
+        s_nfcv_listener.dsfid = ctx->nfcv_dsfid;
+        s_nfcv_listener.afi = ctx->nfcv_afi;
+        s_nfcv_listener.ic_ref = ctx->nfcv_ic_ref;
+        if (nfc_slix_type_name(ctx->head.uid, ctx->head.uid_len)) {
+            memset(&s_slix_listener, 0, sizeof(s_slix_listener));
+            s_slix_listener.nfcv = &s_nfcv_listener;
+            s_slix_listener.passwords = ctx->slix_passwords;
+            s_slix_listener.nxp_info = &ctx->slix_nxp_info;
+            s_slix_listener.signature = ctx->slix_signature;
+            s_slix_listener.random_word = m1_rng_get;
+            s_slix_listener.password_features = nfc_slix_password_features(ctx->head.uid,
+                                                                            ctx->head.uid_len);
+            s_slix_listener.accept_all_passwords = ctx->slix_accept_all_passwords;
+            s_slix_listener.nxp_info_valid = ctx->slix_nxp_info_valid;
+            s_slix_listener.signature_valid = ctx->slix_signature_valid;
+            s_nfcv_listener.privacy = ctx->slix_privacy;
+            s_nfcv_listener.custom_context = &s_slix_listener;
+            s_nfcv_listener.block_access = nfc_slix_listener_block_access;
+            s_nfcv_listener.custom_handler = nfc_slix_listener_handle;
+        }
+        g_persona = EMU_PERSONA_NFCV;
+        return rfalNfcvPollerInitialize() == RFAL_ERR_NONE;
+    }
 
     /* 2) Discovery parameters: Listener(CE) only */
     rfalNfcDefaultDiscParams(&discParam);
@@ -1196,11 +1411,9 @@ bool ListenIni(void)
 
     /* UID fill (fallback to default when no emu context) */
     if (has_ctx) {
-        discParam.lmConfigPA.nfcidLen = (emuA.uid_len == 7)
-                                      ? RFAL_LM_NFCID_LEN_07
-                                      : RFAL_LM_NFCID_LEN_04;
+        discParam.lmConfigPA.nfcidLen = nfc_listener_uid_bytes(emuA.uid_len);
         ST_MEMCPY(discParam.lmConfigPA.nfcid, emuA.uid,
-                  (discParam.lmConfigPA.nfcidLen == RFAL_LM_NFCID_LEN_07) ? 7 : 4);
+                  nfc_listener_uid_bytes(discParam.lmConfigPA.nfcidLen));
     } else {
         discParam.lmConfigPA.nfcidLen = RFAL_LM_NFCID_LEN_04;
         ST_MEMCPY(discParam.lmConfigPA.nfcid, default_uid, 4);
@@ -1227,7 +1440,7 @@ bool ListenIni(void)
             discParam.lmConfigPA.SEL_RES     = emuA.sak;
 
             /* Infer persona based on ATQA/SAK */
-            if (emuA.sak == 0x20) {
+            if (nfc_listener_is_t4t_sak(emuA.sak)) {
                 /* Type 4A (ISO-DEP / DESFire series) */
                 g_persona = EMU_PERSONA_T4T;
                 platformLog("[CE] Persona=T4T ATQA=%02X%02X SAK=%02X\r\n", emuA.atqa[0], emuA.atqa[1], emuA.sak);
@@ -1276,8 +1489,24 @@ bool ListenIni(void)
             platformLog("[CE] T2T dump ready: %u pages\r\n", t2_pages);
         }
     }
+    ctx = nfc_ctx_get();
+    nfc_t4t_listener_init(&s_t4t_listener, ctx ? ctx->t2t.ndef : NULL,
+                          ctx ? ctx->t2t.ndef_len : 0U, NFC_T2T_NDEF_MAX_LEN);
+    if (ctx && ctx->head.tech == M1NFC_TECH_F && ctx->head.family == M1NFC_FAM_FELICA) {
+        g_persona = EMU_PERSONA_RAW;
+        discParam.techs2Find = RFAL_NFC_LISTEN_TECH_F;
+        memset(&discParam.lmConfigPF, 0, sizeof(discParam.lmConfigPF));
+        uint16_t system_code = ctx->felica.system_count > 0 ? ctx->felica.system_codes[0] : 0xFFFFU;
+        discParam.lmConfigPF.SC[0] = (uint8_t)(system_code >> 8);
+        discParam.lmConfigPF.SC[1] = (uint8_t)system_code;
+        discParam.lmConfigPF.SENSF_RES[0] = 0x01U;
+        memcpy(&discParam.lmConfigPF.SENSF_RES[1], ctx->head.uid, 8U);
+        memcpy(&discParam.lmConfigPF.SENSF_RES[9], ctx->felica.pmm, 8U);
+    } else {
+        discParam.techs2Find = RFAL_NFC_LISTEN_TECH_A;
+    }
     state = IDLE;
-    platformLog("ListenIni() OK, state=%d, uid=%s\r\n", state, hex2Str(discParam.lmConfigPA.nfcid, (discParam.lmConfigPA.nfcidLen == RFAL_LM_NFCID_LEN_07) ? 7 : 4));
+    platformLog("ListenIni() OK, state=%d, uid=%s\r\n", state, hex2Str(discParam.lmConfigPA.nfcid, nfc_listener_uid_bytes(discParam.lmConfigPA.nfcidLen)));
     return true;
 }
 
@@ -1303,6 +1532,11 @@ void ListenerCycle(void)
 {
     ReturnCode   err;
     rfalNfcState nfcState;
+
+    if (g_persona == EMU_PERSONA_NFCV) {
+        NfcvListenerCycle();
+        return;
+    }
 
     /* Periodic RFAL processing */
     rfalNfcWorker();
@@ -1360,6 +1594,8 @@ void ListenerCycle(void)
 
         case RFAL_NFC_STATE_ACTIVATED:
         {
+            nfc_ulc_listener_auth_reset(&s_ulc_listener_auth);
+            nfc_t4t_listener_reset(&s_t4t_listener);
             rfalNfcDevice *dev = NULL;
 
             /* Get active device (CE target) */
@@ -1368,7 +1604,8 @@ void ListenerCycle(void)
 
                 /* Correct activeDev fields based on discParam
                    (UID, ATQA, SAK, ATS, etc.) */
-                CeApplyDiscParamToActiveDev(dev);
+                if (nfc_ctx_get()->head.tech != M1NFC_TECH_F)
+                    CeApplyDiscParamToActiveDev(dev);
             }
 
             /* For T4T: Check status with rfalNfcDataExchangeGetStatus() then arm RX */
@@ -1455,10 +1692,8 @@ void ListenerCycle(void)
         }
         break;
 
-    /* Data exchange stage with reader
-       - At this stage, only UID-based type identification needs to be guaranteed,
-         so T2T/MFC commands can be minimally responded to.
-       - DESFire(T4T) is mostly handled by RFAL T4T CE */
+    /* Data exchange handles FeliCa, Type 4 Tag, and MIFARE Classic.
+     * T2T/RAW use ceT2TDirectLoop() immediately after activation. */
     case DATAEXCHANGE:
 
         /* If field disappeared or session ended, return to DISCOVERY */
@@ -1518,7 +1753,6 @@ void ListenerCycle(void)
 
                 /* 3) Parse RX */
                 uint16_t rxBits  = *s_ceRxRcvLen;
-                uint16_t rxBytes = rfalConvBitsToBytes(rxBits);
 
                 /* RX logging (enable only when needed) */
 #if 0
@@ -1547,14 +1781,17 @@ void ListenerCycle(void)
                 g_ceTxLenBytes = 0U;
                 g_ceTxPending  = false;
 
-                if (g_persona == EMU_PERSONA_MFC) {
-                    /* MIFARE Classic emulation */
-                    if (CeHandleMfcCmdRx(s_ceRxData, rxBits) == true) {
+                if (nfc_ctx_get()->head.tech == M1NFC_TECH_F) {
+                    if (CeHandleFelicaRx(s_ceRxData, rxBits)) {
                         break;
                     }
-                } else {
-                    /* T2T / RAW emulation */
-                    if (CeHandleT2TCmdRx(s_ceRxData, rxBits) == true) {
+                } else if (g_persona == EMU_PERSONA_T4T) {
+                    if (CeHandleT4TApduRx(s_ceRxData, rxBits)) {
+                        break;
+                    }
+                } else if (g_persona == EMU_PERSONA_MFC) {
+                    /* MIFARE Classic emulation */
+                    if (CeHandleMfcCmdRx(s_ceRxData, rxBits) == true) {
                         break;
                     }
                 }

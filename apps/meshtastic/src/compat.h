@@ -108,7 +108,7 @@ static inline void canvas_set_color(Canvas *c, Color col) {
 static inline void canvas_set_font(Canvas *c, Font f) {
     switch(f) {
     case FontPrimary:
-        u8g2_SetFont(c, u8g2_font_helvB08_tr);
+        u8g2_SetFont(c, u8g2_font_squeezed_b7_tr);
         break;
     case FontSecondary:
     default:

@@ -20,6 +20,8 @@
 #include "stm32h5xx_hal.h"
 #include "app_freertos.h"
 #include "m1_cli.h"
+#include "cli_abort.h"
+#include "m1_rpc.h"
 #include "m1_log_debug.h"
 #include "m1_usb_cdc_msc.h"
 #include "m1_uart_app.h"
@@ -236,6 +238,8 @@ static int8_t CDC_Receive_FS(uint8_t *Buf, uint32_t *Len)
   size_t freeSpace;
   size_t SendBytesbf;
 
+  if (*Len > 0)
+    cli_abort_input_from_isr(Buf, *Len, m1_rpc_active || Buf[0] == RPC_SYNC_BYTE);
   if (m1_usbcdc_mode == CDC_MODE_VCP)
   {
     if (h_usb_rx_streambuf == NULL || *Len == 0) {

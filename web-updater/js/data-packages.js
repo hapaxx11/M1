@@ -49,7 +49,7 @@ function validateDestination(path, expectedRoot = null) {
     const root = parts[0];
     if (parts.length < 2 ||
         (expectedRoot && root !== expectedRoot) ||
-        (!expectedRoot && !['IR', 'SubGHz', 'apps'].includes(root)) ||
+        (!expectedRoot && !['IR', 'SubGHz', 'NFC', 'apps'].includes(root)) ||
         parts.some(part => part.length === 0 || part === '.' || part === '..' || part.includes(':')) ||
         new TextEncoder().encode(path).length > 250) {
         throw new Error(`Unsafe SD-card destination: ${path}`);
@@ -83,7 +83,7 @@ function validateArchivePath(path) {
     const parts = normalized.split('/');
     if (parts.length < (directory ? 1 : 2) ||
         parts.some(part => part.length === 0 || part === '.' || part === '..' || part.includes(':')) ||
-        !['IR', 'SubGHz', 'apps', 'SOURCES'].includes(parts[0])) {
+        !['IR', 'SubGHz', 'NFC', 'apps', 'SOURCES'].includes(parts[0])) {
         throw new Error(`Unsafe asset archive path: ${path}`);
     }
     if (!directory && parts[0] !== 'SOURCES') {

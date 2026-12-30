@@ -482,3 +482,23 @@ void fu_path_combine(char *out, size_t outSize, const char *path, const char *fi
     strncat(out, fname, outSize - strlen(out) - 1);
 }
 
+
+bool fs_replace_file(const char *temporary, const char *destination, const char *backup)
+{
+    (void)f_unlink(backup);
+    FRESULT saved = f_rename(destination, backup);
+    if (saved != FR_OK && saved != FR_NO_FILE)
+    {
+        (void)f_unlink(temporary);
+        return false;
+    }
+    if (f_rename(temporary, destination) == FR_OK)
+    {
+        (void)f_unlink(backup);
+        return true;
+    }
+    if (saved == FR_OK)
+        (void)f_rename(backup, destination);
+    (void)f_unlink(temporary);
+    return false;
+}

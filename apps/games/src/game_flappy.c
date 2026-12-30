@@ -352,7 +352,7 @@ void game_flappy_run(void)
                 u8g2_SetFont(&m1_u8g2, M1_DISP_LARGE_FONT_2B);
                 u8g2_DrawStr(&m1_u8g2, 18, 20, "Flappy Bird");
 
-                u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+                u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
                 u8g2_DrawStr(&m1_u8g2, 16, 38, "Press OK to fly");
 
                 if (best_score > 0)
@@ -421,7 +421,7 @@ void game_flappy_run(void)
                 u8g2_DrawBox(&m1_u8g2, 21, 19, 86, 28);
                 u8g2_SetDrawColor(&m1_u8g2, 1);
 
-                u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+                u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
                 u8g2_DrawStr(&m1_u8g2, 30, 30, "Game Over!");
 
                 char final_sc[24];

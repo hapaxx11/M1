@@ -322,6 +322,107 @@ void test_key_line_with_crlf(void)
     TEST_ASSERT_EQUAL_HEX8(0xA5, key[5]);
 }
 
+void test_key_line_trailing_junk_rejected(void)
+{
+    uint8_t key[MFC_KEY_BYTES];
+    memset(key, 0xA5, sizeof(key));
+    TEST_ASSERT_FALSE(mfc_parse_key_line("A0A1A2A3A4A5junk", key));
+    TEST_ASSERT_FALSE(mfc_parse_key_line("A0A1A2A3A4A500", key));
+    TEST_ASSERT_EQUAL_HEX8(0xA5, key[0]);
+}
+
+void test_key_formatter_round_trips_canonical_uppercase(void)
+{
+    const uint8_t key[MFC_KEY_BYTES] = {0xA0, 0xB1, 0xC2, 0xD3, 0xE4, 0xF5};
+    uint8_t parsed[MFC_KEY_BYTES];
+    char text[MFC_KEY_BYTES * 2U + 1U];
+    mfc_format_key_line(key, text);
+    TEST_ASSERT_EQUAL_STRING("A0B1C2D3E4F5", text);
+    TEST_ASSERT_TRUE(mfc_parse_key_line(text, parsed));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(key, parsed, sizeof(key));
+    mfc_format_key_line(NULL, text);
+    TEST_ASSERT_EQUAL_STRING("", text);
+}
+
+void test_mfc_type_names_cover_all_layouts(void)
+{
+    TEST_ASSERT_EQUAL_STRING("MINI", mfc_type_name(5));
+    TEST_ASSERT_EQUAL_STRING("1K", mfc_type_name(16));
+    TEST_ASSERT_EQUAL_STRING("2K", mfc_type_name(32));
+    TEST_ASSERT_EQUAL_STRING("4K", mfc_type_name(40));
+    TEST_ASSERT_EQUAL_STRING("1K", mfc_type_name(0));
+}
+
+void test_key_cache_path_is_bounded_and_normalized(void)
+{
+    const uint8_t uid[] = {0x01, 0x02, 0xA0, 0xFF};
+    char path[MFC_KEY_CACHE_PATH_MAX];
+    TEST_ASSERT_TRUE(mfc_key_cache_path(uid, sizeof(uid), path, sizeof(path)));
+    TEST_ASSERT_EQUAL_STRING("0:/NFC/.cache/0102A0FF.keys", path);
+    TEST_ASSERT_FALSE(mfc_key_cache_path(uid, sizeof(uid), path, 20));
+    TEST_ASSERT_FALSE(mfc_key_cache_path(NULL, sizeof(uid), path, sizeof(path)));
+    TEST_ASSERT_FALSE(mfc_key_cache_path(uid, 0, path, sizeof(path)));
+    TEST_ASSERT_FALSE(mfc_key_cache_path(uid, 11, path, sizeof(path)));
+}
+
+void test_key_cache_records_are_typed_and_bounded(void)
+{
+    uint8_t key[MFC_KEY_BYTES];
+    uint8_t sector = 0;
+    bool key_b = false;
+    TEST_ASSERT_TRUE(mfc_key_cache_parse_record(
+        "Key A sector 03: A0 B1 C2 D3 E4 F5\r\n", &sector, &key_b, key));
+    TEST_ASSERT_EQUAL_UINT8(3, sector);
+    TEST_ASSERT_FALSE(key_b);
+    TEST_ASSERT_EQUAL_HEX8(0xF5, key[5]);
+    TEST_ASSERT_TRUE(mfc_key_cache_parse_record(
+        "Key B sector 39: 000000000000", &sector, &key_b, key));
+    TEST_ASSERT_EQUAL_UINT8(39, sector);
+    TEST_ASSERT_TRUE(key_b);
+    TEST_ASSERT_FALSE(mfc_key_cache_parse_record(
+        "Key A sector 40: 000000000000", &sector, &key_b, key));
+    TEST_ASSERT_FALSE(mfc_key_cache_parse_record(
+        "Key C sector 1: 000000000000", &sector, &key_b, key));
+    TEST_ASSERT_FALSE(mfc_key_cache_parse_record(
+        "Key A sector -1: 000000000000", &sector, &key_b, key));
+    TEST_ASSERT_FALSE(mfc_key_cache_parse_record(
+        "Key A sector 1: 00000000000", &sector, &key_b, key));
+    TEST_ASSERT_FALSE(mfc_key_cache_parse_record(NULL, &sector, &key_b, key));
+    TEST_ASSERT_FALSE(mfc_key_cache_parse_record(
+        "Key A sector 1: 000000000000", NULL, &key_b, key));
+}
+
+void test_generated_classic_dumps_match_momentum_defaults(void)
+{
+    static uint8_t dump[256 * MFC_BLOCK_SIZE];
+    const uint8_t uid4[] = {0x04, 0x11, 0x22, 0x33};
+    mfc_generate_dump(dump, 20, uid4, sizeof(uid4), 0x09, 0x08, 0x00);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(uid4, dump, sizeof(uid4));
+    TEST_ASSERT_EQUAL_HEX8(0x09, dump[5]);
+    TEST_ASSERT_EQUAL_HEX8(0x08, dump[6]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, dump[8]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, dump[MFC_BLOCK_SIZE]);
+    uint8_t *trailer = dump + 3 * MFC_BLOCK_SIZE;
+    TEST_ASSERT_EQUAL_HEX8(0xFF, trailer[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, trailer[5]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, trailer[6]);
+    TEST_ASSERT_EQUAL_HEX8(0x07, trailer[7]);
+    TEST_ASSERT_EQUAL_HEX8(0x80, trailer[8]);
+    TEST_ASSERT_EQUAL_HEX8(0x69, trailer[9]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, trailer[10]);
+
+    const uint8_t uid7[] = {0x04, 1, 2, 3, 4, 5, 6};
+    mfc_generate_dump(dump, 256, uid7, sizeof(uid7), 0x18, 0x42, 0x00);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(uid7, dump, sizeof(uid7));
+    TEST_ASSERT_EQUAL_HEX8(0x18, dump[7]);
+    TEST_ASSERT_EQUAL_HEX8(0x42, dump[8]);
+    TEST_ASSERT_EQUAL_HEX8(0xFF, dump[10]);
+    TEST_ASSERT_EQUAL_HEX8(0x69, dump[127 * MFC_BLOCK_SIZE + 9]);
+    TEST_ASSERT_EQUAL_HEX8(0x00, dump[128 * MFC_BLOCK_SIZE]);
+    TEST_ASSERT_EQUAL_HEX8(0x69, dump[143 * MFC_BLOCK_SIZE + 9]);
+    TEST_ASSERT_EQUAL_HEX8(0x69, dump[255 * MFC_BLOCK_SIZE + 9]);
+}
+
 /* =========================================================================
  * main
  * =========================================================================*/
@@ -379,6 +480,12 @@ int main(void)
     RUN_TEST(test_key_line_null_line_rejected);
     RUN_TEST(test_key_line_null_out_rejected);
     RUN_TEST(test_key_line_with_crlf);
+    RUN_TEST(test_key_line_trailing_junk_rejected);
+    RUN_TEST(test_key_formatter_round_trips_canonical_uppercase);
+    RUN_TEST(test_mfc_type_names_cover_all_layouts);
+    RUN_TEST(test_key_cache_path_is_bounded_and_normalized);
+    RUN_TEST(test_key_cache_records_are_typed_and_bounded);
+    RUN_TEST(test_generated_classic_dumps_match_momentum_defaults);
 
     return UNITY_END();
 }

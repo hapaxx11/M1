@@ -5,6 +5,7 @@
  *
  * Unit tests for the pure-logic NFC-A classifier in nfc_classify.h/.c:
  *   nfc_classify_family()  — SAK + ATQA → family code
+ *   nfc_mfc_plus_sl2_size() — Plus X SL2 SAK → 2K/4K capacity
  *   nfc_classify_nfca()    — full NFC-A classification from primitives
  *
  * Build with the host-side CMake:
@@ -52,6 +53,8 @@ void test_family_desfire(void)
 {
     uint8_t atqa[] = {0x44, 0x03};
     TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_T4T, nfc_classify_family(0x20, atqa));
+    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_T4T, nfc_classify_family(0x60, atqa));
+    TEST_ASSERT_EQUAL_UINT8(NFC_CLASSIFY_FAM_GENERIC, nfc_classify_family(0x40, atqa));
 }
 
 void test_family_unknown_defaults_classic(void)
@@ -151,6 +154,95 @@ void test_classify_nfca_uid_clamp(void)
     TEST_ASSERT_EQUAL_HEX8(0x0A, r.uid[9]);
 }
 
+void test_mfc_plus_sl2_sak_maps_to_momentum_capacity(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(2, nfc_mfc_plus_sl2_size(0x10));
+    TEST_ASSERT_EQUAL_UINT8(4, nfc_mfc_plus_sl2_size(0x11));
+    const uint8_t other_sak[] = {0x00, 0x08, 0x18, 0x20, 0xFF};
+    for (size_t i = 0; i < sizeof(other_sak); i++)
+        TEST_ASSERT_EQUAL_UINT8(0, nfc_mfc_plus_sl2_size(other_sak[i]));
+}
+
+void test_mfc_plus_ats_sl1_and_sl3_match_momentum(void)
+{
+    const uint8_t patterns[][7] = {
+        {0xC1, 0x05, 0x2F, 0x2F, 0x00, 0x35, 0xC7},
+        {0xC1, 0x05, 0x2F, 0x2F, 0x01, 0xBC, 0xD6},
+        {0xC1, 0x05, 0x21, 0x30, 0x00, 0xF6, 0xD1},
+        {0xC1, 0x05, 0x21, 0x30, 0x10, 0xF6, 0xD1},
+    };
+    uint8_t ats[12] = {12, 0x70, 0, 0, 0};
+    nfc_mfc_plus_info_t info;
+    for (uint8_t i = 0; i < 4; i++) {
+        memcpy(ats + 5, patterns[i], 7);
+        TEST_ASSERT_TRUE(nfc_mfc_plus_identify(0x08, 0x04, ats, sizeof(ats), &info));
+        TEST_ASSERT_EQUAL_UINT8(i < 3 ? i + 1 : 3, info.type);
+        TEST_ASSERT_EQUAL_UINT8(i == 2 || i == 3 ? 1 : 2, info.size);
+        TEST_ASSERT_EQUAL_UINT8(1, info.security_level);
+    }
+
+    memcpy(ats + 5, patterns[0], 7);
+    TEST_ASSERT_TRUE(nfc_mfc_plus_identify(0x18, 0x02, ats, sizeof(ats), &info));
+    TEST_ASSERT_EQUAL_UINT8(NFC_MFC_PLUS_TYPE_S, info.type);
+    TEST_ASSERT_EQUAL_UINT8(4, info.size);
+    memcpy(ats + 5, patterns[1], 7);
+    TEST_ASSERT_TRUE(nfc_mfc_plus_identify(0x20, 0x02, ats, sizeof(ats), &info));
+    TEST_ASSERT_EQUAL_UINT8(NFC_MFC_PLUS_TYPE_X, info.type);
+    TEST_ASSERT_EQUAL_UINT8(4, info.size);
+    TEST_ASSERT_EQUAL_UINT8(3, info.security_level);
+    memcpy(ats + 5, patterns[3], 7);
+    TEST_ASSERT_TRUE(nfc_mfc_plus_identify(0x20, 0x00, ats, sizeof(ats), &info));
+    TEST_ASSERT_EQUAL_UINT8(NFC_MFC_PLUS_TYPE_SE, info.type);
+    TEST_ASSERT_EQUAL_UINT8(1, info.size);
+}
+
+void test_mfc_plus_ats_rejects_invalid_lengths_patterns_and_atqa(void)
+{
+    const uint8_t pattern[7] = {0xC1, 0x05, 0x2F, 0x2F, 0x01, 0xBC, 0xD6};
+    uint8_t ats[9] = {9, 0};
+    memcpy(ats + 2, pattern, sizeof(pattern));
+    nfc_mfc_plus_info_t info;
+    TEST_ASSERT_TRUE(nfc_mfc_plus_identify(0x20, 0x04, ats, sizeof(ats), &info));
+    TEST_ASSERT_EQUAL_UINT8(2, info.size);
+    TEST_ASSERT_FALSE(nfc_mfc_plus_identify(0x20, 0x00, ats, sizeof(ats), &info));
+    TEST_ASSERT_FALSE(nfc_mfc_plus_identify(0x08, 0x04, ats, 8, &info));
+    ats[2]++;
+    TEST_ASSERT_FALSE(nfc_mfc_plus_identify(0x08, 0x04, ats, sizeof(ats), &info));
+    TEST_ASSERT_FALSE(nfc_mfc_plus_identify(0x08, 0x04, NULL, 0, &info));
+    TEST_ASSERT_FALSE(nfc_mfc_plus_identify(0x08, 0x04, ats, sizeof(ats), NULL));
+    TEST_ASSERT_EQUAL_STRING("Unknown", nfc_mfc_plus_type_name(0));
+}
+
+void test_mfc_plus_ev_versions_match_momentum(void)
+{
+    uint8_t version[28] = {0x04, 0x02, 0x01, 0x11, 0x00, 0x16};
+    nfc_mfc_plus_info_t info;
+    TEST_ASSERT_TRUE(nfc_mfc_plus_ev_identify(version, sizeof(version), 0x20, &info));
+    TEST_ASSERT_EQUAL_UINT8(NFC_MFC_PLUS_TYPE_EV1, info.type);
+    TEST_ASSERT_EQUAL_UINT8(2, info.size);
+    TEST_ASSERT_EQUAL_UINT8(3, info.security_level);
+    version[3] = 0x22;
+    version[5] = 0x18;
+    TEST_ASSERT_TRUE(nfc_mfc_plus_ev_identify(version, sizeof(version), 0x08, &info));
+    TEST_ASSERT_EQUAL_UINT8(NFC_MFC_PLUS_TYPE_EV2, info.type);
+    TEST_ASSERT_EQUAL_UINT8(4, info.size);
+    TEST_ASSERT_EQUAL_UINT8(1, info.security_level);
+    version[3] = 0xFF;
+    TEST_ASSERT_TRUE(nfc_mfc_plus_ev_identify(version, sizeof(version), 0x20, &info));
+    TEST_ASSERT_EQUAL_UINT8(NFC_MFC_PLUS_TYPE_UNKNOWN, info.type);
+}
+
+void test_mfc_plus_ev_rejects_other_hardware_and_bad_lengths(void)
+{
+    uint8_t version[28] = {0x04, 0x04, 0x01, 0x11, 0x00, 0x16};
+    nfc_mfc_plus_info_t info;
+    TEST_ASSERT_FALSE(nfc_mfc_plus_ev_identify(version, sizeof(version), 0x20, &info));
+    version[1] = 0x02;
+    TEST_ASSERT_FALSE(nfc_mfc_plus_ev_identify(version, 27, 0x20, &info));
+    TEST_ASSERT_FALSE(nfc_mfc_plus_ev_identify(NULL, sizeof(version), 0x20, &info));
+    TEST_ASSERT_FALSE(nfc_mfc_plus_ev_identify(version, sizeof(version), 0x20, NULL));
+}
+
 /* =========================================================================
  * main
  * =========================================================================*/
@@ -168,6 +260,11 @@ int main(void)
     RUN_TEST(test_family_unknown_defaults_classic);
     RUN_TEST(test_family_sak00_non_ntag);
     RUN_TEST(test_family_null_atqa);
+    RUN_TEST(test_mfc_plus_sl2_sak_maps_to_momentum_capacity);
+    RUN_TEST(test_mfc_plus_ats_sl1_and_sl3_match_momentum);
+    RUN_TEST(test_mfc_plus_ats_rejects_invalid_lengths_patterns_and_atqa);
+    RUN_TEST(test_mfc_plus_ev_versions_match_momentum);
+    RUN_TEST(test_mfc_plus_ev_rejects_other_hardware_and_bad_lengths);
 
     /* full nfca classification */
     RUN_TEST(test_classify_nfca_4byte_uid);

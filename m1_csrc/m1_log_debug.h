@@ -22,12 +22,16 @@
 void m1_logdb_printf(S_M1_LogDebugLevel_t, const char* tag, const char* format, ...)
     _ATTRIBUTE((__format__(__printf__, 3, 4)));
 
+#ifndef M1_LOG_LEVEL
+#define M1_LOG_LEVEL LOG_DEBUG_LEVEL_ERROR
+#endif
+
 #define M1_LOG_N(tag, format, ...)    	m1_logdb_printf(LOG_DEBUG_LEVEL_NONE, tag, format, ##__VA_ARGS__)
 #define M1_LOG_E(tag, format, ...)		m1_logdb_printf(LOG_DEBUG_LEVEL_ERROR, tag, format, ##__VA_ARGS__)
-#define M1_LOG_W(tag, format, ...)    	m1_logdb_printf(LOG_DEBUG_LEVEL_WARN, tag, format, ##__VA_ARGS__)
-#define M1_LOG_I(tag, format, ...)    	m1_logdb_printf(LOG_DEBUG_LEVEL_INFO, tag, format, ##__VA_ARGS__)
-#define M1_LOG_D(tag, format, ...)    	m1_logdb_printf(LOG_DEBUG_LEVEL_DEBUG, tag, format, ##__VA_ARGS__)
-#define M1_LOG_T(tag, format, ...)    	m1_logdb_printf(LOG_DEBUG_LEVEL_TRACE, tag, format, ##__VA_ARGS__)
+#define M1_LOG_W(tag, format, ...)    	do { if (M1_LOG_LEVEL >= LOG_DEBUG_LEVEL_WARN) m1_logdb_printf(LOG_DEBUG_LEVEL_WARN, tag, format, ##__VA_ARGS__); } while (0)
+#define M1_LOG_I(tag, format, ...)    	do { if (M1_LOG_LEVEL >= LOG_DEBUG_LEVEL_INFO) m1_logdb_printf(LOG_DEBUG_LEVEL_INFO, tag, format, ##__VA_ARGS__); } while (0)
+#define M1_LOG_D(tag, format, ...)    	do { if (M1_LOG_LEVEL >= LOG_DEBUG_LEVEL_DEBUG) m1_logdb_printf(LOG_DEBUG_LEVEL_DEBUG, tag, format, ##__VA_ARGS__); } while (0)
+#define M1_LOG_T(tag, format, ...)    	do { if (M1_LOG_LEVEL >= LOG_DEBUG_LEVEL_TRACE) m1_logdb_printf(LOG_DEBUG_LEVEL_TRACE, tag, format, ##__VA_ARGS__); } while (0)
 
 /* task notify device ID */
 #define TASK_NOTIFY_USART1  0x0

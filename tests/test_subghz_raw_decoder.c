@@ -26,10 +26,32 @@
  */
 
 #include <string.h>
+#include <stdlib.h>
 #include "unity.h"
 #include "subghz_raw_decoder.h"
 
-void setUp(void) {}
+static bool fail_workspace_alloc;
+static uint8_t workspace_free_count;
+
+void *__real_malloc(size_t size);
+void __real_free(void *ptr);
+
+void *__wrap_malloc(size_t size)
+{
+    return fail_workspace_alloc ? NULL : __real_malloc(size);
+}
+
+void __wrap_free(void *ptr)
+{
+    if (ptr != NULL) workspace_free_count++;
+    __real_free(ptr);
+}
+
+void setUp(void)
+{
+    fail_workspace_alloc = false;
+    workspace_free_count = 0;
+}
 void tearDown(void) {}
 
 /*============================================================================*/
@@ -865,6 +887,26 @@ void test_high_rate_extension_accepts_short_symbols(void)
     TEST_ASSERT_EQUAL_UINT16(49, ctx.last_pulse_count);
 }
 
+void test_workspace_allocation_failure_and_cleanup(void)
+{
+    int16_t raw[PACKET_PULSE_COUNT_MIN];
+    for (uint16_t i = 0; i < PACKET_PULSE_COUNT_MIN; i++) raw[i] = 100;
+    MockDecodeCtx ctx = make_mock(true, 1, 0x123456, PACKET_PULSE_COUNT_MIN);
+    SubGhzRawDecodeResult result;
+
+    fail_workspace_alloc = true;
+    TEST_ASSERT_EQUAL_UINT8(0, subghz_decode_raw_offline(
+        raw, PACKET_PULSE_COUNT_MIN, 433920000, &result, 1, mock_try_decode, &ctx));
+    TEST_ASSERT_EQUAL_UINT8(0, ctx.call_count);
+    TEST_ASSERT_EQUAL_UINT8(0, workspace_free_count);
+
+    fail_workspace_alloc = false;
+    TEST_ASSERT_EQUAL_UINT8(1, subghz_decode_raw_offline(
+        raw, PACKET_PULSE_COUNT_MIN, 433920000, &result, 1, mock_try_decode, &ctx));
+    TEST_ASSERT_EQUAL_UINT8(1, ctx.call_count);
+    TEST_ASSERT_EQUAL_UINT8(1, workspace_free_count);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -932,5 +974,6 @@ int main(void)
     RUN_TEST(test_reopen_below_min_pulses_keeps_buffer);
 
     RUN_TEST(test_high_rate_extension_accepts_short_symbols);
+    RUN_TEST(test_workspace_allocation_failure_and_cleanup);
     return UNITY_END();
 }

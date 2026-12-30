@@ -14,6 +14,7 @@
 #include "m1_log_debug.h"
 
 #include "lfrfid.h"
+#include "lfrfid_raw_emulate.h"
 #include "lfrfid_tpms_power.h"
 
 /*************************** D E F I N E S ************************************/
@@ -191,7 +192,10 @@ void rfid_emul_handler(TIM_HandleTypeDef *htim)
 
 		lfrfid_encoded_data.index++;
 		if(lfrfid_encoded_data.index >= lfrfid_encoded_data.length)
+		{
+			lfrfid_raw_emulate_advance();
 			lfrfid_encoded_data.index = 0;
+		}
 
 	}
 }

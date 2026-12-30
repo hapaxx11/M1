@@ -24,13 +24,8 @@
 
 /*************************** D E F I N E S ************************************/
 
-/*
- * The SDK app used u8g2_font_helvB08_tr, which is NOT linked into the firmware
- * (it does not appear in any native game_*.c). Substitute the closest safe font
- * already used by the native games.
- */
-#define COIN_LABEL_FONT     u8g2_font_6x10_tr
-#define COIN_TEXT_FONT      u8g2_font_6x10_tr
+#define COIN_LABEL_FONT     u8g2_font_5x8_tr
+#define COIN_TEXT_FONT      u8g2_font_5x8_tr
 #define COIN_SMALL_FONT     u8g2_font_5x8_tr
 
 /*************************** V A R I A B L E S *******************************/

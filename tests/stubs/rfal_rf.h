@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 
 typedef int ReturnCode;
 #define RFAL_ERR_NONE            0
@@ -17,6 +18,7 @@ typedef int ReturnCode;
 #define RFAL_ERR_FRAMING         5
 #define RFAL_ERR_PROTO           6
 #define RFAL_ERR_INCOMPLETE_BYTE 7
+#define RFAL_ERR_BUSY            8
 
 typedef enum {
     RFAL_MODE_POLL_NFCV = 7,
@@ -48,6 +50,7 @@ typedef enum {
     RFAL_TXRX_FLAGS_AGC_OFF       = (1U<<3),
     RFAL_TXRX_FLAGS_PAR_RX_REMV   = (0U<<4),
     RFAL_TXRX_FLAGS_PAR_TX_AUTO   = (0U<<5),
+    RFAL_TXRX_FLAGS_PAR_TX_NONE   = (1U<<5),
     RFAL_TXRX_FLAGS_NFCV_FLAG_AUTO  = (0U<<6),
     RFAL_TXRX_FLAGS_NFCV_FLAG_MANUAL = (1U<<6),
 } rfalTxRxFlags;
@@ -91,6 +94,32 @@ static inline void rfalSetErrorHandling(rfalEHandling handling) { (void)handling
 static inline void rfalSetGT(uint32_t gt) { (void)gt; }
 static inline void rfalSetFDTListen(uint32_t fdtListen) { (void)fdtListen; }
 static inline void rfalSetFDTPoll(uint32_t fdtPoll) { (void)fdtPoll; }
+#endif
+
+typedef struct {
+    uint8_t *txBuf;
+    uint16_t txBufLen;
+    uint8_t *rxBuf;
+    uint16_t rxBufLen;
+    uint16_t *rxRcvdLen;
+    uint32_t flags;
+    uint32_t fwt;
+} rfalTransceiveContext;
+
+#ifdef RFAL_RF_TEST_EXTERNAL
+ReturnCode rfalStartTransceive(const rfalTransceiveContext *ctx);
+bool rfalIsTransceiveInTx(void);
+ReturnCode rfalGetTransceiveStatus(void);
+ReturnCode rfalTransceiveBlockingRx(void);
+#else
+static inline ReturnCode rfalStartTransceive(const rfalTransceiveContext *ctx)
+{
+    (void)ctx;
+    return RFAL_ERR_TIMEOUT;
+}
+static inline bool rfalIsTransceiveInTx(void) { return false; }
+static inline ReturnCode rfalGetTransceiveStatus(void) { return RFAL_ERR_TIMEOUT; }
+static inline ReturnCode rfalTransceiveBlockingRx(void) { return RFAL_ERR_TIMEOUT; }
 #endif
 
 #endif /* RFAL_RF_H */

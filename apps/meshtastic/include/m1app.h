@@ -172,13 +172,13 @@ extern const uint8_t u8g2_font_4x6_tr[];
 extern const uint8_t u8g2_font_5x8_tr[];
 extern const uint8_t u8g2_font_6x10_tr[];
 extern const uint8_t u8g2_font_10x20_mr[];
-extern const uint8_t u8g2_font_helvB08_tr[];
+extern const uint8_t u8g2_font_squeezed_b7_tr[];
 extern const uint8_t u8g2_font_helvB08_tf[];
 extern const uint8_t u8g2_font_finderskeepers_tf[];
 extern const uint8_t u8g2_font_resoledmedium_tr[];
-extern const uint8_t u8g2_font_NokiaSmallPlain_tf[];
+extern const uint8_t u8g2_font_squeezed_r7_tr[];
+#define u8g2_font_NokiaSmallPlain_tf u8g2_font_squeezed_r7_tr
 extern const uint8_t u8g2_font_squeezed_b7_tr[];
-extern const uint8_t u8g2_font_spleen5x8_mf[];
 extern const uint8_t u8g2_font_spleen8x16_mf[];
 extern const uint8_t u8g2_font_nine_by_five_nbp_tf[];
 extern const uint8_t u8g2_font_courB08_tf[];

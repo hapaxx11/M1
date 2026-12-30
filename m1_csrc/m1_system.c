@@ -1016,7 +1016,7 @@ static void home_screen_draw_content(const char *scr_text)
 
 	/* Screen layout (128×64 display):
 	 *   y= 0..11  Status bar — icons left, "HH:MM" centered, battery right
-	 *             Clock: helvB08_tr ascent=8, baseline=9 → glyph y=1..9
+	 *             Clock: squeezed_b7_tr ascent=7, baseline=9 → glyph y=2..9
 	 *   y=M1_POWERUP_LOGO_TOP_POS_Y .. +M1_POWERUP_LOGO_HEIGHT-1
 	 *             Logo (40×32), vertically centered in the 52px area below the status bar
 	 *   logo_top+10 / +20 / +30  Text baselines alongside logo;

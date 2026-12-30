@@ -14,10 +14,10 @@
 #define M1_DISP_DRAW_COLOR_TXT 1
 #define M1_DISP_SUB_MENU_FONT_N u8g2_font_NokiaSmallPlain_tf
 #define M1_DISP_FUNC_MENU_FONT_N u8g2_font_profont12_mr
-#define M1_DISP_RUN_MENU_FONT_B u8g2_font_courB08_tf
+#define M1_DISP_RUN_MENU_FONT_B u8g2_font_squeezed_b7_tr
 #define M1_LCD_DISPLAY_WIDTH M1APP_SCREEN_W
 #define M1_DISP_LARGE_FONT_1B u8g2_font_profont17_tr
-#define M1_DISP_LARGE_FONT_2B u8g2_font_VCR_OSD_tu
+#define M1_DISP_LARGE_FONT_2B u8g2_font_profont17_tr
 
 extern const uint8_t u8g2_font_profont12_mr[];
 

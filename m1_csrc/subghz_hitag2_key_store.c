@@ -2,6 +2,7 @@
 
 #include "subghz_hitag2_key_store.h"
 #include "ff.h"
+#include "m1_file_util.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -144,18 +145,8 @@ bool subghz_hitag2_key_store_save(uint32_t uid, const uint8_t standard_key[6],
     }
     ok = f_close(&output) == FR_OK && ok;
     if (ok)
-    {
-        (void)f_unlink(STORE_BAK_PATH);
-        if (have_input)
-            ok = f_rename(SUBGHZ_HITAG2_KEY_STORE_PATH, STORE_BAK_PATH) == FR_OK;
-        if (ok)
-            ok = f_rename(STORE_TMP_PATH, SUBGHZ_HITAG2_KEY_STORE_PATH) == FR_OK;
-        if (ok)
-            (void)f_unlink(STORE_BAK_PATH);
-        else if (have_input)
-            (void)f_rename(STORE_BAK_PATH, SUBGHZ_HITAG2_KEY_STORE_PATH);
-    }
-    if (!ok)
-        (void)f_unlink(STORE_TMP_PATH);
-    return ok;
+        return fs_replace_file(STORE_TMP_PATH, SUBGHZ_HITAG2_KEY_STORE_PATH,
+                               STORE_BAK_PATH);
+    (void)f_unlink(STORE_TMP_PATH);
+    return false;
 }

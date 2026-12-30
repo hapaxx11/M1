@@ -24,6 +24,24 @@ lfrfid_carrier_t lfrfid_carrier_next(lfrfid_carrier_t current)
     }
 }
 
+lfrfid_carrier_t lfrfid_carrier_first_for_mode(lfrfid_read_mode_t mode)
+{
+    return mode == LFRFID_READ_MODE_PSK_ONLY ? LFRFID_CARRIER_PSK : LFRFID_CARRIER_ASK;
+}
+
+lfrfid_carrier_t lfrfid_carrier_next_for_mode(lfrfid_carrier_t current,
+                                              lfrfid_read_mode_t mode)
+{
+    if (mode == LFRFID_READ_MODE_PSK_ONLY) return LFRFID_CARRIER_PSK;
+    if (mode == LFRFID_READ_MODE_ASK_125_ONLY) return LFRFID_CARRIER_ASK;
+    if (mode == LFRFID_READ_MODE_ASK_ONLY) {
+        if (current == LFRFID_CARRIER_ASK) return LFRFID_CARRIER_ASK_128;
+        if (current == LFRFID_CARRIER_ASK_128) return LFRFID_CARRIER_ASK_134;
+        return LFRFID_CARRIER_ASK;
+    }
+    return lfrfid_carrier_next(current);
+}
+
 void lfrfid_carrier_params(lfrfid_carrier_t carrier, uint32_t *freq, float *duty)
 {
     uint32_t f;

@@ -103,6 +103,29 @@
 #define RPC_CMD_I2C_SCAN        0x72
 #define RPC_CMD_I2C_SCAN_RESP   0x73
 
+/* ── Sub-GHz application commands (0x90–0x92) ── */
+#define RPC_CMD_SUBGHZ_LOAD_FILE    0x90
+#define RPC_CMD_SUBGHZ_BUTTON_PRESS 0x91
+#define RPC_CMD_SUBGHZ_BUTTON_RELEASE 0x92
+#define RPC_CMD_RFID_LOAD_FILE        0x93
+#define RPC_CMD_RFID_EMULATE_START    0x94
+#define RPC_CMD_RFID_EMULATE_STOP     0x95
+#define RPC_CMD_RFID_WRITE            0x96
+#define RPC_CMD_RFID_READ             0x97
+#define RPC_CMD_RFID_READ_RESP        0x98
+#define RPC_CMD_NFC_LOAD_FILE         0x99
+#define RPC_CMD_NFC_EMULATE_START     0x9A
+#define RPC_CMD_NFC_EMULATE_STOP      0x9B
+/* IR selector payload: type 0 + little-endian uint16 index, or type 1 + name. */
+#define RPC_CMD_IR_LOAD_FILE          0x9C
+#define RPC_CMD_IR_BUTTON_PRESS       0x9D
+#define RPC_CMD_IR_BUTTON_RELEASE     0x9E
+#define RPC_CMD_IR_BUTTON_PRESS_RELEASE 0x9F
+#define RPC_CMD_NFC_READ                0xA0
+#define RPC_CMD_NFC_READ_RESP           0xA1
+#define RPC_CMD_NFC_APDU                0xA2
+#define RPC_CMD_NFC_APDU_RESP           0xA3
+
 /* ── Button IDs (match m1_system.h) ── */
 #define RPC_BUTTON_OK           0
 #define RPC_BUTTON_UP           1
@@ -123,6 +146,7 @@
 #define RPC_ERR_BANK_EMPTY      0x0A
 #define RPC_ERR_ESP_FLASH       0x0B
 #define RPC_ERR_HARDWARE        0x0C
+#define RPC_ERR_PARSE_FILE      0x0D
 
 /* ESP32 flash sub-error codes (sent as 2nd NACK payload byte) */
 #define RPC_ESP_SUB_CONNECT     0x01   /* connect_to_target() failed */
@@ -218,6 +242,7 @@ typedef struct __attribute__((packed)) {
  *         Call from system init before task scheduler starts.
  */
 void m1_rpc_init(void);
+void m1_rpc_subghz_tx_event(void);
 
 /**
  * @brief  Feed received bytes from USB CDC into the RPC parser.
@@ -321,5 +346,6 @@ extern S_RPC_ScreenStream rpc_screen_stream;
  *         to prevent corruption of RPC binary frames.
  */
 extern volatile bool m1_rpc_active;
+extern volatile bool m1_rpc_ok_held;
 
 #endif /* M1_RPC_H_ */

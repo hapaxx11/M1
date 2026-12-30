@@ -608,7 +608,7 @@ bool bq27421_update( bq27421_info *battery )
     {
         return false;
     }
-    battery->temp_degC = ( (double)temp / 10 ) - 273.15;
+    battery->temp_degC = ((float)temp / 10.0f) - 273.15f;
 
 #if 0
     if( !bq27421_readStateofCharge_percent( &(battery->soc_percent) ) )

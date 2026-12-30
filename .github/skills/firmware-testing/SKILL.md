@@ -181,12 +181,40 @@ Manchester decoder, and the OTA asset filter.
 
 ### Web Updater SD-card asset archive
 
-The release asset `m1-assets.zip` is built by `scripts/build_web_assets.py`.
-It contains installable files under `IR/`, `SubGHz/`, and `apps/`, plus
-upstream provenance, notices, and licenses under `SOURCES/`. ZIP entries use
-deflate compression. The Web Updater verifies the release SHA-256 and each
+**Essentials are required from v0.9.11.0.** Every installation must install
+`m1-assets-essential.zip` through the Web Updater, Hapax OTA, or manual extraction that
+copies `apps/`, `NFC/`, `IR/`, and `SubGHz/` into the SD-card root. Do not present asset
+copying as optional for this or later versions. The full IR library remains optional.
+
+The release assets are built by `scripts/build_web_assets.py`. `m1-assets.zip`
+(`--profile full`) contains the useful IR remote library, apps, NFC resources, and the
+Sub-GHz model database; `m1-assets-essential.zip` (`--profile essential`) omits the
+model-specific IR library. Random device-specific Sub-GHz captures and sample
+playlists are reference-only repository content and are never packaged. Both archives
+include source notices. The updater checks essentials by default, never falls back to
+a full archive when essentials are absent, and offers the IR library explicitly.
+Essentials uses stored ZIP entries for the on-device OTA installer; the full archive
+uses deflate. The archives contain installable files under `IR/`, `SubGHz/`, `NFC/`, and `apps/`,
+plus upstream provenance, notices, and licenses under `SOURCES/`. The Web Updater verifies the release SHA-256 and each
 entry's path and CRC before installation; `SOURCES/` is retained in the archive
-but never copied to the SD card.
+but never copied to the SD card. The builder also aggregates the existing TV,
+Audio, Projector, and Fan universal signals into generated `IR/Universal/` files,
+plus one file per brand for CLI TX. Retain every brand/command variant, use safe
+ASCII filenames, reject collisions, and cover header validation and deterministic
+aggregation/grouping in `test_build_web_assets.py`.
+
+Hapax OTA derives `m1-assets-essential.zip` from the selected firmware URL, downloads it
+before offering the update, and calls `m1_ota_assets_install()`. That stored-ZIP reader
+accepts only apps, NFC resources, `IR/Universal/`, and `SubGHz/models_db/models.txt`,
+skips `SOURCES/`, rejects unsafe/unknown paths and compressed or truncated entries, and
+verifies each file CRC before calling the shared `fs_replace_file()` helper. OTA, pager
+history, HiTag2 storage, and ULC dictionary deletion use the same backup/rollback
+replacement, so a failed replacement rename preserves the existing file. OTA removes
+the downloaded archive and preserves unrelated files. `tests/test_ota_assets.c` uses the host FatFS
+adapter to exercise real writes, abort cleanup, source skipping, and malformed input.
+Shared STM32/ESP32 download helpers own source/release loading, ESP32 acquire/deinit/
+release order, progress, confirmation, errors, and success screens; keep both callers on
+those helpers. Live network download/install validation is separate from host file I/O.
 
 Before writing, query the SD-card directories and detect matching paths.
 Existing files must never be silently overwritten: offer one all-or-none
@@ -384,7 +412,7 @@ Pure-logic NFC helpers have been extracted and must be used for all new NFC code
 - **Do not** add inline card-classification logic to `m1_nfc.c` — use `nfc_card_info.h`.
 - **Do not** add inline NDEF parsing or encoding to `m1_nfc.c` — use `nfc_ndef_parse.h` / `nfc_ndef_encode.h`.
 - **Do not** add inline device-type parsing — use `nfc_file_parse.h` (`nfc_parse_device_type`).
-- **Do not** add inline MFC layout/sector/key-parse logic — use `mfc_layout.h`.
+- **Do not** add inline MFC layout/sector/key-parse logic — use `mfc_layout.h`; it also owns Classic type names, UID-specific key-cache paths, and strict per-sector cache-record parsing.
 - **Do not** add inline NFC-A family classification — use `nfc_classify.h`.
 - **Do not** add inline NTAG page-count or Amiibo pwd derivation — use `nfc_ntag.h`.
 - **Do not** add inline UID formatting to `nfc_ctx.c` — use `nfc_uid_fmt()` from `nfc_card_info.h`.
@@ -414,12 +442,20 @@ the same helpers and visual standards.
 
 ### IR pure-logic extraction
 
-All pure-logic IR parsing lives in `ir_signal_record.c/h` (protocol name → IRMP ID,
+`ir-cli-decode` verifies synthetic NEC RAW-to-parsed file conversion on-device, including output contents and cleanup. `flipper_ir_move_signal()` owns forward/backward custom-button ordering with real host-file tests; `ir-custom-move` verifies first-to-last file order on-device. `cli_args.c/h` owns shared bounded option, hex, decimal, and path token parsing used by NFC APDU/raw/dump and IR decode. All pure-logic IR parsing lives in `ir_signal_record.c/h` (the shared strict and
+case-insensitive Flipper protocol-name maps, canonical IRMP ID → name reverse map,
 path helpers, `ir_block_reader_t` KV-reader vtable, `ir_cmd_parse()` block parser,
-`ir_parse_hex_bytes()`, `ir_parse_int32_array()`) and `ir_button_map.c/h`.
+`ir_cli_parse_rx()` / `ir_cli_parse_tx()` / `ir_cli_parse_raw_tx()` command parsers, `ir_parse_hex_bytes()`, and
+`ir_parse_int32_array()`) and `ir_button_map.c/h`.
+IR CLI parsers use bounded token helpers and `strtoul()` rather than `sscanf()` for parsed and RAW TX; the newlib scanning path caused on-device watchdog resets on malformed commands. Keep `ir-cli-rx` and the full `ir-cli-tx` sequence in validation. Saved/custom hold-to-repeat shares `infrared_signal_start()` and physical/RPC held state; `ir-raw-tx` and `ir-custom-move` cover release-driven cleanup.
+`flipper_ir.c` delegates its public protocol mapping APIs to this shared table.
 
 `flipper_ir_parse_block()` in `flipper_ir.c/h` is the vtable-backed Flipper `.ir`
 block parser; `flipper_ir_read_signal()` is a thin FatFS adapter wrapping it.
+`flipper_ir_load_commands()` is the shared signals/library metadata loader for
+Universal and Quick Remote; `flipper_ir_find_raw()` is the shared named-RAW lookup
+for Quick, Universal, and Custom Remote creation. Do not add local FatFS vtable
+adapters, header-fallback loops, or named-RAW search loops.
 
 `m1_ir_universal.c` and `m1_ir_quick_remote.c` retain only HAL-dependent and
 scene-integrated code.  The 12 `vTaskDelay` / 54 `while` calls in `m1_ir_universal.c`

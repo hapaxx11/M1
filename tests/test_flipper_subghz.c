@@ -516,6 +516,40 @@ void test_msk_raw_preset_roundtrip(void)
     assert_raw_preset_roundtrip("FuriHalSubGhzPresetMSK99_97KbAsync", 4, 5);
 }
 
+void test_repeat_field_load_and_save_roundtrip(void)
+{
+	const char *source = "/tmp/test_repeat_source.sgh";
+	const char *flipper = "/tmp/test_repeat_flipper.sub";
+	const char *native = "/tmp/test_repeat_native.sgh";
+	flipper_subghz_signal_t sig;
+
+	write_tmp(source,
+	    "Filetype: M1 SubGHz PACKET\r\n"
+	    "Version: 0.9\r\n"
+	    "Frequency: 433920000\r\n"
+	    "Modulation: OOK\r\n"
+	    "Protocol: Princeton\r\n"
+	    "Bits: 24\r\n"
+	    "Payload: 0x000000000052A12E\r\n"
+	    "BT: 400\r\n"
+	    "Repeat: 7\r\n");
+	TEST_ASSERT_TRUE(flipper_subghz_load(source, &sig));
+	TEST_ASSERT_EQUAL_UINT32(7, sig.repeat);
+	TEST_ASSERT_TRUE(flipper_subghz_save(flipper, &sig));
+
+	memset(&sig, 0, sizeof(sig));
+	TEST_ASSERT_TRUE(flipper_subghz_load(flipper, &sig));
+	TEST_ASSERT_EQUAL_UINT32(7, sig.repeat);
+	TEST_ASSERT_TRUE(flipper_subghz_save_m1native(native, &sig));
+	memset(&sig, 0, sizeof(sig));
+	TEST_ASSERT_TRUE(flipper_subghz_load(native, &sig));
+	TEST_ASSERT_EQUAL_UINT32(7, sig.repeat);
+
+	remove(source);
+	remove(flipper);
+	remove(native);
+}
+
 void test_load_flipper_key_packet_fields(void)
 {
 	/* Flipper Key .sub file — PACKET round-trip: key, bits, TE must survive */
@@ -4150,9 +4184,47 @@ void test_offline_decode_save_roundtrip_preserves_key2(void)
     remove(path);
 }
 
+void test_long_raw_fixture_preserves_every_sample(void)
+{
+	static const uint16_t captured[48] = {
+		139, 374, 355, 138, 137, 346, 361, 132, 139, 362, 385, 104,
+		143, 342, 387, 140, 105, 388, 359, 124, 129, 372, 377, 126,
+		127, 344, 377, 126, 121, 396, 383, 104, 141, 342, 123, 374,
+		127, 374, 127, 370, 127, 370, 127, 372, 383, 106, 371, 134,
+	};
+	char text[1024];
+	strcpy(text,
+	    "Filetype: Flipper SubGhz RAW File\nVersion: 1\n"
+	    "Frequency: 433920000\nPreset: FuriHalSubGhzPresetOok650Async\n"
+	    "Protocol: RAW\nRAW_Data: ");
+	size_t used = strlen(text);
+	for (uint8_t frame = 0; frame < 2; frame++) {
+		for (uint8_t i = 0; i < 48; i++) {
+			int value = i % 2 == 0 ? captured[i] : -(int)captured[i];
+			used += (size_t)snprintf(text + used, sizeof(text) - used,
+			        "%d ", value);
+		}
+		used += (size_t)snprintf(text + used, sizeof(text) - used, "-10000 ");
+	}
+	const char *path = "/tmp/test_long_raw_fixture.sub";
+	write_tmp(path, text);
+	flipper_subghz_signal_t sig;
+	TEST_ASSERT_TRUE(flipper_subghz_load(path, &sig));
+	TEST_ASSERT_EQUAL_UINT16(98, sig.raw_count);
+	for (uint8_t frame = 0; frame < 2; frame++) {
+		for (uint8_t i = 0; i < 48; i++) {
+			TEST_ASSERT_EQUAL_INT16(i % 2 == 0 ? captured[i] : -(int16_t)captured[i],
+			        sig.raw_data[frame * 49 + i]);
+		}
+		TEST_ASSERT_EQUAL_INT16(-10000, sig.raw_data[frame * 49 + 48]);
+	}
+	remove(path);
+}
+
 int main(void)
 {
 	UNITY_BEGIN();
+	RUN_TEST(test_long_raw_fixture_preserves_every_sample);
 
 	/* Preset-to-modulation — case insensitive matching regression */
 	RUN_TEST(test_preset_ook_standard);
@@ -4204,6 +4276,7 @@ int main(void)
 	RUN_TEST(test_load_flipper_raw_not_m1_native);
 	RUN_TEST(test_gfsk_raw_preset_roundtrip);
 	RUN_TEST(test_msk_raw_preset_roundtrip);
+	RUN_TEST(test_repeat_field_load_and_save_roundtrip);
 	RUN_TEST(test_load_flipper_key_packet_fields);
 	RUN_TEST(test_load_m1_native_packet_not_noise);
 

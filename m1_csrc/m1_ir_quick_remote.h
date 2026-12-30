@@ -27,6 +27,9 @@ typedef enum {
     IR_CAT_PROJECTOR,
     IR_CAT_FAN,
     IR_CAT_LED,
+    IR_CAT_BLURAY,
+    IR_CAT_MONITOR,
+    IR_CAT_DIGITAL_SIGN,
     IR_CAT_COUNT
 } ir_category_t;
 
@@ -146,5 +149,8 @@ void ir_quick_remote(ir_category_t category);
  * @param category  The device category to scan.
  */
 void ir_brute_force_scan(ir_category_t category);
+
+/* List each valid signal name once from an aggregate universal asset. */
+bool ir_quick_remote_cli_list(const char *path);
 
 #endif /* M1_IR_QUICK_REMOTE_H_ */

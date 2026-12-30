@@ -117,7 +117,7 @@ def _wait_title(client: M1Hil, expected: int, timeout_s: float) -> bytes:
         time.sleep(0.1)
 
 
-MAIN_MENU_TITLE_CRC = 0xDE388FBB
+MAIN_MENU_TITLE_CRC = 0xACFBC90D
 
 
 def _open_main_menu(client: M1Hil, timeout_s: float = 20.0) -> bytes:

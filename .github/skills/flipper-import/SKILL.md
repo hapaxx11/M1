@@ -297,6 +297,8 @@ M1-specific wrappers/adapters derived from the Flipper HAL contract.
 | `lfrfid/lfrfid_hal.h` | — | |
 | `lfrfid/lfrfid_file.c` | — | SD card file I/O |
 | `lfrfid/lfrfid_file.h` | — | |
+| `lfrfid/lfrfid_raw_file.c` | `lib/lfrfid/lfrfid_raw_file.c` | Independent Momentum-compatible binary header/varint-pair codec |
+| `lfrfid/lfrfid_raw_file.h` | `lib/lfrfid/lfrfid_raw_file.h` | Independent bounded API |
 | `lfrfid/t5577.c` | `lib/lfrfid/t5577.c` | Derived — HAL replaced |
 | `lfrfid/t5577.h` | `lib/lfrfid/t5577.h` | |
 | `lfrfid/lfrfid_bit_lib.h` | `lib/toolbox/bit_lib.h` | Header adapted |
@@ -347,7 +349,7 @@ M1-specific wrappers/adapters derived from the Flipper HAL contract.
 | `lfrfid/lfrfid_protocol_viking.c` | `lib/lfrfid/protocols/protocol_viking.c` | |
 | `lfrfid/lfrfid_protocol_viking.h` | `lib/lfrfid/protocols/protocol_viking.h` | |
 
-**Subtotal:** 57 files
+**Subtotal:** 59 files (57 directly copied + 2 independent RAW codec files)
 
 ---
 
@@ -559,11 +561,11 @@ documentation and `.sub`/`.rfid`/`.nfc`/`.ir` file samples.
 
 | Category | Files | Directly copied | Independent ports/writes |
 |----------|-------|-----------------|--------------------------|
-| LF-RFID protocols | 57 | 57 | 0 |
+| LF-RFID protocols | 59 | 57 | 2 |
 | Sub-GHz decoders | 147 | 1 | 145 (+ 1 bin_raw) |
 | Furi HAL reference (docs) | 45 | 45 | — |
 | Flipper file parsers | 10 | 0 | 10 |
-| **Total** | **259** | **58 compiled + 45 docs** | **155** |
+| **Total** | **261** | **58 compiled + 45 docs** | **157** |
 
 The **directly-copied compiled files** total ~58, comfortably below the 80-file submodule
 threshold.  Continue monitoring this count as new LF-RFID protocols are ported.

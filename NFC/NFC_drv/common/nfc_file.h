@@ -21,6 +21,7 @@ typedef const nfc_run_ctx_t* PCNFC_RUN_CTX;
  * @return true on success, false on failure
  */
 bool nfc_profile_load(const S_M1_file_info *f, const char* ext);
+bool nfc_profile_load_path(const char *path);
 
 /**
  * @brief Save NFC profile to file
@@ -32,6 +33,7 @@ bool nfc_profile_load(const S_M1_file_info *f, const char* ext);
  * @return true on success, false on failure
  */
 bool nfc_profile_save(const char *fp, PCNFC_RUN_CTX ctx);
+bool nfc_profile_save_new(const char *fp, PCNFC_RUN_CTX ctx);
 
 /**
  * @brief Get filename from user and create full file path

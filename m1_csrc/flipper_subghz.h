@@ -63,6 +63,7 @@ typedef struct {
 	uint32_t bit_count;
 	uint64_t key;
 	uint32_t te;                        /* Timing element */
+	uint32_t repeat;                    /* Optional Repeat field; zero = default */
 	uint32_t serial;                    /* Optional ProtoPirate Serial field */
 	uint32_t button;                    /* Optional ProtoPirate Btn field */
 	uint32_t counter;                   /* Optional ProtoPirate Cnt field */
@@ -112,6 +113,7 @@ typedef struct {
 	uint32_t bit_count;
 	uint64_t key;
 	uint32_t te;
+	uint32_t repeat;                    /* Optional Repeat field; zero = default */
 	uint32_t serial;
 	uint32_t button;
 	uint32_t counter;
@@ -181,6 +183,10 @@ bool flipper_subghz_save_m1native(const char *path, const flipper_subghz_signal_
 bool flipper_subghz_save_key(const char *path, uint32_t frequency,
                               const char *preset, const char *protocol,
                               uint32_t bit_count, uint64_t key, uint32_t te);
+bool flipper_subghz_save_key_repeat(const char *path, uint32_t frequency,
+                                    const char *preset, const char *protocol,
+                                    uint32_t bit_count, uint64_t key,
+                                    uint32_t te, uint32_t repeat);
 
 /*
  * Variant of flipper_subghz_save_key() that also writes a `Manufacture:`

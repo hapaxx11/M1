@@ -96,6 +96,50 @@ void test_save_load_encrypted_roundtrip(void)
     TEST_ASSERT_EQUAL_INT(KEELOQ_LEARN_SIMPLE, e.learn_type);
 }
 
+void test_encrypt_file_with_iv_roundtrip(void)
+{
+    const char *text =
+        "0102030405060708:2:AcmeCorp\n"
+        "AABBCCDDEEFF0011:1:BetaBrand\n";
+    FILE *f = fopen(KEELOQ_MFKEYS_PATH, "wb");
+    TEST_ASSERT_NOT_NULL(f);
+    fwrite(text, 1, strlen(text), f);
+    fclose(f);
+
+    uint8_t iv[16];
+    for (uint8_t i = 0; i < 16; i++) iv[i] = i;
+    TEST_ASSERT_TRUE(keeloq_mfkeys_encrypt_file(
+        KEELOQ_MFKEYS_PATH, KEELOQ_MFKEYS_ENC_PATH, iv));
+
+    uint8_t header[25];
+    f = fopen(KEELOQ_MFKEYS_ENC_PATH, "rb");
+    TEST_ASSERT_NOT_NULL(f);
+    TEST_ASSERT_EQUAL_UINT32(sizeof(header), fread(header, 1, sizeof(header), f));
+    fclose(f);
+    TEST_ASSERT_EQUAL_MEMORY("M1KL", header, 4);
+    TEST_ASSERT_EQUAL_MEMORY(iv, header + 9, 16);
+
+    TEST_ASSERT_TRUE(keeloq_mfkeys_load_encrypted());
+    TEST_ASSERT_EQUAL_UINT32(2, keeloq_mfkeys_count());
+    KeeLoqMfrEntry entry;
+    TEST_ASSERT_TRUE(keeloq_mfkeys_find("AcmeCorp", &entry));
+    TEST_ASSERT_EQUAL_UINT64(0x0102030405060708ULL, entry.key);
+    TEST_ASSERT_TRUE(keeloq_mfkeys_find("BetaBrand", &entry));
+    TEST_ASSERT_EQUAL_UINT64(0xAABBCCDDEEFF0011ULL, entry.key);
+}
+
+void test_encrypt_file_rejects_missing_or_empty_input(void)
+{
+    uint8_t iv[16] = {0};
+    TEST_ASSERT_FALSE(keeloq_mfkeys_encrypt_file(
+        "/tmp/m1_missing_key_input", KEELOQ_MFKEYS_ENC_PATH, iv));
+    FILE *f = fopen(KEELOQ_MFKEYS_PATH, "wb");
+    TEST_ASSERT_NOT_NULL(f);
+    fclose(f);
+    TEST_ASSERT_FALSE(keeloq_mfkeys_encrypt_file(
+        KEELOQ_MFKEYS_PATH, KEELOQ_MFKEYS_ENC_PATH, iv));
+}
+
 /* test_load_encrypted_bad_magic_fails
  * A file with a wrong magic word must be rejected.
  */
@@ -199,6 +243,8 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_save_encrypted_empty_table_fails);
     RUN_TEST(test_save_load_encrypted_roundtrip);
+    RUN_TEST(test_encrypt_file_with_iv_roundtrip);
+    RUN_TEST(test_encrypt_file_rejects_missing_or_empty_input);
     RUN_TEST(test_load_encrypted_bad_magic_fails);
     RUN_TEST(test_load_encrypted_truncated_payload_fails);
     RUN_TEST(test_auto_migration_from_plaintext);

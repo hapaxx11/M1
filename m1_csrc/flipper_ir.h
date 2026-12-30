@@ -43,11 +43,24 @@ typedef struct {
 	};
 } flipper_ir_signal_t;
 
-/* Open a .ir file and validate header */
+/* Open a Flipper signals or library .ir file and validate its header. */
 bool flipper_ir_open(flipper_file_t *ctx, const char *path);
+
+/* Shared FatFS adapter for lightweight command-only parsing. */
+extern const ir_block_reader_t flipper_ir_reader;
+
+/* Load valid command metadata, stopping at capacity. */
+uint16_t flipper_ir_load_commands(const char *path, ir_universal_cmd_t *out,
+                                  uint16_t capacity);
 
 /* Read next signal from an open .ir file. Returns false at EOF */
 bool flipper_ir_read_signal(flipper_file_t *ctx, flipper_ir_signal_t *out);
+
+/* Find a named, nonempty RAW signal without closing the caller's file. */
+bool flipper_ir_find_raw(flipper_file_t *ctx, const char *name,
+                         flipper_ir_signal_t *out);
+bool flipper_ir_find_signal(const char *path, uint16_t index, const char *name,
+                            flipper_ir_signal_t *out);
 
 /**
  * Parse one IR signal block using an ir_block_reader_t vtable.
@@ -104,6 +117,7 @@ bool flipper_ir_rename_signal(const char *path, uint16_t idx, const char *new_na
  * @retval false  if @p idx is out of range, or any I/O error occurs.
  */
 bool flipper_ir_delete_signal(const char *path, uint16_t idx);
+bool flipper_ir_move_signal(const char *path, uint16_t from_idx, uint16_t to_idx);
 
 /**
  * @brief  Append one signal to a .ir file.

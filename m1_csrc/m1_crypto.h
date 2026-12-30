@@ -45,6 +45,9 @@ uint32_t m1_crypto_decrypt(uint8_t *buf, uint32_t total_len);
  * buf must have room for: 16 + ((plaintext_len / 16) + 1) * 16 bytes
  * Returns total output length, or 0 on error */
 uint32_t m1_crypto_encrypt_with_key(uint8_t *buf, uint32_t plaintext_len, uint32_t buf_size, const uint8_t *key);
+uint32_t m1_crypto_encrypt_with_key_iv(uint8_t *buf, uint32_t plaintext_len,
+                                       uint32_t buf_size, const uint8_t *key,
+                                       const uint8_t *iv);
 
 /* Decrypt data in-place using a provided key
  * Input: [IV (16 bytes)] + [ciphertext] in buf, total_len bytes, and 32-byte key

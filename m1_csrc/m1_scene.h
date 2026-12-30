@@ -164,13 +164,18 @@ uint8_t m1_menu_max_visible(void);
 
 /**
  * @brief  Get the u8g2 font for menu items based on m1_menu_style.
- * @return NokiaSmallPlain (Small), profont12 (Medium), or nine_by_five_nbp (Large).
+ * @return NokiaSmallPlain (Small), profont12 (Medium), or profont17 (Large).
  */
 const uint8_t *m1_menu_font(void);
 
 /** Convenience: min of item count and max visible for current style */
 #define M1_MENU_VIS(count) \
     ((uint8_t)((count) < m1_menu_max_visible() ? (count) : m1_menu_max_visible()))
+
+static inline uint8_t m1_menu_scroll_selected(uint8_t selected, uint8_t visible)
+{
+    return selected >= visible ? (uint8_t)(selected - visible + 1U) : 0U;
+}
 
 /**
  * @brief  Draw a scrollable menu with title and scrollbar.
