@@ -31,6 +31,10 @@
 #include "logger.h"
 #include <string.h>
 
+/* Card operations return status without emitting card-content trace logs. */
+#undef platformLog
+#define platformLog(...) ((void)0)
+
 /* ═══════════════════════════════════════════════════════════════════
  * Emulation state
  * ═══════════════════════════════════════════════════════════════════ */

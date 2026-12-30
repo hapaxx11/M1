@@ -1,0 +1,1 @@
+- Added bounded two-block decoding for every Momentum Mosgortrans layout (2, 6, 8, A, C, D, E1–E6, FCB, and F0B), plus Troika 1K/4K key checks and Metro/Ediny/TAT Info pages.

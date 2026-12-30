@@ -1,0 +1,1 @@
+**NFC: NFC-V block-security persistence** — Query ISO15693 security status in bounded 32-block chunks without preventing ordinary reads when unsupported. Save/load Momentum-compatible Block Count, Block Size, and repeated 16-byte Security Status lines with strict count validation. Includes parser/lifecycle tests and synthetic on-device coverage.

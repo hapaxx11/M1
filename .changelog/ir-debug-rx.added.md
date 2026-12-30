@@ -1,0 +1,1 @@
+**Infrared: Debug RX** — continuously displays decoded protocol, address, command, and repeat state, or RAW sample counts. Debug RX and Learn share the receive/display lifecycle, including watchdog service and BACK cleanup; Custom Remote uses the same Reading screen.

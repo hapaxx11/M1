@@ -320,6 +320,22 @@ void test_frame_ready_cleared_on_new_sync(void)
     TEST_ASSERT_EQUAL(RPC_STATE_HEADER, ctx.state);
 }
 
+void test_subghz_rpc_path_validation(void)
+{
+    static const uint8_t path[] = "0:/SUBGHZ/test.sub";
+    uint8_t embedded_nul[] = {'0', ':', '/', 0, 'x'};
+    uint8_t control[] = {'0', ':', '/', '\n'};
+    uint8_t long_path[256];
+    memset(long_path, 'x', sizeof(long_path));
+
+    TEST_ASSERT_TRUE(m1_rpc_subghz_path_valid(path, sizeof(path) - 1u));
+    TEST_ASSERT_FALSE(m1_rpc_subghz_path_valid(NULL, 1));
+    TEST_ASSERT_FALSE(m1_rpc_subghz_path_valid(path, 0));
+    TEST_ASSERT_FALSE(m1_rpc_subghz_path_valid(embedded_nul, sizeof(embedded_nul)));
+    TEST_ASSERT_FALSE(m1_rpc_subghz_path_valid(control, sizeof(control)));
+    TEST_ASSERT_FALSE(m1_rpc_subghz_path_valid(long_path, sizeof(long_path)));
+}
+
 void test_esp_info_init_action(void)
 {
     uint8_t payload[] = { 0, 1 };
@@ -329,10 +345,55 @@ void test_esp_info_init_action(void)
     TEST_ASSERT_TRUE(m1_rpc_esp_info_init_requested(2, &payload[1]));
 }
 
+void test_nfc_read_response_is_bounded(void)
+{
+    uint8_t out[14];
+    const uint8_t uid[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    int length = m1_rpc_nfc_read_format(out, sizeof(out), 2, 6, uid, sizeof(uid));
+    TEST_ASSERT_EQUAL_INT(14, length);
+    TEST_ASSERT_EQUAL_UINT8(1, out[0]);
+    TEST_ASSERT_EQUAL_UINT8(2, out[1]);
+    TEST_ASSERT_EQUAL_UINT8(6, out[2]);
+    TEST_ASSERT_EQUAL_UINT8(10, out[3]);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(uid, out + 4, sizeof(uid));
+    TEST_ASSERT_EQUAL_INT(-1,
+        m1_rpc_nfc_read_format(out, 8, 0, 0, uid, sizeof(uid)));
+    TEST_ASSERT_EQUAL_INT(-1,
+        m1_rpc_nfc_read_format(out, sizeof(out), 0, 0, NULL, 1));
+    length = m1_rpc_nfc_read_format(out, sizeof(out), 0, 0, NULL, 0);
+    TEST_ASSERT_EQUAL_INT(4, length);
+    TEST_ASSERT_EQUAL_UINT8(0, out[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, out[3]);
+}
+
+void test_nfc_apdu_request_is_bounded(void)
+{
+    const uint8_t frame[] = {1, 2, 0, 0xAA, 0xBB};
+    uint8_t protocol;
+    const uint8_t *tx;
+    uint16_t tx_len;
+    TEST_ASSERT_TRUE(m1_rpc_nfc_apdu_parse(frame, sizeof(frame), &protocol, &tx, &tx_len));
+    TEST_ASSERT_EQUAL_UINT8(1, protocol);
+    TEST_ASSERT_EQUAL_UINT16(2, tx_len);
+    TEST_ASSERT_EQUAL_HEX8(0xAA, tx[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xBB, tx[1]);
+    const uint8_t bad_protocol[] = {4, 1, 0, 0};
+    TEST_ASSERT_FALSE(m1_rpc_nfc_apdu_parse(
+        bad_protocol, sizeof(bad_protocol), &protocol, &tx, &tx_len));
+    const uint8_t bad_length[] = {0, 2, 0, 0};
+    TEST_ASSERT_FALSE(m1_rpc_nfc_apdu_parse(
+        bad_length, sizeof(bad_length), &protocol, &tx, &tx_len));
+    TEST_ASSERT_FALSE(m1_rpc_nfc_apdu_parse(frame, 3, &protocol, &tx, &tx_len));
+    TEST_ASSERT_FALSE(m1_rpc_nfc_apdu_parse(NULL, sizeof(frame), &protocol, &tx, &tx_len));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_esp_info_init_action);
+    RUN_TEST(test_nfc_read_response_is_bounded);
+    RUN_TEST(test_nfc_apdu_request_is_bounded);
+    RUN_TEST(test_subghz_rpc_path_validation);
     RUN_TEST(test_initial_state_idle);
     RUN_TEST(test_parse_ping_no_payload);
     RUN_TEST(test_parse_with_payload);

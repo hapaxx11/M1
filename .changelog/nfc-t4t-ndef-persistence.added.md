@@ -1,0 +1,1 @@
+**NFC: Type 4 NDEF persistence** — Save Momentum-compatible `NDEF Data Size` and repeated 16-byte `NDEF Data` lines, reload them with bounded exact-length validation, and show saved message size in Type 4 Info. Host wiring and an on-device repeated-line fixture cover the workflow.

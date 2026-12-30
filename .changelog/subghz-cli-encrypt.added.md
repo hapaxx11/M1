@@ -1,0 +1,1 @@
+**Sub-GHz: file encryption CLI** — Add `subghz encrypt_keeloq` and `encrypt_raw` with strict source/destination/IV arguments. Both write M1's AES-256-CBC encrypted container using the requested IV, with bounded allocation, failure cleanup, and host/on-device fixtures.

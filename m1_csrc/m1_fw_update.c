@@ -405,7 +405,7 @@ static bool firmware_update_load_selected_image(void)
 
 bool firmware_update_get_image_file(void)
 {
-	f_info = storage_browse(FW_DOWNLOAD_DIR);
+	f_info = storage_browse(NULL);
 	bool ready = firmware_update_load_selected_image();
 	if (!ready && f_info->file_is_selected &&
 	    fw_update_status == M1_FW_IMAGE_FILE_TYPE_ERROR)

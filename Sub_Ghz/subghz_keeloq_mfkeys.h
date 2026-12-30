@@ -163,6 +163,9 @@ bool keeloq_mfkeys_load_encrypted(void);
  */
 bool keeloq_mfkeys_save_encrypted(void);
 
+bool keeloq_mfkeys_encrypt_file(const char *source, const char *destination,
+                                const uint8_t iv[16]);
+
 /**
  * @brief  Parse a null-terminated text string into the manufacturer key table.
  *

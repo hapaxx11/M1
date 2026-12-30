@@ -65,9 +65,9 @@ project discussion, and related project resources:
 | Bad-BT (Bluetooth HID) | ✗ | ✓ |
 | WiFi sniffers, attacks, recon & net scan (ESP32 required) | ✗ | ✓ (27 tools) |
 | BLE sniffers, wardrive, spam & detectors (ESP32 required) | ✗ | ✓ (20 tools) |
-| IR remote database | Separate download (`INFRARED/db/`, IR Database v1) | **1,435** files included |
-| Sub-GHz signal database | — | **313** files included |
-| Sub-GHz playlist database | — | Included (Tesla, doorbells, fans) |
+| IR remote database | Separate download (`INFRARED/db/`, IR Database v1) | **1,438** useful remote files available |
+| Sub-GHz signal database | — | Capture your own; random device captures are not bundled |
+| Sub-GHz playlist database | — | Custom playlists supported; sample playlists are not bundled |
 | Browser-based flashing | ✗ | ✓ ([Web Updater](https://hapaxx11.github.io/M1/)) |
 | CI/CD auto-releases | ✗ | ✓ (GitHub Actions, firmware-input changes merged to main) |
 | Automated unit tests | ✗ | ✓ (GitHub Actions, Unity + ASan/UBSan) |
@@ -85,6 +85,8 @@ project discussion, and related project resources:
 ### Sub-GHz Enhancements
 - **218 Sub-GHz registry protocols** — Princeton, CAME, Nice Flo, Keeloq, Security+ 1.0/2.0, Linear, Holtek, Hormann, Marantec, Somfy, Ansonic, BETT, Clemsa, Doitrand, FireFly, Allstar Firefly, CAME Twee/Atomo, Nice Flor S/One/O-Code, Alutech AT-4N, Centurion, Kinggates Stylo, Megacode, Mastercode, Chamberlain 7/8/9-bit and tri-state, PPA, Freezer, Faac TM, Proteco, Doorbell32, KeyFinder2, HT680, Prastel, Telcoma/Cardin EDGE, Cardin S508, BelKorn, Urmet, Elero, Somfy-IOHC, RojaFlex, Microchip-HCS361/HCS362, Dooya, Honeywell, Intertechno, Elro, Nord ICE, Acurite (incl. 592TXR/986), Bresser, Oregon v1/v2/v3, LaCrosse, Scher-Khan, Compustar-1WG3R, Toyota/Toyota FoxFW, Treadmill37, Ford V3, MARELLI saved-key replay, Fiat Ducato V0, JLR V2, Renault 1-Button/V1 ARF/V2/xHorse V4, Isuzu Static/Rolling, Kia Mobis/Denso/Forte, Hyundai/Kia RIO, SantaFe 13-16, GM RFA, Subaru V1/V2, Mitsubishi V0/V1, Opel V0/V1/Rolling/Mokka, Chevrolet V0, Porsche Cayenne, VAG Polo/Atlas, Audi V3, BMW/BMW FZV/BMW V2/BMW-Mini V3/BMW CAS3, Mazda V1/V2/Siemens, Siemens-5WY72XX, Sheriff CFM, Honda V4/V5/V6/V7/V9/V10/KR5V2X1X, Hitag2 RKE, Alps-FWB1U545, HondaV2&V3, Continental-KR5V2X, Mercedes V0/V1, Opel V1, GM, Tesla Charge, Nidec RKE, Nissan V0, Chrysler-CarRemote, Datsun Lada, Suzuki TS002, MIC6SC2-CarRemote, CodeAlarm-FRDPC2002, Astrostart-2000, Audiovox-PROOE3B, Volvo S40, Lexus UX, PSA 2-Button, VW-1, LDV V0, Lexus V0, Phoenix V2, Auriol AHFL, GT-WT-02, Kedsum-TH, ThermoPro TX-4, LaCrosse TX141THBv2, Wendox W6726, DITEC GOL4, Honeywell WDB, X10, FireCracker/CM17A, TX-8300, POCSAG pager decode, and more
 - **Sub-GHz capture and replay reliability** — ring-buffer and edge-filter handling improve continuous capture; raw timings survive buffer boundaries, malformed or oversized hex inputs are rejected, and Endless TX completes its configured tail after OK release
+- **CLI reception, transmission, and offline decoding** — `subghz rx [frequency_Hz [0]]` listens for one second through the AM650 registry decoder and returns up to three results; `subghz rx_raw [frequency_Hz]` returns up to 24 signed mark/space samples; `subghz tx [key_hex frequency_Hz te_us repeat [0]]` provides Momentum-compatible defaults and bounded Princeton key transmission; `subghz tx_from_file [path [repeat [0]]]` transmits Flipper Key/RAW and native PACKET/NOISE files with repeat control; `subghz decode_raw <path>` decodes saved RAW captures through the full protocol registry and reports protocol, key, width, and repeat confidence; key files retain their `Repeat:` setting
+- **Sub-GHz application RPC** — native load-file (`0x90`), press (`0x91`), and release (`0x92`) commands validate saved signals, run repeating TX until release, and clean up on release or USB session reset
 - **Exact-replay expansion** — 42 decoder-derived/custom replay paths now cover additional Honda, Lexus, Kia, BMW, Renault, gate, home, and fixed-code formats, including Elero's 13 µs FSK PCM and Somfy-IOHC UART framing. Honda V5 168-bit, Lexus V0, Honda V3, Elero, and Somfy-IOHC require their complete persisted Raw frames; older incomplete captures remain receive-only
 - **Automotive protocol coverage** — Ford V3 decoding supports US/EU variants across 315/433 MHz and preserves full raw frames with variant metadata in `.sub` and `.sgh` captures; automotive presets include 315 MHz PSA/Ford coverage and 434.25 MHz Ford. Scher-Khan Magic Code/Magicar PRO decodes 35-, 51-, 57-, 63-, and 64-bit AM/FM frames, recovers PRO1/PRO2 fields, and supports 51/57-bit forward transmission with counter advancement
 - **Saved-signal details and editing** — Phoenix V2 button/counter editing and protocol info views for Nice FloR-S, CAME Atomo, Alutech AT-4N, and Phoenix V2; Flipper-compatible protocol-name aliases improve file interoperability
@@ -109,15 +111,20 @@ project discussion, and related project resources:
 
 ### NFC Enhancements
 - **Tag Info** — manufacturer lookup, SAK decode, technology identification
+- **Supported-card parsers** — built-in Momentum-compatible transit, hotel, game, credit, and access-card details, including HID Classic sentinel-delimited credential decoding with bit length and full credential display
 - **T2T Page Dump** — read and display Type 2 Tag memory pages
-- **Clone & Emulate** — copy and replay NFC tags
+- **Clone & Emulate** — copy and replay NFC tags; RPC `0x99`/`0x9A`/`0x9B` loads, starts, and stops saved cards with worker-ready and session cleanup
 - **PicoPass/iCLASS** — read, authenticate, and emulate HID iCLASS cards (DES key diversification)
 - **On-device iCLASS elite key recovery** — capture reader MACs with nine loclass CSNs, save Proxmark-compatible captures, recover and verify the custom key offline with progress and cancellation, then use it for card authentication
+- **DESFire, Type 4, EMV, NTAG4xx, and FeliCa specific reads** — Extra Actions offers default-key DESFire and Type 4 Tag reads with wrong-type rejection, NDEF, transaction-log, or block-count metadata, cancellation, and result Save; Unlock DESFire retains custom 16/24-byte keys
+- **NTAG authentication choices** — reader capture, manual passwords, Amiibo derivation, and Xiaomi Air Purifier UID/SHA-1 derivation with session cleanup and result Save
+- **NFC CLI field detection, scanner, and emulation** — `nfc field` returns `present` or `absent`; `nfc scanner [-t|--tree]` identifies base protocols plus Classic, Ultralight, Plus, DESFire, NTAG4xx, Type 4 Tag, EMV, and SLIX children; `nfc emulate <path>` runs a bounded saved-card listener session with full cleanup
 - **NFC Fuzzer** — protocol testing tool
-- **NDEF Maker** — write URI, text, phone, and Wi-Fi records to Type 2 tags
-- **Expanded card reads and dumps** — FeliCa block reads, NFC-V and ST25TB dumps, and Type 4 NDEF reading; improved dump validity and persistence for NTAG and MIFARE Classic
-- **MIFARE Classic Crypto1** support
+- **NDEF Maker and dump restore** — write URI, text, phone, and Wi-Fi records to Type 2 tags with optional 4-byte NTAG passwords or 16-byte ULC keys; Card Actions → Restore Dump writes valid saved pages with safe config-last ordering, cancellation, and per-page read-back verification
+- **Expanded card reads, dumps, and emulation** — FeliCa PMM/system-code discovery, service/area enumeration, block reads, and verified unencrypted saved-block restore; NTAG4xx 28/29-byte GET_VERSION identification with Momentum-normalized 29-byte persistence of NTAG413/424 DNA and TagTamper model details; DESFire GET_VERSION with model identification, application/file discovery with automatic default or user-entered single-DES and 2-key 3DES key-0 authentication, transaction-MAC and additional-access-rights settings, master and per-application key settings/version metadata, bounded 256-byte plaintext standard/backup/value/multi-record file reads with chunk-validated persisted data, and paginated metadata/security/files/app-keys/data Info views; NFC-V dumps with DSFID/AFI/IC Reference and block-security persistence and confirmed saved-block restore with saved-password authentication for protected blocks with SLIX/SLIX-S/SLIX-L/SLIX2 model identification and SLIX capability/privacy and model-aware five-password persistence plus SLIX2 originality-signature and NXP protection/lock-state persistence and typed ST25TB 16/64/128-block reads with model/System OTP persistence and confirmed saved-block restore with read-back verification; Type 4 NDEF reading, Momentum-compatible repeated-line persistence, capability-checked poller writes with NLEN-last commit, plus listener selection/read/update APDUs; and Ultralight C 3DES sample/custom-key authentication with 48-page dumps, bounded NDEF writes, and authenticated listener emulation with AUTH0/AUTH1 access enforcement; MIFARE Plus S/X/SE/EV1/EV2 SL1-SL3 identification with bounded ATS capture and plain ISO-DEP EV GET_VERSION, plus Momentum-compatible metadata, including Classic-compatible SL1/SL2 reads/writes/emulation; encrypted data-plus-parity RFAL transmission for MIFARE Classic authentication, reads, and two-phase writes, plus saved-dump restore with trailer-last ordering and read-back verification; improved dump validity and persistence for NTAG and MIFARE Classic
+- **MIFARE Classic Crypto1 support** — Extra → MFC Keys adds, views, and deletes persistent user keys; authenticated reads try UID-specific cached A/B sector keys, then `NFC/system/mf_classic_dict_user.nfc` before the bundled system dictionary; saving a live card writes a Momentum-compatible `.keys` cache
 - **On-device MFKey32 key recovery** — after capturing two reader authentication nonces via Detect Reader, recovers the MIFARE Classic sector key entirely on-device using a memory-bounded Crapto-1 solver; saves recovered keys in Proxmark-compatible dictionary format
+- **Ultralight C keys and dictionary attack** — persistent user-key Add/Select/Delete with duplicate handling and safe dictionary updates, plus bounded, cancellable user/system dictionary authentication with a public Momentum key dictionary bundled in the release asset ZIP
 
 ### RFID Enhancements
 - **26 protocol decoders** — EM4100 (+ 32/16-bit variants), H10301, HID Generic, HID ExGeneric, Indala26, Indala224, AWID, Pyramid, Paradox, IOProx, FDX-A, FDX-B, Viking, Electra, Gallagher, Jablotron, PAC/Stanley, Securakey, GProx II, Noralsy, Idteck, Keri, Nexwatch, InstaFob
@@ -127,16 +134,22 @@ project discussion, and related project resources:
 - **Clone Card** — write to T5577 tags
 - **Erase Tag** — reset T5577 to factory
 - **T5577 Info** — read tag configuration
-- **Clear T5577 Password** — clear password protection when the current password is known
+- **T5577 password management** — clear a known password, or use Saved → Write + Password on an unprotected tag with two password entries, explicit confirmation, safe data/password/config write ordering, and protocol read-back verification
+- **Saved-key RPC and remote read** — RPC `0x93`–`0x96` load, emulate, stop, and write saved typed/RAW LF-RFID keys; `0x97` performs bounded automatic or carrier-specific reads and returns protocol/credential data, with state rejection and full cleanup
 - **RFID Fuzzer** — protocol testing tool
 - **Manchester decoder** with carrier auto-detection (ASK/PSK)
+- **Carrier-specific reads** — Utilities offers ASK-only and PSK-only modes with automatic mode restored on exit
+- **RAW ASK/PSK capture and emulation** — save bounded five-second 125 kHz or 62.5 kHz captures as Momentum-compatible `.ask.rfid` or `.psk.rfid` files; Saved validates complete RAW files, displays their full 32-bit pulse count, and streams files beyond 7,200 pulses through double-buffered emulation, with info, sharing, rename, and delete
 
 ### Infrared
 - **Universal Remote Database** — pre-built remotes for Samsung, LG, Sony, Vizio, Bose, Denon, and more (see [`ir_database/`](ir_database/))
 - **Category Quick Remotes** — visual button grids for TV, AC, audio, projector, fan, and LED, with last-used device persistence and brute-force power scanning
-- **Learn & Save** — record IR signals and save to SD card
+- **Learn, Send & Save** — record IR signals, send them directly from the captured result with RIGHT, and save to SD card with OK
+- **Hold-to-repeat** — hold OK on saved or custom remote buttons to repeat parsed and RAW signals until release
 - **Expanded IR codec support** — receive/transmit compatibility updates for Sony, JVC, Matsushita, Samsung, RCA, and Pioneer formats, including RCA protocol support
 - **Import** Flipper Zero `.ir` files
+- **CLI reception** — `ir rx` performs a bounded one-second decoded listen with BACK cancellation and cleanup
+- **CLI transmission** — `ir tx <protocol> <address> <command>` sends named protocols with hexadecimal address and command values; `ir tx RAW F:<Hz> DC:<percent> <samples...>` transmits up to 512 raw timings through the interactive or USB-RPC CLI; `ir universal list <remote>` lists unique signal names for the bundled TV, Audio, Projector, and Fan universal assets; `ir universal <remote> <signal>` transmits every variant for the selected brand with bounded cleanup
 - **External transmitter (optional)** — drive an external HX-53 IR LED on the expansion header (PA9, 5 V) for higher output via **Settings → LCD and Notifications → External IR**; receive/learn stays on the onboard sensor
 
 ### BadUSB
@@ -255,43 +268,39 @@ notification subscriptions with CSV export
 
 ### IR Remote Database
 
-The [`ir_database/`](ir_database/) directory contains **1,435** infrared remote files for popular devices.
+The [`ir_database/`](ir_database/) directory contains **1,438** infrared remote files for popular devices.
 
 **Categories:** TV (421), AC (238), Audio — receivers, soundbars & speakers (294), Fan (158), Projector (127), LED lighting (169), Streaming devices (25), Blu-ray (2), Monitor (1).
 
 Top-level files per category are M1-curated "universal" remotes (tested on hardware). Brand subdirectories contain model-specific files imported from the [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) community database (CC0 license). See [`ir_database/SOURCES.md`](ir_database/SOURCES.md) for full attribution.
 
-### Sub-GHz Signal Database
+### Sub-GHz captures and playlists
 
-The [`subghz_database/`](subghz_database/) directory contains **313** curated Sub-GHz `.sub` signal files.
-
-**Categories:** Outlet switches (179), Doorbells (81), Weather stations (39), Smart home remotes (10), Fans (4).
-
-Imported from the [UberGuidoZ/Flipper](https://github.com/UberGuidoZ/Flipper) community repository (GPLv3). See [`subghz_database/SOURCES.md`](subghz_database/SOURCES.md) for full attribution.
-
-### Sub-GHz Playlist Database
-
-The [`subghz_playlist/`](subghz_playlist/) directory contains ready-to-use Sub-GHz playlist files.
-
-**Categories:** Tesla charge port openers, Doorbells, Fans.
-
-Imported from [UberGuidoZ/Flipper](https://github.com/UberGuidoZ/Flipper) (GPLv3). See [`subghz_playlist/SOURCES.md`](subghz_playlist/SOURCES.md) for attribution.
+Release packages omit device-specific Sub-GHz captures and sample playlists. Capture
+signals with your own hardware, or manually copy trusted `.sub`/`.sgh` files and
+playlists to `SubGHz/`. The source collections remain in
+[`subghz_database/`](subghz_database/) and [`subghz_playlist/`](subghz_playlist/)
+for reference, but are no longer release assets. The useful Proto Pirate Models DB
+remains in both packages at `SubGHz/models_db/models.txt`.
 
 ### Getting the databases onto your SD card
 
-The release asset ZIP contains the latest IR remotes, Sub-GHz signals,
-playlists, Proto Pirate Models DB, external apps, and upstream source/license
-notices. The Web Updater's **Copy SD-card assets** option copies the installable
-files; uncheck **Install firmware** for an assets-only copy. If target files
-already exist, the updater offers one all-or-none choice to replace every
-matching file. Choosing Cancel preserves all existing files while still
-copying missing ones. Unrelated files are left untouched, and assets are
-copied before any selected firmware update reboots the M1.
+The release includes two asset ZIP profiles. **Essentials (recommended)** contains
+external apps, NFC resources, universal IR controls, the Proto Pirate Models DB,
+and source notices. **Full IR remote library** adds the 1,438-file IR collection;
+neither profile includes random Sub-GHz captures or sample playlists. Essentials uses
+a stored ZIP so the same package works with both browser and on-device installation.
 
-You can also copy the directories manually: `ir_database/` contents → `IR/`,
-`subghz_database/` contents → `SubGHz/`, and `subghz_playlist/` contents →
-`SubGHz/playlist/`. Smart ID signatures are part of the firmware, not a separate
-SD-card database.
+The Web Updater checks **Copy SD-card assets** with Essentials selected by default.
+Uncheck **Install firmware** for an assets-only copy. If target files already exist,
+the updater offers one all-or-none choice to replace every matching file. Choosing
+Cancel preserves all existing files while still copying missing ones. Unrelated files
+are left untouched, and assets are copied before any selected firmware update reboots
+the M1.
+
+You can also copy `ir_database/` contents → `IR/` manually. Copy only useful
+Sub-GHz captures/playlists from their reference directories or other trusted sources.
+Smart ID signatures are part of the firmware, not a separate SD-card database.
 
 Flipper/doctor-firmware HiTag2 UID keys can be copied to `SubGHz/assets/hitag2_keys.txt`. Each key is verified against the captured hop before use. Fiat V1/V2 recovery in Proto Pirate requires two captures of the same UID with different hops and saves recovered keys to the same file.
 
@@ -368,6 +377,18 @@ All firmware releases are published automatically to
 [GitHub Releases](https://github.com/hapaxx11/M1/releases) by the CI/CD pipeline.
 You never need to compile firmware yourself — just pick a method below.
 
+### Coming from other firmware
+
+- **Stock Monstatek, C3, or SiN360:** perform the first installation with **DFU Mode**
+  and the release `.hex` file. Boot into Hapax, then open the Web Updater and install
+  once more with **Copy SD-card assets** and **Essentials** checked (the default).
+- **Existing Hapax:** use the Web Updater, or **Settings → FW Update → Download** for
+  OTA. Hapax OTA downloads and installs the essential assets before offering firmware.
+- **Existing files:** unrelated SD-card content is preserved. Browser installs ask before
+  replacing matching package files; OTA updates package-owned files only after CRC
+  validation. Compatible `.sub`, `.sgh`, `.rfid`, `.nfc`, and `.ir` files from other
+  firmware can remain on the card or be copied into the folders shown below.
+
 ### Via Web Updater (recommended for updates)
 
 The working Web Updater, its release catalog, and CRC-enabled firmware images are hosted
@@ -382,8 +403,9 @@ a first install from stock firmware, use **Via DFU Mode** below.
 4. Click **Connect** and select the M1 serial device
 5. Pick a firmware release. Keep **Install firmware** checked to update firmware,
    or uncheck it to install selected data only
-6. Optionally select **Copy SD-card assets** to install the databases, playlists,
-   and external apps from the selected release
+6. Keep **Copy SD-card assets** and **Essentials (recommended)** selected for the core
+   apps/resources, or choose **Full IR remote library** to add all model-specific IR
+   remotes. Neither package installs random Sub-GHz captures or sample playlists
 7. Click **Install**. If asset paths already exist, confirm once to replace all
    matching files; cancel to keep all existing files and copy only missing ones.
    Assets are copied before firmware flashing.
@@ -404,12 +426,15 @@ The M1 can download STM32 firmware updates over WiFi directly from GitHub Releas
 
 1. Connect to WiFi (WiFi → Networks → join a network)
 2. Go to **Settings → FW Update → Download**
-3. Browse available releases and select one to download
+3. Select **Hapax**, browse available releases, and select one
+4. Wait for both the firmware and essential assets to download and install
 
-The firmware image is saved to the SD card (`Firmware/` directory). Choose **Update**
-on the download-complete screen to validate the image and continue directly to the
-update flow; no SD-card browsing is needed. Choose BACK instead to keep the downloaded
-file and return without flashing.
+The firmware image is saved to the SD card (`Firmware/` directory). Essential apps,
+NFC resources, universal IR controls, and the Models DB are installed automatically;
+unrelated files are preserved. An asset download, validation, or write failure stops
+the flow before flashing. Choose **Update** on the download-complete screen to validate
+the image and continue directly to the update flow; no SD-card browsing is needed.
+Choose BACK instead to keep the downloaded firmware and installed assets without flashing.
 
 ESP32 coprocessor images have a separate download and update flow under
 **Settings → ESP32 update**. Native dual-slot ESP32 self-update is supported by
@@ -496,7 +521,7 @@ If you need to flash the firmware directly via USB using STM32CubeProgrammer (wi
 > ⚠ Sub-GHz `.sub`/`.sgh` files saved by Hapax builds earlier than **v0.9.0.124**
 > contain a zeroed key (`Key: 0x0`) and cannot be emulated — delete and recapture them.
 > Check via Sub-GHz → Saved → OK → Info. Files from v0.9.0.124+, stock Monstatek
-> firmware, and the bundled `subghz_database/` are unaffected.
+> firmware, and files manually copied from `subghz_database/` are unaffected.
 
 ## Contributing
 

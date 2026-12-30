@@ -1,0 +1,1 @@
+**NFC: saved-card RPC emulation** — added deferred RPC `0x99` load, `0x9A` start, and `0x9B` stop operations with a worker-ready barrier, strict paths/state, shared UI/RPC startup, full listener shutdown, USB-reset cleanup, and two-cycle synthetic ISO14443-3A HIL coverage.

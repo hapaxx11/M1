@@ -1,0 +1,1 @@
+**NFC: CLI field detection** — added `nfc field` for bounded external-field reads through the existing ST25R detector, with usage validation and start-failure cleanup. Added `nfc emulate <path>` for bounded saved-card listener sessions through the validated RPC lifecycle, with repeated HIL coverage for both commands.

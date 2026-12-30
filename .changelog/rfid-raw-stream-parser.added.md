@@ -1,0 +1,1 @@
+**RFID: Incremental RAW stream parser** — Preserve partial level/duration varints across arbitrary input chunks, reject malformed or incomplete records, propagate callback failures, and count beyond the legacy 7,200-pulse buffer limit with fixed storage. Host tests cover every split position and 7,201 pulses; interrupt-safe TX prefetch integration remains tracked.

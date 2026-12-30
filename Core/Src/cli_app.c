@@ -36,7 +36,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "m1_log_debug.h"
 #include "m1_cli.h"
 
-#define MAX_INPUT_LENGTH 		64
+#define MAX_INPUT_LENGTH 		M1_CLI_MAX_INPUT
 #define USING_VS_CODE_TERMINAL 	0
 #define USING_OTHER_TERMINAL 	1 // e.g. Putty, TerraTerm
 
@@ -52,24 +52,52 @@ BaseType_t cmd_clearScreen(char *pcWriteBuffer, size_t xWriteBufferLen, const ch
 BaseType_t cmd_clearScreen_help(void);
 void vRegisterCLICommands(void);
 void cliWrite(const char *str);
-void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint8_t *cInputIndex);
-void handleBackspace(uint8_t *cInputIndex, char *pcInputString);
-void handleCharacterInput(uint8_t *cInputIndex, char *pcInputString);
+void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint16_t *cInputIndex);
+void handleBackspace(uint16_t *cInputIndex, char *pcInputString);
+void handleCharacterInput(uint16_t *cInputIndex, char *pcInputString);
 
 const CLI_Command_Definition_t xCommandList[] = {
     {
         .pcCommand = "cls", /* The command string to type. */
-        .pcHelpString = "cls:\r\n Clears screen\r\n\r\n",
+        .pcHelpString = "cls: clear\r\n\r\n",
         .pxCommandInterpreter = cmd_clearScreen, /* The function to run. */
 		.pxCommandHelper = cmd_clearScreen_help, /* Help for the function */
         .cExpectedNumberOfParameters = 0 /* No parameters are expected. */
     },
     {
         .pcCommand = "mtest", /* The command string to type. */
-        .pcHelpString = "mtest:\r\nThis is the multi-purpose test command\r\n\r\n",
+        .pcHelpString = "mtest: diagnostics\r\n\r\n",
         .pxCommandInterpreter = cmd_m1_mtest, /* The function to run. */
 		.pxCommandHelper = cmd_m1_mtest_help, /* Help for the function. */
         .cExpectedNumberOfParameters = -1 /* variable parameters are expected. */
+    },
+    {
+        .pcCommand = "subghz",
+        .pcHelpString = "subghz: chat|rx|rx_raw|rx_carrier|tx_carrier|tx|tx_from_file|decode_raw|encrypt_keeloq|encrypt_raw\r\n\r\n",
+        .pxCommandInterpreter = cmd_subghz,
+        .pxCommandHelper = NULL,
+        .cExpectedNumberOfParameters = -1
+    },
+    {
+        .pcCommand = "nfc",
+        .pcHelpString = "nfc: field|scanner|emulate|dump|mfu|raw|apdu\r\n\r\n",
+        .pxCommandInterpreter = cmd_nfc,
+        .pxCommandHelper = NULL,
+        .cExpectedNumberOfParameters = -1
+    },
+    {
+        .pcCommand = "rfid",
+        .pcHelpString = "rfid: read/write/raw_read/emulate/raw_emulate/raw_analyze\r\n\r\n",
+        .pxCommandInterpreter = cmd_rfid,
+        .pxCommandHelper = NULL,
+        .cExpectedNumberOfParameters = -1
+    },
+    {
+        .pcCommand = "ir",
+        .pcHelpString = "ir: rx|tx|decode|universal\r\n\r\n",
+        .pxCommandInterpreter = cmd_ir,
+        .pxCommandHelper = NULL,
+        .cExpectedNumberOfParameters = -1
     },
     {
         .pcCommand = NULL /* simply used as delimeter for end of array*/
@@ -85,7 +113,7 @@ const CLI_Command_Definition_t xCommandList[] = {
 /*============================================================================*/
 void vCommandConsoleTask(void *pvParameters)
 {
-    uint8_t cInputIndex = 0; // simply used to keep track of the index of the input string
+    uint16_t cInputIndex = 0; // simply used to keep track of the index of the input string
     uint32_t receivedValue; // used to store the received value from the notification
 
     UNUSED(pvParameters);
@@ -187,7 +215,7 @@ void cliWrite(const char *str)
  *
  */
 /*============================================================================*/
-void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint8_t *cInputIndex)
+void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint16_t *cInputIndex)
 {
     cliWrite("\r\n");
 
@@ -202,7 +230,7 @@ void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint8_t
     cliWrite(cli_prompt);
     *cInputIndex = 0;
     memset((void*)pcInputString, 0x00, MAX_INPUT_LENGTH);
-} // void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint8_t *cInputIndex)
+} // void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint16_t *cInputIndex)
 
 
 
@@ -213,7 +241,7 @@ void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint8_t
  *
  */
 /*============================================================================*/
-void handleBackspace(uint8_t *cInputIndex, char *pcInputString)
+void handleBackspace(uint16_t *cInputIndex, char *pcInputString)
 {
     if (*cInputIndex > 0)
     {
@@ -233,7 +261,7 @@ void handleBackspace(uint8_t *cInputIndex, char *pcInputString)
         cliWrite((char *)right);
 #endif
     }
-} // void handleBackspace(uint8_t *cInputIndex, char *pcInputString)
+} // void handleBackspace(uint16_t *cInputIndex, char *pcInputString)
 
 
 
@@ -243,7 +271,7 @@ void handleBackspace(uint8_t *cInputIndex, char *pcInputString)
  *
  */
 /*============================================================================*/
-void handleCharacterInput(uint8_t *cInputIndex, char *pcInputString)
+void handleCharacterInput(uint16_t *cInputIndex, char *pcInputString)
 {
     if (cRxedChar == '\r')
     {
@@ -255,12 +283,12 @@ void handleCharacterInput(uint8_t *cInputIndex, char *pcInputString)
     }
     else
     {
-        if (*cInputIndex < MAX_INPUT_LENGTH)
+        if (*cInputIndex < MAX_INPUT_LENGTH - 1)
         {
             pcInputString[*cInputIndex] = cRxedChar;
             (*cInputIndex)++;
         }
     }
-} // void handleCharacterInput(uint8_t *cInputIndex, char *pcInputString)
+} // void handleCharacterInput(uint16_t *cInputIndex, char *pcInputString)
 
 #endif /* CLI_COMMANDS_H */

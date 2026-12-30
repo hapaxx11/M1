@@ -1,0 +1,1 @@
+**NFC: Complete DESFire file-settings layouts** — Parse transaction-MAC files with optional two- or four-byte counters and up to 13 additional access-rights records with strict length checks. Consider every parsed right for free plaintext reads, retain raw settings, display transaction files, and cover the layouts with host vectors and synthetic on-device persistence.

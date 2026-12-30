@@ -1,0 +1,1 @@
+**Display: shared font payloads** — Main-menu/keyboard text now reuses the existing sub-menu font, while the in-repo 6×10 app/logo users and the existing app API alias reuse the 5×8 payload. This preserves lowercase coverage and symbol compatibility while reclaiming 542 bytes before code-generation variance.

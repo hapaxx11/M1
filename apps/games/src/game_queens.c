@@ -47,7 +47,7 @@
 
 #define Q_FONT_SMALL    M1_DISP_SUB_MENU_FONT_N     /* NokiaSmallPlain */
 #define Q_FONT_MONO     M1_DISP_FUNC_MENU_FONT_N    /* profont12 */
-#define Q_FONT_BIG      M1_DISP_LARGE_FONT_2B       /* VCR_OSD (uppercase) */
+#define Q_FONT_BIG      M1_DISP_LARGE_FONT_2B       /* profont17 */
 #define Q_FONT_HUGE     M1_DISP_LARGE_FONT_1B       /* profont17 */
 
 static const char *const queens_diff_name[QUEENS_DIFF_COUNT] = {

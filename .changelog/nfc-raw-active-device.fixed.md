@@ -1,0 +1,1 @@
+**NFC: retained raw-session validation** — Reacquire the activated RFAL device before reusing a keep-field raw session, returning a no-card error after lost activation instead of an internal protocol error.

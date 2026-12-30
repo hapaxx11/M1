@@ -130,6 +130,21 @@ bool lfrfid_profile_load(const S_M1_file_info *f, const char* ext)
 	return false;
 }
 
+bool lfrfid_profile_load_path(const char *path)
+{
+	char directory[128];
+	S_M1_file_info file;
+
+	if (path == NULL || strlen(path) >= 192U)
+		return false;
+	fu_get_directory_path(path, directory, sizeof(directory));
+	file.dir_name = directory;
+	file.file_name = (char *)fu_get_filename(path);
+	file.file_is_selected = true;
+	file.status = 0;
+	return lfrfid_profile_load(&file, RFID_FILE_EXTENSION_TMP);
+}
+
 
 /*============================================================================*/
 /**

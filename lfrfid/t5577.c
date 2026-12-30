@@ -293,6 +293,32 @@ void t5577_execute_write(LFRFIDProgram* write, int block)
 
 }
 
+void t5577_execute_write_with_password(LFRFIDProgram *program, uint32_t new_password)
+{
+    if (!program || program->t5577.max_blocks == 0 ||
+        program->t5577.max_blocks >= T5577_BLOCK_COUNT)
+        return;
+
+    m1_diag_set_phase(M1_DIAG_PHASE_START);
+    t5577_write_start();
+    taskENTER_CRITICAL();
+    m1_diag_set_phase(M1_DIAG_PHASE_WRITE_BIT);
+    for (uint8_t i = 0u; i <= program->t5577.max_blocks; i++) {
+        rfid_t5577_password_write_t write;
+        if (rfid_t5577_password_set_write(i, program, new_password, &write)) {
+            t5577_write_block_data(write.page, write.block, write.lock_bit,
+                                   write.data, write.with_password,
+                                   write.password);
+        }
+    }
+    t5577_write_reset();
+    t5577_delay_us(1600);
+    t5577_write_gap(27);
+    taskEXIT_CRITICAL();
+    t5577_write_stop();
+    m1_diag_set_phase(M1_DIAG_PHASE_DONE);
+}
+
 void t5577_clear_password(uint32_t password)
 {
     m1_diag_set_phase(M1_DIAG_PHASE_START);

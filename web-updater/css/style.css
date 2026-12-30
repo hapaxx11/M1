@@ -402,6 +402,19 @@ button:disabled {
     flex-shrink: 0;
 }
 
+.asset-package-select {
+    width: 100%;
+    padding: 7px 9px;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.asset-package-select:disabled {
+    opacity: 0.6;
+}
+
 .flash-actions {
     display: flex;
     align-items: center;

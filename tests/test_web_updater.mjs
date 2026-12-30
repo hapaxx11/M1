@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
     downloadFirmware,
     fetchReleases,
+    selectAssetBundle,
     verifyAsset,
     verifyFirmware,
 } from '../web-updater/js/github-releases.js';
@@ -141,6 +143,18 @@ test('application entry module parses without executing DOM initialization', asy
     await import('../web-updater/js/app.js');
 });
 
+test('essential assets are checked by default and never fall back to the full library', () => {
+    const release = {
+        assetsBundle: { name: 'm1-assets.zip' },
+        assetsEssentialBundle: { name: 'm1-assets-essential.zip' },
+    };
+    assert.equal(selectAssetBundle(release), release.assetsEssentialBundle);
+    assert.equal(selectAssetBundle(release, 'full'), release.assetsBundle);
+    assert.equal(selectAssetBundle({ assetsBundle: release.assetsBundle }), null);
+    const html = readFileSync(new URL('../web-updater/index.html', import.meta.url), 'utf8');
+    assert.match(html, /id="chk-install-assets" checked disabled/);
+});
+
 test('release list is loaded from the same-origin Pages manifest', async () => {
     const originalFetch = globalThis.fetch;
     const calls = [];
@@ -219,10 +233,18 @@ test('release-matched SD-card asset archive metadata is validated', async () => 
     };
     const valid = manifest();
     valid.releases[0].assetsBundle = asset;
+    const essential = {
+        ...asset,
+        name: 'm1-assets-essential.zip',
+        downloadUrl: 'firmware/1/m1-assets-essential.zip',
+    };
+    valid.releases[0].assetsEssentialBundle = essential;
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => new Response(JSON.stringify(valid), { status: 200 });
     try {
-        assert.equal((await fetchReleases())[0].assetsBundle.name, asset.name);
+        const release = (await fetchReleases())[0];
+        assert.equal(release.assetsBundle.name, asset.name);
+        assert.equal(release.assetsEssentialBundle.name, essential.name);
     } finally {
         globalThis.fetch = originalFetch;
     }
@@ -241,6 +263,7 @@ test('asset ZIP extracts installable files but keeps source notices out of SD in
     const archive = makeZip([
         { name: 'IR/TV/remote.ir', content: 'remote data' },
         { name: 'SubGHz/models_db/models.txt', content: 'model data' },
+        { name: 'NFC/system/mf_ultralight_c_dict.nfc', content: 'ulc key data' },
         { name: 'apps/m1-meshtastic.m1app', content: 'app binary' },
         { name: 'SOURCES/ir_database/SOURCES.md', content: 'upstream notices' },
     ]);
@@ -248,6 +271,7 @@ test('asset ZIP extracts installable files but keeps source notices out of SD in
     assert.deepEqual(files.map(file => file.path), [
         'IR/TV/remote.ir',
         'SubGHz/models_db/models.txt',
+        'NFC/system/mf_ultralight_c_dict.nfc',
         'apps/m1-meshtastic.m1app',
     ]);
     assert.deepEqual([...files[0].data], [...new TextEncoder().encode('remote data')]);

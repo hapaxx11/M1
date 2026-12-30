@@ -51,6 +51,7 @@
 #include "app_common.h"
 #include "ff.h"
 #include "FreeRTOS_CLI.h"
+#include "m1_cli.h"
 #include "m1_power_ctl.h"
 #include "m1_sys_init.h"
 #include "m1_gpio.h"
@@ -59,15 +60,21 @@
 #include "m1_settings.h"
 #include "m1_diag.h"
 #include "m1_rpc_stream_state.h"
+#include "crc16_ccitt.h"
 #include "m1_esp32_hal_lifecycle.h"
 #include "esp32_ota_route.h"
+#include "m1_sub_ghz.h"
+#include "flipper_subghz.h"
+#include "subghz_replay_file.h"
+#include "m1_rfid.h"
+#include "m1_nfc.h"
+#include "m1_infrared.h"
 
 /*************************** D E F I N E S ************************************/
 
 #define M1_LOGDB_TAG            "RPC"
 
 /* CRC-16/CCITT polynomial */
-#define CRC16_POLY              0x1021
 #define CRC16_INIT              0xFFFF
 
 /* Screen streaming defaults */
@@ -144,6 +151,7 @@ S_RPC_ScreenStream rpc_screen_stream;
 static uint8_t     s_screen_fb_copy[RPC_SCREEN_FB_SIZE];
 static m1_rpc_transport_t s_screen_transport = M1_RPC_TRANSPORT_USB;
 static volatile bool s_mobile_session_active;
+volatile bool m1_rpc_ok_held;
 static volatile bool s_ble_direct_sync_pending = true;
 static TickType_t s_ble_direct_last_sync_tick;
 static bool s_brain_rpc_status_unsupported;
@@ -169,6 +177,10 @@ static S_RPC_EspUpdateState s_esp_update;
 /* File write state */
 static S_RPC_FileWriteState s_file_write;
 
+static char *s_subghz_rpc_path;
+static volatile bool s_subghz_rpc_tx_active;
+static bool s_subghz_rpc_has_tmp;
+
 /* Deferred command processing — slow SD-card operations (delete, mkdir, etc.)
  * are copied here and processed in rpc_task instead of inline in the CDC task,
  * so the USB endpoint stays responsive during long FatFs operations. */
@@ -182,54 +194,6 @@ static volatile uint32_t s_usb_session_epoch = 0;
 static uint32_t          s_usb_parser_epoch  = 0;   /* parser's last-seen epoch */
 static uint32_t          s_usb_cleanup_epoch = 0;   /* rpc_task's last-seen epoch */
 static volatile uint32_t s_deferred_epoch    = 0;   /* epoch the pending frame arrived in */
-
-/*
- * CRC-16 lookup table — standard CRC-16/CCITT-FALSE (poly=0x1021,
- * init=0xFFFF, no reflect, no final XOR).
- *
- * Fixed: the previous production table diverged from the standard table
- * in 46 entries (indices 0x40-0x5F and 0xD7-0xE4). That corrupted table
- * caused connected clients (e.g. qMonstatek) to fall back to a "legacy /
- * compatibility mode" CRC dialect, and larger multi-byte RPC payloads
- * (which are far more likely to touch the diverging entries than short
- * commands) would fail CRC validation intermittently — most visibly on
- * WiFi feature commands, which carry larger variable-length payloads
- * (scan/AP records, connect parameters) than simple commands like PING.
- */
-static const uint16_t s_crc16_table[256] = {
-    0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50A5, 0x60C6, 0x70E7,
-    0x8108, 0x9129, 0xA14A, 0xB16B, 0xC18C, 0xD1AD, 0xE1CE, 0xF1EF,
-    0x1231, 0x0210, 0x3273, 0x2252, 0x52B5, 0x4294, 0x72F7, 0x62D6,
-    0x9339, 0x8318, 0xB37B, 0xA35A, 0xD3BD, 0xC39C, 0xF3FF, 0xE3DE,
-    0x2462, 0x3443, 0x0420, 0x1401, 0x64E6, 0x74C7, 0x44A4, 0x5485,
-    0xA56A, 0xB54B, 0x8528, 0x9509, 0xE5EE, 0xF5CF, 0xC5AC, 0xD58D,
-    0x3653, 0x2672, 0x1611, 0x0630, 0x76D7, 0x66F6, 0x5695, 0x46B4,
-    0xB75B, 0xA77A, 0x9719, 0x8738, 0xF7DF, 0xE7FE, 0xD79D, 0xC7BC,
-    0x48C4, 0x58E5, 0x6886, 0x78A7, 0x0840, 0x1861, 0x2802, 0x3823,
-    0xC9CC, 0xD9ED, 0xE98E, 0xF9AF, 0x8948, 0x9969, 0xA90A, 0xB92B,
-    0x5AF5, 0x4AD4, 0x7AB7, 0x6A96, 0x1A71, 0x0A50, 0x3A33, 0x2A12,
-    0xDBFD, 0xCBDC, 0xFBBF, 0xEB9E, 0x9B79, 0x8B58, 0xBB3B, 0xAB1A,
-    0x6CA6, 0x7C87, 0x4CE4, 0x5CC5, 0x2C22, 0x3C03, 0x0C60, 0x1C41,
-    0xEDAE, 0xFD8F, 0xCDEC, 0xDDCD, 0xAD2A, 0xBD0B, 0x8D68, 0x9D49,
-    0x7E97, 0x6EB6, 0x5ED5, 0x4EF4, 0x3E13, 0x2E32, 0x1E51, 0x0E70,
-    0xFF9F, 0xEFBE, 0xDFDD, 0xCFFC, 0xBF1B, 0xAF3A, 0x9F59, 0x8F78,
-    0x9188, 0x81A9, 0xB1CA, 0xA1EB, 0xD10C, 0xC12D, 0xF14E, 0xE16F,
-    0x1080, 0x00A1, 0x30C2, 0x20E3, 0x5004, 0x4025, 0x7046, 0x6067,
-    0x83B9, 0x9398, 0xA3FB, 0xB3DA, 0xC33D, 0xD31C, 0xE37F, 0xF35E,
-    0x02B1, 0x1290, 0x22F3, 0x32D2, 0x4235, 0x5214, 0x6277, 0x7256,
-    0xB5EA, 0xA5CB, 0x95A8, 0x8589, 0xF56E, 0xE54F, 0xD52C, 0xC50D,
-    0x34E2, 0x24C3, 0x14A0, 0x0481, 0x7466, 0x6447, 0x5424, 0x4405,
-    0xA7DB, 0xB7FA, 0x8799, 0x97B8, 0xE75F, 0xF77E, 0xC71D, 0xD73C,
-    0x26D3, 0x36F2, 0x0691, 0x16B0, 0x6657, 0x7676, 0x4615, 0x5634,
-    0xD94C, 0xC96D, 0xF90E, 0xE92F, 0x99C8, 0x89E9, 0xB98A, 0xA9AB,
-    0x5844, 0x4865, 0x7806, 0x6827, 0x18C0, 0x08E1, 0x3882, 0x28A3,
-    0xCB7D, 0xDB5C, 0xEB3F, 0xFB1E, 0x8BF9, 0x9BD8, 0xABBB, 0xBB9A,
-    0x4A75, 0x5A54, 0x6A37, 0x7A16, 0x0AF1, 0x1AD0, 0x2AB3, 0x3A92,
-    0xFD2E, 0xED0F, 0xDD6C, 0xCD4D, 0xBDAA, 0xAD8B, 0x9DE8, 0x8DC9,
-    0x7C26, 0x6C07, 0x5C64, 0x4C45, 0x3CA2, 0x2C83, 0x1CE0, 0x0CC1,
-    0xEF1F, 0xFF3E, 0xCF5D, 0xDF7C, 0xAF9B, 0xBFBA, 0x8FD9, 0x9FF8,
-    0x6E17, 0x7E36, 0x4E55, 0x5E74, 0x2E93, 0x3EB2, 0x0ED1, 0x1EF0
-};
 
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
@@ -279,6 +243,11 @@ static void rpc_handle_esp_update_data(const S_RPC_Frame *f);
 static void rpc_handle_esp_update_finish(const S_RPC_Frame *f);
 static void rpc_handle_cli_exec(const S_RPC_Frame *f);
 static void rpc_handle_esp_uart_snoop(const S_RPC_Frame *f);
+static void rpc_handle_subghz_load(const S_RPC_Frame *f);
+static void rpc_handle_subghz_press(const S_RPC_Frame *f);
+static void rpc_handle_subghz_release(const S_RPC_Frame *f);
+static void rpc_handle_ir(const S_RPC_Frame *f);
+static void rpc_handle_rfid(const S_RPC_Frame *f);
 
 /* Screen streaming helpers */
 static void rpc_send_screen_frame(uint8_t seq,
@@ -301,15 +270,7 @@ static bool rpc_brain_relay_poll(TickType_t *supervised_start);
  */
 static uint16_t rpc_crc16(const uint8_t *data, uint16_t len)
 {
-    uint16_t crc = CRC16_INIT;
-
-    for (uint16_t i = 0; i < len; i++)
-    {
-        uint8_t idx = (uint8_t)((crc >> 8) ^ data[i]);
-        crc = (crc << 8) ^ s_crc16_table[idx];
-    }
-
-    return crc;
+    return crc16_ccitt_update(CRC16_INIT, data, len);
 }
 
 
@@ -319,13 +280,7 @@ static uint16_t rpc_crc16(const uint8_t *data, uint16_t len)
  */
 static uint16_t rpc_crc16_continue(uint16_t crc, const uint8_t *data, uint16_t len)
 {
-    for (uint16_t i = 0; i < len; i++)
-    {
-        uint8_t idx = (uint8_t)((crc >> 8) ^ data[i]);
-        crc = (crc << 8) ^ s_crc16_table[idx];
-    }
-
-    return crc;
+    return crc16_ccitt_update(crc, data, len);
 }
 
 
@@ -902,6 +857,23 @@ static void rpc_dispatch_frame(const S_RPC_Frame *frame)
     /* Debug / CLI — deferred to rpc_task (16KB stack).
      * mtest subcommands may trigger SD/I2C/SPI operations that
      * overflow the 8KB Usb2SerTask stack. */
+    case RPC_CMD_SUBGHZ_LOAD_FILE:
+    case RPC_CMD_SUBGHZ_BUTTON_PRESS:
+    case RPC_CMD_SUBGHZ_BUTTON_RELEASE:
+    case RPC_CMD_IR_LOAD_FILE:
+    case RPC_CMD_IR_BUTTON_PRESS:
+    case RPC_CMD_IR_BUTTON_RELEASE:
+    case RPC_CMD_IR_BUTTON_PRESS_RELEASE:
+    case RPC_CMD_RFID_LOAD_FILE:
+    case RPC_CMD_RFID_EMULATE_START:
+    case RPC_CMD_RFID_EMULATE_STOP:
+    case RPC_CMD_RFID_WRITE:
+    case RPC_CMD_RFID_READ:
+    case RPC_CMD_NFC_LOAD_FILE:
+    case RPC_CMD_NFC_EMULATE_START:
+    case RPC_CMD_NFC_EMULATE_STOP:
+    case RPC_CMD_NFC_READ:
+    case RPC_CMD_NFC_APDU:
     case RPC_CMD_CLI_EXEC:
         if (s_deferred_pending)
         {
@@ -916,7 +888,6 @@ static void rpc_dispatch_frame(const S_RPC_Frame *frame)
         }
         break;
     case RPC_CMD_ESP_UART_SNOOP:    rpc_handle_esp_uart_snoop(frame);    break;
-
     default:
         m1_rpc_send_nack(frame->seq, RPC_ERR_UNKNOWN_CMD);
         break;
@@ -1268,17 +1239,18 @@ static void rpc_handle_button_press(const S_RPC_Frame *f)
         m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
         return;
     }
+    if (f->payload[0] == BUTTON_OK_KP_ID) m1_rpc_ok_held = true;
     rpc_inject_button_event(f->payload[0], BUTTON_EVENT_CLICK);
     m1_rpc_send_ack(f->seq);
 }
 
 
 /**
- * @brief  Handle BUTTON_RELEASE — inject a release (idle) event.
- *         The M1 button system doesn't have explicit release, so this is a no-op ACK.
+ * @brief  Handle BUTTON_RELEASE — clear the injected held-button state.
  */
 static void rpc_handle_button_release(const S_RPC_Frame *f)
 {
+    if (f->len == 1 && f->payload[0] == BUTTON_OK_KP_ID) m1_rpc_ok_held = false;
     m1_rpc_send_ack(f->seq);
 }
 
@@ -1297,6 +1269,275 @@ static void rpc_handle_button_click(const S_RPC_Frame *f)
     m1_rpc_send_ack(f->seq);
 }
 
+
+/*============================================================================*/
+/*                    S U B - G H Z   A P P L I C A T I O N                   */
+/*============================================================================*/
+
+static void rpc_subghz_cleanup(void)
+{
+    if (s_subghz_rpc_tx_active)
+        sub_ghz_replay_abort();
+    if (s_subghz_rpc_has_tmp)
+        f_unlink(FLIPPER_SUB_TMP_SGH);
+    free(s_subghz_rpc_path);
+    s_subghz_rpc_path = NULL;
+    s_subghz_rpc_tx_active = false;
+    s_subghz_rpc_has_tmp = false;
+}
+
+static void rpc_handle_subghz_load(const S_RPC_Frame *f)
+{
+    flipper_subghz_probe_t probe;
+    char *path;
+    const char *tmp_path = NULL;
+    uint8_t result;
+
+    if (!m1_rpc_subghz_path_valid(f->payload, f->len))
+    {
+        m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+        return;
+    }
+    if (s_subghz_rpc_path != NULL ||
+        m1_device_stat.op_mode == M1_OPERATION_MODE_SUB_FUNC_RUNNING)
+    {
+        m1_rpc_send_nack(f->seq, RPC_ERR_BUSY);
+        return;
+    }
+
+    path = malloc(f->len + 1u);
+    if (path == NULL)
+    {
+        m1_rpc_send_nack(f->seq, RPC_ERR_HARDWARE);
+        return;
+    }
+    memcpy(path, f->payload, f->len);
+    path[f->len] = '\0';
+    if (!flipper_subghz_probe(path, &probe))
+    {
+        free(path);
+        m1_rpc_send_nack(f->seq, RPC_ERR_PARSE_FILE);
+        return;
+    }
+
+    if (flipper_subghz_emulate_path(probe.is_noise, probe.is_m1_native) ==
+        FLIPPER_SUBGHZ_EMULATE_DIRECT)
+    {
+        flipper_subghz_signal_t *signal = malloc(sizeof(*signal));
+        if (signal == NULL)
+        {
+            free(path);
+            m1_rpc_send_nack(f->seq, RPC_ERR_HARDWARE);
+            return;
+        }
+        bool valid = flipper_subghz_load(path, signal) &&
+                     signal->type == FLIPPER_SUBGHZ_TYPE_RAW && signal->raw_count > 0;
+        free(signal);
+        if (!valid)
+        {
+            free(path);
+            m1_rpc_send_nack(f->seq, RPC_ERR_PARSE_FILE);
+            return;
+        }
+        result = sub_ghz_replay_prepare_datafile(path, probe.frequency,
+                                                 probe.modulation);
+    }
+    else
+        result = sub_ghz_replay_prepare_flipper(path, &tmp_path);
+    if (result != 0)
+    {
+        free(path);
+        m1_rpc_send_nack(f->seq, RPC_ERR_PARSE_FILE);
+        return;
+    }
+
+    s_subghz_rpc_path = path;
+    s_subghz_rpc_has_tmp = tmp_path != NULL;
+    m1_rpc_send_ack(f->seq);
+}
+
+static void rpc_handle_subghz_press(const S_RPC_Frame *f)
+{
+    uint8_t result;
+    if (f->len != 0)
+    {
+        m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+        return;
+    }
+    if (s_subghz_rpc_path == NULL || s_subghz_rpc_tx_active)
+    {
+        m1_rpc_send_nack(f->seq, RPC_ERR_BUSY);
+        return;
+    }
+    result = sub_ghz_replay_start_async();
+    if (result != 0)
+    {
+        m1_rpc_send_nack(f->seq, RPC_ERR_HARDWARE);
+        return;
+    }
+    s_subghz_rpc_tx_active = true;
+    m1_rpc_send_ack(f->seq);
+}
+
+static void rpc_handle_subghz_release(const S_RPC_Frame *f)
+{
+    if (f->len != 0)
+    {
+        m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+        return;
+    }
+    if (s_subghz_rpc_path == NULL)
+    {
+        m1_rpc_send_nack(f->seq, RPC_ERR_BUSY);
+        return;
+    }
+    rpc_subghz_cleanup();
+    m1_rpc_send_ack(f->seq);
+}
+
+void m1_rpc_subghz_tx_event(void)
+{
+    if (s_subghz_rpc_tx_active &&
+        sub_ghz_replay_continue_async(true) != SUBGHZ_REPLAY_ASYNC_RUNNING)
+        s_subghz_rpc_tx_active = false;
+}
+
+static void rpc_handle_ir(const S_RPC_Frame *f)
+{
+    bool ok = false;
+    if (f->cmd == RPC_CMD_IR_LOAD_FILE) {
+        if (!m1_rpc_subghz_path_valid(f->payload, f->len)) {
+            m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+            return;
+        }
+        if (ir_rpc_loaded() || m1_device_stat.op_mode == M1_OPERATION_MODE_SUB_FUNC_RUNNING) {
+            m1_rpc_send_nack(f->seq, RPC_ERR_BUSY);
+            return;
+        }
+        char path[256];
+        memcpy(path, f->payload, f->len);
+        path[f->len] = '\0';
+        ok = ir_rpc_load(path);
+    } else if (f->cmd == RPC_CMD_IR_BUTTON_RELEASE) {
+        if (f->len != 0) {
+            m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+            return;
+        }
+        ok = ir_rpc_release();
+    } else {
+        ok = ir_rpc_button(f->payload, f->len, f->cmd == RPC_CMD_IR_BUTTON_PRESS_RELEASE);
+    }
+    if (!ok) {
+        m1_rpc_send_nack(f->seq, f->cmd == RPC_CMD_IR_LOAD_FILE ?
+                         RPC_ERR_PARSE_FILE : RPC_ERR_BUSY);
+        return;
+    }
+    m1_rpc_send_ack(f->seq);
+}
+
+static void rpc_handle_rfid(const S_RPC_Frame *f)
+{
+    bool ok;
+    bool nfc = f->cmd >= RPC_CMD_NFC_LOAD_FILE;
+
+    if (f->cmd == RPC_CMD_RFID_READ)
+    {
+        uint8_t response[31];
+        int length;
+        if (f->len > 1U || (f->len == 1U && f->payload[0] > 3U))
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+            return;
+        }
+        length = rfid_rpc_read(f->len == 0U ? 0U : f->payload[0],
+                               response + 1, sizeof(response) - 1U);
+        if (length < 0)
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_BUSY);
+            return;
+        }
+        response[0] = length > 0 ? 1U : 0U;
+        m1_rpc_send_frame(RPC_CMD_RFID_READ_RESP, f->seq, response, (uint16_t)length + 1U);
+        return;
+    }
+    if (f->cmd == RPC_CMD_NFC_APDU)
+    {
+        uint8_t response[256];
+        uint8_t protocol;
+        const uint8_t *tx;
+        uint16_t tx_len;
+        if (!m1_rpc_nfc_apdu_parse(f->payload, f->len, &protocol, &tx, &tx_len))
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+            return;
+        }
+        int length = nfc_rpc_apdu(protocol, tx, tx_len, response, sizeof(response));
+        if (length < 0)
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_HARDWARE);
+            return;
+        }
+        m1_rpc_send_frame(RPC_CMD_NFC_APDU_RESP, f->seq, response, (uint16_t)length);
+        return;
+    }
+    if (f->cmd == RPC_CMD_NFC_READ)
+    {
+        uint8_t response[14];
+        if (f->len != 0)
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+            return;
+        }
+        int length = nfc_rpc_read(response, sizeof(response), 5000U);
+        if (length < 0)
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_BUSY);
+            return;
+        }
+        m1_rpc_send_frame(RPC_CMD_NFC_READ_RESP, f->seq, response, (uint16_t)length);
+        return;
+    }
+    if (f->cmd == RPC_CMD_RFID_LOAD_FILE || f->cmd == RPC_CMD_NFC_LOAD_FILE)
+    {
+        char path[256];
+        if (!m1_rpc_subghz_path_valid(f->payload, f->len))
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+            return;
+        }
+        if ((nfc ? nfc_rpc_loaded() : rfid_rpc_loaded()) ||
+            m1_device_stat.op_mode == M1_OPERATION_MODE_SUB_FUNC_RUNNING)
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_BUSY);
+            return;
+        }
+        memcpy(path, f->payload, f->len);
+        path[f->len] = '\0';
+        ok = nfc ? nfc_rpc_load(path) : rfid_rpc_load(path);
+    }
+    else
+    {
+        if (f->len != 0)
+        {
+            m1_rpc_send_nack(f->seq, RPC_ERR_INVALID_PAYLOAD);
+            return;
+        }
+        if (f->cmd == RPC_CMD_RFID_EMULATE_START || f->cmd == RPC_CMD_NFC_EMULATE_START)
+            ok = nfc ? nfc_rpc_emulate_start() : rfid_rpc_emulate_start();
+        else if (f->cmd == RPC_CMD_RFID_WRITE)
+            ok = rfid_rpc_write();
+        else
+            ok = nfc ? nfc_rpc_stop() : rfid_rpc_stop();
+    }
+    if (!ok)
+    {
+        m1_rpc_send_nack(f->seq, f->cmd == RPC_CMD_RFID_LOAD_FILE ||
+                         f->cmd == RPC_CMD_NFC_LOAD_FILE ?
+                         RPC_ERR_PARSE_FILE : RPC_ERR_BUSY);
+        return;
+    }
+    m1_rpc_send_ack(f->seq);
+}
 
 /*============================================================================*/
 /*                    F I L E   C O M M A N D S                               */
@@ -2704,7 +2945,7 @@ static void rpc_handle_esp_update_finish(const S_RPC_Frame *f)
  */
 static void rpc_handle_cli_exec(const S_RPC_Frame *f)
 {
-    static char cmd_buf[64];
+    static char cmd_buf[M1_CLI_MAX_INPUT];
     static char out_buf[RPC_MAX_PAYLOAD];
 
     if (f->len < 2)  /* At minimum: one char + null */
@@ -3043,6 +3284,7 @@ void m1_rpc_task(void *param)
          *  - rpc_dispatch_frame() for deferred slow commands
          *  - m1_rpc_usb_session_reset_from_isr() for a host re-enumeration */
         (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));
+        ir_rpc_poll();
         m1_diag_set_detail(M1_DIAG_DETAIL_RPC_EPOCH);
 
         /* Drop stale state left by a host re-enumeration (qM reconnect
@@ -3057,6 +3299,12 @@ void m1_rpc_task(void *param)
             uint32_t session_epoch = s_usb_session_epoch;
             if (m1_rpc_usb_epoch_advanced(&s_usb_cleanup_epoch, session_epoch))
             {
+                if (s_subghz_rpc_path != NULL)
+                    rpc_subghz_cleanup();
+                rfid_rpc_stop();
+                nfc_rpc_stop();
+                ir_rpc_cleanup();
+                m1_rpc_ok_held = false;
                 S_RpcUsbEpochAction action = m1_rpc_usb_epoch_check(
                     session_epoch,
                     s_deferred_pending &&
@@ -3102,12 +3350,13 @@ void m1_rpc_task(void *param)
 
             /* ESP32 flash start/finish legitimately block this task for many
              * seconds (connect_to_target(), flash erase, verify). Suspend our
-             * watchdog report around them so a real flash is never misread as
-             * a hang and reset mid-flash (brick risk). Every other deferred
+             * watchdog report around them so a real flash or full RFID carrier
+             * sweep is not misread as a hang. Every other deferred
              * op is bounded (<=5s SD software timeout), so it stays
              * supervised. */
             bool rpc_flash_op = (frame.cmd == RPC_CMD_ESP_UPDATE_START ||
-                                  frame.cmd == RPC_CMD_ESP_UPDATE_FINISH);
+                                  frame.cmd == RPC_CMD_ESP_UPDATE_FINISH ||
+                                  frame.cmd == RPC_CMD_RFID_READ);
             if (rpc_flash_op)
                 m1_wdt_suspend_task(M1_REPORT_ID_RPC_TASK);
 
@@ -3126,6 +3375,23 @@ void m1_rpc_task(void *param)
             case RPC_CMD_SD_UNMOUNT:        rpc_handle_sd_unmount(&frame);        break;
             case RPC_CMD_SD_MOUNT:          rpc_handle_sd_mount(&frame);          break;
             case RPC_CMD_CLI_EXEC:          rpc_handle_cli_exec(&frame);          break;
+            case RPC_CMD_SUBGHZ_LOAD_FILE:  rpc_handle_subghz_load(&frame);       break;
+            case RPC_CMD_SUBGHZ_BUTTON_PRESS: rpc_handle_subghz_press(&frame);    break;
+            case RPC_CMD_SUBGHZ_BUTTON_RELEASE: rpc_handle_subghz_release(&frame); break;
+            case RPC_CMD_IR_LOAD_FILE:
+            case RPC_CMD_IR_BUTTON_PRESS:
+            case RPC_CMD_IR_BUTTON_RELEASE:
+            case RPC_CMD_IR_BUTTON_PRESS_RELEASE: rpc_handle_ir(&frame); break;
+            case RPC_CMD_RFID_LOAD_FILE:
+            case RPC_CMD_RFID_EMULATE_START:
+            case RPC_CMD_RFID_EMULATE_STOP:
+            case RPC_CMD_RFID_WRITE:
+            case RPC_CMD_RFID_READ:
+            case RPC_CMD_NFC_LOAD_FILE:
+            case RPC_CMD_NFC_EMULATE_START:
+            case RPC_CMD_NFC_EMULATE_STOP:
+            case RPC_CMD_NFC_READ:
+            case RPC_CMD_NFC_APDU:        rpc_handle_rfid(&frame); break;
             case RPC_CMD_ESP_UPDATE_START:  rpc_handle_esp_update_start(&frame);  break;
             case RPC_CMD_ESP_UPDATE_FINISH: rpc_handle_esp_update_finish(&frame); break;
             case RPC_CMD_I2C_SCAN:          rpc_handle_i2c_scan(&frame);          break;
@@ -3213,6 +3479,7 @@ void m1_rpc_init(void)
     /* Parser state */
     s_parse_state = RPC_STATE_IDLE;
     s_parser_transport_active = false;
+    m1_rpc_ok_held = false;
     s_feed_transport = M1_RPC_TRANSPORT_USB;
     s_parser_transport = M1_RPC_TRANSPORT_USB;
 
@@ -3256,7 +3523,7 @@ void m1_rpc_init(void)
     BaseType_t ret = xTaskCreate(
         m1_rpc_task,
         "m1_rpc_task_n",
-        M1_TASK_STACK_SIZE_4096,
+        M1_TASK_STACK_SIZE_5120,
         NULL,
         TASK_PRIORITY_ESP32_TASKS,  /* Same priority as ESP32 tasks */
         &s_rpc_task_hdl

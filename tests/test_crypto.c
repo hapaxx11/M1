@@ -184,6 +184,22 @@ void test_deterministic_with_same_iv(void)
     TEST_ASSERT_EQUAL_MEMORY(buf1, buf2, ct1);
 }
 
+void test_explicit_iv_overrides_generator(void)
+{
+    uint8_t buf[64];
+    uint8_t iv[16];
+    memset(iv, 0xA5, sizeof(iv));
+    memset(s_test_iv, 0x11, sizeof(s_test_iv));
+    memcpy(buf, "test1234", 8);
+
+    uint32_t length = m1_crypto_encrypt_with_key_iv(
+        buf, 8, sizeof(buf), test_key, iv);
+    TEST_ASSERT_EQUAL(32, length);
+    TEST_ASSERT_EQUAL_MEMORY(iv, buf, sizeof(iv));
+    TEST_ASSERT_EQUAL(8, m1_crypto_decrypt_with_key(buf, length, test_key));
+    TEST_ASSERT_EQUAL_MEMORY("test1234", buf, 8);
+}
+
 void test_different_iv_different_ciphertext(void)
 {
     uint8_t buf1[64], buf2[64];
@@ -441,6 +457,7 @@ int main(void)
 
     /* Determinism */
     RUN_TEST(test_deterministic_with_same_iv);
+    RUN_TEST(test_explicit_iv_overrides_generator);
     RUN_TEST(test_different_iv_different_ciphertext);
 
     /* Key independence */

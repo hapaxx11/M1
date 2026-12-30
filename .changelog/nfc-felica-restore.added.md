@@ -1,0 +1,1 @@
+**NFC: FeliCa saved-block restore** — Card Actions → Restore Dump supports FeliCa block dumps using RFAL's validated unencrypted update command, with confirmation, validity filtering, cancellation, and exact read-back through the existing FeliCa parser. Includes lifecycle tests and a cancellation-only on-device fixture; physical writes require a compatible card and service.

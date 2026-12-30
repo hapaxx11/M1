@@ -58,9 +58,23 @@ typedef struct {
 /**
  * @brief  NFC family info resolved from a device-type string.
  */
+typedef enum {
+    NFC_FILE_FAM_CLASSIC = 0,
+    NFC_FILE_FAM_ULTRALIGHT = 1,
+    NFC_FILE_FAM_DESFIRE = 2,
+    NFC_FILE_FAM_ICLASS = 3,
+    NFC_FILE_FAM_15693 = 4,
+    NFC_FILE_FAM_T4T = 5,
+    NFC_FILE_FAM_FELICA = 6,
+    NFC_FILE_FAM_ST25TB = 7,
+    NFC_FILE_FAM_GENERIC = 8,
+    NFC_FILE_FAM_NTAG4XX = 9,
+    NFC_FILE_FAM_EMV = 10,
+} nfc_file_family_t;
+
 typedef struct {
     uint8_t  tech;        /**< M1NFC_TECH_A/B/F/V (same values as nfc_ctx.h) */
-    uint8_t  family;      /**< M1NFC_FAM_CLASSIC/ULTRALIGHT/… */
+    uint8_t  family;      /**< nfc_file_family_t / M1NFC_FAM_* */
     uint16_t unit_size;   /**< Page/block byte size (Type2=4, Classic=16) */
 } nfc_family_info_t;
 
@@ -106,6 +120,9 @@ typedef struct {
  */
 int nfc_parse_device_type(const char *s, nfc_family_info_t *out);
 int nfc_parse_block_size(const char *s, uint16_t *out);
+bool nfc_uid_reverse(uint8_t *uid, size_t uid_len);
+bool nfc_nfcb_parse_metadata(const char *application_data, const char *protocol_info,
+                             uint8_t application_out[4], uint8_t protocol_out[3]);
 
 /**
  * Parse hex byte sequence from a string.

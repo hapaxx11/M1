@@ -1,0 +1,1 @@
+**NFC: Gallagher supported-card parsing** — Added Classic 1K/4K credential inverse and Cardax marker validation, Momentum's substitution-table decoding, and region/facility/card/issue display. Synthetic host tests cover both capacities and malformed data; saved-card HIL covers the Info workflow.

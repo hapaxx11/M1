@@ -86,9 +86,27 @@ void test_hardfault_entry_captures_stack_before_c_handler(void)
     TEST_ASSERT_NOT_NULL(strstr(handler, "B m1_diag_hardfault_capture"));
 }
 
+void test_default_log_threshold_excludes_warnings_with_override(void)
+{
+    char path[512];
+    char source[4096];
+    snprintf(path, sizeof(path), "%s/m1_csrc/m1_log_debug.h", M1_ROOT);
+    FILE *fp = fopen(path, "rb");
+    TEST_ASSERT_NOT_NULL_MESSAGE(fp, path);
+    size_t len = fread(source, 1, sizeof(source) - 1U, fp);
+    fclose(fp);
+    TEST_ASSERT_LESS_THAN(sizeof(source) - 1U, len);
+    source[len] = '\0';
+    TEST_ASSERT_NOT_NULL(strstr(source, "#define M1_LOG_LEVEL LOG_DEBUG_LEVEL_ERROR"));
+    char *warning = strstr(source, "#define M1_LOG_W(");
+    TEST_ASSERT_NOT_NULL(warning);
+    TEST_ASSERT_NOT_NULL(strstr(warning, "if (M1_LOG_LEVEL >= LOG_DEBUG_LEVEL_WARN)"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
+    RUN_TEST(test_default_log_threshold_excludes_warnings_with_override);
     RUN_TEST(test_boot_report_does_not_call_logging_subsystem);
     RUN_TEST(test_previous_boot_snapshot_precedes_all_stage_updates);
     RUN_TEST(test_hardfault_entry_captures_stack_before_c_handler);

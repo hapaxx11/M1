@@ -26,6 +26,7 @@
 #include "privateprofilestring.h"
 #include "m1_wdt_hw.h"
 #include "lfrfid.h"
+#include "lfrfid_raw_emulate.h"
 #include "lfrfid_tpms_power.h"
 
 #define M1_LOGDB_TAG	"RFID"
@@ -48,12 +49,41 @@ QueueHandle_t	lfrfid_q_hdl;
 TimerHandle_t 	lfrfid_read_timeout_handle;
 TimerHandle_t	lfrfid_carrier_switch_handle;
 volatile lfrfid_carrier_t lfrfid_current_carrier;
+static volatile lfrfid_read_mode_t s_read_mode = LFRFID_READ_MODE_AUTO;
+static StreamBufferHandle_t s_raw_capture_stream = NULL;
+static volatile bool s_raw_capture_active = false;
+static volatile uint32_t s_raw_capture_overruns = 0;
+
+void lfrfid_raw_capture_attach(StreamBufferHandle_t stream)
+{
+    s_raw_capture_overruns = 0;
+    s_raw_capture_stream = stream;
+    s_raw_capture_active = stream != NULL;
+}
+
+void lfrfid_raw_capture_detach(void)
+{
+    s_raw_capture_active = false;
+    s_raw_capture_stream = NULL;
+}
+
+uint32_t lfrfid_raw_capture_overruns(void)
+{
+    return s_raw_capture_overruns;
+}
+
+void lfrfid_set_read_mode(lfrfid_read_mode_t mode)
+{
+    if (mode > LFRFID_READ_MODE_ASK_125_ONLY) mode = LFRFID_READ_MODE_AUTO;
+    s_read_mode = mode;
+}
 
 LFRFID_TAG_INFO lfrfid_tag_info;
 LFRFID_TAG_INFO *lfrfid_tag_info_back;
 LFRFIDProgram *lfrfid_program;
 lfrfid_state_t lfrfid_state;
 uint32_t 	   lfrfid_write_count;
+uint32_t       lfrfid_write_password;
 
 StaticStreamBuffer_t sb_ctrl;
 uint8_t sb_storage[LFR_SBUF_BYTES];
@@ -272,6 +302,7 @@ void lfrfid_Init(void)
 	lfrfid_read_timeout_timer_create();
 	lfrfid_carrier_switch_timer_create();
 	lfrfid_current_carrier = LFRFID_CARRIER_ASK;
+	s_read_mode = LFRFID_READ_MODE_AUTO;
 
 	set_line_buffer_size(512);
 
@@ -301,6 +332,7 @@ void lfrfid_Init(void)
 /*============================================================================*/
 void lfrfid_DeInit(void)
 {
+	lfrfid_raw_emulate_stop();
 	if(lfrfid_task_hdl)
 	{
 		vTaskDelete(lfrfid_task_hdl);
@@ -329,6 +361,21 @@ void lfrfid_DeInit(void)
 	safe_free((void**)&lfrfid_encoded_data.data);
 	safe_free((void**)&lfrfid_program);
 	safe_free((void**)&lfrfid_tag_info_back);
+	lfrfid_state = LFRFID_STATE_IDLE;
+	lfrfid_lock = 0;
+}
+
+bool lfrfid_read_active(void)
+{
+	return lfrfid_lock != 0;
+}
+
+void lfrfid_emulate_stop_sync(void)
+{
+	lfrfid_state = LFRFID_STATE_IDLE;
+	lfrfid_lock = 0;
+	lfrfid_emul_hw_deinit();
+	lfrfid_raw_emulate_stop();
 }
 
 bool lfrfid_tpms_activation_request(bool active)
@@ -496,6 +543,13 @@ void lfrfid_rxThread(void *param)
          * does not expire while continuously decoding RFID edges. */
         m1_wdt_reset();
 
+        if (s_raw_capture_active && s_raw_capture_stream != NULL) {
+            size_t forwarded = xStreamBufferSend(s_raw_capture_stream, batch_buf, n, 0);
+            if (forwarded != n) s_raw_capture_overruns++;
+            vTaskDelay(1);
+            continue;
+        }
+
         /* Determine which feature set to try based on current carrier.
          * The 125/128/134.2 kHz carriers all select the ASK feature set (this
          * routes to the ASK decoders, e.g. FDX-B with its own timing windows
@@ -587,8 +641,11 @@ void lfrfidThread(void *param)
 				task_resume_safe(lfrfid_rx_task_hdl);
 
 				lfrfid_isr_init();
-				lfrfid_current_carrier = LFRFID_CARRIER_ASK;
-				lfrfid_read_hw_init();
+				lfrfid_current_carrier = lfrfid_carrier_first_for_mode(s_read_mode);
+				uint32_t initial_freq;
+				float initial_duty;
+				lfrfid_carrier_params(lfrfid_current_carrier, &initial_freq, &initial_duty);
+				lfrfid_read_hw_init_ex(initial_freq, initial_duty);
 				lfrfid_decoder_begin();
 				lfrfid_tag_info_init();
 
@@ -612,7 +669,7 @@ void lfrfidThread(void *param)
 					float    carrier_duty;
 
 					lfrfid_current_carrier =
-						lfrfid_carrier_next(lfrfid_current_carrier);
+						lfrfid_carrier_next_for_mode(lfrfid_current_carrier, s_read_mode);
 					lfrfid_carrier_params(lfrfid_current_carrier,
 					                      &carrier_freq, &carrier_duty);
 					lfrfid_carrier_switch(carrier_freq, carrier_duty);
@@ -648,7 +705,6 @@ void lfrfidThread(void *param)
 				{
 
 					lfrfid_lock = 0;
-					lfrfid_state = LFRFID_STATE_IDLE;
 
 					lfrfid_read_timeout_stop();
 					lfrfid_carrier_switch_timer_stop();
@@ -656,26 +712,42 @@ void lfrfidThread(void *param)
 					osDelay(10);
 
 					task_suspend_safe(lfrfid_rx_task_hdl);
+					lfrfid_state = LFRFID_STATE_IDLE;
 				}
 
 			}
 			else if(q_item.q_evt_type==Q_EVENT_UI_LFRFID_EMULATE)
 			{
-				lfrfid_state = LFRFID_STATE_EMULATE;
 				lfrfid_encoder_begin(lfrfid_tag_info.protocol,&lfrfid_tag_info);
 				lfrfid_encoder_send(lfrfid_tag_info.protocol,NULL);
 
 			    rfid_rxtx_is_taking_this_irq = 1;
+				lfrfid_state = LFRFID_STATE_EMULATE;
 
+			}
+			else if(q_item.q_evt_type==Q_EVENT_UI_LFRFID_RAW_EMULATE)
+			{
+				if(lfrfid_encoded_data.length > 0 && lfrfid_encoded_data.data != NULL)
+				{
+					lfrfid_state = LFRFID_STATE_EMULATE;
+					lfrfid_encoded_data.index = 0;
+					lfrfid_emul_hw_init();
+					rfid_rxtx_is_taking_this_irq = 1;
+					lfrfid_lock = 1;
+				}
+			}
+			else if(q_item.q_evt_type==Q_EVENT_UI_LFRFID_RAW_REFILL)
+			{
+				lfrfid_raw_emulate_refill();
 			}
 			else if(q_item.q_evt_type==Q_EVENT_UI_LFRFID_EMULATE_STOP)
 			{
-				lfrfid_state = LFRFID_STATE_IDLE;
-				lfrfid_emul_hw_deinit();
-
+				lfrfid_emulate_stop_sync();
 			}
-			else if(q_item.q_evt_type==Q_EVENT_UI_LFRFID_WRITE)
+			else if(q_item.q_evt_type==Q_EVENT_UI_LFRFID_WRITE ||
+			        q_item.q_evt_type==Q_EVENT_UI_LFRFID_WRITE_PASSWORD)
 			{
+				bool set_password = q_item.q_evt_type == Q_EVENT_UI_LFRFID_WRITE_PASSWORD;
 				if(lfrfid_write_count)
 				{
 					lfrfid_lock = 0;
@@ -696,9 +768,13 @@ void lfrfidThread(void *param)
 				lfrfid_state = LFRFID_STATE_WRITE;
 				lfrfid_program->type = LFRFIDProgramTypeT5577;
 				lfrfid_write_begin(lfrfid_tag_info.protocol,&lfrfid_tag_info, lfrfid_program);
-				lfrfid_write_send(lfrfid_tag_info.protocol, NULL);
+				if (set_password)
+					t5577_execute_write_with_password(lfrfid_program, lfrfid_write_password);
+				else
+					lfrfid_write_send(lfrfid_tag_info.protocol, NULL);
 
 				osDelay(1000);
+				lfrfid_state = LFRFID_STATE_IDLE;
 #if 0
 				m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_WRITE_DONE);
 			}

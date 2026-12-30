@@ -1,0 +1,1 @@
+**Infrared: saved and custom remote hold-to-repeat** — holding OK repeats parsed or RAW signals until release, preserves saved protocol repeat flags, and supports RPC-driven hold/release with disconnect cleanup.

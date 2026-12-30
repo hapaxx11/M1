@@ -1,0 +1,1 @@
+**Build: smaller profile float parsing** — Replaced the libc `strtod()` dependency with a bounded parser for the profile format's three-decimal values, reclaiming flash while retaining decimal and exponent input support.

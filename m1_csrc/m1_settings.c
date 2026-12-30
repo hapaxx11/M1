@@ -521,10 +521,7 @@ void settings_lcd_and_notifications(void)
                 uint8_t menu_style = (m1_menu_style <= 2) ? m1_menu_style : 0;
                 m1_menu_style = (menu_style == 0) ? 2 : (menu_style - 1);
                 uint8_t vis = M1_MENU_VIS(LCD_SETTINGS_ITEMS);
-                if (sel >= scroll + vis)
-                    scroll = sel - vis + 1;
-                else if (LCD_SETTINGS_ITEMS <= vis)
-                    scroll = 0;
+                scroll = m1_menu_scroll_selected(sel, vis);
             }
             else if (sel == LCD_SET_DARK_MODE)
                 m1_lcd_set_dark_mode(!m1_dark_mode);
@@ -565,10 +562,7 @@ void settings_lcd_and_notifications(void)
             {
                 m1_menu_style = (m1_menu_style >= 2) ? 0 : (m1_menu_style + 1);
                 uint8_t vis = M1_MENU_VIS(LCD_SETTINGS_ITEMS);
-                if (sel >= scroll + vis)
-                    scroll = sel - vis + 1;
-                else if (LCD_SETTINGS_ITEMS <= vis)
-                    scroll = 0;
+                scroll = m1_menu_scroll_selected(sel, vis);
             }
             else if (sel == LCD_SET_DARK_MODE)
                 m1_lcd_set_dark_mode(!m1_dark_mode);

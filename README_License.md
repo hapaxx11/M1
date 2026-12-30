@@ -436,6 +436,29 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
+## 14. MIFARE Ultralight C public dictionary (GPLv3)
+
+The release SD-card asset archive includes public Ultralight C research/default
+keys from Momentum Firmware.
+
+### Related Files
+
+- `NFC/assets/mf_ultralight_c_dict.nfc`
+- `NFC/assets/SOURCES.md`
+
+### Original Project
+
+https://github.com/Next-Flip/Momentum-Firmware
+
+Source commit: `d3f89dfe2ef6b01839201598e9be1590cba80322`.
+
+### License
+
+GNU General Public License v3.0 (GPLv3). The source dictionary and provenance
+are included in this repository and the release asset archive.
+
+---
+
 ## License Copies
 
 Copies of applicable open source licenses are provided in the `LICENSES/` directory:

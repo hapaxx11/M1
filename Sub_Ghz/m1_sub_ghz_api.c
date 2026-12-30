@@ -20,6 +20,7 @@
 #include "m1_sub_ghz_api.h"
 #include "m1_rf_spi.h"
 #include "subghz_cts_wait.h"
+#include "si446x_frequency.h"
 
 #include "radio_config/si4463_revc2_patch.h"
 #include "radio_config/si4463_revc2_300_rxtx_spacing250_bw200_baud10_error1_10_OOK.h"
@@ -53,9 +54,6 @@
 #define SI446X_FREQ_CONTROL_FRAC_0                  0x03
 #define SI446X_FREQ_CONTROL_CHANNEL_STEP_SIZE_1     0x04
 #define SI446X_FREQ_CONTROL_CHANNEL_STEP_SIZE_0     0x05
-
-/* Crystal frequency — 30 MHz for M1 board */
-#define SI4463_XTAL_FREQ    32000000UL
 
 #define RADIO_COMM_BUFFER_MAX          30
 
@@ -821,6 +819,90 @@ void SI446x_Write_TxFiFo(uint8_t numBytes, uint8_t *pTxData)
  * NEW_MOD_TYPE:  TX_DIRECT_MODE_TYPE	TX_DIRECT_MODE_GPIO	MOD_SOURCE	MOD_TYPE
  */
 /******************************************************************************/
+bool SI446x_Configure_Chat(void)
+{
+    static const uint8_t commands[] = {
+        0x04, 0x11, 0x10, 0x01, 0x00, 0x04,
+        0x06, 0x11, 0x11, 0x03, 0x00, 0x01, 0x46, 0x4C,
+        0x04, 0x11, 0x12, 0x01, 0x00, 0x84,
+        0x08, 0x11, 0x12, 0x05, 0x06, 0x00, 0x00, 0x02, 0x01, 0x00,
+        0x0B, 0x11, 0x12, 0x08, 0x0D,
+        0x00, 0x01, 0x00, 0x00,
+        0x00, 0x3C, 0x00, 0xAA,
+        0x00,
+    };
+    return SI446x_ConfigInit(commands) == SI446X_SUCCESS;
+}
+
+static uint16_t SI446x_Packet_Length(void)
+{
+    si446x_cmd_buffer[0] = SI446X_CMD_ID_PACKET_INFO;
+    SI446x_Send_Cmd(1U, si446x_cmd_buffer);
+    SI446x_Get_Resp(2U, si446x_cmd_buffer);
+    return ((uint16_t)si446x_cmd_buffer[0] << 8U) | si446x_cmd_buffer[1];
+}
+
+static void SI446x_Read_Rx_Fifo(uint8_t *data, uint8_t length)
+{
+    si446x_cmd_buffer[0] = SI446X_CMD_ID_READ_RX_FIFO;
+    radio_spi_trans_inf.pdata_tx = si446x_cmd_buffer;
+    radio_spi_trans_inf.data_len = 1U;
+    radio_spi_trans_inf.trans_type = SPI_TRANS_ASSERT_NSS;
+    m1_spi_hal_trans_req(&radio_spi_trans_inf);
+    radio_spi_trans_inf.trans_type = SPI_TRANS_WRITE_DATA_NO_NSS;
+    m1_spi_hal_trans_req(&radio_spi_trans_inf);
+    radio_spi_trans_inf.pdata_rx = data;
+    radio_spi_trans_inf.data_len = length;
+    radio_spi_trans_inf.trans_type = SPI_TRANS_READ_DATA_NO_NSS;
+    m1_spi_hal_trans_req(&radio_spi_trans_inf);
+    radio_spi_trans_inf.trans_type = SPI_TRANS_DEASSERT_NSS;
+    m1_spi_hal_trans_req(&radio_spi_trans_inf);
+    si446x_CTS_ready = FALSE;
+}
+
+static void SI446x_Packet_Rx_Restart(void)
+{
+    SI446x_FiFoInfo(SI446X_CMD_FIFO_INFO_ARG_FIFO_RX_BIT);
+    SI446x_Start_Rx(0U);
+}
+
+uint8_t SI446x_Read_Packet(uint8_t *data, uint8_t capacity)
+{
+    if (!data) return 0U;
+    SI446x_Get_IntStatus(0U, 0U, 0U);
+    uint8_t pending = si446x_cmd.GET_INT_STATUS.PH_PEND;
+    if ((pending & 0x18U) == 0U) return 0U;
+    bool crc_valid = (pending & 0x10U) != 0U &&
+        ((pending | si446x_cmd.GET_INT_STATUS.PH_STATUS) & 0x08U) == 0U;
+    if (!crc_valid) {
+        SI446x_Packet_Rx_Restart();
+        return 0U;
+    }
+    uint16_t length = SI446x_Packet_Length();
+    SI446x_FiFoInfo(0U);
+    uint8_t available = si446x_cmd.FIFO_INFO.RX_FIFO_COUNT;
+    bool valid = crc_valid && length > 0U && length <= capacity && length <= available;
+    if (valid) SI446x_Read_Rx_Fifo(data, (uint8_t)length);
+    SI446x_Packet_Rx_Restart();
+    return valid ? (uint8_t)length : 0U;
+}
+
+bool SI446x_Send_Packet(uint8_t *data, uint8_t length)
+{
+    if (!data || length == 0U || length > 60U) return false;
+    uint8_t packet[61];
+    packet[0] = length;
+    memcpy(packet + 1U, data, length);
+    SI446x_Start_Tx(0U, packet, length + 1U);
+    for (uint8_t i = 0U; i < 100U; i++) {
+        SI446x_Get_IntStatus(0U, 0U, 0U);
+        if ((si446x_cmd.GET_INT_STATUS.PH_PEND & 0x20U) != 0U) return true;
+        m1_wdt_reset();
+        HAL_Delay(1U);
+    }
+    return false;
+}
+
 void SI446x_Change_ModType(uint8_t NEW_MOD_TYPE)
 {
     si446x_cmd_buffer[0] = SI446X_CMD_ID_SET_PROPERTY;
@@ -1171,7 +1253,7 @@ void radio_set_antenna_mode(tRadioAntennaMode mode)
  * freq_hz: desired frequency in Hz (e.g., 433920000 for 433.92 MHz)
  *
  * Si4463 frequency formula:
- *   f = (f_xtal / outdiv) * (INTE + FRAC / 2^19)
+ *   f = (2 * f_xtal / outdiv) * (INTE + FRAC / 2^19)
  *
  * outdiv depends on the frequency band:
  *   142-284 MHz: outdiv=24, band=5
@@ -1185,41 +1267,18 @@ void radio_set_antenna_mode(tRadioAntennaMode mode)
 /******************************************************************************/
 void SI446x_Set_Frequency(uint32_t freq_hz)
 {
-    uint8_t outdiv, clkgen_band;
-    uint32_t inte;
-    uint32_t frac;
-    double f_pfd;
-
-    /* Select output divider and MODEM_CLKGEN_BAND based on frequency.
-     * XTAL = 32 MHz. BAND→outdiv: 0→4, 1→10, 2→8, 3→12.
-     * VCO range is 3.4–4.2 GHz. */
-    if (freq_hz >= 850000000UL) {
-        outdiv = 4;  clkgen_band = 0x08;  /* BAND=0, SY_SEL=1 */
-    } else if (freq_hz >= 420000000UL) {
-        outdiv = 8;  clkgen_band = 0x0A;  /* BAND=2, SY_SEL=1 */
-    } else if (freq_hz >= 340000000UL) {
-        outdiv = 10; clkgen_band = 0x09;  /* BAND=1, SY_SEL=1 */
-    } else {
-        outdiv = 12; clkgen_band = 0x0B;  /* BAND=3, SY_SEL=1 */
-    }
-
-    /* f_pfd = 2 * XTAL / outdiv (phase-frequency detector rate) */
-    f_pfd = (2.0 * SI4463_XTAL_FREQ) / outdiv;
-
-    /* fc = (INTE + FRAC/2^19) * f_pfd
-     * Pick INTE = floor(fc/f_pfd) - 1 so FRAC > 2^19 (WDS convention) */
-    inte = (uint32_t)((double)freq_hz / f_pfd) - 1;
-    frac = (uint32_t)(((double)freq_hz / f_pfd - (double)inte) * 524288.0 + 0.5);
+    Si446xFrequencyWords words;
+    si446x_frequency_words(freq_hz, &words);
 
     /* Write FREQ_CONTROL: INTE, FRAC[2:0] */
     si446x_cmd_buffer[0] = SI446X_CMD_ID_SET_PROPERTY;
     si446x_cmd_buffer[1] = SI446X_GROUP_FREQ_CONTROL;
     si446x_cmd_buffer[2] = 4;
     si446x_cmd_buffer[3] = SI446X_FREQ_CONTROL_INTE;
-    si446x_cmd_buffer[4] = (uint8_t)inte;
-    si446x_cmd_buffer[5] = (uint8_t)((frac >> 16) & 0xFF);
-    si446x_cmd_buffer[6] = (uint8_t)((frac >> 8) & 0xFF);
-    si446x_cmd_buffer[7] = (uint8_t)(frac & 0xFF);
+    si446x_cmd_buffer[4] = words.inte;
+    si446x_cmd_buffer[5] = (uint8_t)(words.frac >> 16);
+    si446x_cmd_buffer[6] = (uint8_t)(words.frac >> 8);
+    si446x_cmd_buffer[7] = (uint8_t)words.frac;
     SI446x_Send_Cmd(8, si446x_cmd_buffer);
 
     /* Write MODEM_CLKGEN_BAND to match the output divider */
@@ -1227,6 +1286,6 @@ void SI446x_Set_Frequency(uint32_t freq_hz)
     si446x_cmd_buffer[1] = SI446X_GROUP_MODEM;
     si446x_cmd_buffer[2] = 1;
     si446x_cmd_buffer[3] = 0x51; /* MODEM_CLKGEN_BAND */
-    si446x_cmd_buffer[4] = clkgen_band;
+    si446x_cmd_buffer[4] = words.clkgen_band;
     SI446x_Send_Cmd(5, si446x_cmd_buffer);
 }

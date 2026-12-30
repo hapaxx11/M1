@@ -168,7 +168,7 @@ changes; host decoder/encoder suites own per-protocol correctness. Set
 requested or a shared protocol-specific editor change makes it relevant.
 
 The active `ble-spam`, `tx-menu-audit`, `subghz-flex4-tx-rx`,
-`c3-firmware-flash`, and `subghz-weather-station-rx` cases, plus the
+`subghz-cli-carrier`, `c3-firmware-flash`, and `subghz-weather-station-rx` cases, plus the
 external-fixture `subghz-weather-station-rx` case, run only when selected
 explicitly with `--test`; they are excluded from default runs and unfiltered PR
 updates. `c3-firmware-flash` requires local C3 and Hapax CRC-augmented images in
@@ -203,6 +203,12 @@ Weather Station case. Keep reporting logic covered by ordinary `unittest`; do no
 run HIL in cloud CI. Unsuitable scenarios need a documented reason in the PR
 instead of a flaky or manual-only registered test.
 
+`rfid-rpc-emulate` covers two typed plus one RAW saved-key RPC emulation session, typed write sequencing, automatic/PSK bounded reads, active-state/mode and malformed-file rejection, fixture cleanup, and re-entry without claiming a physical tag write or independent off-air reception.
+
+`nfc-rpc-emulate` covers two 10-byte-UID saved-card RPC load/start/stop cycles with SAK `0x08` and Type 4 + NFC-DEP `0x60`; the second fixture includes saved ATS interface and historical bytes. It checks active-state and malformed-file rejection, fixture cleanup, and re-entry without claiming external-reader interoperability or observing the emitted ATS. `nfc-cli-emulate` covers positional, `-f`, and `--file` NFC-A sessions plus NFC-V, SLIX, and synthetic 231-page NTAG I2C saved-card sessions with signature/counter/tearing metadata, plus a password-protected NTAG213 with UID-mirror/AUTH0/PROT/CFGLCK/PWD/PACK configuration, all with cleanup and without external-reader reception claims.
+
+`nfc-bip-info` loads a synthetic Classic 1K card, opens summary/top-up/charge pages with newest-first history, and removes the fixture. `nfc-charliecard-info` loads a synthetic Classic 1K card, opens summary, dates, and rotated transaction history, advances selection, and removes the fixture. `nfc-kazan-info` loads a synthetic Classic 1K card, opens tariff summary and validity/last-trip pages, and removes the fixture. `nfc-gallagher-info` loads a synthetic Classic 1K card, opens decoded credential Info, and removes the fixture. `nfc-zolotaya-info` loads a synthetic Classic 1K card, opens balance/refill/trip/details pages, and removes the fixture. `nfc-zolotaya-online-info` loads a synthetic Online card, opens card/tariff/region Info, and removes the fixture. `nfc-skylanders-info` loads a synthetic sector-zero key and figure ID, stages the name resource only when absent, opens name/ID Info, and removes temporary fixtures. `nfc-disney-infinity-info` loads a synthetic seven-byte UID and SHA-1-derived key, opens Info, and removes the fixture. `nfc-saflok-info` loads a synthetic encrypted record, opens identity/access/start/expiry pages, and removes the fixture. `nfc-opal-info` verifies the exact summary framebuffer, opens journey Info, and removes the fixture. `nfc-smartrider-info` loads a synthetic Classic 1K card, opens summary and trip history, advances the selected trip, and removes the fixture. `nfc-cli-mfu` checks block read/write argument rejection, two no-card sessions, cleanup, and subsequent RPC without a physical-write claim. `nfc-cli-field` performs two field reads and a subsequent CLI RPC while accepting either ambient result and requiring complete detector cleanup. `nfc-cli-apdu` rejects malformed input and checks automatic/4A/4B/15 APDU no-card failure, cleanup, and subsequent RPC without claiming a live card response. `nfc-cli-scanner` checks plain/tree no-card protocol reports and subsequent RPC without recording card identifiers. `nfc-cli-raw` checks NFC-A/B/F/V raw CRC/select/timeout arguments, six no-card sessions including keep/reuse/cleanup, and RPC recovery without claiming live reception or verifying field state; raw card/reader interoperability requires compatible fixtures. `nfc-cli-dump` checks protocol/key arguments and no-card dump timeouts, malformed input, fixture preservation, and subsequent RPC without claiming a live card save. `nfc-cli-emulate` covers seven saved-card listener sessions and cleanup without claiming external-reader reception.
+
 Every menu feature must also appear in its module's recursive audit. Whenever a
 change could have altered menu coverage or behavior, inspect and update that
 audit even if the change was not intended to affect UI. Safe entry/exit coverage
@@ -217,7 +223,7 @@ from that guide, including during review-only work. Select those IDs with
 an unfiltered full run. Add the unchecked IDs to the PR HIL section when
 authorized; otherwise put the suggestion in the review. Never invent IDs, mark
 unrun cases as passed, or edit a remote PR without permission.
-Sub-GHz has sixteen registered receiver cases: `subghz-read-raw-start`
+Sub-GHz has eighteen registered receiver cases: `subghz-cli-rx` (two bounded no-fixture CLI listeners, argument rejection, and subsequent RPC without a live-decode claim), `subghz-cli-rx-raw` (two bounded RAW listeners without logging ambient samples), `subghz-read-raw-start`
 (fresh entry/re-entry in Start/REC mode), `subghz-fsk-tuner-stability`
 (FM238 Timing Tuner with the original setting restored), independent clean-boot
 Read checks for every other general modem profile (`subghz-am270-rx`,
@@ -253,9 +259,11 @@ receiver/decode/pass/fail outcomes. Never log or persist station protocol, ID,
 channel, measurements, RSSI, frequency, pulse timings, or raw display data.
 Smart ID handoff and live Honda V1/Kia decoding need an external transmitter
 and must use a bounded guided validation, not an automated single-device case.
-The opt-in `stm32-ota-catalog` and `esp32-ota-catalog` cases require a live WiFi connection and GitHub access. They open Hapax and SiN360 release lists and cancel before downloading. Missing hardware remains a SKIP; an observed catalog or network failure must remain a failed/unrun result rather than becoming a pass.
+`settings-text-size` cycles all three visible text-size frames and restores the original setting; `settings-power-reboot-visual` checks the exact Reboot confirmation text region after the shared-font consolidation, then verifies reboot/reconnect and subsequent RPC. The opt-in `stm32-ota-catalog` and `esp32-ota-catalog` cases require a live WiFi connection and GitHub access. They open Hapax and SiN360 release lists and cancel before downloading. Each source is temporarily limited to one release to avoid unrelated paginated history, with one bounded reconnect/retry and exact source-file restoration. Missing hardware remains a SKIP; an observed catalog or network failure must remain a failed/unrun result rather than becoming a pass.
 
-`external-game-apps` launches all fourteen bundled external apps, checks CAN
+`ir-cli-rx` checks bounded decoded reception and subsequent RPC. `ir-learn-cancel` checks main Learn entry/cancel/re-entry without claiming live RAW capture. `ir-custom-move` stages three synthetic custom buttons, moves the first to the last through the destination picker, verifies file order, exercises held Send release, and removes the fixture. `ir-raw-tx` covers click and RPC-held saved-RAW transmission, repetition beyond one frame, release, and RPC recovery. The recursive audit also covers Move cancellation and the shifted Delete action. `ir-cli-decode` converts a synthetic NEC RAW fixture, verifies the parsed output file and console-only decode, rejects identical input/output paths, and removes both fixtures without RF activity.
+
+`external-game-apps` launches all fourteen bundled external apps and rejects the observed missing-symbol error frame, checks CAN
 Sniffer start/stop/re-entry and Send Frame/Saved lifecycle without transmitting,
 checks native RPC while Meshtastic still owns USART1, then stages a temporary
 root-installed legacy app and verifies its category, launch, BACK, and deletion.

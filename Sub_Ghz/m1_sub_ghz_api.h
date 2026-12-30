@@ -55,7 +55,7 @@
 #define MODEM_MOD_TYPE_2GFSK			0b00000101
 
 #define RADIO_PACKET_LEN_MAX			25 // This number must match the one set in WDS!
-#define RF_PACKET_LEN_MAX				40
+#define RF_PACKET_LEN_MAX				61
 #define RADIO_XX_CONFIGURATION_DATA_RADIO_PACKET_LENGTH		RADIO_PACKET_LEN_MAX
 
 typedef struct
@@ -98,6 +98,9 @@ void SI446x_GPIO_Config(uint8_t GPIO0, uint8_t GPIO1, uint8_t GPIO2, uint8_t GPI
 void SI446x_Change_Modem_OOK_PDTC(uint8_t NEW_PDTC);
 void SI446x_Get_IntStatus(uint8_t PH_CLR_PEND, uint8_t MODEM_CLR_PEND, uint8_t CHIP_CLR_PEND);
 void SI446x_Change_State(uint8_t NEXT_STATE1);
+bool SI446x_Configure_Chat(void);
+uint8_t SI446x_Read_Packet(uint8_t *data, uint8_t capacity);
+bool SI446x_Send_Packet(uint8_t *data, uint8_t length);
 void SI446x_Start_Rx(uint8_t channel);
 void SI446x_Change_Radio_Setting(uint8_t mode, uint8_t pa_power);
 void SI446x_Set_Tx_Power(uint8_t power);

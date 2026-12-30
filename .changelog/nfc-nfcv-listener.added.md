@@ -1,0 +1,1 @@
+**NFC: ISO15693 saved-card listener** — Added bounded NFC-V inventory, session state, block read/write, locking, security, AFI/DSFID, and system-information responses through the existing NFC worker and transparent RFAL transport. Physical reader interoperability requires a compatible fixture.

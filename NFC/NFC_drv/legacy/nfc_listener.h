@@ -28,11 +28,22 @@ typedef enum {
     EMU_PERSONA_T2T,
     EMU_PERSONA_MFC,    /* MIFARE Classic emulation (Crypto-1) */
     EMU_PERSONA_RAW,    /* Use ATQA/SAK from read card as-is */
+    EMU_PERSONA_NFCV,   /* Transparent ISO15693 listener */
 } EmuPersona_t;
 
 static inline bool nfc_listener_uses_t2t_direct_loop(EmuPersona_t persona)
 {
     return persona == EMU_PERSONA_T2T || persona == EMU_PERSONA_RAW;
+}
+
+static inline uint8_t nfc_listener_uid_bytes(uint8_t length)
+{
+    return length == 10U ? 10U : (length == 7U ? 7U : 4U);
+}
+
+static inline bool nfc_listener_is_t4t_sak(uint8_t sak)
+{
+    return sak == 0x20U || sak == 0x60U;
 }
 
 /**

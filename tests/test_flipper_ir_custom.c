@@ -362,6 +362,48 @@ void test_append_invalid_sig_returns_false(void)
     TEST_ASSERT_FALSE(flipper_ir_append_signal(g_tmppath, &sig));
 }
 
+void test_move_signal_forward_and_backward(void)
+{
+    char names[3][FLIPPER_IR_NAME_MAX_LEN];
+    write_test_file(g_tmppath, 3);
+    TEST_ASSERT_TRUE(flipper_ir_move_signal(g_tmppath, 0, 2));
+    TEST_ASSERT_EQUAL_UINT16(3, read_names(g_tmppath, names, 3));
+    TEST_ASSERT_EQUAL_STRING("Sig1", names[0]);
+    TEST_ASSERT_EQUAL_STRING("Sig2", names[1]);
+    TEST_ASSERT_EQUAL_STRING("Sig0", names[2]);
+
+    TEST_ASSERT_TRUE(flipper_ir_move_signal(g_tmppath, 2, 0));
+    TEST_ASSERT_EQUAL_UINT16(3, read_names(g_tmppath, names, 3));
+    TEST_ASSERT_EQUAL_STRING("Sig0", names[0]);
+    TEST_ASSERT_EQUAL_STRING("Sig1", names[1]);
+    TEST_ASSERT_EQUAL_STRING("Sig2", names[2]);
+}
+
+void test_move_signal_same_and_out_of_range_preserve_file(void)
+{
+    write_test_file(g_tmppath, 3);
+    TEST_ASSERT_TRUE(flipper_ir_move_signal(g_tmppath, 1, 1));
+    TEST_ASSERT_FALSE(flipper_ir_move_signal(g_tmppath, 1, 3));
+    TEST_ASSERT_FALSE(flipper_ir_move_signal(g_tmppath, 3, 0));
+    TEST_ASSERT_FALSE(flipper_ir_move_signal(NULL, 0, 0));
+    TEST_ASSERT_EQUAL_UINT16(3, flipper_ir_count_signals(g_tmppath));
+}
+
+void test_move_signal_preserves_signal_fields(void)
+{
+    flipper_file_t ff;
+    flipper_ir_signal_t sig;
+    write_test_file(g_tmppath, 2);
+    TEST_ASSERT_TRUE(flipper_ir_move_signal(g_tmppath, 1, 0));
+    TEST_ASSERT_TRUE(flipper_ir_open(&ff, g_tmppath));
+    TEST_ASSERT_TRUE(flipper_ir_read_signal(&ff, &sig));
+    TEST_ASSERT_EQUAL_STRING("Sig1", sig.name);
+    TEST_ASSERT_EQUAL_UINT8(IRMP_NEC_PROTOCOL, sig.parsed.protocol);
+    TEST_ASSERT_EQUAL_UINT16(0x01, sig.parsed.address);
+    TEST_ASSERT_EQUAL_UINT16(0x02, sig.parsed.command);
+    ff_close(&ff);
+}
+
 /* ======================================================================= */
 /* flipper_ir_raw_feed_t                                                    */
 /* ======================================================================= */
@@ -501,9 +543,101 @@ void test_sequence_create_rename_delete_append(void)
     TEST_ASSERT_EQUAL_STRING("Mute",   names[2]);
 }
 
+void test_find_raw_skips_other_types_and_preserves_raw_payload(void)
+{
+    flipper_file_t ff;
+    flipper_ir_signal_t signal;
+    FILE *f = fopen(g_tmppath, "w");
+    TEST_ASSERT_NOT_NULL(f);
+    fprintf(f, "Filetype: IR signals file\nVersion: 1\n\n#\n"
+               "name: Target\ntype: parsed\nprotocol: NEC\n"
+               "address: 01 00 00 00\ncommand: 02 00 00 00\n\n#\n"
+               "name: Target\ntype: raw\nfrequency: 38000\n"
+               "duty_cycle: 0.330000\ndata: 9000 4500 560\n\n#\n"
+               "name: Other\ntype: raw\nfrequency: 36000\n"
+               "duty_cycle: 0.330000\ndata: 100 100\n");
+    fclose(f);
+
+    TEST_ASSERT_TRUE(flipper_ir_open(&ff, g_tmppath));
+    TEST_ASSERT_TRUE(flipper_ir_find_raw(&ff, "Target", &signal));
+    TEST_ASSERT_EQUAL_STRING("Target", signal.name);
+    TEST_ASSERT_EQUAL_UINT16(3, signal.raw.sample_count);
+    TEST_ASSERT_EQUAL_UINT32(38000, signal.raw.frequency);
+    TEST_ASSERT_EQUAL_INT32(4500, signal.raw.samples[1]);
+    TEST_ASSERT_FALSE(flipper_ir_find_raw(&ff, "Missing", &signal));
+    ff_close(&ff);
+
+    TEST_ASSERT_FALSE(flipper_ir_find_raw(NULL, "Target", &signal));
+    TEST_ASSERT_FALSE(flipper_ir_find_raw(&ff, NULL, &signal));
+    TEST_ASSERT_FALSE(flipper_ir_find_raw(&ff, "Target", NULL));
+}
+
+void test_load_commands_reads_signal_metadata_and_obeys_capacity(void)
+{
+    ir_universal_cmd_t commands[3];
+    write_test_file(g_tmppath, 3);
+
+    TEST_ASSERT_EQUAL_UINT16(3, flipper_ir_load_commands(g_tmppath, commands, 3));
+    TEST_ASSERT_EQUAL_STRING("Sig0", commands[0].name);
+    TEST_ASSERT_EQUAL_STRING("Sig2", commands[2].name);
+    TEST_ASSERT_EQUAL_HEX16(2, commands[2].address);
+    TEST_ASSERT_EQUAL_HEX16(3, commands[2].command);
+    TEST_ASSERT_TRUE(commands[2].valid);
+    TEST_ASSERT_FALSE(commands[2].is_raw);
+
+    TEST_ASSERT_EQUAL_UINT16(2, flipper_ir_load_commands(g_tmppath, commands, 2));
+}
+
+void test_load_commands_accepts_library_raw_signals(void)
+{
+    ir_universal_cmd_t command;
+    FILE *f = fopen(g_tmppath, "w");
+    TEST_ASSERT_NOT_NULL(f);
+    fprintf(f, "Filetype: IR library file\nVersion: 1\n\n#\n"
+               "name: RawPower\ntype: raw\nfrequency: 38000\n"
+               "duty_cycle: 0.330000\ndata: 9000 4500\n");
+    fclose(f);
+
+    TEST_ASSERT_EQUAL_UINT16(1, flipper_ir_load_commands(g_tmppath, &command, 1));
+    TEST_ASSERT_EQUAL_STRING("RawPower", command.name);
+    TEST_ASSERT_TRUE(command.valid);
+    TEST_ASSERT_TRUE(command.is_raw);
+    TEST_ASSERT_EQUAL_UINT32(38000, command.raw_freq);
+    TEST_ASSERT_EQUAL_UINT16(2, command.raw_count);
+}
+
+void test_load_commands_rejects_invalid_inputs(void)
+{
+    ir_universal_cmd_t command;
+    FILE *f = fopen(g_tmppath, "w");
+    TEST_ASSERT_NOT_NULL(f);
+    fprintf(f, "Filetype: invalid\nVersion: 1\n");
+    fclose(f);
+
+    TEST_ASSERT_EQUAL_UINT16(0, flipper_ir_load_commands(g_tmppath, &command, 1));
+    TEST_ASSERT_EQUAL_UINT16(0, flipper_ir_load_commands(g_tmppath2, &command, 1));
+    TEST_ASSERT_EQUAL_UINT16(0, flipper_ir_load_commands(NULL, &command, 1));
+    TEST_ASSERT_EQUAL_UINT16(0, flipper_ir_load_commands(g_tmppath, NULL, 1));
+    TEST_ASSERT_EQUAL_UINT16(0, flipper_ir_load_commands(g_tmppath, &command, 0));
+}
+
 /* ======================================================================= */
 /* main                                                                     */
 /* ======================================================================= */
+
+void test_find_signal_selects_valid_name_or_index(void)
+{
+    flipper_ir_signal_t sig;
+    write_test_file(g_tmppath, 3);
+    TEST_ASSERT_TRUE(flipper_ir_find_signal(g_tmppath, 1, NULL, &sig));
+    TEST_ASSERT_EQUAL_STRING("Sig1", sig.name);
+    TEST_ASSERT_EQUAL_UINT16(2, sig.parsed.command);
+    TEST_ASSERT_TRUE(flipper_ir_find_signal(g_tmppath, 0, "Sig2", &sig));
+    TEST_ASSERT_EQUAL_UINT16(3, sig.parsed.command);
+    TEST_ASSERT_FALSE(flipper_ir_find_signal(g_tmppath, 3, NULL, &sig));
+    TEST_ASSERT_FALSE(flipper_ir_find_signal(g_tmppath, 0, "Missing", &sig));
+    TEST_ASSERT_FALSE(flipper_ir_find_signal(NULL, 0, NULL, &sig));
+}
 
 int main(void)
 {
@@ -537,6 +671,11 @@ int main(void)
     RUN_TEST(test_append_null_sig_returns_false);
     RUN_TEST(test_append_invalid_sig_returns_false);
 
+    /* move */
+    RUN_TEST(test_move_signal_forward_and_backward);
+    RUN_TEST(test_move_signal_same_and_out_of_range_preserve_file);
+    RUN_TEST(test_move_signal_preserves_signal_fields);
+
     /* raw_feed */
     RUN_TEST(test_raw_feed_init);
     RUN_TEST(test_raw_feed_init_null_name_uses_default);
@@ -549,6 +688,13 @@ int main(void)
     RUN_TEST(test_raw_feed_finish_after_overflow_returns_false);
     RUN_TEST(test_raw_feed_null_init_no_crash);
     RUN_TEST(test_raw_feed_null_push_returns_false);
+
+    /* shared command and RAW loaders */
+    RUN_TEST(test_find_signal_selects_valid_name_or_index);
+    RUN_TEST(test_find_raw_skips_other_types_and_preserves_raw_payload);
+    RUN_TEST(test_load_commands_reads_signal_metadata_and_obeys_capacity);
+    RUN_TEST(test_load_commands_accepts_library_raw_signals);
+    RUN_TEST(test_load_commands_rejects_invalid_inputs);
 
     /* combined sequence */
     RUN_TEST(test_sequence_create_rename_delete_append);

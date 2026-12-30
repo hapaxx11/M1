@@ -1,0 +1,1 @@
+**NFC: ST25TB saved-block restore** — Card Actions → Restore Dump now supports typed ST25TB files with confirmation, validity filtering, cancellation, and RFAL write/read-back verification. System OTP data is preserved rather than written. Includes lifecycle tests and a cancellation-only on-device fixture; physical writes require a compatible card.

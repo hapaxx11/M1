@@ -1012,6 +1012,8 @@ add_executable(test_subghz_registry
     ${M1_ROOT}/Sub_Ghz/subghz_protocol_ignore.c
     ${M1_ROOT}/Sub_Ghz/subghz_signal_format.c
     ${M1_ROOT}/Sub_Ghz/subghz_signal_fields.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_decoder.c
+    ${M1_ROOT}/Sub_Ghz/protocols/m1_princeton_decode.c
     ${M1_ROOT}/Sub_Ghz/subghz_keeloq.c
     ${M1_ROOT}/Sub_Ghz/subghz_nice_flor_s.c
     ${M1_ROOT}/Sub_Ghz/subghz_came_atomo.c
@@ -1025,7 +1027,8 @@ target_include_directories(test_subghz_registry PRIVATE
     ${M1_ROOT}/Sub_Ghz
 )
 target_link_libraries(test_subghz_registry PRIVATE unity)
-target_compile_definitions(test_subghz_registry PRIVATE SUBGHZ_SIGNAL_FORMAT_REAL)
+target_compile_definitions(test_subghz_registry PRIVATE
+    SUBGHZ_SIGNAL_FORMAT_REAL M1_TEST_REAL_PRINCETON_DECODE)
 if(TARGET sanitizers)
     target_link_libraries(test_subghz_registry PRIVATE sanitizers)
 endif()
@@ -1290,6 +1293,7 @@ add_executable(test_subghz_protocol_decode
     ${M1_ROOT}/Sub_Ghz/subghz_weather_parse.c
     ${M1_ROOT}/m1_csrc/bit_util.c
     ${STUBS_DIR}/subghz_decode_impl.c
+    ${M1_ROOT}/Sub_Ghz/subghz_raw_decoder.c
 )
 target_include_directories(test_subghz_protocol_decode PRIVATE
     ${STUBS_DIR}
@@ -2513,6 +2517,7 @@ target_include_directories(test_subghz_raw_decoder PRIVATE
     ${M1_ROOT}/Sub_Ghz
 )
 target_link_libraries(test_subghz_raw_decoder PRIVATE unity)
+target_link_options(test_subghz_raw_decoder PRIVATE -Wl,--wrap=malloc -Wl,--wrap=free)
 if(TARGET sanitizers)
     target_link_libraries(test_subghz_raw_decoder PRIVATE sanitizers)
 endif()
@@ -2928,6 +2933,7 @@ add_executable(test_flipper_ir
     ${M1_ROOT}/m1_csrc/flipper_ir.c
     ${M1_ROOT}/m1_csrc/flipper_file.c
     ${M1_ROOT}/m1_csrc/ir_signal_record.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
 )
 target_include_directories(test_flipper_ir PRIVATE
     ${STUBS_DIR}
@@ -2970,6 +2976,7 @@ add_executable(test_flipper_ir_custom
     ${M1_ROOT}/m1_csrc/flipper_ir.c
     ${M1_ROOT}/m1_csrc/flipper_file.c
     ${M1_ROOT}/m1_csrc/ir_signal_record.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
 )
 target_include_directories(test_flipper_ir_custom PRIVATE
     ${STUBS_DIR}
@@ -2992,6 +2999,7 @@ add_executable(test_flipper_nfc
     test_flipper_nfc.c
     ${M1_ROOT}/m1_csrc/flipper_nfc.c
     ${M1_ROOT}/m1_csrc/flipper_file.c
+    ${M1_ROOT}/m1_csrc/nfc_file_parse.c
 )
 target_include_directories(test_flipper_nfc PRIVATE
     ${STUBS_DIR}
@@ -3091,6 +3099,7 @@ add_executable(test_lfrfid_remaining
     ${M1_ROOT}/lfrfid/lfrfid_protocol_viking.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_electra.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_gallagher.c
+    ${M1_ROOT}/m1_csrc/gallagher_table.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_jablotron.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_pac_stanley.c
     ${M1_ROOT}/lfrfid/lfrfid_protocol_securakey.c
@@ -3183,6 +3192,21 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME picopass_cipher COMMAND test_picopass_cipher)
 
+add_executable(test_nfc_ulc_auth
+    test_nfc_ulc_auth.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/nfc_ulc_auth.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass/picopass_des.c
+)
+target_include_directories(test_nfc_ulc_auth PRIVATE
+    ${M1_ROOT}/NFC/NFC_drv/legacy
+    ${M1_ROOT}/NFC/NFC_drv/legacy/picopass
+)
+target_link_libraries(test_nfc_ulc_auth PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_ulc_auth PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_ulc_auth COMMAND test_nfc_ulc_auth)
+
 # PicoPass transport mode and timing with a mocked RFAL decoder.
 add_executable(test_picopass_poller
     test_picopass_poller.c
@@ -3264,6 +3288,19 @@ if(TARGET sanitizers)
     target_link_libraries(test_lfrfid_carrier PRIVATE sanitizers)
 endif()
 add_test(NAME lfrfid_carrier COMMAND test_lfrfid_carrier)
+
+add_executable(test_lfrfid_raw_file
+    test_lfrfid_raw_file.c
+    ${M1_ROOT}/lfrfid/lfrfid_raw_file.c
+)
+target_include_directories(test_lfrfid_raw_file PRIVATE
+    ${M1_ROOT}/lfrfid
+)
+target_link_libraries(test_lfrfid_raw_file PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_lfrfid_raw_file PRIVATE sanitizers)
+endif()
+add_test(NAME lfrfid_raw_file COMMAND test_lfrfid_raw_file)
 
 # ------------------------------------------------------------------
 # TIM5 calls ISR-safe FreeRTOS APIs, so its priority must not exceed the
@@ -3375,18 +3412,33 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME fw_source_releases COMMAND test_fw_source_releases)
 
+add_executable(test_ota_assets
+    test_ota_assets.c
+    ${M1_ROOT}/m1_csrc/m1_ota_assets.c
+    ${M1_ROOT}/m1_csrc/espnow_file_transfer.c
+)
+target_include_directories(test_ota_assets PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_ota_assets PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_ota_assets PRIVATE sanitizers)
+endif()
+add_test(NAME ota_assets COMMAND test_ota_assets)
+
 # ------------------------------------------------------------------
 # Module under test: RPC CRC-16/CCITT (frame integrity)
-# Tests the table-driven CRC-16 used by the M1 RPC binary protocol.
-# Uses a standalone copy of the CRC functions from m1_rpc.c to avoid
-# HAL/RTOS/USB dependencies.
+# Tests the shared table-driven CRC-16 used by the M1 RPC binary protocol.
 # ------------------------------------------------------------------
 add_executable(test_rpc_crc16
     test_rpc_crc16.c
     ${STUBS_DIR}/rpc_crc16_impl.c
+    ${M1_ROOT}/m1_csrc/crc16_ccitt.c
 )
 target_include_directories(test_rpc_crc16 PRIVATE
     ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
 )
 target_link_libraries(test_rpc_crc16 PRIVATE unity)
 if(TARGET sanitizers)
@@ -3404,6 +3456,7 @@ add_executable(test_rpc_parse
     test_rpc_parse.c
     ${STUBS_DIR}/rpc_parse_impl.c
     ${STUBS_DIR}/rpc_crc16_impl.c
+    ${M1_ROOT}/m1_csrc/crc16_ccitt.c
 )
 target_include_directories(test_rpc_parse PRIVATE
     ${STUBS_DIR}
@@ -3526,9 +3579,25 @@ add_test(NAME rgb_backlight COMMAND test_rgb_backlight)
 #   ir_str_contains_icase()    — case-insensitive substring search
 # Stubs: irmp.h (protocol constants only)
 # ------------------------------------------------------------------
+add_executable(test_subghz_cli_parse
+    test_subghz_cli_parse.c
+    ${M1_ROOT}/Sub_Ghz/subghz_cli_parse.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
+)
+target_include_directories(test_subghz_cli_parse PRIVATE
+    ${M1_ROOT}/Sub_Ghz
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_subghz_cli_parse PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_subghz_cli_parse PRIVATE sanitizers)
+endif()
+add_test(NAME subghz_cli_parse COMMAND test_subghz_cli_parse)
+
 add_executable(test_ir_signal_record
     test_ir_signal_record.c
     ${M1_ROOT}/m1_csrc/ir_signal_record.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
 )
 target_include_directories(test_ir_signal_record PRIVATE
     ${M1_ROOT}/m1_csrc
@@ -3628,6 +3697,7 @@ add_test(NAME fw_selfflash_mask COMMAND test_fw_selfflash_mask)
 add_executable(test_ir_search
     test_ir_search.c
     ${M1_ROOT}/m1_csrc/ir_signal_record.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
 )
 target_include_directories(test_ir_search PRIVATE
     ${M1_ROOT}/m1_csrc
@@ -3647,6 +3717,7 @@ add_test(NAME ir_search COMMAND test_ir_search)
 add_executable(test_ir_cmd_parse
     test_ir_cmd_parse.c
     ${M1_ROOT}/m1_csrc/ir_signal_record.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
 )
 target_include_directories(test_ir_cmd_parse PRIVATE
     ${M1_ROOT}/m1_csrc
@@ -3667,6 +3738,7 @@ add_executable(test_ir_button_map
     test_ir_button_map.c
     ${M1_ROOT}/m1_csrc/ir_button_map.c
     ${M1_ROOT}/m1_csrc/ir_signal_record.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
 )
 target_include_directories(test_ir_button_map PRIVATE
     ${M1_ROOT}/m1_csrc
@@ -3748,6 +3820,18 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME nfc_listener COMMAND test_nfc_listener)
 
+add_executable(test_nfc_worker_lifecycle
+    test_nfc_worker_lifecycle.c
+)
+target_compile_definitions(test_nfc_worker_lifecycle PRIVATE
+    M1_ROOT="${M1_ROOT}"
+)
+target_link_libraries(test_nfc_worker_lifecycle PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_worker_lifecycle PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_worker_lifecycle COMMAND test_nfc_worker_lifecycle)
+
 add_executable(test_nfc_felica
     test_nfc_felica.c
     ${M1_ROOT}/m1_csrc/nfc_felica.c
@@ -3760,6 +3844,64 @@ if(TARGET sanitizers)
     target_link_libraries(test_nfc_felica PRIVATE sanitizers)
 endif()
 add_test(NAME nfc_felica COMMAND test_nfc_felica)
+
+add_executable(test_nfc_nfcv_listener
+    test_nfc_nfcv_listener.c
+    ${M1_ROOT}/m1_csrc/nfc_nfcv_listener.c
+)
+target_include_directories(test_nfc_nfcv_listener PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_nfc_nfcv_listener PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_nfcv_listener PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_nfcv_listener COMMAND test_nfc_nfcv_listener)
+
+add_executable(test_nfc_slix_listener
+    test_nfc_slix_listener.c
+    ${M1_ROOT}/m1_csrc/nfc_slix_listener.c
+    ${M1_ROOT}/m1_csrc/nfc_nfcv_listener.c
+    ${M1_ROOT}/m1_csrc/nfc_slix.c
+)
+target_include_directories(test_nfc_slix_listener PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_nfc_slix_listener PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_slix_listener PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_slix_listener COMMAND test_nfc_slix_listener)
+
+add_executable(test_nfc_aic
+    test_nfc_aic.c
+    ${M1_ROOT}/m1_csrc/nfc_aic.c
+)
+target_compile_definitions(test_nfc_aic PRIVATE M1_ROOT="${M1_ROOT}")
+target_include_directories(test_nfc_aic PRIVATE ${M1_ROOT}/m1_csrc)
+target_link_libraries(test_nfc_aic PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_aic PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_aic COMMAND test_nfc_aic)
+
+add_executable(test_nfc_supported
+    test_nfc_supported.c
+    ${M1_ROOT}/m1_csrc/nfc_supported.c
+    ${M1_ROOT}/m1_csrc/gallagher_table.c
+    ${M1_ROOT}/m1_csrc/sha1_oneblock.c
+    ${M1_ROOT}/m1_csrc/nfc_mosgortrans.c
+    ${M1_ROOT}/m1_csrc/m1_clock_util.c
+)
+target_include_directories(test_nfc_supported PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_nfc_supported PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_supported PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_supported COMMAND test_nfc_supported)
+
 # Module under test: m1_clock_util
 # Pure functions — leap year, days-in-month, timezone offset.
 # Compiles directly from production source (no hardware dependencies).
@@ -4421,6 +4563,7 @@ add_test(NAME nfc_ndef_parse COMMAND test_nfc_ndef_parse)
 add_executable(test_nfc_card_info
     test_nfc_card_info.c
     ${M1_ROOT}/m1_csrc/nfc_card_info.c
+    ${M1_ROOT}/m1_csrc/nfc_mfu_info.c
 )
 target_include_directories(test_nfc_card_info PRIVATE
     ${M1_ROOT}/m1_csrc
@@ -4494,6 +4637,7 @@ add_executable(test_mfc_crypto1
 )
 target_include_directories(test_mfc_crypto1 PRIVATE
     ${STUBS_DIR}                        # rfal_rf.h, rfal_nfc.h, logger.h stubs
+    ${M1_ROOT}/m1_csrc
     ${M1_ROOT}/NFC/NFC_drv/legacy
 )
 target_link_libraries(test_mfc_crypto1 PRIVATE unity)
@@ -4501,6 +4645,22 @@ if(TARGET sanitizers)
     target_link_libraries(test_mfc_crypto1 PRIVATE sanitizers)
 endif()
 add_test(NAME mfc_crypto1 COMMAND test_mfc_crypto1)
+
+add_executable(test_mfc_write
+    test_mfc_write.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/mfc_crypto1.c
+)
+target_compile_definitions(test_mfc_write PRIVATE RFAL_RF_TEST_EXTERNAL)
+target_include_directories(test_mfc_write PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/NFC_drv/legacy
+)
+target_link_libraries(test_mfc_write PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_mfc_write PRIVATE sanitizers)
+endif()
+add_test(NAME mfc_write COMMAND test_mfc_write)
 
 # ------------------------------------------------------------------
 # Module under test: mfkey32 (on-device MFKey32 Crypto-1 key recovery)
@@ -4556,6 +4716,7 @@ add_test(NAME nfc_classify COMMAND test_nfc_classify)
 add_executable(test_nfc_ntag
     test_nfc_ntag.c
     ${M1_ROOT}/m1_csrc/nfc_ntag.c
+    ${M1_ROOT}/m1_csrc/sha1_oneblock.c
 )
 target_include_directories(test_nfc_ntag PRIVATE
     ${M1_ROOT}/m1_csrc
@@ -4565,6 +4726,60 @@ if(TARGET sanitizers)
     target_link_libraries(test_nfc_ntag PRIVATE sanitizers)
 endif()
 add_test(NAME nfc_ntag COMMAND test_nfc_ntag)
+
+add_executable(test_nfc_t4t_listener
+    test_nfc_t4t_listener.c
+    ${M1_ROOT}/m1_csrc/nfc_t4t_listener.c
+)
+target_include_directories(test_nfc_t4t_listener PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_nfc_t4t_listener PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_t4t_listener PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_t4t_listener COMMAND test_nfc_t4t_listener)
+
+add_executable(test_nfc_desfire
+    test_nfc_desfire.c
+    ${M1_ROOT}/m1_csrc/nfc_desfire.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
+)
+target_include_directories(test_nfc_desfire PRIVATE
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/amiibo
+)
+target_link_libraries(test_nfc_desfire PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_desfire PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_desfire COMMAND test_nfc_desfire)
+
+add_executable(test_nfc_st25tb
+    test_nfc_st25tb.c
+    ${M1_ROOT}/m1_csrc/nfc_st25tb.c
+)
+target_include_directories(test_nfc_st25tb PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_nfc_st25tb PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_st25tb PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_st25tb COMMAND test_nfc_st25tb)
+
+add_executable(test_nfc_slix
+    test_nfc_slix.c
+    ${M1_ROOT}/m1_csrc/nfc_slix.c
+)
+target_include_directories(test_nfc_slix PRIVATE
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_nfc_slix PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_slix PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_slix COMMAND test_nfc_slix)
 
 
 add_executable(test_file_util
@@ -4906,6 +5121,7 @@ add_test(NAME wifi_ap_record COMMAND test_wifi_ap_record)
 add_executable(test_wifi_ntp_parse
     test_wifi_ntp_parse.c
     ${M1_ROOT}/m1_csrc/wifi_ntp_parse.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
 )
 target_include_directories(test_wifi_ntp_parse PRIVATE
     ${M1_ROOT}/m1_csrc
@@ -4988,6 +5204,7 @@ add_test(NAME wifi_ch_analysis COMMAND test_wifi_ch_analysis)
 add_executable(test_wifi_at_scan
     test_wifi_at_scan.c
     ${M1_ROOT}/m1_csrc/wifi_at_scan.c
+    ${M1_ROOT}/m1_csrc/wifi_ap_record.c
 )
 target_include_directories(test_wifi_at_scan PRIVATE
     ${M1_ROOT}/m1_csrc
@@ -6374,3 +6591,177 @@ if(TARGET sanitizers)
     target_link_libraries(test_subghz_marelli PRIVATE sanitizers)
 endif()
 add_test(NAME subghz_marelli COMMAND test_subghz_marelli)
+
+add_executable(test_profile_float
+    test_profile_float.c
+    ${M1_ROOT}/m1_csrc/profile_float.c
+)
+target_include_directories(test_profile_float PRIVATE ${M1_ROOT}/m1_csrc)
+target_link_libraries(test_profile_float PRIVATE unity m)
+if(TARGET sanitizers)
+    target_link_libraries(test_profile_float PRIVATE sanitizers)
+endif()
+add_test(NAME profile_float COMMAND test_profile_float)
+
+add_executable(test_nfc_ats_restore
+    test_nfc_ats_restore.c
+    ${M1_ROOT}/m1_csrc/nfc_ats_restore.c
+)
+target_include_directories(test_nfc_ats_restore PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+)
+target_link_libraries(test_nfc_ats_restore PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_ats_restore PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_ats_restore COMMAND test_nfc_ats_restore)
+
+add_executable(test_nfc_apdu_cli
+    test_nfc_apdu_cli.c
+    ${M1_ROOT}/m1_csrc/nfc_apdu_cli.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
+    ${M1_ROOT}/m1_csrc/nfc_nfcv_raw.c
+    ${M1_ROOT}/m1_csrc/crc16_ccitt.c
+    ${M1_ROOT}/NFC/Middlewares/ST/rfal/Src/rfal_crc.c
+)
+target_include_directories(test_nfc_apdu_cli PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/Middlewares/ST/rfal/Src
+)
+target_link_libraries(test_nfc_apdu_cli PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_apdu_cli PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_apdu_cli COMMAND test_nfc_apdu_cli)
+
+add_executable(test_nfc_dump_cli
+    test_nfc_dump_cli.c
+    ${M1_ROOT}/m1_csrc/nfc_dump_cli.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
+    ${M1_ROOT}/m1_csrc/nfc_classify.c
+    ${M1_ROOT}/m1_csrc/nfc_slix.c
+)
+target_include_directories(test_nfc_dump_cli PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/NFC_drv/common
+    ${M1_ROOT}/NFC/NFC_drv/legacy
+)
+target_link_libraries(test_nfc_dump_cli PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_dump_cli PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_dump_cli COMMAND test_nfc_dump_cli)
+
+add_executable(test_nfc_scanner
+    test_nfc_scanner.c
+    ${M1_ROOT}/m1_csrc/nfc_scanner.c
+    ${M1_ROOT}/m1_csrc/nfc_classify.c
+    ${M1_ROOT}/m1_csrc/nfc_slix.c
+    ${M1_ROOT}/m1_csrc/nfc_desfire.c
+    ${M1_ROOT}/m1_csrc/nfc_ntag.c
+    ${M1_ROOT}/m1_csrc/sha1_oneblock.c
+    ${M1_ROOT}/NFC/amiibo/tiny_aes.c
+    ${M1_ROOT}/NFC/NFC_drv/legacy/nfc_poller_helpers.c
+)
+target_include_directories(test_nfc_scanner PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/NFC/amiibo
+    ${M1_ROOT}/NFC/NFC_drv/legacy
+)
+target_link_libraries(test_nfc_scanner PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_nfc_scanner PRIVATE sanitizers)
+endif()
+add_test(NAME nfc_scanner COMMAND test_nfc_scanner)
+
+add_executable(test_rfid_cli_parse
+    test_rfid_cli_parse.c
+    ${M1_ROOT}/m1_csrc/rfid_cli_parse.c
+    ${M1_ROOT}/m1_csrc/cli_args.c
+)
+target_include_directories(test_rfid_cli_parse PRIVATE
+    ${M1_ROOT}/m1_csrc
+    ${M1_ROOT}/lfrfid
+)
+target_link_libraries(test_rfid_cli_parse PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_rfid_cli_parse PRIVATE sanitizers)
+endif()
+add_test(NAME rfid_cli_parse COMMAND test_rfid_cli_parse)
+
+add_executable(test_cli_abort
+    test_cli_abort.c
+    ${M1_ROOT}/m1_csrc/cli_abort.c
+)
+target_include_directories(test_cli_abort PRIVATE ${M1_ROOT}/m1_csrc)
+target_link_libraries(test_cli_abort PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_cli_abort PRIVATE sanitizers)
+endif()
+add_test(NAME cli_abort COMMAND test_cli_abort)
+
+set(M1_MANCHESTER_DECODER_TEST_TARGETS
+    test_flipper_subghz
+    test_subghz_key_encoder
+    test_subghz_protocol_decode
+    test_subghz_manchester_protocols
+    test_subghz_pwm_framing
+    test_subghz_custom_waveforms
+    test_subghz_chamberlain_code
+    test_subghz_rogue_fixed
+    test_subghz_edge_s508
+    test_subghz_elero
+    test_subghz_capture_integration
+    test_subghz_replay_integration
+    test_subghz_somfy_iohc
+    test_subghz_rojaflex
+    test_ford_decode
+    test_kia_v1_v2_decode
+    test_kia_v5_v7_decode
+    test_fiat_decode
+    test_mazda_subaru_chrysler_decode
+    test_subghz_proto_pirate
+    test_subghz_auto_burst
+    test_subghz_manchester_codec
+)
+foreach(test_target IN LISTS M1_MANCHESTER_DECODER_TEST_TARGETS)
+    target_sources(${test_target} PRIVATE
+        ${M1_ROOT}/Sub_Ghz/subghz_manchester_decoder.c
+        ${M1_ROOT}/Sub_Ghz/subghz_manchester_row.c
+    )
+endforeach()
+
+set(M1_BLOCKS_MATH_TEST_TARGETS
+    test_subghz_registry
+    test_subghz_key_encoder
+    test_subghz_protocol_decode
+    test_subghz_manchester_protocols
+    test_subghz_pwm_framing
+    test_subghz_custom_waveforms
+    test_subghz_hcs
+    test_subghz_keeloq
+    test_subghz_keeloq_create
+    test_subghz_signal_fields
+    test_subghz_signal_format
+    test_subghz_weather_parse
+    test_subghz_button_override
+    test_subghz_proto_pirate
+)
+foreach(test_target IN LISTS M1_BLOCKS_MATH_TEST_TARGETS)
+    target_sources(${test_target} PRIVATE ${M1_ROOT}/Sub_Ghz/subghz_blocks_math.c)
+endforeach()
+
+add_executable(test_si446x_frequency
+    test_si446x_frequency.c
+    ${M1_ROOT}/Sub_Ghz/si446x_frequency.c
+)
+target_include_directories(test_si446x_frequency PRIVATE ${M1_ROOT}/Sub_Ghz)
+target_link_libraries(test_si446x_frequency PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_si446x_frequency PRIVATE sanitizers)
+endif()
+add_test(NAME si446x_frequency COMMAND test_si446x_frequency)

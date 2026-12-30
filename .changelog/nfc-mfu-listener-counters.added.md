@@ -1,0 +1,1 @@
+**NFC: Ultralight listener counters and signatures** — Saved-card emulation now serves model-gated ECC signatures, 24-bit counters, EV1 tearing flags, and bounded EV1 counter increments from persisted card state.

@@ -1,0 +1,1 @@
+**NFC: SLIX model identification** — Identify SLIX, SLIX-S, SLIX-L, and SLIX2 from NXP UID fields in both RFAL wire order and Momentum normalized order, and show the model for live and saved cards. Includes host tests and a synthetic Momentum-order SLIX2 on-device fixture; typed metadata and live detection still require additional work or compatible hardware.

@@ -1225,7 +1225,6 @@ void sdcard_detection_task(void *param)
 						case SD_access_NotReady:
 							// Blink LED here
 							// Unlinks a diskio driver and decrements the number of active linked drivers.
-							M1_LOG_N(M1_LOGDB_TAG, "SD_access_NotReady. Init retries...\r\n");
 							if ( m1_sdcard_init_retry()==SD_RET_ERROR_LOW_LEVEL )
 							{
 								if ( init_retries++ < 3 )
@@ -1245,7 +1244,6 @@ void sdcard_detection_task(void *param)
 						case SD_access_NotOK:
 						case SD_access_NoFS:
 						case SD_access_UnMounted:
-							M1_LOG_N(M1_LOGDB_TAG, "SD_access_NotOK.\r\n");
 							m1_sdcard_unmount();
 							m1_sdcard_mount();
 							if ( m1_sdcard_get_error_code()==FR_DISK_ERR )
@@ -1257,7 +1255,6 @@ void sdcard_detection_task(void *param)
 							break;
 
 						default:
-							M1_LOG_N(M1_LOGDB_TAG, "Unknown!\r\n");
 							break;
 					} // switch ( stat )
 					//Led_Blink_Off(LED3);
@@ -1273,17 +1270,14 @@ void sdcard_detection_task(void *param)
 						case SD_access_NotOK:
 						case SD_access_NoFS:
 						case SD_access_UnMounted:
-							M1_LOG_N(M1_LOGDB_TAG, "SD_access_NotOK.\r\n");
 							m1_sdcard_unmount();
 							m1_sdcard_set_status(SD_access_NotReady);
 							break;
 
 						case SD_access_NotReady:
-							M1_LOG_N(M1_LOGDB_TAG, "SD_access_NotReady.\r\n");
 							break;
 
 						default:
-							M1_LOG_N(M1_LOGDB_TAG, "Unknown!\r\n");
 							break;
 					} // switch ( stat )
 					// Blink LED here

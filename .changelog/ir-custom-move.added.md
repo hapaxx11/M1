@@ -1,0 +1,1 @@
+**Infrared: custom-button reordering** — Custom Remote button actions now include Move with a destination picker; forward and backward moves stream through a backup/rollback file rewrite while preserving parsed and RAW signal data.

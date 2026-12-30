@@ -1,0 +1,1 @@
+**NFC: Xiaomi Air Purifier authentication** — Extra Actions adds Momentum-compatible UID-and-SHA-1 password derivation with session cleanup and result Save; shared one-block SHA-1 code also serves Disney Infinity key derivation.

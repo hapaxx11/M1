@@ -1,0 +1,1 @@
+**NFC: MIFARE Ultralight block CLI** — Added `nfc mfu rdbl -b <block>` and `nfc mfu wrbl -b <block> -d <8 hex>` with bounded 0–255 block parsing, exact four-byte writes, shared NFC-A activation/cleanup, and no-card HIL coverage. Physical write validation requires a compatible writable tag.

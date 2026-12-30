@@ -1,0 +1,1 @@
+**Infrared: remove unreachable legacy browser** — Removed the unused recursive directory browser superseded by the active file-browser path, simplifying maintenance without changing reachable menu behavior.

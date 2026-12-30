@@ -1,0 +1,1 @@
+**Infrared: reliable multi-signal Send All** — file-level and CLI brand transmission now share the proven parsed/RAW completion and cancellation wrapper, and the 200 ms inter-frame delay occurs before the next transmitter initialization so subsequent signals complete reliably.

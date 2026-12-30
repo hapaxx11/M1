@@ -25,4 +25,23 @@ bool nfc_ndef_authoring_fits_capacity(
     size_t ndef_size,
     const uint8_t capability_container[4]);
 
+bool nfc_ndef_t4t_write_capacity(
+    const uint8_t *cc, size_t cc_size, size_t ndef_size);
+
+typedef enum {
+    NFC_NDEF_KEY_NONE = 0,
+    NFC_NDEF_KEY_NTAG_PWD,
+    NFC_NDEF_KEY_ULC_3DES,
+} nfc_ndef_key_type_t;
+
+typedef struct {
+    nfc_ndef_key_type_t type;
+    union {
+        uint8_t pwd[4];
+        uint8_t ulc[16];
+    } data;
+} nfc_ndef_key_t;
+
+bool nfc_ndef_key_parse(const char *text, nfc_ndef_key_t *key);
+
 #endif

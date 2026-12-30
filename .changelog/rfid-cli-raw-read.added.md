@@ -1,0 +1,1 @@
+**RFID: CLI RAW capture** — Add `rfid raw_read <normal|ask|indala|psk> <path>` using the existing bounded five-second streaming writer, direct noninteractive paths, existing-file protection, and complete radio/partial-file cleanup.

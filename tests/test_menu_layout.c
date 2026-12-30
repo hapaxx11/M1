@@ -253,6 +253,15 @@ void test_area_scrolling_needed_large(void)
     TEST_ASSERT_TRUE(M1_MENU_VIS(5) * m1_menu_item_h() <= M1_MENU_AREA_H);
 }
 
+void test_style_change_recomputes_minimal_selected_scroll(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(2, m1_menu_scroll_selected(7, 6));
+    TEST_ASSERT_EQUAL_UINT8(3, m1_menu_scroll_selected(7, 5));
+    TEST_ASSERT_EQUAL_UINT8(4, m1_menu_scroll_selected(7, 4));
+    TEST_ASSERT_EQUAL_UINT8(0, m1_menu_scroll_selected(3, 4));
+    TEST_ASSERT_EQUAL_UINT8(0, m1_menu_scroll_selected(0, 6));
+}
+
 /* ================================================================ */
 
 int main(void)
@@ -286,6 +295,7 @@ int main(void)
     RUN_TEST(test_area_fits_all_items_large);
     RUN_TEST(test_area_scrolling_needed_medium);
     RUN_TEST(test_area_scrolling_needed_large);
+    RUN_TEST(test_style_change_recomputes_minimal_selected_scroll);
 
     return UNITY_END();
 }

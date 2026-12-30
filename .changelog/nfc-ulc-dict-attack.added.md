@@ -1,0 +1,1 @@
+**NFC: Ultralight C dictionary attack and bundled keys** — Try user and system 16-byte-key dictionaries in bounded, cancellable fresh read sessions. The release asset ZIP now installs Momentum's public ULC dictionary at `NFC/system/mf_ultralight_c_dict.nfc` with source provenance.

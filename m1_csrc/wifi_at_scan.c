@@ -11,8 +11,10 @@
  */
 
 #include "wifi_at_scan.h"
+#include "wifi_ap_record.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 /*---------------------------------------------------------------------------*/
 /* Internal helpers                                                          */
@@ -29,9 +31,14 @@ static bool is_hex(char c)
 /** Convert a two-character hex string (no null required) to a byte. */
 static uint8_t hex2byte(const char *s)
 {
-    unsigned int v = 0;
-    sscanf(s, "%02x", &v);
-    return (uint8_t)v;
+    uint8_t value = 0;
+    for (uint8_t i = 0; i < 2U; i++) {
+        char c = s[i];
+        uint8_t nibble = c <= '9' ? (uint8_t)(c - '0') :
+                         (uint8_t)((c & 0x1F) + 9);
+        value = (uint8_t)((value << 4) | nibble);
+    }
+    return value;
 }
 
 /**
@@ -67,25 +74,27 @@ static bool cwlap_parse_one(const char *p, wifi_at_ap_t *out)
     if (*p != ',') return false;
     p++;
 
-    /* RSSI, "MAC", channel via sscanf (MAC is never empty so %[^\"] is safe) */
-    int rssi = 0, ch = 0;
-    char mac[18] = {0};
-    if (sscanf(p, "%d,\"%17[^\"]\",%d", &rssi, mac, &ch) != 3) return false;
-
-    /* Validate and decode MAC */
-    unsigned int m[6] = {0};
-    if (sscanf(mac, "%x:%x:%x:%x:%x:%x",
-               &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) != 6)
+    char *end;
+    long rssi = strtol(p, &end, 10);
+    if (end == p || *end != ',') return false;
+    p = end + 1;
+    if (*p != '"') return false;
+    const char *mac_start = ++p;
+    while (*p && *p != '"') p++;
+    if (*p != '"' || p - mac_start != 17) return false;
+    char mac[18];
+    memcpy(mac, mac_start, 17U);
+    mac[17] = '\0';
+    p++;
+    if (*p != ',') return false;
+    long channel = strtol(p + 1, &end, 10);
+    if (end == p + 1 || rssi < INT8_MIN || rssi > INT8_MAX ||
+        channel < 0 || channel > UINT8_MAX)
         return false;
 
-    out->rssi    = (int8_t)rssi;
-    out->channel = (uint8_t)ch;
-    for (int i = 0; i < 6; i++) {
-        if (m[i] > 0xFFu) return false;
-        out->bssid[i] = (uint8_t)m[i];
-    }
-
-    return true;
+    out->rssi = (int8_t)rssi;
+    out->channel = (uint8_t)channel;
+    return wifi_bssid_parse(mac, out->bssid);
 }
 
 /*---------------------------------------------------------------------------*/
@@ -137,32 +146,18 @@ bool wifi_at_pmkid_parse(const char *resp,
     if (!p) return false;
     p += 9;  /* skip "+M1PMKID:" */
 
-    /* Parse "aa:bb:cc:dd:ee:ff,<32hex>" */
-    unsigned int m[6] = {0};
-    char hex32[35]    = {0};   /* 32 hex chars + possible \r\n + guard */
-    if (sscanf(p, "%x:%x:%x:%x:%x:%x,%34s",
-               &m[0], &m[1], &m[2], &m[3], &m[4], &m[5], hex32) != 7)
-        return false;
-
-    /* Strip any trailing whitespace / line endings from hex32 */
-    for (int i = 0; i < 35; i++) {
-        if (hex32[i] == '\r' || hex32[i] == '\n' || hex32[i] == '\0') {
-            hex32[i] = '\0';
-            break;
-        }
-    }
-
-    /* Validate: must be exactly 32 hex digits */
-    if (strlen(hex32) != 32) return false;
-    for (int i = 0; i < 32; i++) {
+    if (strlen(p) < 50U || p[17] != ',') return false;
+    char mac[18];
+    memcpy(mac, p, 17U);
+    mac[17] = '\0';
+    if (!wifi_bssid_parse(mac, bssid_out)) return false;
+    const char *hex32 = p + 18;
+    for (uint8_t i = 0; i < 32U; i++) {
         if (!is_hex(hex32[i])) return false;
     }
-
-    /* Fill BSSID — validate each octet fits in uint8_t before truncating */
-    for (int i = 0; i < 6; i++) {
-        if (m[i] > 0xFFu) return false;
-        bssid_out[i] = (uint8_t)m[i];
-    }
+    if (hex32[32] != '\0' && hex32[32] != '\r' && hex32[32] != '\n' &&
+        hex32[32] != ' ' && hex32[32] != '\t')
+        return false;
 
     /* Fill PMKID (16 bytes from 32 hex chars) */
     for (int i = 0; i < 16; i++)

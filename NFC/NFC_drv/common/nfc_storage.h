@@ -74,7 +74,7 @@ nfc_storage_result_t nfc_storage_load_bin(
  *
  *  Filetype: M1 NFC device
  *  Version: 4
- *  Device type: <Classic|Ultralight/NTAG|DESFire|ISO14443-4A|Felica|ISO15693>
+ *  Device type: <Classic|Ultralight/NTAG|DESFire|ISO14443-4A|ISO14443-3B|ISO14443-4B|Felica|ISO15693>
  *  UID: 04 A2 BC 12 34 56 78
  *  ATQA: 44 00          # If Tech A
  *  SAK: 00              # If Tech A

@@ -12,6 +12,10 @@ from urllib.request import Request, urlopen
 GITHUB_API = "https://api.github.com"
 JSON_ACCEPT = "application/vnd.github+json"
 BINARY_ACCEPT = "application/octet-stream"
+ASSET_BUNDLES = {
+    "assetsBundle": "m1-assets.zip",
+    "assetsEssentialBundle": "m1-assets-essential.zip",
+}
 
 
 def read_url(url, accept, token=None):
@@ -36,15 +40,11 @@ def firmware_asset(release):
     )
 
 
-def assets_bundle(release):
+def assets_bundle(release, name="m1-assets.zip"):
     if release.get("draft"):
         return None
     return next(
-        (
-            asset
-            for asset in release.get("assets", [])
-            if asset.get("name") == "m1-assets.zip"
-        ),
+        (asset for asset in release.get("assets", []) if asset.get("name") == name),
         None,
     )
 
@@ -56,9 +56,9 @@ def checked_asset_name(asset):
     return name
 
 
-def checked_bundle_name(asset):
+def checked_bundle_name(asset, expected="m1-assets.zip"):
     name = asset.get("name", "")
-    if name != "m1-assets.zip":
+    if name != expected:
         raise ValueError(f"unsafe asset bundle name: {name!r}")
     return name
 
@@ -98,9 +98,11 @@ def publish_firmware(repository, output_dir, token=None, limit=20, reader=read_u
             },
         }
 
-        bundle_asset = assets_bundle(release)
-        if bundle_asset is not None:
-            bundle_name = checked_bundle_name(bundle_asset)
+        for field, expected_name in ASSET_BUNDLES.items():
+            bundle_asset = assets_bundle(release, expected_name)
+            if bundle_asset is None:
+                continue
+            bundle_name = checked_bundle_name(bundle_asset, expected_name)
             bundle_data = reader(bundle_asset["url"], BINARY_ACCEPT, token)
             if len(bundle_data) != bundle_asset.get("size"):
                 raise ValueError(
@@ -108,7 +110,7 @@ def publish_firmware(repository, output_dir, token=None, limit=20, reader=read_u
                     f"expected {bundle_asset.get('size')}, received {len(bundle_data)}"
                 )
             (release_dir / bundle_name).write_bytes(bundle_data)
-            entry["assetsBundle"] = {
+            entry[field] = {
                 "name": bundle_name,
                 "size": len(bundle_data),
                 "downloadUrl": f"firmware/{release_id}/{quote(bundle_name)}",

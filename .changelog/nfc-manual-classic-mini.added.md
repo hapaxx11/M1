@@ -1,0 +1,1 @@
+**NFC: MIFARE Classic Mini generation** — Add Manually supports 20-block Mini cards; generated Classic dumps now include UID-size ATQA, block-0 activation fields, and Momentum-compatible default-key sector trailers.

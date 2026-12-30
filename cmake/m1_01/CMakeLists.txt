@@ -323,6 +323,7 @@ target_sources(m1_01 INTERFACE
     ../../NFC/NFC_drv/legacy/nfc_listener.c
     ../../NFC/NFC_drv/legacy/nfc_poller.c
     ../../NFC/NFC_drv/legacy/nfc_poller_helpers.c
+    ../../NFC/NFC_drv/legacy/nfc_ulc_auth.c
     ../../NFC/NFC_drv/legacy/mfc_crypto1.c
     ../../NFC/NFC_drv/legacy/mfkey32.c
     ../../NFC/NFC_drv/legacy/picopass/picopass_cipher.c
@@ -341,7 +342,11 @@ target_sources(m1_01 INTERFACE
     ../../NFC/app_x-cube-nfcx.c
     ../../Sub_Ghz/datatypes_utils.c
     ../../Sub_Ghz/m1_sub_ghz_api.c
+    ../../Sub_Ghz/si446x_frequency.c
     ../../Sub_Ghz/subghz_cts_wait.c
+    ../../Sub_Ghz/subghz_manchester_decoder.c
+    ../../Sub_Ghz/subghz_manchester_row.c
+    ../../Sub_Ghz/subghz_blocks_math.c
     ../../Sub_Ghz/m1_sub_ghz_decenc.c
     ../../Sub_Ghz/subghz_live_capture.c
     ../../Sub_Ghz/subghz_protocol_registry.c
@@ -349,6 +354,8 @@ target_sources(m1_01 INTERFACE
     ../../Sub_Ghz/subghz_protocol_ignore.c
     ../../Sub_Ghz/subghz_block_generic.c
     ../../Sub_Ghz/subghz_key_encoder.c
+    ../../Sub_Ghz/subghz_cli_parse.c
+    ../../Sub_Ghz/subghz_chat.c
     ../../Sub_Ghz/subghz_raw_capture_alloc.c
     ../../Sub_Ghz/subghz_read_raw_status.c
     ../../Sub_Ghz/subghz_raw_line_parser.c
@@ -664,6 +671,8 @@ target_sources(m1_01 INTERFACE
     ../../lfrfid/lfrfid.c
     ../../lfrfid/lfrfid_carrier.c
     ../../lfrfid/lfrfid_file.c
+    ../../lfrfid/lfrfid_raw_file.c
+    ../../lfrfid/lfrfid_raw_emulate.c
     ../../lfrfid/lfrfid_uid_copy.c
     ../../lfrfid/lfrfid_hal.c
     ../../lfrfid/lfrfid_protocol.c
@@ -696,6 +705,9 @@ target_sources(m1_01 INTERFACE
     ../../lfrfid/t5577.c
     ../../m1_csrc/res_string.c
     ../../m1_csrc/bit_util.c
+    ../../m1_csrc/cli_args.c
+    ../../m1_csrc/cli_abort.c
+    ../../m1_csrc/rfid_cli_parse.c
     ../../m1_csrc/logger.c
     ../../m1_csrc/m1_bq25896.c
     ../../m1_csrc/m1_bq27421.c
@@ -731,6 +743,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_fw_update_bl.c
     ../../m1_csrc/m1_fw_selfflash_mask.c
     ../../m1_csrc/m1_rpc.c
+    ../../m1_csrc/crc16_ccitt.c
     ../../m1_csrc/m1_rgb_backlight.c
     ../../m1_csrc/m1_gpio.c
     ../../m1_csrc/m1_gpio_scene.c
@@ -756,12 +769,26 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_nfc.c
     ../../m1_csrc/m1_nfc_scene.c
     ../../m1_csrc/nfc_card_info.c
+    ../../m1_csrc/nfc_mfu_info.c
     ../../m1_csrc/nfc_iclass_status.c
     ../../m1_csrc/nfc_classify.c
     ../../m1_csrc/nfc_file_parse.c
     ../../m1_csrc/nfc_felica.c
+    ../../m1_csrc/nfc_nfcv_listener.c
+    ../../m1_csrc/nfc_slix_listener.c
+    ../../m1_csrc/nfc_aic.c
+    ../../m1_csrc/nfc_supported.c
+    ../../m1_csrc/gallagher_table.c
+    ../../m1_csrc/sha1_oneblock.c
+    ../../m1_csrc/nfc_mosgortrans.c
     ../../m1_csrc/nfc_ndef_encode.c
     ../../m1_csrc/nfc_ndef_authoring.c
+    ../../m1_csrc/nfc_mfc_key_manager.c
+    ../../m1_csrc/nfc_t2t_restore.c
+    ../../m1_csrc/nfc_t4t_listener.c
+    ../../m1_csrc/nfc_desfire.c
+    ../../m1_csrc/nfc_st25tb.c
+    ../../m1_csrc/nfc_slix.c
     ../../m1_csrc/nfc_ndef_parse.c
     ../../m1_csrc/rfid_t5577_password.c
     ../../m1_csrc/nfc_ntag.c
@@ -925,6 +952,12 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_espnow_scene_tictactoe.c
 
     ../../m1_csrc/privateprofilestring.c
+    ../../m1_csrc/profile_float.c
+    ../../m1_csrc/nfc_ats_restore.c
+    ../../m1_csrc/nfc_apdu_cli.c
+    ../../m1_csrc/nfc_dump_cli.c
+    ../../m1_csrc/nfc_nfcv_raw.c
+    ../../m1_csrc/nfc_scanner.c
     ../../m1_csrc/uiView.c
     # === Enhanced firmware: Flipper file format parsers ===
     ../../m1_csrc/flipper_file.c
@@ -938,6 +971,7 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/ir_cust_name.c
     ../../m1_csrc/m1_ir_universal.c
     ../../m1_csrc/m1_ir_quick_remote.c
+    ../../m1_csrc/m1_ir_decode.c
     ../../m1_csrc/m1_ir_custom.c
     ../../m1_csrc/m1_crypto.c
     ../../m1_csrc/m1_wifi_cred.c
@@ -965,10 +999,10 @@ target_sources(m1_01 INTERFACE
     ../../m1_csrc/m1_json_mini.c
     ../../m1_csrc/m1_http_client.c
     ../../m1_csrc/m1_fw_source.c
+    ../../m1_csrc/m1_ota_assets.c
     ../../m1_csrc/m1_fw_download.c
     ../../m1_csrc/m1_esp32_fw_download.c
 )
-
 
 target_link_directories(m1_01 INTERFACE
 )

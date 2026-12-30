@@ -39,6 +39,7 @@
 #include "m1_compile_cfg.h"
 #include "m1_diag.h"
 #include "m1_tasks.h"
+#include "m1_rpc.h"
 
 #ifdef M1_APP_FILE_IMPORT_ENABLE
 #include "m1_flipper_integration.h"
@@ -311,6 +312,13 @@ void menu_main_handler_task(void *param)
 			continue;
 		if ( q_item.q_evt_type!=Q_EVENT_KEYPAD )
 		{
+			if (q_item.q_evt_type == Q_EVENT_SUBGHZ_TX)
+			{
+#ifdef M1_APP_RPC_ENABLE
+				m1_rpc_subghz_tx_event();
+#endif
+				continue;
+			}
 #ifdef M1_APP_WIFI_CONNECT_ENABLE
 			if (q_item.q_evt_type == Q_EVENT_WIFI_BOOT_CONNECT_STARTED ||
 			    q_item.q_evt_type == Q_EVENT_WIFI_BOOT_CONNECT_COMPLETE)

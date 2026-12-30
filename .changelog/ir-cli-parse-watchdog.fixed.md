@@ -1,0 +1,1 @@
+**Infrared: CLI watchdog/boot-loop fix** — replaced parsed/RAW TX and universal-remote `sscanf` paths with bounded token and numeric parsing. Malformed commands, decoded reception, parsed/RAW/512-sample/legacy TX, and subsequent RPC now pass on-device without watchdog resets.

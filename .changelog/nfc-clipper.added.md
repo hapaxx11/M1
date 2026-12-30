@@ -1,0 +1,2 @@
+- Added Clipper DESFire card/mobile details and indexed ride-history Info, expanded bounded file reads to 512 bytes, and enforced 48-byte RF read chunks.
+- Preserved loaded DESFire payloads instead of clearing them during page/body parsing; exact Opal saved-card framebuffer coverage now validates the retained data.

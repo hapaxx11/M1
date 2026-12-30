@@ -1,0 +1,1 @@
+**Infrared: decoded CLI reception** — `ir rx` reports decoded protocol/address/command results and `ir rx raw` reports unsigned RAW edge durations. Both listeners run until Ctrl+C or BACK with watchdog service and full receive cleanup.

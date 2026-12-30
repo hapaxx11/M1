@@ -1,0 +1,1 @@
+**NFC: legacy Ultralight detection** — Type 2 reads now follow Momentum's page-41 probe after GET_VERSION and Ultralight-C detection fail, reading 42-page NTAG203 or 16-page original Ultralight layouts instead of assuming an NTAG213-sized tag.

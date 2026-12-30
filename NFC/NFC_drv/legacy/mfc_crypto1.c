@@ -12,9 +12,8 @@
  * encrypting a nonce pair with this core and recovering the key via mfkey32v2
  * returns the original key.
  *
- * NOTE: authenticated MIFARE frames also require ENCRYPTED parity. mfc_auth()
- * and mfc_read_block_crypto() below currently transmit with standard parity,
- * which the card rejects — that is a separate fix (encrypted-parity framing).
+ * Authenticated frames use mfc_crypto1_pack_frame() to encrypt both data and
+ * parity, followed by exact-bit-length RFAL transmission.
  */
 
 #include <string.h>
@@ -189,6 +188,69 @@ static uint8_t byte_parity(uint8_t b)
     return b & 1;
 }
 
+bool mfc_crypto1_pack_frame(crypto1_state_t *state,
+                            const uint8_t *plain, uint8_t length,
+                            uint8_t *packed, size_t capacity, uint16_t *bit_length)
+{
+    if (!state || !plain || !packed || !bit_length || length == 0) return false;
+    uint16_t bits = (uint16_t)length * 9U;
+    size_t needed = ((size_t)bits + 7U) / 8U;
+    if (needed > capacity) return false;
+    memset(packed, 0, needed);
+    uint16_t bit_pos = 0;
+    for (uint8_t i = 0; i < length; i++) {
+        uint8_t encrypted = plain[i] ^ crypto1_byte(state, 0, 0);
+        uint8_t parity = byte_parity(plain[i]) ^ crypto1_parity_bit(state);
+        for (uint8_t bit = 0; bit < 8U; bit++) {
+            if (encrypted & (1U << bit)) packed[bit_pos >> 3] |= (uint8_t)(1U << (bit_pos & 7U));
+            bit_pos++;
+        }
+        if (parity) packed[bit_pos >> 3] |= (uint8_t)(1U << (bit_pos & 7U));
+        bit_pos++;
+    }
+    *bit_length = bits;
+    return true;
+}
+
+static ReturnCode mfc_raw_transceive(const uint8_t *packed, uint16_t bit_length,
+                                     uint8_t *rx, uint16_t rx_capacity, uint16_t *rx_len)
+{
+    rfalTransceiveContext ctx = {
+        .txBuf = (uint8_t *)packed,
+        .txBufLen = bit_length,
+        .rxBuf = rx,
+        .rxBufLen = (uint16_t)(rx_capacity * 8U),
+        .rxRcvdLen = rx_len,
+        .flags = RFAL_TXRX_FLAGS_DEFAULT | RFAL_TXRX_FLAGS_PAR_TX_NONE |
+                 RFAL_TXRX_FLAGS_CRC_TX_MANUAL | RFAL_TXRX_FLAGS_CRC_RX_KEEP |
+                 RFAL_TXRX_FLAGS_CRC_RX_MANUAL,
+        .fwt = rfalConvMsTo1fc(20U),
+    };
+    ReturnCode err = rfalStartTransceive(&ctx);
+    if (err != RFAL_ERR_NONE) return err;
+    for (uint16_t i = 0; i < 1000U && rfalIsTransceiveInTx(); i++) {
+        rfalNfcWorker();
+        err = rfalGetTransceiveStatus();
+        if (err != RFAL_ERR_BUSY) break;
+    }
+    if (err != RFAL_ERR_NONE || rfalIsTransceiveInTx()) return RFAL_ERR_TIMEOUT;
+    err = rfalTransceiveBlockingRx();
+    if (rx_len) *rx_len = (*rx_len + 7U) / 8U;
+    return err;
+}
+
+static void mfc_crc_a_append(uint8_t *frame, uint8_t length)
+{
+    uint16_t crc = 0x6363U;
+    for (uint8_t i = 0; i < length; i++) {
+        uint8_t bt = frame[i] ^ (uint8_t)crc;
+        bt ^= (uint8_t)(bt << 4);
+        crc = (crc >> 8) ^ ((uint16_t)bt << 8) ^ ((uint16_t)bt << 3) ^ ((uint16_t)bt >> 4);
+    }
+    frame[length] = (uint8_t)crc;
+    frame[length + 1U] = (uint8_t)(crc >> 8);
+}
+
 bool mfc_auth(crypto1_state_t *state,
               const uint8_t uid[4],
               uint8_t blockNo,
@@ -198,6 +260,7 @@ bool mfc_auth(crypto1_state_t *state,
     ReturnCode err;
     uint8_t  txBuf[16];
     uint8_t  rxBuf[16];
+    uint8_t  packed[9];
     uint16_t rcvLen = 0;
 
     /* Step 1: Send AUTH command (keyType + blockNo), normal ISO14443A framing with CRC */
@@ -225,31 +288,17 @@ bool mfc_auth(crypto1_state_t *state,
     /* Step 4: Generate our nonce (nR) — use HAL tick for randomness */
     extern uint32_t HAL_GetTick(void);
     uint32_t nR = HAL_GetTick() * 0x19660D + 0x3C6EF35F; /* simple LCG */
-
-    /* Compute encrypted nR */
-    uint32_t enR = nR ^ crypto1_word(state, nR, 0);
-
-    /* Step 5: Compute answer: aR = suc64(nT) XOR keystream */
     uint32_t suc_nT = mfc_prng_successor(nT, 64);
-    uint32_t eaR = suc_nT ^ crypto1_word(state, 0, 0);
+    u32_to_bytes(nR, &txBuf[0]);
+    u32_to_bytes(suc_nT, &txBuf[4]);
 
-    /* Step 6: Build 8-byte response {enR, eaR} with parity bits
-     * MIFARE auth uses proprietary framing: 8 bytes with crypto parity,
-     * no CRC, parity bits come from cipher stream */
-
-    /* For the raw transceive, we need to send 8 bytes with custom parity.
-     * RFAL doesn't directly support per-byte custom parity in the standard API.
-     * We use RFAL_TXRX_FLAGS_CRC_TX_MANUAL to suppress CRC and send raw. */
-
-    u32_to_bytes(enR, &txBuf[0]);
-    u32_to_bytes(eaR, &txBuf[4]);
-
+    uint16_t tx_bits = 0;
+    if (!mfc_crypto1_pack_frame(state, txBuf, 8, packed, sizeof(packed), &tx_bits)) {
+        crypto1_reset(state);
+        return false;
+    }
     rcvLen = 0;
-    uint32_t flags = RFAL_TXRX_FLAGS_CRC_TX_MANUAL | RFAL_TXRX_FLAGS_CRC_RX_KEEP;
-
-    err = rfalTransceiveBlockingTxRx(txBuf, 8, rxBuf, sizeof(rxBuf),
-                                     &rcvLen, flags,
-                                     rfalConvMsTo1fc(20));
+    err = mfc_raw_transceive(packed, tx_bits, rxBuf, sizeof(rxBuf), &rcvLen);
 
     if (err != RFAL_ERR_NONE || rcvLen < 4) {
         crypto1_reset(state);
@@ -278,7 +327,7 @@ bool mfc_read_block_crypto(crypto1_state_t *state,
                            uint8_t blockNo,
                            uint8_t out[MFC_BLOCK_SIZE])
 {
-    uint8_t txBuf[4];
+    uint8_t txBuf[5];
     uint8_t rxBuf[20]; /* 16 data + 2 CRC */
     uint16_t rcvLen = 0;
     ReturnCode err;
@@ -288,30 +337,12 @@ bool mfc_read_block_crypto(crypto1_state_t *state,
     cmd[0] = 0x30;
     cmd[1] = blockNo;
 
-    /* Compute CRC over plaintext */
-    uint16_t crc = 0x6363; /* ISO14443A CRC init */
-    /* Simple CRC-A computation */
-    for (int i = 0; i < 2; i++) {
-        uint8_t bt = cmd[i];
-        bt ^= (uint8_t)(crc & 0xFF);
-        bt ^= (bt << 4);
-        crc = (crc >> 8) ^ ((uint16_t)bt << 8) ^ ((uint16_t)bt << 3) ^ ((uint16_t)bt >> 4);
-    }
-    cmd[2] = (uint8_t)(crc & 0xFF);
-    cmd[3] = (uint8_t)(crc >> 8);
+    mfc_crc_a_append(cmd, 2);
 
-    /* Encrypt all 4 bytes */
-    for (int i = 0; i < 4; i++) {
-        uint8_t ks = crypto1_byte(state, 0, 0);
-        txBuf[i] = cmd[i] ^ ks;
-    }
-
-    uint32_t flags = RFAL_TXRX_FLAGS_CRC_TX_MANUAL | RFAL_TXRX_FLAGS_CRC_RX_KEEP;
+    uint16_t tx_bits = 0;
+    if (!mfc_crypto1_pack_frame(state, cmd, 4, txBuf, sizeof(txBuf), &tx_bits)) return false;
     rcvLen = 0;
-
-    err = rfalTransceiveBlockingTxRx(txBuf, 4, rxBuf, sizeof(rxBuf),
-                                     &rcvLen, flags,
-                                     rfalConvMsTo1fc(20));
+    err = mfc_raw_transceive(txBuf, tx_bits, rxBuf, sizeof(rxBuf), &rcvLen);
     if (err != RFAL_ERR_NONE || rcvLen < 18) {
         return false;
     }
@@ -323,7 +354,7 @@ bool mfc_read_block_crypto(crypto1_state_t *state,
     }
 
     /* Verify CRC on decrypted data */
-    crc = 0x6363;
+    uint16_t crc = 0x6363;
     for (int i = 0; i < 18; i++) {
         uint8_t bt = rxBuf[i];
         bt ^= (uint8_t)(crc & 0xFF);
@@ -335,5 +366,33 @@ bool mfc_read_block_crypto(crypto1_state_t *state,
     }
 
     memcpy(out, rxBuf, MFC_BLOCK_SIZE);
+    return true;
+}
+
+bool mfc_write_block_crypto(crypto1_state_t *state,
+                            uint8_t blockNo,
+                            const uint8_t data[MFC_BLOCK_SIZE])
+{
+    if (!state || !data) return false;
+    uint8_t command[4] = {0xA0, blockNo, 0, 0};
+    uint8_t packed[21];
+    uint8_t rx[4];
+    uint16_t rx_len = 0;
+    uint16_t tx_bits = 0;
+    mfc_crc_a_append(command, 2);
+    if (!mfc_crypto1_pack_frame(state, command, 4, packed, sizeof(packed), &tx_bits) ||
+        mfc_raw_transceive(packed, tx_bits, rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
+        rx_len == 0 || (rx[0] & 0x0FU) != 0x0AU)
+        return false;
+
+    uint8_t payload[MFC_BLOCK_SIZE + 2U];
+    memcpy(payload, data, MFC_BLOCK_SIZE);
+    mfc_crc_a_append(payload, MFC_BLOCK_SIZE);
+    rx_len = 0;
+    if (!mfc_crypto1_pack_frame(state, payload, sizeof(payload), packed,
+                                sizeof(packed), &tx_bits) ||
+        mfc_raw_transceive(packed, tx_bits, rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
+        rx_len == 0 || (rx[0] & 0x0FU) != 0x0AU)
+        return false;
     return true;
 }

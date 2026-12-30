@@ -1,0 +1,1 @@
+**NFC: shared specific-read lifecycle** — Classic, Ultralight, DESFire, Type 4, EMV, NTAG4xx, and FeliCa share bounded read completion/cancellation, prompt/result drawing, and existing hex formatting, reclaiming flash while preserving their actions.

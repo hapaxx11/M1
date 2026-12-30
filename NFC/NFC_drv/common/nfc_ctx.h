@@ -13,6 +13,10 @@
 #include <stdbool.h>
 #include "rfal_nfc.h"
 #include "nfc_fileio.h"
+#include "nfc_desfire.h"
+#include "nfc_st25tb.h"
+#include "nfc_slix.h"
+#include "nfc_poller_helpers.h"
 #include "main.h"
 
 
@@ -47,6 +51,8 @@
 #define M1NFC_FAM_FELICA         6
 #define M1NFC_FAM_ST25TB         7
 #define M1NFC_FAM_GENERIC        8
+#define M1NFC_FAM_NTAG4XX        9
+#define M1NFC_FAM_EMV           10
 
 #define M1NFC_TECH_A    0
 #define M1NFC_TECH_B    1
@@ -94,6 +100,12 @@ typedef struct {
         uint8_t   ats[32];  // default
         uint8_t   ats_len;  /* Can be 0 */
     } a;
+    struct {
+        uint8_t   application_data[4];
+        uint8_t   protocol_info[3];
+        bool      has_metadata;
+        bool      is_iso_dep;
+    } b;
 } nfc_header_t;
 
 /* ======================= 3) Dump Metadata ======================= */
@@ -134,10 +146,96 @@ typedef struct {
     uint8_t  ndef[NFC_T2T_NDEF_MAX_LEN];
     uint16_t ndef_len;
     bool     valid;                  // Flag indicating if NDEF is actually filled
+    bool     ultralight_c;
+    uint8_t  ulc_auth_status;
+    uint8_t  signature[32];
+    uint32_t counters[3];
+    uint8_t  tearing[3];
+    uint32_t auth_attempts;
+    uint8_t  metadata_valid;
 } nfc_t2t_info_t;
+
+enum {
+    NFC_MFU_COUNTER_VALID_0 = 0x01,
+    NFC_MFU_COUNTER_VALID_1 = 0x02,
+    NFC_MFU_COUNTER_VALID_2 = 0x04,
+    NFC_MFU_TEARING_VALID_0 = 0x08,
+    NFC_MFU_TEARING_VALID_1 = 0x10,
+    NFC_MFU_TEARING_VALID_2 = 0x20,
+    NFC_MFU_SIGNATURE_VALID = 0x40,
+};
+
+typedef enum {
+    NFC_AUTH_KEY_NONE = 0,
+    NFC_AUTH_KEY_ULC,
+    NFC_AUTH_KEY_DESFIRE,
+    NFC_AUTH_KEY_XIAOMI,
+} nfc_auth_key_owner_t;
+
+typedef struct {
+    uint8_t key[24];
+    nfc_auth_key_owner_t owner;
+    uint8_t key_size;
+} nfc_auth_info_t;
 
 /* ======================= Top-level Runtime Context ======================= */
 /* Gathers the above 5 blocks in one place for clean passing between functions */
+#define NFC_FELICA_SYSTEM_MAX 8U
+#define NFC_FELICA_SERVICE_MAX 16U
+#define NFC_FELICA_AREA_MAX 8U
+
+typedef struct {
+    uint16_t code;
+    uint16_t end;
+} nfc_felica_area_t;
+
+typedef struct {
+    uint8_t pmm[8];
+    uint16_t system_codes[NFC_FELICA_SYSTEM_MAX];
+    uint16_t service_codes[NFC_FELICA_SERVICE_MAX];
+    nfc_felica_area_t areas[NFC_FELICA_AREA_MAX];
+    uint8_t system_count;
+    uint8_t service_count;
+    uint8_t area_count;
+    bool pmm_valid;
+} nfc_felica_info_t;
+
+#define NFC_DESFIRE_APP_LIMIT 8U
+
+typedef struct {
+    uint8_t version[NFC_DESFIRE_VERSION_SIZE + 1U];
+    uint8_t app_ids[NFC_DESFIRE_APP_LIMIT][3];
+    uint8_t file_ids[NFC_DESFIRE_APP_LIMIT][NFC_DESFIRE_FILE_MAX];
+    uint8_t file_settings[NFC_DESFIRE_APP_LIMIT][NFC_DESFIRE_FILE_MAX][NFC_DESFIRE_FILE_SETTINGS_MAX];
+    uint8_t file_settings_len[NFC_DESFIRE_APP_LIMIT][NFC_DESFIRE_FILE_MAX];
+    uint16_t file_data_offsets[NFC_DESFIRE_APP_LIMIT][NFC_DESFIRE_FILE_MAX];
+    uint16_t file_data_lengths[NFC_DESFIRE_APP_LIMIT][NFC_DESFIRE_FILE_MAX];
+    uint16_t data_bytes;
+    uint8_t file_counts[NFC_DESFIRE_APP_LIMIT];
+    uint8_t app_key_flags[NFC_DESFIRE_APP_LIMIT];
+    uint8_t app_max_keys[NFC_DESFIRE_APP_LIMIT];
+    uint8_t app_key_types[NFC_DESFIRE_APP_LIMIT];
+    uint8_t app_key_versions[NFC_DESFIRE_APP_LIMIT][NFC_DESFIRE_KEY_MAX];
+    uint8_t app_key_version_counts[NFC_DESFIRE_APP_LIMIT];
+    uint8_t app_key_valid;
+    uint8_t key_versions[NFC_DESFIRE_KEY_MAX];
+    uint8_t key_version_count;
+    uint32_t free_bytes;
+    uint8_t app_count;
+    uint8_t key_flags;
+    uint8_t max_keys;
+    uint8_t key_type;
+    bool version_valid;
+    bool free_valid;
+    bool key_valid;
+} nfc_desfire_info_t;
+
+typedef struct {
+    uint8_t system_otp[NFC_ST25TB_BLOCK_SIZE];
+    uint8_t type;
+    bool system_otp_valid;
+} nfc_st25tb_info_t;
+
 typedef struct {
     nfc_file_state_t  file;
     nfc_header_t      head;
@@ -145,6 +243,27 @@ typedef struct {
     nfc_parser_t      parser;
     nfc_ui_state_t    ui;
     nfc_t2t_info_t    t2t;   // Type 2 Tag (NTAG, etc.) related information
+    nfc_auth_info_t   auth;
+    uint64_t          mfc_key_a_mask;
+    uint64_t          mfc_key_b_mask;
+    nfc_felica_info_t felica;
+    nfc_desfire_info_t desfire;
+    nfc_st25tb_info_t st25tb;
+    nfc_emv_application_t emv;
+    uint8_t slix_signature[NFC_SLIX_SIGNATURE_SIZE];
+    nfc_slix_nxp_info_t slix_nxp_info;
+    uint8_t slix_passwords[NFC_SLIX_PASSWORD_COUNT][4];
+    uint8_t nfcv_security[256];
+    uint16_t nfcv_security_count;
+    uint8_t nfcv_system_flags;
+    uint8_t nfcv_dsfid;
+    uint8_t nfcv_afi;
+    uint8_t nfcv_ic_ref;
+    uint8_t slix_password_valid;
+    bool slix_privacy;
+    bool slix_accept_all_passwords;
+    bool slix_nxp_info_valid;
+    bool slix_signature_valid;
 } nfc_run_ctx_t;
 
 
@@ -363,6 +482,22 @@ bool nfc_ctx_get_manual_pwd(uint8_t pwd_out[4]);
  * @brief Clear manual password
  */
 void nfc_ctx_clear_manual_pwd(void);
+
+void nfc_ctx_set_auth_key(const uint8_t key[16], nfc_auth_key_owner_t owner);
+bool nfc_ctx_get_auth_key(uint8_t key_out[16], nfc_auth_key_owner_t owner);
+bool nfc_ctx_set_auth_key_sized(const uint8_t *key, uint8_t key_size,
+                                nfc_auth_key_owner_t owner);
+uint8_t nfc_ctx_get_auth_key_sized(uint8_t *key_out, uint8_t capacity,
+                                   nfc_auth_key_owner_t owner);
+void nfc_ctx_set_auth_owner(nfc_auth_key_owner_t owner);
+bool nfc_ctx_auth_pending(nfc_auth_key_owner_t owner);
+void nfc_ctx_clear_auth_key(void);
+
+#define NFC_CTX_ULC_AUTH_NONE     0U
+#define NFC_CTX_ULC_AUTH_FAILED   1U
+#define NFC_CTX_ULC_AUTH_SUCCESS  2U
+void nfc_ctx_set_ulc_auth_status(uint8_t status);
+uint8_t nfc_ctx_get_ulc_auth_status(void);
 
 /**
  * @brief Set captured password (from reader during emulation)

@@ -38,6 +38,7 @@
 #include "m1_nfc.h"
 #include "main.h"
 #include "nfc_driver.h"
+#include "nfc_listener.h"
 
 #include "common/nfc_ctx.h"
 
@@ -46,6 +47,12 @@
 #include "rfal_platform.h"
 #include "m1_tasks.h"
 #include "uiView.h"
+
+/* Worker state is exposed through the UI; omit trace logging in firmware. */
+#undef platformLog
+#define platformLog(...) ((void)0)
+
+#define NFC_WORKER_STOP_TIMEOUT_MS 250U
 
 
 S_M1_NfcFunc_t NfcRole = {
@@ -57,7 +64,8 @@ S_M1_NfcFunc_t NfcRole = {
 };
 
 static NfcRole_e s_currentRole = NFC_ROLE_POLLER;
-static NfcStateMachine NfcState = NFC_STATE_WAIT;
+static volatile NfcStateMachine NfcState = NFC_STATE_WAIT;
+static volatile bool s_nfc_worker_ready;
 EmuNfcA_t g_emuA = {0};
 
 TaskHandle_t nfc_worker_task_hdl = NULL;
@@ -69,10 +77,10 @@ QueueHandle_t nfc_worker_q_hdl = NULL;
  * @brief Emu_SetNfcA - Set NFC-A emulation data
  * 
  * Sets the NFC-A emulation data (UID, ATQA, SAK) in a thread-safe manner.
- * The UID length is set to 7 bytes if uid_len is 7, otherwise defaults to 4 bytes.
+ * Preserves RFAL's 4, 7, and 10-byte UID lengths.
  * 
  * @param[in] uid Pointer to UID data
- * @param[in] uid_len UID length (4 or 7 bytes)
+ * @param[in] uid_len UID length (4, 7, or 10 bytes)
  * @param[in] atqa0 ATQA byte 0
  * @param[in] atqa1 ATQA byte 1
  * @param[in] sak SAK byte
@@ -83,8 +91,7 @@ void Emu_SetNfcA(const uint8_t* uid, uint8_t uid_len, uint8_t atqa0, uint8_t atq
 {
     taskENTER_CRITICAL();
     memset(&g_emuA, 0, sizeof(g_emuA));
-    if (uid_len == 7) g_emuA.uid_len = 7;
-    else               g_emuA.uid_len = 4;      // Default 4 bytes
+    g_emuA.uid_len = nfc_listener_uid_bytes(uid_len);
 
     memcpy(g_emuA.uid, uid, g_emuA.uid_len);
     g_emuA.atqa[0] = atqa0;
@@ -221,10 +228,10 @@ bool NFC_SetRole(NfcRole_e role)
 
 /*============================================================================*/
 /**
- * @brief NFC_SwitchRole - Switch NFC role with cleanup and initialization
+ * @brief NFC_SwitchRole - Switch NFC role with cleanup
  * 
- * Switches the NFC role by deinitializing the current role, setting new role,
- * and optionally initializing the new role. If the role is already set, no action is taken.
+ * Deinitializes the current role and selects the next role's function pointers.
+ * The worker's INITIALIZE state performs initialization exactly once.
  * 
  * @param[in] role NFC role to activate
  * @retval true If role switch was successful
@@ -251,11 +258,6 @@ bool NFC_SwitchRole(NfcRole_e role)
         return false;
     }
 
-    // 3) Initialize new role
-    if (NfcRole.nfc_init_func) {
-        NfcRole.nfc_init_func();
-        return true;
-    }
     return true;
 }
 
@@ -286,6 +288,7 @@ void nfc_worker_task(void *arg)
 
 	platformLog("NFC Worker Task Started!\r\n");
     nfc_ctx_module_init(); // NFC context initialization
+	s_nfc_worker_ready = true;
 
 	for(;;)
 	{
@@ -371,5 +374,55 @@ void nfc_worker_task(void *arg)
         } // switch (NfcState)
         //xTaskNotifyWait(0, 0, NULL, portMAX_DELAY);
 	}
+}
+
+static bool nfc_worker_stop_and_wait(uint32_t timeout_ms)
+{
+    if (nfc_worker_task_hdl == NULL || nfc_worker_q_hdl == NULL) {
+        return NfcState == NFC_STATE_WAIT;
+    }
+
+    m1_app_send_q_message(nfc_worker_q_hdl, Q_EVENT_NFC_STOP);
+    uint32_t started = HAL_GetTick();
+    for (;;) {
+        if (NfcState == NFC_STATE_WAIT && uxQueueMessagesWaiting(nfc_worker_q_hdl) == 0U) {
+            return true;
+        }
+        if ((HAL_GetTick() - started) >= timeout_ms) {
+            return false;
+        }
+        vTaskDelay(1);
+    }
+}
+
+bool nfc_worker_ready(void)
+{
+	return s_nfc_worker_ready;
+}
+
+void nfc_worker_shutdown(void)
+{
+	s_nfc_worker_ready = false;
+    bool stopped = nfc_worker_stop_and_wait(NFC_WORKER_STOP_TIMEOUT_MS);
+
+    if (nfc_worker_task_hdl != NULL) {
+        platformLog("[NFC] delete worker task\r\n");
+        vTaskDelete(nfc_worker_task_hdl);
+        nfc_worker_task_hdl = NULL;
+    }
+
+    if (!stopped && NfcRole.nfc_deinit_func) {
+        NfcRole.nfc_deinit_func();
+    }
+    HAL_GPIO_WritePin(EN_EXT_5V_GPIO_Port, EN_EXT_5V_Pin, GPIO_PIN_RESET);
+    m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
+    NfcState = NFC_STATE_WAIT;
+    (void)NFC_SetRole(NFC_ROLE_POLLER);
+
+    if (nfc_worker_q_hdl != NULL) {
+        platformLog("[NFC] delete worker queue\r\n");
+        vQueueDelete(nfc_worker_q_hdl);
+        nfc_worker_q_hdl = NULL;
+    }
 }
 

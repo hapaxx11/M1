@@ -1,0 +1,1 @@
+**NFC: SLIX2 originality-signature capture** — Read the optional 32-byte signature with NXP command BD without preventing ordinary block dumps when unavailable, and save/load Momentum-compatible Signature data. Includes bounded parser tests and a synthetic on-device fixture; live RF capture requires a compatible SLIX2 card.

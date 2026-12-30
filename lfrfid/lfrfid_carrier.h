@@ -47,6 +47,17 @@ typedef enum {
     LFRFID_CARRIER_PSK,
 } lfrfid_carrier_t;
 
+typedef enum {
+    LFRFID_READ_MODE_AUTO = 0,
+    LFRFID_READ_MODE_ASK_ONLY,
+    LFRFID_READ_MODE_PSK_ONLY,
+    LFRFID_READ_MODE_ASK_125_ONLY,
+} lfrfid_read_mode_t;
+
+lfrfid_carrier_t lfrfid_carrier_first_for_mode(lfrfid_read_mode_t mode);
+lfrfid_carrier_t lfrfid_carrier_next_for_mode(lfrfid_carrier_t current,
+                                              lfrfid_read_mode_t mode);
+
 /*
  * Return the next carrier in the sweep cycle:
  *   ASK 125k -> ASK 128k -> ASK 134.2k -> PSK -> ASK 125k ...

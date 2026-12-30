@@ -1,0 +1,1 @@
+**NFC: Kazan supported-card parsing** — Added Classic 1K v1/v2/v3-compatible key validation, little-endian card/counter fields, six tariff labels, purse/trip/time-specific counters, validity dates, and conditional last-trip timestamps. Summary and validity Info pages, synthetic parser tests, and saved-card HIL cover the workflow.

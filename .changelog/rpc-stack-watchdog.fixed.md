@@ -1,0 +1,1 @@
+**RPC/Sub-GHz: prevent converter stack watchdog reset** — Increase the RPC task stack from 16 KB to 20 KB after measuring only 230 bytes free before key-encoder dispatch. Also release raw-sampling buffers on initialization errors and skip ProtoPirate/Hitag2 preparation for unrelated protocols.

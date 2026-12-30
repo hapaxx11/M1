@@ -15,7 +15,7 @@
  *   "[+ New Remote]" entry at top of remote list
  *   "[+ New Button] / [Rename Remote] / [Delete Remote]" entries at top of
  *   the per-remote button list; remaining rows are learned buttons.
- *   Per-button actions: Send / Rename / Delete.
+ *   Per-button actions: Send / Rename / Move / Delete.
  *
  * Port of dagnazty/M1_T-1000 Phase 3 (romulofer, commit 08cd5560), adapted to
  * Hapax's blocking-delegate pattern, m1_menu_item_h() font-aware layout, VKB,
@@ -88,55 +88,15 @@ static uint16_t ir_cust_navigate(const char *title,
                                   uint16_t    count,
                                   uint16_t    start_sel)
 {
-    S_M1_Main_Q_t       q;
-    S_M1_Buttons_Status bs;
-    const char         *labels[IR_CUST_LIST_MAX];
-    subghz_submenu_model_t model;
-    M1SceneApp          app = {0};
-
+    const char *labels[IR_CUST_LIST_MAX];
     if (count == 0 || count > IR_CUST_LIST_MAX)
         return UINT16_MAX;
-
     for (uint16_t i = 0; i < count; ++i)
         labels[i] = items[i];
-    subghz_submenu_model_init(&model, (uint8_t)count, M1_MENU_VIS(count));
-    while (model.selected < start_sel)
-        subghz_submenu_model_down(&model);
-    m1_submenu_draw(&model, title, labels);
-
-    while (1)
-    {
-        if (xQueueReceive(main_q_hdl, &q, portMAX_DELAY) != pdTRUE)
-            continue;
-        if (q.q_evt_type != Q_EVENT_KEYPAD)
-            continue;
-        xQueueReceive(button_events_q_hdl, &bs, 0);
-
-        if (bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            xQueueReset(main_q_hdl);
-            return UINT16_MAX;
-        }
-        else if (bs.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            m1_submenu_event(&app, M1SceneEventUp, &model, NULL);
-        }
-        else if (bs.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            m1_submenu_event(&app, M1SceneEventDown, &model, NULL);
-        }
-        else if (bs.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            xQueueReset(main_q_hdl);
-            return model.selected;
-        }
-        else
-        {
-            continue;
-        }
-
-        m1_submenu_draw(&model, title, labels);
-    }
+    uint8_t selected = ir_universal_menu_pick(title, labels, (uint8_t)count,
+                                               (uint8_t)start_sel);
+    xQueueReset(main_q_hdl);
+    return selected == UINT8_MAX ? UINT16_MAX : selected;
 }
 
 /* ---- Directory helpers --------------------------------------------------- */
@@ -192,59 +152,15 @@ static bool ir_cust_full_path(const char *stem, char *out, size_t out_size)
 
 static void ir_cust_send_signal(const flipper_ir_signal_t *sig)
 {
-    S_M1_Main_Q_t q;
-    IRMP_DATA     irmp;
-    uint8_t       tx_done = 0;
+    if (sig == NULL) return;
 
-    if (sig == NULL || !sig->valid)
-        return;
-
-    if (sig->type == FLIPPER_IR_SIGNAL_RAW)
-    {
-        /* Shared helper handles raw transmit; keeps the OTA buffer in one place. */
-        infrared_send_raw_signal(sig);
-        return;
-    }
-
-    irmp.protocol = sig->parsed.protocol;
-    irmp.address  = sig->parsed.address;
-    irmp.command  = sig->parsed.command;
-    irmp.flags    = 0;
-
+    bool parsed = sig->type == FLIPPER_IR_SIGNAL_PARSED;
     m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
-    infrared_encode_sys_init();
-    irsnd_generate_tx_data(irmp);
-    infrared_transmit(1);
-
-    uint32_t deadline = HAL_GetTick() + 3000;
-
-    while (!tx_done)
+    while (infrared_signal_start(sig))
     {
-        infrared_transmit(0);
-
-        /* Avoid a permanent wedge if the TX-complete event is never posted. */
-        if (HAL_GetTick() >= deadline)
-            break;
-
-        if (xQueueReceive(main_q_hdl, &q, pdMS_TO_TICKS(50)) == pdTRUE)
-        {
-            if (q.q_evt_type == Q_EVENT_IRRED_TX)
-            {
-                tx_done = 1;
-            }
-            else if (q.q_evt_type == Q_EVENT_KEYPAD)
-            {
-                S_M1_Buttons_Status bs;
-                if (xQueueReceive(button_events_q_hdl, &bs, 0) == pdTRUE &&
-                    bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-                    break;
-            }
-        }
+        if (!infrared_wait_tx_completion(parsed) || !infrared_tx_ok_held()) break;
     }
-
     m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
-    infrared_encode_sys_deinit();
-    xQueueReset(main_q_hdl);
 }
 
 /* ---- Filename helpers ---------------------------------------------------- */
@@ -512,20 +428,28 @@ static bool ir_cust_learn_button(const char *remote_path)
     return true;
 }
 
-/* ---- Button action menu (Send / Rename / Delete) ------------------------ */
+/* ---- Button action menu (Send / Rename / Move / Delete) ----------------- */
+
+#define IR_CUST_ROW_NEW_BUTTON    0
+#define IR_CUST_ROW_RENAME_REMOTE 1
+#define IR_CUST_ROW_DELETE_REMOTE 2
+#define IR_CUST_ROW_FIRST_BUTTON  3
 
 #define IR_CUST_ACTION_SEND    0
 #define IR_CUST_ACTION_RENAME  1
-#define IR_CUST_ACTION_DELETE  2
-#define IR_CUST_ACTION_COUNT   3
+#define IR_CUST_ACTION_MOVE    2
+#define IR_CUST_ACTION_DELETE  3
+#define IR_CUST_ACTION_COUNT   4
 
 static void ir_cust_button_action(const char *remote_path,
                                    uint16_t    button_idx,
-                                   const char *button_name)
+                                   const char *button_name,
+                                   const char button_names[][IR_CUSTOM_NAME_LEN],
+                                   uint16_t    button_count)
 {
     /* Static so the 2-D array is not on the local stack frame */
     static const char action_labels[IR_CUST_ACTION_COUNT][IR_CUSTOM_NAME_LEN] = {
-        "Send", "Rename", "Delete"
+        "Send", "Rename", "Move", "Delete"
     };
 
     uint16_t sel = ir_cust_navigate("Button",
@@ -566,6 +490,16 @@ static void ir_cust_button_action(const char *remote_path,
         if (!flipper_ir_rename_signal(remote_path, button_idx, new_name))
             m1_message_box(&m1_u8g2, "Rename failed",
                            "Could not rename button", "", "BACK to return");
+    }
+    else if (sel == IR_CUST_ACTION_MOVE)
+    {
+        uint16_t target = ir_cust_navigate("Move to", button_names + IR_CUST_ROW_FIRST_BUTTON,
+                                           button_count - IR_CUST_ROW_FIRST_BUTTON, 0);
+        if (target == UINT16_MAX)
+            return;
+        if (!flipper_ir_move_signal(remote_path, button_idx, target))
+            m1_message_box(&m1_u8g2, "Move failed",
+                           "Could not move button", "", "BACK to return");
     }
     else  /* IR_CUST_ACTION_DELETE */
     {
@@ -654,11 +588,6 @@ static bool ir_cust_delete_remote(const char *remote_path)
 /* ---- Button list for one remote ----------------------------------------- */
 
 /* Special rows at the top of the per-remote button list. */
-#define IR_CUST_ROW_NEW_BUTTON    0
-#define IR_CUST_ROW_RENAME_REMOTE 1
-#define IR_CUST_ROW_DELETE_REMOTE 2
-#define IR_CUST_ROW_FIRST_BUTTON  3
-
 static void ir_cust_show_buttons(const char *remote_path)
 {
     char     btn_names[IR_CUSTOM_MAX_BUTTONS + IR_CUST_ROW_FIRST_BUTTON][IR_CUSTOM_NAME_LEN];
@@ -727,7 +656,7 @@ static void ir_cust_show_buttons(const char *remote_path)
             /* sel >= IR_CUST_ROW_FIRST_BUTTON → button index sel - first_button */
             ir_cust_button_action(remote_path,
                                   (uint16_t)(sel - IR_CUST_ROW_FIRST_BUTTON),
-                                  btn_names[sel]);
+                                  btn_names[sel], btn_names, btn_count);
         }
     }
 }

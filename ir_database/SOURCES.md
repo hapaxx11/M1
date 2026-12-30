@@ -46,16 +46,25 @@ database.  They live in **brand subdirectories** under each category
 | Projector/         | Projectors/                    |   126 |
 | LED/               | LED_Lighting/                  |   168 |
 | Streaming/         | Streaming_Devices/             |    25 |
-| **Total**          |                                | **1,308** |
+| **Total**          |                                | **1,311** |
 
 IRDB categories **not imported** (niche or low demand): Air_Purifiers,
-Bidet, Blu-Ray, Cable_Boxes, Cameras, Car_Multimedia, CCTV, CD_Players,
-Clocks, Computers, Consoles, Converters, DVB-T, DVD_Players, Digital_Signs,
+Bidet, Cable_Boxes, Cameras, Car_Multimedia, CCTV, CD_Players,
+Clocks, Computers, Consoles, Converters, DVB-T, DVD_Players,
 Dust_Collectors, Fireplaces, Handicap_Ceiling_Lifts, Head_Units, Heaters,
-Humidifiers, KVM, Laserdisc, MiniDisc, Miscellaneous, Monitors, Multimedia,
+Humidifiers, KVM, Laserdisc, MiniDisc, Miscellaneous, Multimedia,
 Picture_Frames, Touchscreen_Displays, Toys, TV_Tuner, Universal_TV_Remotes,
 VCR, Vacuum_Cleaners, Videoconferencing, Whiteboards, Window_cleaners,
 _Converted_.
+
+## Momentum universal assets
+
+`Bluray/Universal_Bluray.ir`, `Monitor/Universal_Momentum.ir`, and
+`DigitalSign/Universal_Digital_Sign.ir` come from Momentum Firmware's
+`applications/main/infrared/resources/infrared/assets/` at commit
+`d3f89dfe2ef6b01839201598e9be1590cba80322`, under GPLv3. They provide the
+reference quick-remote command databases; other brand/model files retain their
+existing IRDB provenance.
 
 ## Updating
 

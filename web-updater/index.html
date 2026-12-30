@@ -116,15 +116,21 @@
                 </div>
                 <div class="flash-option">
                     <label>
-                        <input type="checkbox" id="chk-install-assets" disabled>
+                        <input type="checkbox" id="chk-install-assets" checked disabled>
                         <span class="flash-option-copy">
                             <strong>Copy SD-card assets</strong>
                             <small class="flash-option-note" id="asset-package-note">Select a release with an asset bundle.</small>
                         </span>
                     </label>
                 </div>
+                <div class="flash-suboption">
+                    <select id="asset-package" class="asset-package-select" aria-label="Asset package" disabled>
+                        <option value="essential">Essentials (recommended)</option>
+                        <option value="full">Full IR remote library</option>
+                    </select>
+                </div>
                 <p class="flash-option-note">
-                    Assets-only copies are supported. Existing files are kept; only missing files are copied.
+                    Essentials are selected by default. Assets-only copies are supported; you choose whether matching files are replaced.
                 </p>
             </div>
             <div class="flash-actions">

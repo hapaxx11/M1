@@ -22,6 +22,7 @@
 #include "m1_sdcard.h"
 #include "m1_compile_cfg.h"
 #include "m1_badbt.h"
+#include "badusb_parser.h"
 #include "m1_esp32_hal.h"
 #include "m1_esp32_hal_lifecycle.h"
 #include "m1_esp32_cmd.h"
@@ -154,68 +155,6 @@ static ctrl_cmd_t badbt_req;  /* initialized via CTRL_CMD_DEFAULT_REQ() before u
 /* Set to true when running on SiN360 binary-SPI firmware.
  * AT path (ble_hid_*) is used when false; binary CMD_BLE_HID_* when true. */
 static bool s_use_spi_hid = false;
-
-/* ASCII to HID scancode table (US keyboard layout, indices 0x20-0x7E) */
-static const ascii_hid_map_t ascii_to_hid[] =
-{
-    /* 0x20 ' '  */ {KEY_SPACE,      0},
-    /* 0x21 '!'  */ {KEY_1,          1},
-    /* 0x22 '"'  */ {KEY_APOSTROPHE, 1},
-    /* 0x23 '#'  */ {KEY_3,          1},
-    /* 0x24 '$'  */ {KEY_4,          1},
-    /* 0x25 '%'  */ {KEY_5,          1},
-    /* 0x26 '&'  */ {KEY_7,          1},
-    /* 0x27 '\'' */ {KEY_APOSTROPHE, 0},
-    /* 0x28 '('  */ {KEY_9,          1},
-    /* 0x29 ')'  */ {KEY_0,          1},
-    /* 0x2A '*'  */ {KEY_8,          1},
-    /* 0x2B '+'  */ {KEY_EQUAL,      1},
-    /* 0x2C ','  */ {KEY_COMMA,      0},
-    /* 0x2D '-'  */ {KEY_MINUS,      0},
-    /* 0x2E '.'  */ {KEY_DOT,        0},
-    /* 0x2F '/'  */ {KEY_SLASH,      0},
-    /* 0x30 '0'  */ {KEY_0,          0},
-    /* 0x31 '1'  */ {KEY_1,          0},
-    /* 0x32 '2'  */ {KEY_2,          0},
-    /* 0x33 '3'  */ {KEY_3,          0},
-    /* 0x34 '4'  */ {KEY_4,          0},
-    /* 0x35 '5'  */ {KEY_5,          0},
-    /* 0x36 '6'  */ {KEY_6,          0},
-    /* 0x37 '7'  */ {KEY_7,          0},
-    /* 0x38 '8'  */ {KEY_8,          0},
-    /* 0x39 '9'  */ {KEY_9,          0},
-    /* 0x3A ':'  */ {KEY_SEMICOLON,  1},
-    /* 0x3B ';'  */ {KEY_SEMICOLON,  0},
-    /* 0x3C '<'  */ {KEY_COMMA,      1},
-    /* 0x3D '='  */ {KEY_EQUAL,      0},
-    /* 0x3E '>'  */ {KEY_DOT,        1},
-    /* 0x3F '?'  */ {KEY_SLASH,      1},
-    /* 0x40 '@'  */ {KEY_2,          1},
-    /* 0x41-0x5A: A-Z */
-    {KEY_A, 1}, {KEY_B, 1}, {KEY_C, 1}, {KEY_D, 1}, {KEY_E, 1},
-    {KEY_F, 1}, {KEY_G, 1}, {KEY_H, 1}, {KEY_I, 1}, {KEY_J, 1},
-    {KEY_K, 1}, {KEY_L, 1}, {KEY_M, 1}, {KEY_N, 1}, {KEY_O, 1},
-    {KEY_P, 1}, {KEY_Q, 1}, {KEY_R, 1}, {KEY_S, 1}, {KEY_T, 1},
-    {KEY_U, 1}, {KEY_V, 1}, {KEY_W, 1}, {KEY_X, 1}, {KEY_Y, 1},
-    {KEY_Z, 1},
-    /* 0x5B '['  */ {KEY_LEFTBRACE,  0},
-    /* 0x5C '\\' */ {KEY_BACKSLASH,  0},
-    /* 0x5D ']'  */ {KEY_RIGHTBRACE, 0},
-    /* 0x5E '^'  */ {KEY_6,          1},
-    /* 0x5F '_'  */ {KEY_MINUS,      1},
-    /* 0x60 '`'  */ {KEY_GRAVE,      0},
-    /* 0x61-0x7A: a-z */
-    {KEY_A, 0}, {KEY_B, 0}, {KEY_C, 0}, {KEY_D, 0}, {KEY_E, 0},
-    {KEY_F, 0}, {KEY_G, 0}, {KEY_H, 0}, {KEY_I, 0}, {KEY_J, 0},
-    {KEY_K, 0}, {KEY_L, 0}, {KEY_M, 0}, {KEY_N, 0}, {KEY_O, 0},
-    {KEY_P, 0}, {KEY_Q, 0}, {KEY_R, 0}, {KEY_S, 0}, {KEY_T, 0},
-    {KEY_U, 0}, {KEY_V, 0}, {KEY_W, 0}, {KEY_X, 0}, {KEY_Y, 0},
-    {KEY_Z, 0},
-    /* 0x7B '{'  */ {KEY_LEFTBRACE,  1},
-    /* 0x7C '|'  */ {KEY_BACKSLASH,  1},
-    /* 0x7D '}'  */ {KEY_RIGHTBRACE, 1},
-    /* 0x7E '~'  */ {KEY_GRAVE,      1},
-};
 
 
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
@@ -380,7 +319,7 @@ static void badbt_type_char(char c)
         return;
     }
 
-    const ascii_hid_map_t *entry = &ascii_to_hid[c - 0x20];
+    const busb_ascii_hid_map_t *entry = busb_ascii_to_hid(c);
     uint8_t mod = entry->shift ? HID_MOD_LSHIFT : 0;
     badbt_send_key(mod, entry->keycode);
 }
@@ -421,47 +360,7 @@ static void badbt_type_string(const char *str)
 /*============================================================================*/
 static uint8_t badbt_parse_key_name(const char *name)
 {
-    if (strcmp(name, "ENTER") == 0 || strcmp(name, "RETURN") == 0)  return KEY_ENTER;
-    if (strcmp(name, "TAB") == 0)           return KEY_TAB;
-    if (strcmp(name, "ESCAPE") == 0 || strcmp(name, "ESC") == 0)    return KEY_ESCAPE;
-    if (strcmp(name, "SPACE") == 0)         return KEY_SPACE;
-    if (strcmp(name, "BACKSPACE") == 0)     return KEY_BACKSPACE;
-    if (strcmp(name, "DELETE") == 0 || strcmp(name, "DEL") == 0)    return KEY_DELETE;
-    if (strcmp(name, "INSERT") == 0)        return KEY_INSERT;
-    if (strcmp(name, "HOME") == 0)          return KEY_HOME;
-    if (strcmp(name, "END") == 0)           return KEY_END;
-    if (strcmp(name, "PAGEUP") == 0)        return KEY_PAGEUP;
-    if (strcmp(name, "PAGEDOWN") == 0)      return KEY_PAGEDOWN;
-    if (strcmp(name, "UP") == 0 || strcmp(name, "UPARROW") == 0)    return KEY_UP;
-    if (strcmp(name, "DOWN") == 0 || strcmp(name, "DOWNARROW") == 0) return KEY_DOWN;
-    if (strcmp(name, "LEFT") == 0 || strcmp(name, "LEFTARROW") == 0) return KEY_LEFT;
-    if (strcmp(name, "RIGHT") == 0 || strcmp(name, "RIGHTARROW") == 0) return KEY_RIGHT;
-    if (strcmp(name, "CAPSLOCK") == 0)      return KEY_CAPSLOCK;
-    if (strcmp(name, "NUMLOCK") == 0)       return KEY_NUMLOCK;
-    if (strcmp(name, "SCROLLLOCK") == 0)    return KEY_SCROLLLOCK;
-    if (strcmp(name, "PRINTSCREEN") == 0)   return KEY_PRINTSCREEN;
-    if (strcmp(name, "PAUSE") == 0 || strcmp(name, "BREAK") == 0)   return KEY_PAUSE;
-    if (strcmp(name, "MENU") == 0 || strcmp(name, "APP") == 0)      return KEY_MENU;
-    if (strcmp(name, "F1") == 0)            return KEY_F1;
-    if (strcmp(name, "F2") == 0)            return KEY_F2;
-    if (strcmp(name, "F3") == 0)            return KEY_F3;
-    if (strcmp(name, "F4") == 0)            return KEY_F4;
-    if (strcmp(name, "F5") == 0)            return KEY_F5;
-    if (strcmp(name, "F6") == 0)            return KEY_F6;
-    if (strcmp(name, "F7") == 0)            return KEY_F7;
-    if (strcmp(name, "F8") == 0)            return KEY_F8;
-    if (strcmp(name, "F9") == 0)            return KEY_F9;
-    if (strcmp(name, "F10") == 0)           return KEY_F10;
-    if (strcmp(name, "F11") == 0)           return KEY_F11;
-    if (strcmp(name, "F12") == 0)           return KEY_F12;
-
-    /* Single printable character */
-    if (strlen(name) == 1 && name[0] >= 0x20 && name[0] <= 0x7E)
-    {
-        return ascii_to_hid[name[0] - 0x20].keycode;
-    }
-
-    return KEY_NONE;
+    return busb_parse_key_name(name);
 }
 
 
@@ -472,39 +371,7 @@ static uint8_t badbt_parse_key_name(const char *name)
 /*============================================================================*/
 static uint8_t badbt_parse_modifier(const char *name, const char **remainder)
 {
-    *remainder = NULL;
-
-    struct {
-        const char *keyword;
-        uint8_t     mod;
-    } modifiers[] = {
-        {"CTRL",    HID_MOD_LCTRL},
-        {"CONTROL", HID_MOD_LCTRL},
-        {"ALT",     HID_MOD_LALT},
-        {"SHIFT",   HID_MOD_LSHIFT},
-        {"GUI",     HID_MOD_LGUI},
-        {"WINDOWS", HID_MOD_LGUI},
-        {"COMMAND", HID_MOD_LGUI},
-    };
-
-    for (int i = 0; i < (int)(sizeof(modifiers) / sizeof(modifiers[0])); i++)
-    {
-        size_t klen = strlen(modifiers[i].keyword);
-        if (strncmp(name, modifiers[i].keyword, klen) == 0)
-        {
-            char sep = name[klen];
-            if (sep == ' ' || sep == '-' || sep == '+' || sep == '\0')
-            {
-                if (sep != '\0')
-                    *remainder = name + klen + 1;
-                else
-                    *remainder = NULL;
-                return modifiers[i].mod;
-            }
-        }
-    }
-
-    return 0;
+    return busb_parse_modifier(name, remainder);
 }
 
 
@@ -567,8 +434,13 @@ static bool badbt_parse_line(const char *line)
     {
         if (!s_use_spi_hid)
         {
-            int dx = 0, dy = 0;
-            sscanf(line + 11, "%d %d", &dx, &dy);
+            const char *args = line + 11;
+            char *next;
+            long dx = strtol(args, &next, 10);
+            if (next == args) return true;
+            args = next;
+            long dy = strtol(args, &next, 10);
+            if (next == args) return true;
             if (dx < -127) dx = -127;
             if (dx >  127) dx =  127;
             if (dy < -127) dy = -127;
@@ -689,7 +561,7 @@ static bool badbt_parse_line(const char *line)
                 {
                     if (strlen(keybuf) == 1 && keybuf[0] >= 0x20 && keybuf[0] <= 0x7E)
                     {
-                        uint8_t char_mod = ascii_to_hid[keybuf[0] - 0x20].shift ?
+                        uint8_t char_mod = busb_ascii_to_hid(keybuf[0])->shift ?
                                            HID_MOD_LSHIFT : 0;
                         mod_accum |= char_mod;
                     }
@@ -738,15 +610,7 @@ static bool badbt_parse_line(const char *line)
 /*============================================================================*/
 static uint16_t badbt_count_lines(const char *buf, uint32_t len)
 {
-    uint16_t count = 0;
-    for (uint32_t i = 0; i < len; i++)
-    {
-        if (buf[i] == '\n')
-            count++;
-    }
-    if (len > 0 && buf[len - 1] != '\n')
-        count++;
-    return count;
+    return busb_count_lines(buf, len);
 }
 
 

@@ -1,0 +1,1 @@
+**NFC: Opal journey labels** — Added Momentum's transport-mode and usage text, Manly Ferry usage remapping, unknown-value handling, and a wrapping journey Info page. The existing exact-screen summary assertion remains, with host coverage for all labels and saved-card HIL for both pages.

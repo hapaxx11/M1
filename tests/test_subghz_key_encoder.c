@@ -1258,6 +1258,16 @@ void test_rolling_came_twee_encode_roundtrip(void)
  * Runner
  * =================================================================== */
 
+void test_repeat_overrides_custom_default(void)
+{
+    SubGhzKeyParams params = make_params("BMW FZV", 0x30341026DDF240AFULL, 64, 0);
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_key_custom_default_repetitions(&params));
+    params.repeat = 7;
+    TEST_ASSERT_EQUAL_UINT8(7, subghz_key_custom_default_repetitions(&params));
+    params.repeat = 256;
+    TEST_ASSERT_EQUAL_UINT8(4, subghz_key_custom_default_repetitions(&params));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -1350,6 +1360,7 @@ int main(void)
 
     /* Rolling-code encode roundtrip */
     RUN_TEST(test_rolling_came_twee_encode_roundtrip);
+    RUN_TEST(test_repeat_overrides_custom_default);
 
     return UNITY_END();
 }

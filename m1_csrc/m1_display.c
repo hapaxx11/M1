@@ -797,7 +797,7 @@ uint8_t m1_message_box(u8g2_t *u8g2, const char *title1, const char *title2, con
     m1_u8g2_firstpage();
     do {
         u8g2_SetDrawColor(&m1_u8g2, 1);
-        u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+        u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
         uint8_t line_height = u8g2_GetAscent(&m1_u8g2) - u8g2_GetDescent(&m1_u8g2);
         uint8_t y = 15;
         char trunc[22];
@@ -892,7 +892,7 @@ uint8_t m1_message_box_choice(u8g2_t *u8g2, const char *title1, const char *titl
     for (;;) {
         m1_u8g2_firstpage();
         do {
-            u8g2_SetFont(&m1_u8g2, u8g2_font_6x10_tr);
+            u8g2_SetFont(&m1_u8g2, u8g2_font_5x8_tr);
             uint8_t line_height = u8g2_GetAscent(&m1_u8g2) - u8g2_GetDescent(&m1_u8g2);
             uint8_t y = 15;
 

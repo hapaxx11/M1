@@ -99,7 +99,7 @@ S_M1_SubGHz_Band subghz_freq_hz_to_band(uint32_t freq_hz)
     }
 }
 
-uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
+uint8_t subghz_replay_flipper_to_tmp_repeat(const char *sub_path, uint8_t repeat_override)
 {
 #define FLIPPER_SUB_LINE_MAX  4096
 #define FLIPPER_SUB_OUT_MAX   256
@@ -198,6 +198,8 @@ uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 
 	flipper_subghz_key_file_t key_file;
 	const bool key_file_loaded = flipper_subghz_load_key_file(sub_path, &key_file);
+	if (key_file_loaded && repeat_override > 0)
+		key_file.repeat = repeat_override;
 
 	line_buf = malloc(FLIPPER_SUB_LINE_MAX);
 	if (!line_buf) return 1;
@@ -795,6 +797,7 @@ uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		key_params.key_value = key_value;
 		key_params.bit_count = key_bit_count;
 		key_params.te        = key_te;
+		key_params.repeat    = key_file.repeat;
 		key_params.te_present = key_te_present;
 		key_params.serial    = key_serial;
 		key_params.serial_present = key_serial_present;
@@ -886,6 +889,8 @@ uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 		    subghz_proto_pirate_find_by_name(key_params.protocol);
 		const bool hitag2_rke =
 		    subghz_ascii_strcasecmp(key_protocol, "Hitag2") == 0;
+		if (pirate_id != SubGhzProtoPirate_Unknown || hitag2_rke)
+		{
 		if (pirate_id == SubGhzProtoPirate_FiatV1 ||
 		    pirate_id == SubGhzProtoPirate_FiatV2 ||
 		    pirate_id == SubGhzProtoPirate_RenaultV1 || hitag2_rke)
@@ -1009,6 +1014,7 @@ uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 				key_params.cnt_present = true;
 			}
 		}
+		}
 
 		uint32_t npairs = 0;
 		SubGhzRawPair *pairs = NULL;
@@ -1093,7 +1099,8 @@ uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 					uint32_t       kl_npairs = 0;
 
 					KeeLoqEncResult kl_res = keeloq_encode_replay(
-					    &kl_params, &kl_pairs, &kl_npairs, 3);
+					    &kl_params, &kl_pairs, &kl_npairs,
+						    key_params.repeat > 0u ? (uint8_t)key_params.repeat : 3u);
 
 					if (kl_res == KEELOQ_ENC_OK && kl_pairs && kl_npairs > 0)
 					{
@@ -1136,7 +1143,9 @@ uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 				 * that each DMA burst carries enough signal duration for
 				 * reliable receiver detection.  Target: each burst ≈ 140ms
 				 * (matches default TE=370 with 3 reps). */
-				uint8_t reps = subghz_low_te_calc_reps(key_te);
+				uint8_t reps = key_params.repeat > 0u
+				                   ? (uint8_t)key_params.repeat
+				                   : subghz_low_te_calc_reps(key_te);
 				uint32_t clamped_bits = (key_bit_count > 64) ? 64 : key_bit_count;
 				pairs_per_rep = clamped_bits + 1; /* data bits + sync gap */
 				uint32_t max_pairs = pairs_per_rep * reps;
@@ -1234,4 +1243,9 @@ uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
 #undef FLIPPER_SUB_LINE_MAX
 #undef FLIPPER_SUB_OUT_MAX
 #undef FLIPPER_SUB_MAX_SAMPLES
-} // subghz_replay_flipper_to_tmp
+} // subghz_replay_flipper_to_tmp_repeat
+
+uint8_t subghz_replay_flipper_to_tmp(const char *sub_path)
+{
+	return subghz_replay_flipper_to_tmp_repeat(sub_path, 0);
+}

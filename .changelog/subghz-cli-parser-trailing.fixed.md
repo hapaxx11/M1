@@ -1,0 +1,1 @@
+**Sub-GHz: strict bounded CLI parsing** — replaced `sscanf`/`%n` parsing in TX, RX, carrier, and file commands with shared bounded token helpers. This preserves Momentum defaults and device-0 handling, rejects malformed/trailing input with unchanged outputs, and removes watchdog-prone scanner paths.

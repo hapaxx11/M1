@@ -1,0 +1,1 @@
+**NFC: Bip supported-card parsing** — Added Classic 1K key validation, card number, balance/flags, packed trip-window timestamps, and three top-up/charge history slots with dedicated summary/top-up/charge Info pages. Synthetic tests and saved-card HIL cover newest-first history sorting, parsing, and navigation.

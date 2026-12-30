@@ -1116,6 +1116,17 @@ Consequences for agents:
   validation select only `subghz-proto-pirate-recovery`; do not run the full
   recursive Add Manually matrix for localized automotive changes.
 
+## CLI receive and replay
+
+- `subghz rx [frequency_Hz [0]]` listens for one second with AM650 and the live registry decoder, reports at most three full-width results, honors Protocol Filter, yields after each 64-edge batch, preserves non-RX events, and tears down/isolate the radio on every exit. The `subghz-cli-rx` HIL case covers argument rejection, two bounded no-fixture invocations, and subsequent RPC; it does not claim live protocol reception without an external transmitter.
+- `subghz rx_raw [frequency_Hz]` shares the bounded listener but reports up to 24 signed mark/space durations (`+` ends at a falling edge, `-` at a rising edge). The `subghz-cli-rx-raw` case checks two bounded invocations and subsequent RPC without logging ambient samples or claiming fixture-based RF reception.
+- `subghz tx [key_hex frequency_Hz te_us repeat [0]]` uses Momentum's Princeton defaults and the existing replay engine. The internal SI4463 is device `0`; M1 has no external CC1101 device. Parsed `Repeat:` values of 1–255 flow through Flipper/native key loading into generic, custom, and KeeLoq encoders. Omitted values retain protocol defaults.
+- The CLI owns `0:/SUBGHZ/_cli_tx.sub` only for one command and removes it on every result. The focused `subghz-cli-tx` HIL case checks malformed-input rejection, authorized TX, cleanup, and subsequent CLI RPC.
+- `subghz tx_from_file [path [repeat [0]]]` uses Momentum's `test.sub`/repeat-10/internal-device defaults. `sub_ghz_replay_file_once()` probes once, uses canonical native-NOISE direct dispatch, overrides parsed-key `Repeat:` without modifying the source, and repeats complete RAW waveforms. One-shot BACK cancellation returns status 8 so remaining repetitions do not restart. The `subghz-cli-tx-file` HIL case covers key, Flipper RAW, and native NOISE files and removes all fixtures/temp files.
+- Native application RPC uses `0x90` load, `0x91` press, and `0x92` release. `m1_rpc.c` defers these operations to the RPC task; `m1_menu.c` services their main-queue TX completions while no Sub-GHz scene is active. Load validates native NOISE sample content, and release/USB reset must abort TX, remove `_flipper_tmp.sgh`, and free the saved path. Use `subghz-rpc-tx` for the two-cycle load/press/release, NACK, malformed-file, and cleanup check.
+- `subghz decode_raw [path]` loads Flipper/native RAW captures and runs the shared offline decoder across the real registry. Initialize `subghz_decenc_init()` before `subghz_pulse_handler_reset()` so decoder callbacks and legacy timing tables are valid outside the Sub-GHz scene. Keep the pulse workspace heap-backed. The focused `subghz-decode-raw` HIL case uses two synthetic Princeton frames, temporarily enables Gates when that group is ignored, and restores the original Protocol Filter and removes its fixture in all outcomes.
+- `subghz tx_carrier [frequency_Hz]` and `subghz rx_carrier [frequency_Hz]` provide bounded one-second CW TX and carrier/RSSI RX sessions. TX enforces regional authorization; both directions support BACK cancellation and complete radio teardown. The opt-in `subghz-cli-carrier` HIL case checks malformed-input rejection, one authorized 433.92 MHz TX and one RX session, cleanup, and subsequent RPC without claiming off-air reception.
+
 ## Sub-GHz Protocol Coverage Status
 
 Saved→Emulate uses `flipper_subghz_load_key_file()` to preserve the tested

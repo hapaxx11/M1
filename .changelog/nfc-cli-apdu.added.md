@@ -1,0 +1,1 @@
+**NFC: CLI APDU exchange** — `nfc apdu [-p 4a|4b|15] -d <hex> [hex ...]` sends bounded ISO-DEP payloads to a detected Type 4A/4B tag or raw frames to an ISO15693 tag, prints TX/RX bytes, supports up to four 256-byte payloads, and reliably releases the NFC hardware after completion or failure.

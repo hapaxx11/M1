@@ -1,0 +1,1 @@
+**Infrared: additional Momentum quick remotes** — Add dedicated Blu-ray/DVD, Monitor, and Digital Sign categories with reference grid controls, fallback command names, last-used persistence, and the pinned Momentum universal databases in the asset archive. Includes source/routing tests and recursive menu coverage. Physical receiver validation requires an IR fixture.

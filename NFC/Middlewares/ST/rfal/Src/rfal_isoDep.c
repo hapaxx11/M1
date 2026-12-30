@@ -24,6 +24,7 @@
  */
 
 #include "rfal_isoDep.h"
+#include "nfc_ats_restore.h"
 #include "rfal_rf.h"
 #include "rfal_utils.h"
 
@@ -1233,18 +1234,10 @@ ReturnCode rfalIsoDepListenStartActivation( rfalIsoDepAtsParam *atsParam, const 
         /*******************************************************************************/
         /* Compute ATS                                                                 */
         
-        txBuf[ bufIt++ ] = (RFAL_ISODEP_ATS_HIST_OFFSET + atsParam->hbLen);                                  /* TL */
-        txBuf[ bufIt++ ] = ( (RFAL_ISODEP_ATS_T0_TA_PRESENCE_MASK | RFAL_ISODEP_ATS_T0_TB_PRESENCE_MASK | 
-                              RFAL_ISODEP_ATS_T0_TC_PRESENCE_MASK)| atsParam->fsci       );                  /* T0 */
-        txBuf[ bufIt++ ] = atsParam->ta;                                                                     /* TA */
-        txBuf[ bufIt++ ] = ( (atsParam->fwi << RFAL_ISODEP_RATS_PARAM_FSDI_SHIFT) | 
-                             (atsParam->sfgi & RFAL_ISODEP_RATS_PARAM_FSDI_MASK) );                          /* TB */
-        txBuf[ bufIt++ ] = (uint8_t)((atsParam->didSupport) ? RFAL_ISODEP_ATS_TC_DID : 0U);                  /* TC */
-        
-        if( atsParam->hbLen > 0U )             /* MISRA 21.18 */
+        bufIt = nfc_ats_compose(atsParam, txBuf, sizeof(rfalIsoDepBufFormat));
+        if( bufIt == 0U )
         {
-            RFAL_MEMCPY( &txBuf[bufIt], atsParam->hb, atsParam->hbLen );                                       /* T1-Tk */
-            bufIt += atsParam->hbLen;
+            return RFAL_ERR_PARAM;
         }
         
         gIsoDep.state = ISODEP_ST_PICC_ACT_ATS;

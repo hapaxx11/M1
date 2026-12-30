@@ -1,0 +1,1 @@
+**NFC: additional Type 2 write commands** — Added two-phase compatible writes for supported non-I2C cards and bounded FAST_WRITE acknowledgement for NTAG I2C Plus; compatible-write data commits through the same authentication and lock checks as ordinary WRITE.

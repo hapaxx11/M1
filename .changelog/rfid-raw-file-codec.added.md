@@ -1,0 +1,1 @@
+**RFID: RAW ASK/PSK capture and file compatibility** — Capture five seconds at fixed 125 kHz or 62.5 kHz into Momentum-compatible `.ask.rfid` or `.psk.rfid` files with bounded cancellation, overrun detection, and partial-file cleanup. Includes header, varint-pair, chunk, malformed-input, and on-device file validation.

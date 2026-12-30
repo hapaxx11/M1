@@ -21,6 +21,7 @@
 #include "stm32h5xx_hal.h"
 #include "main.h"
 #include "m1_tasks.h"
+#include "cli_abort.h"
 #include "m1_sub_ghz_api.h"
 #include "subghz_replay_file.h"
 //#include "m1_sub_ghz.h"
@@ -1794,19 +1795,20 @@ static void subghz_replay_blocking_reset_queue(void)
  * exits when the user presses BACK (calling sub_ghz_replay_abort()) or when
  * an error tears the replay down naturally.
  *
- * The auto-restart-until-BACK semantics of the legacy loop are preserved by
- * passing repeat_on_idle=true to continue_async.  This keeps the Saved-PACKET
- * emulate path and Playlist behaviour unchanged.
+ * Legacy callers pass repeat_on_idle=true to preserve auto-restart-until-BACK.
+ * CLI uses the one-shot mode so its RPC request completes after natural TX.
  *
  * Preconditions: a sub_ghz_replay_prepare_* call has set the globals.
  *
  * @retval 0 = completed or internally-handled failure (legacy behaviour for
- *         ISM-block / generic TX init errors), 4/5 = allocation failures
- *         surfaced to callers so scenes can show "Memory error".
+ *         ISM-block / generic TX init errors), 4/5 = allocation failures,
+ *         8 = Ctrl+C/BACK cancelled a one-shot CLI replay.
  */
 /*============================================================================*/
-static uint8_t subghz_replay_run_blocking(void)
+static uint8_t subghz_replay_run_blocking(bool repeat_on_idle)
 {
+	cli_abort_clear();
+	uint8_t exit_code = 0;
 	uint8_t start_ret = sub_ghz_replay_start_async();
 	if (start_ret != 0)
 	{
@@ -1829,12 +1831,31 @@ static uint8_t subghz_replay_run_blocking(void)
 	S_M1_Buttons_Status btn;
 	BaseType_t qret;
 	bool running = true;
+	uint32_t idle_since = HAL_GetTick();
 
 	while (running)
 	{
-		qret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-		if (qret != pdTRUE)
+		if (cli_abort_take())
+		{
+			sub_ghz_replay_abort();
+			if (!repeat_on_idle)
+				exit_code = 8;
+			running = false;
 			continue;
+		}
+		qret = xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(100));
+		m1_wdt_reset();
+		if (qret != pdTRUE)
+		{
+			if (HAL_GetTick() - idle_since >= 10000U)
+			{
+				exit_code = 6;
+				sub_ghz_replay_abort();
+				running = false;
+			}
+			continue;
+		}
+		idle_since = HAL_GetTick();
 
 		if (q_item.q_evt_type == Q_EVENT_KEYPAD)
 		{
@@ -1845,6 +1866,8 @@ static uint8_t subghz_replay_run_blocking(void)
 			if (btn.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
 			{
 				sub_ghz_replay_abort();
+				if (!repeat_on_idle)
+					exit_code = 8;
 				running = false;
 			}
 			else if (btn.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
@@ -1884,7 +1907,7 @@ static uint8_t subghz_replay_run_blocking(void)
 		else if (q_item.q_evt_type == Q_EVENT_SUBGHZ_TX)
 		{
 			sub_ghz_replay_async_status_t st =
-			    sub_ghz_replay_continue_async(true);
+			    sub_ghz_replay_continue_async(repeat_on_idle);
 			if (st != SUBGHZ_REPLAY_ASYNC_RUNNING)
 			{
 				/* Auto-restart failed or replay completed.  Teardown done. */
@@ -1901,8 +1924,9 @@ static uint8_t subghz_replay_run_blocking(void)
 	 * queued keypad or late TX-complete events from that private loop must not
 	 * leak back into the caller scene after we return. */
 	subghz_replay_blocking_reset_queue();
+	cli_abort_clear();
 
-	return 0;
+	return exit_code;
 }
 
 /*============================================================================*/
@@ -1931,7 +1955,7 @@ uint8_t sub_ghz_replay_datafile(const char *sgh_path,
 	uint8_t ret = sub_ghz_replay_prepare_datafile(sgh_path, frequency, modulation);
 	if (ret != 0)
 		return ret;
-	return subghz_replay_run_blocking();
+	return subghz_replay_run_blocking(true);
 }
 
 /*============================================================================*/
@@ -2019,20 +2043,50 @@ uint8_t sub_ghz_replay_prepare_flipper(const char *sub_path,
  * @retval 0 = success, non-zero = converter error.
  */
 /*============================================================================*/
-uint8_t sub_ghz_replay_flipper_file(const char *sub_path)
+static uint8_t sub_ghz_replay_flipper_file_mode(const char *sub_path,
+                                                 bool repeat_on_idle,
+                                                 uint8_t repeat_override)
 {
-	uint8_t ret = subghz_replay_flipper_to_tmp(sub_path);
+	uint8_t ret = subghz_replay_flipper_to_tmp_repeat(sub_path, repeat_override);
 	if (ret != 0)
 		return ret;
-
-	ret = subghz_replay_run_blocking();
-
-	/* Temp file ownership ends with this call.  The blocking wrapper is the
-	 * temp-file owner (the legacy path on which Saved-PACKET / Playlist
-	 * depends).  Scene callers that want async TX must use
-	 * sub_ghz_replay_prepare_flipper() + sub_ghz_replay_start_async() and
-	 * unlink the temp file from their own scene state. */
+	ret = subghz_replay_run_blocking(repeat_on_idle);
 	f_unlink(FLIPPER_SUB_TMP_SGH);
+	return ret;
+}
+
+uint8_t sub_ghz_replay_flipper_file(const char *sub_path)
+{
+	return sub_ghz_replay_flipper_file_mode(sub_path, true, 0);
+}
+
+uint8_t sub_ghz_replay_file_once(const char *path, uint8_t repeat)
+{
+	flipper_subghz_probe_t probe;
+	uint8_t ret = 0;
+
+	if (!flipper_subghz_probe(path, &probe) || (probe.is_noise && repeat == 0))
+		return 1;
+	if (!probe.is_noise)
+		return sub_ghz_replay_flipper_file_mode(path, false, repeat);
+
+	while (repeat-- > 0)
+	{
+		if (flipper_subghz_emulate_path(probe.is_noise, probe.is_m1_native) ==
+		    FLIPPER_SUBGHZ_EMULATE_DIRECT)
+		{
+			ret = sub_ghz_replay_prepare_datafile(path, probe.frequency,
+			                                      probe.modulation);
+			if (ret == 0)
+				ret = subghz_replay_run_blocking(false);
+		}
+		else
+		{
+			ret = sub_ghz_replay_flipper_file_mode(path, false, 0);
+		}
+		if (ret != 0)
+			break;
+	}
 	return ret;
 }
 
@@ -2986,6 +3040,10 @@ static uint8_t sub_ghz_raw_samples_init(void)
 
 	if ( psdcard_dat_buffer!=NULL )
 		vPortFree(psdcard_dat_buffer);
+	if (error)
+	{
+		sub_ghz_raw_samples_deinit(false);
+	}
 
 	return error;
 
@@ -6669,10 +6727,7 @@ static void subghz_discard_stale_rx_events(void)
 		if (q_item.q_evt_type == Q_EVENT_SUBGHZ_RX)
 			continue;
 		if (xQueueSend(main_q_hdl, &q_item, 0) != pdPASS)
-		{
-			M1_LOG_N(M1_LOGDB_TAG, "SubGHz retune event requeue failed\r\n");
 			break;
-		}
 	}
 	taskEXIT_CRITICAL();
 }
@@ -6687,6 +6742,165 @@ void subghz_retune_custom_config_ext(uint32_t freq_hz, uint8_t mod_idx)
 	SI446x_Change_Modem_OOK_PDTC(SUB_GHZ_433_92_NEW_PDTC);
 	sub_ghz_rx_init();
 	sub_ghz_rx_start();
+}
+
+static void sub_ghz_cli_rx_common(uint32_t frequency_hz, char *output,
+                                  size_t capacity, bool raw)
+{
+	S_M1_Main_Q_t q_item;
+	SubGHz_Dec_Info_t decoded;
+	uint32_t count = 0;
+	uint8_t batch = 0;
+	size_t used = 0;
+	uint8_t record_mode = subghz_record_mode_flag;
+	const uint8_t limit = raw ? 24U : 3U;
+
+	subghz_record_mode_flag = 0;
+	subghz_decenc_init();
+	subghz_pulse_handler_reset();
+	menu_sub_ghz_init();
+	subghz_decenc_ctl.pulse_det_stat = PULSE_DET_ACTIVE;
+	subghz_retune_custom_config_ext(frequency_hz, 1);
+
+	cli_abort_clear();
+	while (!cli_abort_take())
+	{
+		m1_wdt_reset();
+		if (xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(10)) != pdTRUE)
+			continue;
+		if (q_item.q_evt_type != Q_EVENT_SUBGHZ_RX)
+		{
+			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
+			{
+				S_M1_Buttons_Status buttons;
+				if (xQueueReceive(button_events_q_hdl, &buttons, 0) == pdTRUE &&
+				    buttons.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+					break;
+			}
+			xQueueSend(main_q_hdl, &q_item, 0);
+			vTaskDelay(1);
+			continue;
+		}
+		if (raw)
+		{
+			if (count < limit)
+			{
+				int written = snprintf(output + used, capacity - used, "%c%u ",
+					q_item.q_data.ir_rx_data.ir_edge_dir == PULSE_DET_FALLING ? '+' : '-',
+					(unsigned)q_item.q_data.ir_rx_data.ir_edge_te);
+				if (written > 0 && (size_t)written < capacity - used)
+					used += (size_t)written;
+			}
+			count++;
+		}
+		if (subghz_decenc_ctl.subghz_pulse_handler)
+		{
+			uint8_t pdet = subghz_decenc_ctl.subghz_pulse_handler(
+				q_item.q_data.ir_rx_data.ir_edge_te);
+			if (pdet == PULSE_DET_EOP || pdet == PULSE_DET_IDLE)
+				subghz_decenc_ctl.pulse_det_stat = pdet;
+		}
+		if (subghz_decenc_read(&decoded, false) && !raw && decoded.key != 0)
+		{
+			if (count < limit)
+			{
+				int written = snprintf(output + used, capacity - used,
+					"%s: 0x%lX%08lX, %u bits\r\n",
+					protocol_text[decoded.protocol],
+					(unsigned long)(decoded.key >> 32),
+					(unsigned long)decoded.key, decoded.bit_len);
+				if (written > 0 && (size_t)written < capacity - used)
+					used += (size_t)written;
+			}
+			count++;
+		}
+		if (++batch == 64U)
+		{
+			batch = 0;
+			vTaskDelay(1);
+		}
+	}
+
+	sub_ghz_rx_pause();
+	sub_ghz_rx_deinit_impl(false);
+	subghz_discard_stale_rx_events();
+	subghz_decenc_ctl.pulse_det_stat = PULSE_DET_IDLE;
+	sub_ghz_set_opmode(SUB_GHZ_OPMODE_ISOLATED, subghz_scan_config.band, 0, 0);
+	menu_sub_ghz_exit();
+	subghz_record_mode_flag = record_mode;
+	cli_abort_clear();
+	if (count == 0)
+		snprintf(output, capacity, raw ? "No signal captured\r\n" : "No signal decoded\r\n");
+	else
+		snprintf(output + used, capacity - used, "%s received %u\r\n",
+		         raw ? "Samples" : "Packets", (unsigned)count);
+}
+
+void sub_ghz_cli_carrier(uint32_t frequency_hz, bool transmit, char *output, size_t capacity)
+{
+	S_M1_Main_Q_t q_item;
+	uint32_t now;
+	uint32_t next_sample;
+	S_M1_SubGHz_Band band = subghz_freq_hz_to_band(frequency_hz);
+
+	subghz_custom_freq_hz = frequency_hz;
+	if (transmit && sub_ghz_fcc_ism_band_check(SUB_GHZ_BAND_CUSTOM, 0U) != 0U)
+	{
+		snprintf(output, capacity, "Frequency is RX-only here\r\n");
+		return;
+	}
+	menu_sub_ghz_init();
+	SI446x_Change_State(SI446X_CMD_CHANGE_STATE_ARG_NEXT_STATE1_NEW_STATE_ENUM_READY);
+	SI446x_Set_Frequency(frequency_hz);
+	SI446x_Select_Frontend(band);
+	if (transmit)
+	{
+		radio_set_antenna_mode(RADIO_ANTENNA_MODE_TX);
+		SI446x_Start_Tx_CW(0U, MODEM_MOD_TYPE_CW);
+	}
+	else
+	{
+		radio_set_antenna_mode(RADIO_ANTENNA_MODE_RX);
+		SI446x_Start_Rx(0U);
+	}
+	printf("%s at %lu Hz; Ctrl+C or BACK to stop\r\n", transmit ? "Transmitting" : "Receiving",
+	       (unsigned long)frequency_hz);
+	now = HAL_GetTick();
+	next_sample = now;
+	cli_abort_clear();
+	while (!cli_abort_take())
+	{
+		m1_wdt_reset();
+		if (xQueueReceive(main_q_hdl, &q_item, pdMS_TO_TICKS(50)) == pdTRUE &&
+		    q_item.q_evt_type == Q_EVENT_KEYPAD)
+		{
+			S_M1_Buttons_Status buttons;
+			if (xQueueReceive(button_events_q_hdl, &buttons, 0) == pdTRUE &&
+			    buttons.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+				break;
+		}
+		now = HAL_GetTick();
+		if (!transmit && (int32_t)(now - next_sample) >= 0)
+		{
+			printf("RSSI: %d dBm\r\n", subghz_read_rssi());
+			next_sample = now + 250U;
+		}
+	}
+	sub_ghz_set_opmode(SUB_GHZ_OPMODE_ISOLATED, band, 0U, 0U);
+	menu_sub_ghz_exit();
+	xQueueReset(main_q_hdl);
+	cli_abort_clear();
+	snprintf(output, capacity, "Carrier complete\r\n");
+}
+
+void sub_ghz_cli_rx(uint32_t frequency_hz, char *output, size_t capacity)
+{
+	sub_ghz_cli_rx_common(frequency_hz, output, capacity, false);
+}
+
+void sub_ghz_cli_rx_raw(uint32_t frequency_hz, char *output, size_t capacity)
+{
+	sub_ghz_cli_rx_common(frequency_hz, output, capacity, true);
 }
 
 /* RAW RSSI history bridge functions */
@@ -6748,6 +6962,11 @@ void sub_ghz_rx_pause_ext(void)
 void sub_ghz_rx_deinit_ext(void)
 {
 	sub_ghz_rx_deinit();
+}
+
+uint8_t sub_ghz_fcc_ism_band_check_ext(uint8_t band, uint8_t channel)
+{
+	return sub_ghz_fcc_ism_band_check(band, channel);
 }
 
 void sub_ghz_set_opmode_ext(uint8_t opmode, uint8_t band, uint8_t channel, uint8_t tx_power)

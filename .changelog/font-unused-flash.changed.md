@@ -1,0 +1,1 @@
+**Display: unused font payload removed** — Removed the `spleen5x8_mf` application API export after source-auditing core and bundled apps found no users. This unlinks 1,586 bytes of font data without changing existing display-role assignments or fonts used by repository apps.

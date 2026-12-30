@@ -151,7 +151,7 @@ The async TX API (declared in `m1_sub_ghz.h`):
 - `sub_ghz_replay_abort()` — synchronous teardown for BACK / scene exit; safe to call
   even after natural completion.
 
-**Blocking wrappers retained for legacy one-shot replay callers:**
+**Blocking wrappers retained for legacy replay callers:**
 `sub_ghz_replay_flipper_file()` and `sub_ghz_replay_datafile()` remain for the
 Saved scene's PACKET/key emulate path, Playlist transmissions, Remote button TX,
 Bind Wizard TX steps, Add Manually TX, and Flipper integration replay. These
@@ -387,7 +387,7 @@ void my_esp32_operation(void)
   Select it with `m1_esp32_lifecycle_at_task_required(transport)` so only
   `ESP32_TRANSPORT_AT` receives the legacy reset/task path. Other transports
   retain their existing behavior.
-- **Keep the scene-wide test in sync.** `tests/test_esp32_scene_lifecycle.c`
+- **STM32/ESP32 OTA downloaders share `fw_download_ui_begin()` / `fw_download_ui_finish()`.** These helpers preserve acquire → init → deinit → release order on every return path. Essential stored-ZIP installation runs while foreground ownership is held and services the watchdog during reads/writes.\r\n- **Keep the scene-wide test in sync.** `tests/test_esp32_scene_lifecycle.c`
   checks all WiFi/Bluetooth delegate macros and custom lifecycle paths for the
   correct order. Add new delegate files and custom scenes to that test rather
   than introducing an unleased one-off implementation.
@@ -425,6 +425,14 @@ to DONE are driven by events sent to `nfc_worker_q_hdl`.
 - Always send a stop event to the worker before exiting an NFC blocking
   delegate — never rely on `menu_nfc_deinit()`'s `vTaskDelete()` to clean
   up, as that skips `nfc_deinit_func()`.
+- `menu_nfc_deinit()` must call `nfc_worker_shutdown()`. Shutdown queues
+  `Q_EVENT_NFC_STOP`, waits up to 250 ms for normal DONE/WAIT cleanup, and only
+  uses forced role deinit after deleting a worker that failed to become idle.
+- Only real card detection sends `Q_EVENT_NFC_READ_COMPLETE` to `main_q_hdl`.
+  `NFC_Polling_DeInit()` performs RF cleanup without posting a UI completion.
+- Role selection does not initialize hardware. `NFC_SwitchRole()` only cleans up
+  and selects function pointers; `NFC_STATE_INITIALIZE` calls the selected init
+  function exactly once.
 
 ### IR Hardware State Management — `infrared_encode_sys_init()` / `_deinit()`
 
@@ -468,6 +476,21 @@ infrared_encode_sys_deinit();  /* ← ALWAYS, even on timeout */
 - The event-loop single-shot TX handler already follows this pattern
   (deinit in the `Q_EVENT_IRRED_TX` handler).  The Send All loop must
   do the same for each iteration.
+- CLI parsed TX (`ir tx`), legacy `mtest 40`, and Custom Remote use the blocking
+  `infrared_send_parsed_signal()` / `infrared_send_raw_signal()` wrappers in
+  `m1_infrared.c`. Quick Remote and Universal Remote single-signal UI use nonblocking
+  `infrared_parsed_start()` / `infrared_raw_start()` and retain their existing
+  completion-event cleanup. Universal Send All and CLI brand TX use the shared
+  `infrared_wait_tx_completion()` wrapper after each start, then wait 200 ms before
+  starting the next signal. All RAW callers share `s_ir_raw_ota_buffer`.
+  The blocking wrappers use a three-second deadline;
+  parsed post-processing releases the OTA buffer after normal completion, while
+  cancellation, timeout, or failed startup calls
+  `m1_ir_ota_frame_post_process(0xFF)`. Never manually free the OTA pointer.
+  `ir-cli-rx` covers bounded decoded CLI reception, rejection, and cleanup;
+  `ir-cli-tx` exercises parsed, short RAW, and 512-sample RAW CLI TX, legacy TX,
+  and subsequent RPC responsiveness;
+  Saved and Custom Remote hold OK to repeat parsed/RAW signals until release through `infrared_tx_ok_held()`, which combines physical GPIO and RPC press/release state; USB session cleanup clears the injected state. `ir-raw-tx` covers click and held saved-RAW transmission, release, and cleanup; `ir-custom-move` covers custom Send release after its file-order check.
 
 ### Read Raw Scene State Management — TIM1 ISR / `start_passive_rx()` / `start_raw_rx()`
 
@@ -613,3 +636,19 @@ skips the LED transition when charging state changes on a timer boundary.  Only
 maintained by the LED section at the bottom of `battery_indicator_update()`.
 
 ---
+
+
+### LF-RFID RAW file streaming
+
+- `lfrfid_raw_emulate_load()` validates the complete file, retains the open `FIL`
+  and bounded chunk allocation, and splits the existing 7,200-entry waveform
+  allocation into two 3,600-pulse banks. Retained chunks resume by pair offset.
+- `rfid_emul_handler()` calls `lfrfid_raw_emulate_advance()` at bank wrap. RAW bank
+  switches notify `Q_EVENT_UI_LFRFID_RAW_REFILL` with `xQueueSendFromISR`; FatFS
+  reads and rewinds run only in `lfrfidThread`, never in TIM5 ISR context.
+- `Q_EVENT_UI_LFRFID_EMULATE_STOP` and `lfrfid_DeInit()` both call
+  `lfrfid_raw_emulate_stop()` to close the file, free the chunk, and restore the
+  original waveform base. Queued refill events become no-ops once inactive.
+- RAW Info/Delete use the validated full-file 32-bit count, not the active bank
+  length. `rfid-raw-emulation` exercises 7,201 pulses, refill, stop, and re-entry
+  without claiming independent off-air decoding.

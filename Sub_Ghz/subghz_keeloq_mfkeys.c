@@ -379,75 +379,100 @@ static uint32_t serialize_table(char *buf, uint32_t buf_size)
 /* keeloq_mfkeys_save_encrypted()                                             */
 /*============================================================================*/
 
-bool keeloq_mfkeys_save_encrypted(void)
+static bool keeloq_write_encrypted_file(const char *path, const uint8_t *buf,
+                                        uint32_t enc_len)
 {
-    if (!s_table || s_count == 0)
+    uint8_t header[KEELOQ_ENC_HDR_LEN];
+    FIL f;
+    UINT bw;
+    bool ok = false;
+
+    if (f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
         return false;
 
-    /* Compute buffer sizes based on s_count (actual entries, not worst-case
-     * maximum).  encrypt_with_key works in-place: the buffer must hold the IV
-     * prefix and PKCS7-padded ciphertext, so allocate plaintext + one extra
-     * AES block for padding + IV. */
-    uint32_t plain_max = (uint32_t)s_count * KEELOQ_LINE_SERIAL_MAX;
-    uint32_t enc_max   = M1_CRYPTO_IV_SIZE +
-                         ((plain_max / M1_CRYPTO_AES_BLOCK_SIZE) + 1)
-                         * M1_CRYPTO_AES_BLOCK_SIZE;
-
-    uint8_t *buf = (uint8_t *)pvPortMalloc(enc_max);
-    if (!buf)
-        return false;
-
-    /* Declare all locals before the first goto to avoid C99 jump-over issues. */
-    bool     ok       = false;
-    bool     file_open = false;
-    uint32_t text_len = 0;
-    uint32_t enc_len  = 0;
-    uint8_t  header[KEELOQ_ENC_HDR_LEN];
-    FIL      f;
-    UINT     bw;
-    FRESULT  wfr;
-
-    /* Serialise the table into the start of the buffer */
-    text_len = serialize_table((char *)buf, enc_max);
-    if (text_len == 0)
-        goto cleanup;
-
-    /* Encrypt in-place (buf expands: [text] → [IV][ciphertext]) */
-    enc_len = m1_crypto_encrypt_with_key(buf, text_len, enc_max,
-                                         s_keeloq_product_key);
-    if (enc_len == 0)
-        goto cleanup;
-
-    /* Open output file */
-    if (f_open(&f, KEELOQ_MFKEYS_ENC_PATH, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
-        goto cleanup;
-    file_open = true;
-
-    /* Write header: magic(4) + version(1) + payload_len(4 LE) */
     header[0] = KEELOQ_ENC_MAGIC_0;
     header[1] = KEELOQ_ENC_MAGIC_1;
     header[2] = KEELOQ_ENC_MAGIC_2;
     header[3] = KEELOQ_ENC_MAGIC_3;
     header[4] = KEELOQ_ENC_VERSION;
-    header[5] = (uint8_t)(enc_len & 0xFF);
-    header[6] = (uint8_t)((enc_len >>  8) & 0xFF);
-    header[7] = (uint8_t)((enc_len >> 16) & 0xFF);
-    header[8] = (uint8_t)((enc_len >> 24) & 0xFF);
+    header[5] = (uint8_t)enc_len;
+    header[6] = (uint8_t)(enc_len >> 8);
+    header[7] = (uint8_t)(enc_len >> 16);
+    header[8] = (uint8_t)(enc_len >> 24);
 
-    wfr = f_write(&f, header, sizeof(header), &bw);
-    if (wfr != FR_OK || bw != sizeof(header))
-        goto cleanup;
+    if (f_write(&f, header, sizeof(header), &bw) == FR_OK && bw == sizeof(header) &&
+        f_write(&f, buf, enc_len, &bw) == FR_OK && bw == enc_len)
+        ok = true;
+    f_close(&f);
+    return ok;
+}
 
-    wfr = f_write(&f, buf, enc_len, &bw);
-    ok = (wfr == FR_OK && bw == enc_len);
+bool keeloq_mfkeys_save_encrypted(void)
+{
+    if (!s_table || s_count == 0)
+        return false;
 
-cleanup:
-    if (file_open)
-        f_close(&f);
-    /* Always wipe the heap buffer — it may contain plaintext or encrypted
-     * key material regardless of which path we took. */
+    uint32_t plain_max = (uint32_t)s_count * KEELOQ_LINE_SERIAL_MAX;
+    uint32_t enc_max = M1_CRYPTO_IV_SIZE +
+        ((plain_max / M1_CRYPTO_AES_BLOCK_SIZE) + 1) * M1_CRYPTO_AES_BLOCK_SIZE;
+    uint8_t *buf = (uint8_t *)pvPortMalloc(enc_max);
+    if (!buf)
+        return false;
+
+    uint32_t text_len = serialize_table((char *)buf, enc_max);
+    uint32_t enc_len = m1_crypto_encrypt_with_key(buf, text_len, enc_max,
+                                                   s_keeloq_product_key);
+    bool ok = enc_len > 0 &&
+        keeloq_write_encrypted_file(KEELOQ_MFKEYS_ENC_PATH, buf, enc_len);
+
     memset(buf, 0, enc_max);
     vPortFree(buf);
+    return ok;
+}
+
+bool keeloq_mfkeys_encrypt_file(const char *source, const char *destination,
+                                const uint8_t iv[M1_CRYPTO_IV_SIZE])
+{
+    FIL input;
+    UINT br;
+    uint32_t plain_len;
+    uint32_t enc_max;
+    uint32_t enc_len;
+    uint8_t *buf = NULL;
+    bool input_open = false;
+    bool ok = false;
+
+    if (!source || !destination || !iv ||
+        f_open(&input, source, FA_READ) != FR_OK)
+        return false;
+    input_open = true;
+
+    plain_len = f_size(&input);
+    if (plain_len > 0 && plain_len <= UINT32_MAX - M1_CRYPTO_IV_SIZE -
+        M1_CRYPTO_AES_BLOCK_SIZE) {
+        enc_max = M1_CRYPTO_IV_SIZE +
+            ((plain_len / M1_CRYPTO_AES_BLOCK_SIZE) + 1) * M1_CRYPTO_AES_BLOCK_SIZE;
+        buf = (uint8_t *)pvPortMalloc(enc_max);
+    } else {
+        enc_max = 0;
+    }
+    if (!buf)
+        goto cleanup;
+    if (f_read(&input, buf, plain_len, &br) != FR_OK || br != plain_len)
+        goto cleanup;
+    f_close(&input);
+    input_open = false;
+
+    enc_len = m1_crypto_encrypt_with_key_iv(buf, plain_len, enc_max,
+                                             s_keeloq_product_key, iv);
+    ok = enc_len > 0 && keeloq_write_encrypted_file(destination, buf, enc_len);
+
+cleanup:
+    if (input_open) f_close(&input);
+    if (buf) {
+        memset(buf, 0, enc_max);
+        vPortFree(buf);
+    }
     return ok;
 }
 

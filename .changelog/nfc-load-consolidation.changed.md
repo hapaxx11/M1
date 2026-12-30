@@ -1,0 +1,1 @@
+**NFC: consolidated saved-card loading** — unified text and binary profile path construction, storage error handling, and context path persistence while retaining both formats and reclaiming 8 bytes of flash.

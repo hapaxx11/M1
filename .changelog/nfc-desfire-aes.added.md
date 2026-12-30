@@ -1,0 +1,1 @@
+**NFC: DESFire AES-128 authentication** — added bounded native `0xAA`/`0xAF` challenge-response using the existing tiny-AES CBC core, including 32-byte request framing and OpenSSL-backed host vectors. Physical-card validation remains fixture-dependent.

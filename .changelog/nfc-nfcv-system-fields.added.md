@@ -1,0 +1,1 @@
+**NFC: complete NFC-V system-information persistence** — Capture optional DSFID, AFI, and IC Reference values from the standard system-information response and save/load them using Momentum field names and presence flags. Includes optional-field parser tests, lifecycle contracts, and synthetic on-device fixture coverage.

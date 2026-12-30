@@ -1,0 +1,1 @@
+**Infrared: shared TX implementation** — CLI, Custom, Quick Remote, and Universal Remote now use common parsed/RAW start and bounded-wait helpers while retaining scene-driven completion. Removing Quick Remote's duplicate RAW buffer reclaimed 1,040 bytes of RAM and 696 bytes of flash; `ir-raw-tx` covers repeated saved-RAW transmission and cleanup.

@@ -1,0 +1,1 @@
+**Infrared: send learned signals from the capture result** — RIGHT transmits the decoded signal through the bounded parsed-TX path while OK retains Save. The captured result returns after transmission so the signal can still be saved, and receive hardware is restarted safely.

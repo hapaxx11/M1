@@ -28,6 +28,9 @@
 #include "res_string.h"
 #include "lfrfid.h"
 #include "lfrfid_file.h"
+#include "lfrfid_raw_file.h"
+#include "lfrfid_raw_emulate.h"
+#include "cli_abort.h"
 #include "lfrfid_protocol.h"
 #include "t5577.h"
 #include "lfrfid_protocol_fdx_b.h"
@@ -52,7 +55,7 @@
 //#define RFID_FILE_INFIX						"" // Not used
 
 #define RFID_READ_MORE_OPTIONS					3
-#define RFID_READ_SAVED_MORE_OPTIONS				7
+#define RFID_READ_SAVED_MORE_OPTIONS				8
 #define RFID_READ_ADD_MANUALLY_MORE_OPTIONS (LFRFIDProtocolMax)
 
 //************************** C O N S T A N T **********************************/
@@ -61,6 +64,15 @@ const char *m1_rfid_save_mode_options[] = {
 	"Send to Peer",
 	"Write",
 	"Edit",
+	"Rename",
+	"Delete",
+	"Info",
+	"Write + Password"
+};
+
+static const char *m1_rfid_raw_save_mode_options[] = {
+	"Emulate",
+	"Send to Peer",
 	"Rename",
 	"Delete",
 	"Info"
@@ -123,6 +135,12 @@ S_M1_RFID_Record_t record_stat;
  * FDX-B pet-chip layout (ISO FDX-B / ID / Country / Animal) instead of the
  * generic protocol data view. */
 static bool s_lfrfid_pet_scan = false;
+static bool s_lfrfid_raw_selected = false;
+static bool s_lfrfid_rpc_loaded = false;
+static bool s_lfrfid_rpc_active = false;
+static bool s_lfrfid_password_write = false;
+static lfrfid_raw_header_t s_lfrfid_raw_header;
+static uint32_t s_lfrfid_raw_pulse_count;
 
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
@@ -341,6 +359,207 @@ void menu_125khz_rfid_deinit(void)
 	HAL_GPIO_WritePin(EN_EXT_5V_GPIO_Port, EN_EXT_5V_Pin, GPIO_PIN_RESET);
 } // void menu_125khz_rfid_deinit(void)
 
+bool rfid_rpc_load(const char *path)
+{
+	bool parsed;
+	if (s_lfrfid_rpc_loaded || lfrfid_state != LFRFID_STATE_IDLE)
+		return false;
+	menu_125khz_rfid_init();
+	parsed = lfrfid_profile_load_path(path);
+	s_lfrfid_raw_selected = false;
+	if (!parsed)
+		s_lfrfid_raw_selected = lfrfid_raw_emulate_load(
+			path, &s_lfrfid_raw_header, &s_lfrfid_raw_pulse_count);
+	if (!parsed && !s_lfrfid_raw_selected)
+	{
+		menu_125khz_rfid_deinit();
+		return false;
+	}
+	s_lfrfid_rpc_loaded = true;
+	return true;
+}
+
+bool rfid_rpc_set_key(uint8_t protocol, const uint8_t *data, size_t data_len)
+{
+	if (protocol >= LFRFIDProtocolMax || !data ||
+	    data_len != protocol_get_data_size(protocol) ||
+	    s_lfrfid_rpc_loaded || lfrfid_state != LFRFID_STATE_IDLE)
+		return false;
+	menu_125khz_rfid_init();
+	lfrfid_tag_info_init();
+	lfrfid_tag_info.protocol = protocol;
+	lfrfid_tag_info.bitrate = protocol <= LFRFIDProtocolEM4100_16 ? 64U >> protocol : 0U;
+	memcpy(lfrfid_tag_info.uid, data, data_len);
+	s_lfrfid_raw_selected = false;
+	s_lfrfid_rpc_loaded = true;
+	return true;
+}
+
+bool rfid_rpc_loaded(void)
+{
+	return s_lfrfid_rpc_loaded;
+}
+
+bool rfid_rpc_emulate_start(void)
+{
+	if (!s_lfrfid_rpc_loaded || s_lfrfid_rpc_active)
+		return false;
+	m1_app_send_q_message(lfrfid_q_hdl, s_lfrfid_raw_selected ?
+	                      Q_EVENT_UI_LFRFID_RAW_EMULATE : Q_EVENT_UI_LFRFID_EMULATE);
+	for (uint8_t i = 0; i < 100U && lfrfid_state != LFRFID_STATE_EMULATE; i++)
+		vTaskDelay(1);
+	if (lfrfid_state != LFRFID_STATE_EMULATE)
+		return false;
+	s_lfrfid_rpc_active = true;
+	return true;
+}
+
+static bool rfid_write_session(bool cancelable)
+{
+	if (!s_lfrfid_rpc_loaded || s_lfrfid_rpc_active || s_lfrfid_raw_selected ||
+	    lfrfid_state != LFRFID_STATE_IDLE)
+		return false;
+	m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_WRITE);
+	for (uint8_t i = 0; i < 100U && lfrfid_state != LFRFID_STATE_WRITE; i++)
+		vTaskDelay(1);
+	if (lfrfid_state != LFRFID_STATE_WRITE)
+		return false;
+
+	uint32_t started = HAL_GetTick();
+	if (cancelable) cli_abort_clear();
+	while (lfrfid_state == LFRFID_STATE_WRITE)
+	{
+		m1_wdt_reset();
+		if (cancelable)
+		{
+			S_M1_Main_Q_t q_item;
+			if (cli_abort_take())
+				break;
+			if (xQueueReceive(main_q_hdl, &q_item, 0) == pdTRUE &&
+			    q_item.q_evt_type == Q_EVENT_KEYPAD)
+			{
+				S_M1_Buttons_Status buttons;
+				if (xQueueReceive(button_events_q_hdl, &buttons, 0) == pdTRUE &&
+				    buttons.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+					break;
+			}
+		}
+		else if ((uint32_t)(HAL_GetTick() - started) >= 2000U)
+			break;
+		vTaskDelay(pdMS_TO_TICKS(10));
+	}
+	if (lfrfid_state != LFRFID_STATE_IDLE)
+		m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_STOP);
+	for (uint8_t i = 0; i < 100U && lfrfid_state != LFRFID_STATE_IDLE; i++)
+	{
+		m1_wdt_reset();
+		vTaskDelay(pdMS_TO_TICKS(10));
+	}
+	if (cancelable) cli_abort_clear();
+	return lfrfid_state == LFRFID_STATE_IDLE;
+}
+
+bool rfid_rpc_write(void)
+{
+	return rfid_write_session(false);
+}
+
+bool rfid_cli_write(void)
+{
+	return rfid_write_session(true);
+}
+
+static int rfid_read_session(uint8_t mode, uint8_t *result, size_t capacity,
+                             bool cancelable)
+{
+	uint32_t deadline;
+	bool found;
+	int length = -1;
+
+	if (mode > LFRFID_READ_MODE_ASK_125_ONLY || result == NULL || capacity < 2U ||
+	    s_lfrfid_rpc_loaded || lfrfid_state != LFRFID_STATE_IDLE)
+		return -1;
+	menu_125khz_rfid_init();
+	lfrfid_set_read_mode((lfrfid_read_mode_t)mode);
+	m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_START_READ);
+	for (uint8_t i = 0; i < 100U &&
+	     (lfrfid_state != LFRFID_STATE_READ || !lfrfid_read_active()); i++)
+		vTaskDelay(1);
+	if (lfrfid_state == LFRFID_STATE_READ && lfrfid_read_active())
+	{
+		deadline = HAL_GetTick() + 10500U;
+		if (cancelable) cli_abort_clear();
+		while (lfrfid_read_active())
+		{
+			m1_wdt_reset();
+			if (cancelable)
+			{
+				S_M1_Main_Q_t q_item;
+				if (cli_abort_take())
+					break;
+				if (xQueueReceive(main_q_hdl, &q_item, 0) == pdTRUE &&
+				    q_item.q_evt_type == Q_EVENT_KEYPAD)
+				{
+					S_M1_Buttons_Status buttons;
+					if (xQueueReceive(button_events_q_hdl, &buttons, 0) == pdTRUE &&
+					    buttons.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+						break;
+				}
+			}
+			else if ((int32_t)(HAL_GetTick() - deadline) >= 0)
+				break;
+			vTaskDelay(pdMS_TO_TICKS(10));
+		}
+		found = !lfrfid_read_active() && lfrfid_tag_info.protocol < LFRFIDProtocolMax;
+		if (found)
+		{
+			size_t data_size = protocol_get_data_size(lfrfid_tag_info.protocol);
+			if (data_size > sizeof(lfrfid_tag_info.uid) || data_size > capacity - 2U)
+				data_size = sizeof(lfrfid_tag_info.uid) < capacity - 2U ?
+				            sizeof(lfrfid_tag_info.uid) : capacity - 2U;
+			result[0] = lfrfid_tag_info.protocol;
+			result[1] = (uint8_t)data_size;
+			memcpy(result + 2, lfrfid_tag_info.uid, data_size);
+			length = (int)data_size + 2;
+		}
+		else
+			length = 0;
+	}
+	m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_STOP);
+	for (uint8_t i = 0; i < 100U && lfrfid_state != LFRFID_STATE_IDLE; i++)
+	{
+		m1_wdt_reset();
+		vTaskDelay(pdMS_TO_TICKS(10));
+	}
+	menu_125khz_rfid_deinit();
+	lfrfid_set_read_mode(LFRFID_READ_MODE_AUTO);
+	if (cancelable) cli_abort_clear();
+	return length;
+}
+
+int rfid_rpc_read(uint8_t mode, uint8_t *result, size_t capacity)
+{
+	return rfid_read_session(mode, result, capacity, false);
+}
+
+int rfid_cli_read(uint8_t mode, uint8_t *result, size_t capacity)
+{
+	return rfid_read_session(mode, result, capacity, true);
+}
+
+bool rfid_rpc_stop(void)
+{
+	if (!s_lfrfid_rpc_loaded || lfrfid_state == LFRFID_STATE_WRITE)
+		return false;
+	if (s_lfrfid_rpc_active || lfrfid_state == LFRFID_STATE_EMULATE)
+		lfrfid_emulate_stop_sync();
+	s_lfrfid_rpc_active = false;
+	s_lfrfid_rpc_loaded = false;
+	s_lfrfid_raw_selected = false;
+	menu_125khz_rfid_deinit();
+	return true;
+}
+
 
 /*============================================================================*/
 /*
@@ -349,8 +568,9 @@ void menu_125khz_rfid_deinit(void)
   * @retval None
  */
 /*============================================================================*/
-void rfid_125khz_read(void)
+static void rfid_125khz_read_with_mode(lfrfid_read_mode_t mode)
 {
+	lfrfid_set_read_mode(mode);
 	m1_gui_submenu_update(NULL, 0, 0, X_MENU_UPDATE_INIT);
 	lfrfid_uiview_gui_latest_param = 0xFF; // Initialize with an invalid parameter
 	// init
@@ -362,8 +582,23 @@ void rfid_125khz_read(void)
 	{
 		;
 	}
+	lfrfid_set_read_mode(LFRFID_READ_MODE_AUTO);
+}
 
-} // void rfid_125khz_read(void)
+void rfid_125khz_read(void)
+{
+	rfid_125khz_read_with_mode(LFRFID_READ_MODE_AUTO);
+}
+
+void rfid_125khz_read_ask(void)
+{
+	rfid_125khz_read_with_mode(LFRFID_READ_MODE_ASK_ONLY);
+}
+
+void rfid_125khz_read_psk(void)
+{
+	rfid_125khz_read_with_mode(LFRFID_READ_MODE_PSK_ONLY);
+}
 
 
 
@@ -1328,6 +1563,7 @@ static void lfrfid_saved_browse_update(uint8_t param)
 			strncpy(lfrfid_tag_info.filename, f_info->file_name, sizeof(lfrfid_tag_info.filename) - 1);
 			lfrfid_tag_info.filename[sizeof(lfrfid_tag_info.filename) - 1] = '\0';
 
+			s_lfrfid_raw_selected = false;
 			if(lfrfid_profile_load(f_info, RFID_FILE_EXTENSION_TMP))
 			{
 				m1_uiView_display_switch(VIEW_MODE_LFRFID_SAVED_SUBMENU, X_MENU_UPDATE_RESET);
@@ -1335,8 +1571,21 @@ static void lfrfid_saved_browse_update(uint8_t param)
 			}
 			else
 			{
-				m1_message_box(&m1_u8g2, res_string(IDS_UNSUPPORTED_FILE_)," ",NULL,  res_string(IDS_BACK));
-				continue;
+				char path[192];
+				fu_path_combine(path, sizeof(path), f_info->dir_name, f_info->file_name);
+				if (lfrfid_raw_emulate_load(path, &s_lfrfid_raw_header,
+				                            &s_lfrfid_raw_pulse_count))
+				{
+					s_lfrfid_raw_selected = true;
+					m1_uiView_display_switch(VIEW_MODE_LFRFID_SAVED_SUBMENU, X_MENU_UPDATE_RESET);
+					lfrfid_uiview_gui_latest_param = X_MENU_UPDATE_RESET;
+				}
+				else
+				{
+					m1_message_box(&m1_u8g2, res_string(IDS_UNSUPPORTED_FILE_),
+					               "Invalid", NULL, res_string(IDS_BACK));
+					continue;
+				}
 			}
 		} // if ( f_info->file_is_selected )
 		else	// user escaped?
@@ -1392,6 +1641,59 @@ void lfrfid_saved_browse_init(void)
 }
 
 
+static bool lfrfid_saved_password_write_confirm(void)
+{
+	char first[M1_VIRTUAL_KB_INPUT_MAX + 1] = "";
+	char second[M1_VIRTUAL_KB_INPUT_MAX + 1] = "";
+	uint32_t password, confirmation;
+	if (!m1_vkb_get_filename("New 8 hex password:", "", first)) return false;
+	if (!rfid_t5577_password_parse(first, &password))
+	{
+		m1_message_box(&m1_u8g2, "T5577 Password", "Use exactly 8 hex digits",
+		               "No tag was changed", "BACK to return");
+		return false;
+	}
+	if (!m1_vkb_get_filename("Confirm password:", "", second)) return false;
+	if (!rfid_t5577_password_parse(second, &confirmation) || confirmation != password)
+	{
+		m1_message_box(&m1_u8g2, "T5577 Password", "Passwords do not match",
+		               "No tag was changed", "BACK to return");
+		return false;
+	}
+
+	m1_u8g2_firstpage();
+	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+	u8g2_DrawStr(&m1_u8g2, 4, 12, "Write + set password?");
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+	u8g2_DrawStr(&m1_u8g2, 4, 28, "Tag must be unprotected");
+	char password_line[32];
+	snprintf(password_line, sizeof(password_line), "Password: %08lX",
+	         (unsigned long)password);
+	u8g2_DrawStr(&m1_u8g2, 4, 42, password_line);
+	m1_button_bar_draw(arrowleft_8x8, "Cancel", ok_circle_8x8, "Write", NULL, NULL);
+	m1_u8g2_nextpage();
+
+	for (;;) {
+		S_M1_Main_Q_t q_item;
+		S_M1_Buttons_Status bs;
+		if (xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY) != pdTRUE ||
+		    q_item.q_evt_type != Q_EVENT_KEYPAD ||
+		    xQueueReceive(button_events_q_hdl, &bs, 0) != pdTRUE)
+			continue;
+		if (bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK) {
+			xQueueReset(main_q_hdl);
+			return false;
+		}
+		if (bs.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK ||
+		    bs.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK) {
+			lfrfid_write_password = password;
+			xQueueReset(main_q_hdl);
+			return true;
+		}
+	}
+}
+
 /*============================================================================*/
 /*
   * @brief  rfid save submenu
@@ -1416,6 +1718,12 @@ static int lfrfid_saved_submenu_kp_handler(void)
 	else if(this_button_status.event[BUTTON_OK_KP_ID]==BUTTON_EVENT_CLICK )
 	{
 		menu_index = m1_gui_submenu_update(NULL, 0, 0, MENU_UPDATE_NONE); // Get menu index
+		if (s_lfrfid_raw_selected)
+		{
+			static const uint8_t raw_actions[] = {0, 1, 4, 5, 6};
+			if (menu_index >= sizeof(raw_actions)) return 1;
+			menu_index = raw_actions[menu_index];
+		}
 		// Do other things for this task, if needed
 		view_id = 0xFF;
 		switch (menu_index)
@@ -1435,6 +1743,7 @@ static int lfrfid_saved_submenu_kp_handler(void)
 			}
 
 			case 2:
+				s_lfrfid_password_write = false;
 				view_id = VIEW_MODE_LFRFID_SAVED_WRITE;
 				break;
 
@@ -1452,6 +1761,15 @@ static int lfrfid_saved_submenu_kp_handler(void)
 
 			case 6:
 				view_id = VIEW_MODE_LFRFID_SAVED_INFO;
+				break;
+
+			case 7:
+				if (lfrfid_saved_password_write_confirm()) {
+					s_lfrfid_password_write = true;
+					view_id = VIEW_MODE_LFRFID_SAVED_WRITE;
+				} else {
+					m1_uiView_display_update(X_MENU_UPDATE_REFRESH);
+				}
 				break;
 
 			default:
@@ -1507,7 +1825,12 @@ static void lfrfid_saved_submenu_destroy(uint8_t param)
 /*============================================================================*/
 static void lfrfid_saved_submenu_update(uint8_t param)
 {
-	m1_gui_submenu_update(m1_rfid_save_mode_options, RFID_READ_SAVED_MORE_OPTIONS, 0, param);
+	if (s_lfrfid_raw_selected)
+		m1_gui_submenu_update(m1_rfid_raw_save_mode_options,
+		                      sizeof(m1_rfid_raw_save_mode_options) / sizeof(m1_rfid_raw_save_mode_options[0]),
+		                      0, param);
+	else
+		m1_gui_submenu_update(m1_rfid_save_mode_options, RFID_READ_SAVED_MORE_OPTIONS, 0, param);
 }
 
 /*============================================================================*/
@@ -1588,7 +1911,8 @@ static int lfrfid_saved_emulate_kp_handler(void)
 static void lfrfid_saved_emulate_create(uint8_t param)
 {
 	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
-	m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_EMULATE);
+	m1_app_send_q_message(lfrfid_q_hdl,
+	                      s_lfrfid_raw_selected ? Q_EVENT_UI_LFRFID_RAW_EMULATE : Q_EVENT_UI_LFRFID_EMULATE);
 
     m1_uiView_display_update(param);
 }
@@ -1615,8 +1939,8 @@ static void lfrfid_saved_emulate_destroy(uint8_t param)
 static void lfrfid_saved_emulate_update(uint8_t param)
 {
 	char szString[32];
-	const char* protocol = protocol_get_name(lfrfid_tag_info.protocol);
-	strcpy(szString, protocol);
+	const char* protocol = s_lfrfid_raw_selected ? "RAW RFID" : protocol_get_name(lfrfid_tag_info.protocol);
+	if (protocol) strcpy(szString, protocol);
 
 	m1_u8g2_firstpage(); // This call required for page drawing in mode 1
 	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
@@ -1709,13 +2033,19 @@ static int lfrfid_saved_write_kp_handler(void)
   * @retval
  */
 /*============================================================================*/
+static void lfrfid_saved_write_request(void)
+{
+	m1_app_send_q_message(lfrfid_q_hdl,
+	                      s_lfrfid_password_write ? Q_EVENT_UI_LFRFID_WRITE_PASSWORD : Q_EVENT_UI_LFRFID_WRITE);
+}
+
 static void lfrfid_saved_write_create(uint8_t param)
 {
 	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
 
 	memcpy(lfrfid_tag_info_back, &lfrfid_tag_info, sizeof(LFRFID_TAG_INFO));
 	lfrfid_write_count = 0;
-	m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_WRITE);
+	lfrfid_saved_write_request();
 
 	m1_uiView_display_update(param);
 }
@@ -1796,7 +2126,7 @@ static int lfrfid_saved_write_message(void)
 			else
 			{
 				memcpy(&lfrfid_tag_info, lfrfid_tag_info_back, sizeof(LFRFID_TAG_INFO));
-				m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_WRITE);
+				lfrfid_saved_write_request();
 			}
 
 		} // else if ( q_item.q_evt_type==Q_EVENT_LFRFID_TAG_DETECTED )
@@ -1813,7 +2143,7 @@ static int lfrfid_saved_write_message(void)
 			}
 
 			memcpy(&lfrfid_tag_info, lfrfid_tag_info_back, sizeof(LFRFID_TAG_INFO));
-			m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_WRITE);
+			lfrfid_saved_write_request();
 			m1_uiView_display_update(0);
 		} // else if ( q_item.q_evt_type==Q_EVENT_UI_LFRFID_READ_TIMEOUT )
 		else if(q_item.q_evt_type==Q_EVENT_MENU_TIMEOUT )
@@ -2202,14 +2532,23 @@ static void lfrfid_saved_delete_update(uint8_t param)
 		fu_get_filename_without_ext(lfrfid_tag_info.filename,&szString[strlen(szString)], sizeof(szString)-strlen(szString));
 		m1_draw_text(&m1_u8g2, 2, 22, 120, szString, TEXT_ALIGN_LEFT);
 
-		//u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
-		lfrfid_protocol_make_menu_list(lfrfid_tag_info.protocol, szString);
-		m1_draw_text(&m1_u8g2, 2, 32, 120, szString, TEXT_ALIGN_LEFT);
+		if (s_lfrfid_raw_selected)
+		{
+			m1_draw_text(&m1_u8g2, 2, 32, 120, "RAW RFID", TEXT_ALIGN_LEFT);
+			snprintf(szString, sizeof(szString), "%lu pulses",
+				         (unsigned long)s_lfrfid_raw_pulse_count);
+			m1_draw_text(&m1_u8g2, 2, 42, 120, szString, TEXT_ALIGN_LEFT);
+		}
+		else
+		{
+			lfrfid_protocol_make_menu_list(lfrfid_tag_info.protocol, szString);
+			m1_draw_text(&m1_u8g2, 2, 32, 120, szString, TEXT_ALIGN_LEFT);
 
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		protocol_render_data(lfrfid_tag_info.protocol,szString);
-		hex = strtok(szString,"\n");
-		m1_draw_text(&m1_u8g2, 2, 42, 120, hex, TEXT_ALIGN_LEFT);
+			u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+			protocol_render_data(lfrfid_tag_info.protocol,szString);
+			hex = strtok(szString,"\n");
+			m1_draw_text(&m1_u8g2, 2, 42, 120, hex, TEXT_ALIGN_LEFT);
+		}
 
 		m1_draw_bottom_bar(&m1_u8g2, arrowleft_8x8,res_string(IDS_CANCEL), res_string(IDS_DELETE), arrowright_8x8);
 
@@ -2341,6 +2680,25 @@ static void lfrfid_saved_info_update(uint8_t param)
 	strcpy(szString,res_string(IDS_NAME_));
 	fu_get_filename_without_ext(lfrfid_tag_info.filename,&szString[strlen(szString)], sizeof(szString)-strlen(szString));
 	m1_draw_text(&m1_u8g2, 2, 10, 124, szString, TEXT_ALIGN_LEFT);
+
+	if (s_lfrfid_raw_selected)
+	{
+		unsigned long frequency = (unsigned long)(s_lfrfid_raw_header.frequency + 0.5f);
+		u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+		m1_draw_text(&m1_u8g2, 2, 22, 124, "RAW RFID", TEXT_ALIGN_LEFT);
+		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+		snprintf(szString, sizeof(szString), "Freq: %lu.%03lu kHz",
+		         frequency / 1000UL, frequency % 1000UL);
+		m1_draw_text(&m1_u8g2, 2, 32, 124, szString, TEXT_ALIGN_LEFT);
+		snprintf(szString, sizeof(szString), "Duty: %lu%%",
+		         (unsigned long)(s_lfrfid_raw_header.duty_cycle * 100.0f + 0.5f));
+		m1_draw_text(&m1_u8g2, 2, 42, 124, szString, TEXT_ALIGN_LEFT);
+		snprintf(szString, sizeof(szString), "Pulses: %lu",
+		         (unsigned long)s_lfrfid_raw_pulse_count);
+		m1_draw_text(&m1_u8g2, 2, 52, 124, szString, TEXT_ALIGN_LEFT);
+		m1_u8g2_nextpage();
+		return;
+	}
 
 	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
 	lfrfid_protocol_make_menu_list(lfrfid_tag_info.protocol, szString);
@@ -2817,9 +3175,280 @@ void lfrfid_addm_save_init(void)
 }
 
 /*============================================================================*/
+/* RAW ASK/PSK capture                                                        */
+/*============================================================================*/
+#define RFID_RAW_CAPTURE_MS       5000U
+#define RFID_RAW_STREAM_BYTES     (LFR_TRIGGER_BYTES * 16U)
+#define RFID_RAW_CHUNK_CAP        (LFR_BATCH_ITEMS * LFRFID_RAW_PAIR_MAX_SIZE)
+
+static bool lfrfid_raw_write_chunk(FIL *file, const uint8_t *batch, size_t batch_size)
+{
+	if (!file || !batch || batch_size == 0 || batch_size % LFR_ITEM_SIZE != 0)
+		return false;
+	uint8_t encoded[RFID_RAW_CHUNK_CAP];
+	size_t used = 0;
+	const lfrfid_evt_t *events = (const lfrfid_evt_t *)batch;
+	size_t count = batch_size / LFR_ITEM_SIZE;
+	for (size_t i = 0; i < count; i++) {
+		uint8_t pair[LFRFID_RAW_PAIR_MAX_SIZE];
+		size_t pair_size;
+		if (!lfrfid_raw_pair_encode(events[i].edge == LFRFID_EDGE_RISE,
+		                            events[i].t_us, pair, &pair_size) ||
+		    used + pair_size > sizeof(encoded))
+			return false;
+		memcpy(encoded + used, pair, pair_size);
+		used += pair_size;
+	}
+
+	uint8_t chunk_size[4] = {
+		(uint8_t)used, (uint8_t)(used >> 8),
+		(uint8_t)(used >> 16), (uint8_t)(used >> 24),
+	};
+	return m1_fb_write_to_file(file, (const char *)chunk_size, sizeof(chunk_size)) == sizeof(chunk_size) &&
+	       m1_fb_write_to_file(file, (const char *)encoded, (uint16_t)used) == used;
+}
+
+static void lfrfid_raw_capture_draw(bool psk)
+{
+	m1_u8g2_firstpage();
+	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_RUN_MENU_FONT_B);
+	u8g2_DrawStr(&m1_u8g2, 4, 12, psk ? "Reading RAW PSK" : "Reading RAW ASK");
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+	u8g2_DrawStr(&m1_u8g2, 4, 30, psk ? "62.5 kHz for 5 sec" : "125 kHz for 5 sec");
+	u8g2_DrawStr(&m1_u8g2, 4, 44, "Keep tag steady");
+	u8g2_DrawStr(&m1_u8g2, 4, 58, "BACK to cancel");
+	m1_u8g2_nextpage();
+}
+
+static bool lfrfid_raw_capture_session(bool psk, const char *requested_path,
+                                       bool continuous)
+{
+	bool interactive = requested_path == NULL;
+	char default_name[32];
+	char name[32];
+	char path[96];
+	if (!interactive) {
+		if (strlen(requested_path) >= sizeof(path)) return false;
+		strcpy(path, requested_path);
+	} else {
+		snprintf(default_name, sizeof(default_name), "raw_%05lu",
+		         (unsigned long)(HAL_GetTick() % 100000U));
+		if (!m1_vkb_get_filename("RAW capture name", default_name, name)) return false;
+	}
+	if (!m1_fb_check_existence("0:/RFID") && m1_fb_make_dir("0:/RFID") != 0) {
+		if (interactive)
+			m1_message_box(&m1_u8g2, "RAW RFID", "Cannot create folder", NULL, "BACK to return");
+		return false;
+	}
+	if (interactive) {
+		int written = snprintf(path, sizeof(path), "0:/RFID/%s.%s.rfid", name,
+		                       psk ? "psk" : "ask");
+		if (written < 0 || (size_t)written >= sizeof(path)) return false;
+	}
+	if (m1_fb_check_existence(path)) {
+		if (interactive)
+			m1_message_box(&m1_u8g2, "RAW RFID", "File already exists", "Choose another name", "BACK to return");
+		return false;
+	}
+
+	FIL file;
+	if (m1_fb_open_new_file(&file, path) != 0) {
+		if (interactive)
+			m1_message_box(&m1_u8g2, "RAW RFID", "Cannot open file", NULL, "BACK to return");
+		return false;
+	}
+	const lfrfid_raw_header_t header = {
+		.frequency = psk ? 62500.0f : 125000.0f,
+		.duty_cycle = psk ? 0.25f : 0.5f,
+		.max_buffer_size = RFID_RAW_CHUNK_CAP,
+	};
+	uint8_t encoded_header[LFRFID_RAW_FILE_HEADER_SIZE];
+	size_t header_size = lfrfid_raw_header_encode(&header, encoded_header);
+	bool error = header_size != sizeof(encoded_header) ||
+		m1_fb_write_to_file(&file, (const char *)encoded_header, header_size) != header_size;
+
+	/* 7,680 bytes of bounded heap buffering absorb PSK bursts during SD writes. */
+	StreamBufferHandle_t raw_stream = xStreamBufferCreate(RFID_RAW_STREAM_BYTES, 1);
+	if (!raw_stream) error = true;
+	S_M1_Main_Q_t q_item;
+	S_M1_Buttons_Status bs;
+	while (xQueueReceive(main_q_hdl, &q_item, 0) == pdTRUE) {
+		if (q_item.q_evt_type == Q_EVENT_KEYPAD)
+			xQueueReceive(button_events_q_hdl, &bs, 0);
+	}
+	bool cancelled = false;
+	if (!error) {
+		lfrfid_raw_capture_draw(psk);
+		m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
+		lfrfid_set_read_mode(psk ? LFRFID_READ_MODE_PSK_ONLY : LFRFID_READ_MODE_ASK_125_ONLY);
+		lfrfid_raw_capture_attach(raw_stream);
+		m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_START_READ);
+
+		uint32_t started = HAL_GetTick();
+		if (continuous) cli_abort_clear();
+		while (!error && !cancelled &&
+		       (continuous || HAL_GetTick() - started < RFID_RAW_CAPTURE_MS)) {
+			m1_wdt_reset();
+			if (continuous && cli_abort_take()) cancelled = true;
+			uint8_t batch[LFR_TRIGGER_BYTES];
+			size_t count = xStreamBufferReceive(raw_stream, batch, sizeof(batch), pdMS_TO_TICKS(100));
+			if (count && !lfrfid_raw_write_chunk(&file, batch, count)) error = true;
+			if (lfrfid_raw_capture_overruns()) error = true;
+			if (xQueueReceive(main_q_hdl, &q_item, 0) == pdTRUE &&
+			    q_item.q_evt_type == Q_EVENT_KEYPAD &&
+			    xQueueReceive(button_events_q_hdl, &bs, 0) == pdTRUE &&
+			    bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+				cancelled = true;
+		}
+		m1_app_send_q_message(lfrfid_q_hdl, Q_EVENT_UI_LFRFID_STOP);
+		vTaskDelay(50);
+
+		if (!cancelled) {
+			uint8_t batch[LFR_TRIGGER_BYTES];
+			size_t count;
+			while ((count = xStreamBufferReceive(raw_stream, batch, sizeof(batch), 0)) > 0) {
+				if (!lfrfid_raw_write_chunk(&file, batch, count)) error = true;
+			}
+		}
+		if (lfrfid_raw_capture_overruns()) error = true;
+	}
+	if (raw_stream) {
+		lfrfid_raw_capture_detach();
+		if (lfrfid_sb_hdl) xStreamBufferReset(lfrfid_sb_hdl);
+		vStreamBufferDelete(raw_stream);
+	}
+	lfrfid_set_read_mode(LFRFID_READ_MODE_AUTO);
+	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
+	if (m1_fb_close_file(&file) != 0) error = true;
+	if (continuous) cli_abort_clear();
+	if ((cancelled && !continuous) || error) {
+		m1_fb_delete_file(path);
+		if (error && interactive)
+			m1_message_box(&m1_u8g2, "RAW RFID", "Capture failed",
+			               lfrfid_raw_capture_overruns() ? "Capture overrun" : "SD write failed",
+			               "BACK to return");
+		return false;
+	}
+	if (interactive) {
+		m1_buzzer_notification();
+		m1_message_box(&m1_u8g2, "RAW RFID", psk ? "PSK capture saved" : "ASK capture saved",
+		               "5 seconds recorded", "BACK to return");
+	}
+	return true;
+}
+
+bool rfid_raw_capture_path(const char *path, bool psk)
+{
+	if (!path || lfrfid_state != LFRFID_STATE_IDLE) return false;
+	menu_125khz_rfid_init();
+	bool ok = lfrfid_raw_capture_session(psk, path, true);
+	menu_125khz_rfid_deinit();
+	return ok;
+}
+
+typedef struct {
+	uint32_t pulses;
+	uint32_t duration_sum;
+	uint32_t warnings;
+	int protocol;
+} rfid_raw_analysis_t;
+
+static bool rfid_raw_analyze_pulse(bool level, uint32_t duration, void *context)
+{
+	rfid_raw_analysis_t *analysis = context;
+	printf("%c%lu\r\n", level ? '+' : '-', (unsigned long)duration);
+	analysis->pulses++;
+	analysis->duration_sum += duration;
+	if (duration == 0U || duration > UINT16_MAX) {
+		analysis->warnings++;
+		return true;
+	}
+	if (analysis->protocol != PROTOCOL_NO) return true;
+	lfrfid_evt_t event = {.t_us = (uint16_t)duration,
+	                      .edge = level ? LFRFID_EDGE_RISE : LFRFID_EDGE_FALL};
+	for (uint8_t protocol = 0U; protocol < LFRFIDProtocolMax; protocol++) {
+		if (lfrfid_decoder_execute(protocol, &event, 1U)) {
+			analysis->protocol = protocol;
+			break;
+		}
+	}
+	return true;
+}
+
+bool rfid_raw_analyze_path(const char *path)
+{
+	if (!path) return false;
+	FIL file;
+	if (m1_fb_open_file(&file, path) != 0) return false;
+	uint8_t encoded_header[LFRFID_RAW_FILE_HEADER_SIZE];
+	lfrfid_raw_header_t header;
+	bool ok = m1_fb_read_from_file(&file, (char *)encoded_header, sizeof(encoded_header)) ==
+	          sizeof(encoded_header) &&
+	          lfrfid_raw_header_decode(&header, encoded_header, sizeof(encoded_header));
+	if (ok) {
+		lfrfid_decoder_begin();
+		lfrfid_raw_stream_t stream;
+		lfrfid_raw_stream_init(&stream);
+		rfid_raw_analysis_t analysis = {.protocol = PROTOCOL_NO};
+		while (ok) {
+			uint8_t encoded_size[4];
+			uint16_t count = m1_fb_read_from_file(&file, (char *)encoded_size,
+			                                      sizeof(encoded_size));
+			if (count == 0U) break;
+			uint32_t size = (uint32_t)encoded_size[0] | ((uint32_t)encoded_size[1] << 8U) |
+			                ((uint32_t)encoded_size[2] << 16U) |
+			                ((uint32_t)encoded_size[3] << 24U);
+			uint8_t payload[512];
+			if (count != sizeof(encoded_size) || size == 0U || size > sizeof(payload) ||
+			    size > header.max_buffer_size) {
+				ok = false;
+				break;
+			}
+			if (m1_fb_read_from_file(&file, (char *)payload, (uint16_t)size) != size ||
+			    !lfrfid_raw_stream_push(&stream, payload, size, rfid_raw_analyze_pulse, &analysis)) {
+				ok = false;
+				break;
+			}
+		}
+		ok = ok && lfrfid_raw_stream_finish(&stream);
+		printf("Pulses: %lu\r\nDuration sum: %lu\r\nWarnings: %lu\r\n",
+		       (unsigned long)analysis.pulses, (unsigned long)analysis.duration_sum,
+		       (unsigned long)analysis.warnings);
+		printf("Frequency: %lu\r\nDuty: %lu%%\r\n",
+		       (unsigned long)header.frequency, (unsigned long)(header.duty_cycle * 100.0f));
+		printf("Protocol: ");
+		if (analysis.protocol == PROTOCOL_NO) {
+			printf("not found\r\n");
+		} else {
+			const char *name = protocol_get_name(analysis.protocol);
+			printf("%s\r\nData: ", name ? name : "Unknown");
+			uint8_t data[LFRFID_TAG_DATA_MAX_SIZE];
+			uint16_t size = protocol_get_data_size(analysis.protocol);
+			if (size > sizeof(data)) size = sizeof(data);
+			protocol_get_data(analysis.protocol, data, size);
+			for (uint16_t i = 0U; i < size; i++) printf("%02X", data[i]);
+			printf("\r\n");
+		}
+	}
+	if (m1_fb_close_file(&file) != 0) ok = false;
+	return ok;
+}
+
+static void lfrfid_util_raw_ask(void)
+{
+	lfrfid_raw_capture_session(false, NULL, false);
+}
+
+static void lfrfid_util_raw_psk(void)
+{
+	lfrfid_raw_capture_session(true, NULL, false);
+}
+
+/*============================================================================*/
 /* Utilities submenu options                                                  */
 /*============================================================================*/
-#define RFID_UTIL_OPTIONS_COUNT		7
+#define RFID_UTIL_OPTIONS_COUNT		11
 
 static const char *m1_rfid_util_options[] = {
 	"Clone Card",
@@ -2828,7 +3457,11 @@ static const char *m1_rfid_util_options[] = {
 	"RFID Fuzzer",
 	"Brute Force FC",
 	"Clear T5577 Password",
-	"RFID Diagnostics"
+	"RFID Diagnostics",
+	"Read ASK Only",
+	"Read PSK Only",
+	"Read RAW ASK",
+	"Read RAW PSK"
 };
 
 static void lfrfid_util_clear_t5577_password(void)
@@ -3737,6 +4370,10 @@ void rfid_125khz_utilities(void)
 						case 4: lfrfid_util_brute_force_fc(); break;
 						case 5: lfrfid_util_clear_t5577_password(); break;
 						case 6: m1_diag_screen(); break;
+						case 7: rfid_125khz_read_ask(); break;
+						case 8: rfid_125khz_read_psk(); break;
+						case 9: lfrfid_util_raw_ask(); break;
+						case 10: lfrfid_util_raw_psk(); break;
 					}
 					m1_gui_submenu_update(m1_rfid_util_options, RFID_UTIL_OPTIONS_COUNT, 0, X_MENU_UPDATE_REFRESH);
 				}

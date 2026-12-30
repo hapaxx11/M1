@@ -1,0 +1,1 @@
+**NFC: NTAG I2C sector selection** — Saved NTAG I2C and I2C Plus emulation now handles both SECTOR_SELECT phases, validates selected-sector page ranges, and maps session/configuration registers with bounded host-tested state and address logic.

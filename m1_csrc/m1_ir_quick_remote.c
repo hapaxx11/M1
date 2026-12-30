@@ -5,7 +5,8 @@
  * @brief  Quick-Access Category Remote — visual button grid for IR control.
  *
  * Provides Momentum-style category quick-remotes (TV, AC, Audio, Projector,
- * Fan, LED) with visual button grids, brute-force power scanning, and
+ * Fan, LED, Blu-ray/DVD, Monitor, Digital Sign) with visual button grids,
+ * brute-force power scanning, and
  * last-used device persistence.
  *
  * Hardware-independent: all IR transmission delegates to m1_ir_universal.c
@@ -18,7 +19,6 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 #include "stm32h5xx_hal.h"
 #include "main.h"
 #include "m1_ir_quick_remote.h"
@@ -35,7 +35,6 @@
 #include "m1_scene.h"
 #include "m1_submenu.h"
 #include "m1_led_indicator.h"
-#include "m1_file_browser.h"
 #include "flipper_file.h"
 #include "flipper_ir.h"
 #include "irsnd.h"
@@ -153,6 +152,24 @@ static const ir_grid_button_t s_led_buttons[IR_LED_BTN_COUNT] = {
     [IR_LED_DIM]    = { "Brt-",   "Darker"   },
 };
 
+static const char *const s_bluray_rewind_alts[] = { "Rewind", NULL };
+static const char *const s_bluray_forward_alts[] = { "Fast_Fwd", "Next", NULL };
+static const ir_grid_button_t s_bluray_buttons[] = {
+    { "Power", "Power", NULL }, { "Eject", "Eject", NULL }, { "Play", "Play", NULL },
+    { "Pause", "Pause", NULL }, { "Rew", "Fast_ba", s_bluray_rewind_alts },
+    { "Fwd", "Fast_fo", s_bluray_forward_alts }, { "OK", "Ok", NULL },
+    { "Subt", "Subtitle", NULL },
+};
+static const char *const s_source_alts[] = { "Input", NULL };
+static const ir_grid_button_t s_monitor_buttons[] = {
+    { "Power", "Power", NULL }, { "Src", "Source", s_source_alts },
+    { "Menu", "Menu", NULL }, { "Exit", "Exit", NULL },
+};
+static const ir_grid_button_t s_digital_buttons[] = {
+    { "Power", "Power", NULL }, { "Src", "Source", s_source_alts },
+    { "Play", "Play", NULL }, { "Stop", "Stop", NULL },
+};
+
 /* --- Category layout table --- */
 static const ir_category_layout_t s_layouts[IR_CAT_COUNT] = {
     [IR_CAT_TV] = {
@@ -209,6 +226,33 @@ static const ir_category_layout_t s_layouts[IR_CAT_COUNT] = {
         .btn_count = IR_LED_BTN_COUNT,
         .buttons   = s_led_buttons,
     },
+    [IR_CAT_BLURAY] = {
+        .title          = "Blu-ray/DVD",
+        .short_label    = "DVD",
+        .irdb_subdir    = "Bluray",
+        .universal_file = "0:/IR/Bluray/Universal_Bluray.ir",
+        .cols = GRID_COLS, .rows = GRID_ROWS,
+        .btn_count = sizeof(s_bluray_buttons) / sizeof(s_bluray_buttons[0]),
+        .buttons   = s_bluray_buttons,
+    },
+    [IR_CAT_MONITOR] = {
+        .title          = "Monitor",
+        .short_label    = "MON",
+        .irdb_subdir    = "Monitor",
+        .universal_file = "0:/IR/Monitor/Universal_Momentum.ir",
+        .cols = GRID2_COLS, .rows = GRID2_ROWS,
+        .btn_count = sizeof(s_monitor_buttons) / sizeof(s_monitor_buttons[0]),
+        .buttons   = s_monitor_buttons,
+    },
+    [IR_CAT_DIGITAL_SIGN] = {
+        .title          = "Digital Sign",
+        .short_label    = "SIG",
+        .irdb_subdir    = "DigitalSign",
+        .universal_file = "0:/IR/DigitalSign/Universal_Digital_Sign.ir",
+        .cols = GRID2_COLS, .rows = GRID2_ROWS,
+        .btn_count = sizeof(s_digital_buttons) / sizeof(s_digital_buttons[0]),
+        .buttons   = s_digital_buttons,
+    },
 };
 
 /*************************** S T A T I C  V A R S *****************************/
@@ -224,10 +268,8 @@ static int8_t s_btn_to_cmd[IR_GRID_MAX_BUTTONS];
 static char s_qr_device_path[QR_PATH_MAX];
 
 /** IRMP TX data (reuse structure for transmission) */
-static IRMP_DATA s_qr_tx_data;
 
 /** Raw TX buffer and signal storage */
-static uint16_t s_qr_raw_ota[FLIPPER_IR_RAW_MAX_SAMPLES];
 static flipper_ir_signal_t s_qr_raw_sig;
 
 /********************* P R O T O T Y P E S ***********************************/
@@ -250,58 +292,19 @@ static bool browse_for_device(ir_category_t cat, char *out_path, uint16_t path_l
 static bool load_last_used(ir_category_t cat, char *path, uint16_t path_len)
 {
     FIL file;
-    FRESULT res;
-    UINT br;
-    uint8_t line_idx = 0;
-    char ch;
-    uint16_t pos = 0;
-
-    res = f_open(&file, IR_LAST_USED_FILE, FA_READ);
-    if (res != FR_OK)
+    if (path_len == 0 || f_open(&file, IR_LAST_USED_FILE, FA_READ) != FR_OK)
         return false;
-
-    /* Read lines until we reach the category's line */
-    while (line_idx <= (uint8_t)cat)
-    {
-        pos = 0;
-        while (pos < path_len - 1)
-        {
-            res = f_read(&file, &ch, 1, &br);
-            if (res != FR_OK || br == 0)
-            {
-                f_close(&file);
-                if (line_idx == (uint8_t)cat && pos > 0)
-                {
-                    path[pos] = '\0';
-                    return true;
-                }
-                return false;
-            }
-            if (ch == '\r')
-            {
-                /* Skip CR in CRLF sequences */
-                continue;
-            }
-            if (ch == '\n')
-            {
-                /* Always count newline as a line boundary, even for empty lines */
-                path[pos] = '\0';
-                if (line_idx == (uint8_t)cat)
-                {
-                    f_close(&file);
-                    return pos > 0;
-                }
-                line_idx++;
-                break;
-            }
-            if (line_idx == (uint8_t)cat)
-                path[pos] = ch;
-            pos++;
+    for (uint8_t line = 0; line <= (uint8_t)cat; line++) {
+        if (!f_gets(path, path_len, &file)) {
+            f_close(&file);
+            return false;
         }
     }
-
     f_close(&file);
-    return false;
+    size_t length = strlen(path);
+    while (length > 0 && (path[length - 1U] == '\r' || path[length - 1U] == '\n'))
+        path[--length] = '\0';
+    return length > 0;
 }
 
 /*============================================================================*/
@@ -326,21 +329,11 @@ static void save_last_used(ir_category_t cat, const char *path)
         {
             for (i = 0; i < IR_CAT_COUNT; i++)
             {
-                uint16_t pos = 0;
-                char ch;
-                UINT br;
-
-                while (pos < QR_PATH_MAX - 1)
-                {
-                    if (f_read(&file, &ch, 1, &br) != FR_OK || br == 0)
-                        break;
-                    if (ch == '\r')
-                        continue;  /* skip CR in CRLF */
-                    if (ch == '\n')
-                        break;  /* always treat \n as line end, even for empty lines */
-                    lines[i][pos++] = ch;
-                }
-                lines[i][pos] = '\0';
+                if (!f_gets(lines[i], QR_PATH_MAX, &file)) break;
+                size_t length = strlen(lines[i]);
+                while (length > 0 &&
+                       (lines[i][length - 1U] == '\r' || lines[i][length - 1U] == '\n'))
+                    lines[i][--length] = '\0';
             }
             f_close(&file);
         }
@@ -353,86 +346,61 @@ static void save_last_used(ir_category_t cat, const char *path)
     /* Write back */
     {
         FIL file;
-        UINT bw;
         f_mkdir("0:/System");
         if (f_open(&file, IR_LAST_USED_FILE, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK)
         {
             for (i = 0; i < IR_CAT_COUNT; i++)
             {
-                UINT slen = strlen(lines[i]);
-                if (f_write(&file, lines[i], slen, &bw) != FR_OK || bw != slen)
-                    break;
-                if (f_write(&file, "\n", 1, &bw) != FR_OK || bw != 1)
-                    break;
+                if (f_puts(lines[i], &file) < 0 || f_puts("\n", &file) < 0) break;
             }
             f_close(&file);
         }
     }
 }
 
-/*
- * FatFS vtable adapter for ir_cmd_parse() — Phase H.
- * Mirrors the adapter in m1_ir_universal.c (Phase G).
- */
-static bool ff_next_wrap(void *ctx)           { return ff_read_line((flipper_file_t *)ctx);    }
-static bool ff_is_sep_wrap(void *ctx)         { return ff_is_separator((flipper_file_t *)ctx); }
-static bool ff_parse_kv_wrap(void *ctx)       { return ff_parse_kv((flipper_file_t *)ctx);     }
-static const char *ff_get_key_wrap(void *ctx) { return ff_get_key((flipper_file_t *)ctx);      }
-static const char *ff_get_val_wrap(void *ctx) { return ff_get_value((flipper_file_t *)ctx);    }
-
-static const ir_block_reader_t s_ff_reader = {
-    .next      = ff_next_wrap,
-    .is_sep    = ff_is_sep_wrap,
-    .parse_kv  = ff_parse_kv_wrap,
-    .get_key   = ff_get_key_wrap,
-    .get_value = ff_get_val_wrap,
-};
-
 /*============================================================================*/
 /*
- * Load a .ir file into s_qr_commands[] via the ir_cmd_parse() vtable.
- * Accepts both "IR signals file" and "IR library file" Flipper formats.
- * Phase H: replaces the 90-line manual block-parsing loop with a single
- * ir_cmd_parse() call per block, consistent with m1_ir_universal.c.
+ * Load a Flipper signals or library .ir file into s_qr_commands[] through
+ * the loader shared with Universal Remote.
  */
 /*============================================================================*/
 static bool load_device(const char *filepath)
 {
+    memset(s_qr_commands, 0, sizeof(s_qr_commands));
+    s_qr_cmd_count = flipper_ir_load_commands(
+        filepath, s_qr_commands, IR_UNIVERSAL_MAX_CMDS);
+    return s_qr_cmd_count > 0;
+}
+
+bool ir_quick_remote_cli_list(const char *path)
+{
     flipper_file_t ff;
+    ir_universal_cmd_t command;
+    char names[IR_UNIVERSAL_MAX_CMDS][IR_CMD_NAME_MAX_LEN];
     uint16_t count = 0;
 
-    memset(s_qr_commands, 0, sizeof(s_qr_commands));
-    s_qr_cmd_count = 0;
-
-    if (!ff_open(&ff, filepath))
+    if (path == NULL || !flipper_ir_open(&ff, path))
         return false;
-
-    /* Accept both Flipper IR file types */
-    if (!ff_validate_header(&ff, "IR signals file", 1))
-    {
-        ff_close(&ff);
-        if (!ff_open(&ff, filepath))
-            return false;
-        if (!ff_validate_header(&ff, "IR library file", 1))
-        {
-            ff_close(&ff);
-            return false;
-        }
-    }
-
+    printf("Valid signals:\r\n");
     while (count < IR_UNIVERSAL_MAX_CMDS)
     {
-        if (!ir_cmd_parse(&s_ff_reader, &ff, &s_qr_commands[count]))
+        if (!ir_cmd_parse(&flipper_ir_reader, &ff, &command))
         {
             if (ff.eof)
                 break;
-            continue; /* skip invalid blocks */
+            continue;
         }
+        bool duplicate = false;
+        for (uint16_t i = 0; i < count; i++)
+            duplicate |= strcmp(names[i], command.name) == 0;
+        if (duplicate)
+            continue;
+        strncpy(names[count], command.name, IR_CMD_NAME_MAX_LEN - 1);
+        names[count][IR_CMD_NAME_MAX_LEN - 1] = '\0';
         count++;
+        printf("\t%s\r\n", command.name);
     }
-
     ff_close(&ff);
-    s_qr_cmd_count = count;
     return count > 0;
 }
 
@@ -659,20 +627,15 @@ static void qr_transmit(uint8_t btn_idx)
         return;
     }
 
-    /* Parsed signal via IRSND */
     m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
-
-    s_qr_tx_data.protocol = cmd->protocol;
-    s_qr_tx_data.address  = cmd->address;
-    s_qr_tx_data.command  = cmd->command;
-    s_qr_tx_data.flags    = cmd->flags;
-
-    infrared_encode_sys_init();
-    irsnd_generate_tx_data(s_qr_tx_data);
-    infrared_transmit(1);
-    infrared_transmit(0);
-
-    m1_buzzer_notification();
+    const IRMP_DATA data = {
+        .protocol = cmd->protocol,
+        .address = cmd->address,
+        .command = cmd->command,
+        .flags = cmd->flags,
+    };
+    if (infrared_parsed_start(&data))
+        m1_buzzer_notification();
 }
 
 /*============================================================================*/
@@ -688,65 +651,15 @@ static void qr_transmit_raw(const ir_universal_cmd_t *cmd)
     if (!flipper_ir_open(&ff, s_qr_device_path))
         return;
 
-    /* Find the signal by name */
-    while (flipper_ir_read_signal(&ff, &s_qr_raw_sig))
-    {
-        if (strcmp(s_qr_raw_sig.name, cmd->name) == 0 &&
-            s_qr_raw_sig.type == FLIPPER_IR_SIGNAL_RAW)
-        {
-            found = true;
-            break;
-        }
-    }
+    found = flipper_ir_find_raw(&ff, cmd->name, &s_qr_raw_sig);
     ff_close(&ff);
 
-    if (!found || s_qr_raw_sig.raw.sample_count == 0)
+    if (!found)
         return;
 
     m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
-
-    /* Convert Flipper raw to OTA format */
-    uint16_t ota_len = s_qr_raw_sig.raw.sample_count;
-    if (ota_len > FLIPPER_IR_RAW_MAX_SAMPLES)
-        ota_len = FLIPPER_IR_RAW_MAX_SAMPLES;
-
-    for (uint16_t i = 0; i < ota_len; i++)
-    {
-        uint32_t dur = (uint32_t)abs(s_qr_raw_sig.raw.samples[i]);
-        if (dur > 65534) dur = 65534;
-        if (dur < 2) dur = 2;
-
-        if (i % 2 == 0)
-            s_qr_raw_ota[i] = (uint16_t)dur | IR_OTA_PULSE_BIT_MASK;
-        else
-            s_qr_raw_ota[i] = (uint16_t)dur & IR_OTA_SPACE_BIT_MASK;
-    }
-
-    infrared_encode_sys_init();
-    irsnd_set_carrier_freq(s_qr_raw_sig.raw.frequency);
-
-    ir_ota_data_tx_active = TRUE;
-    ir_ota_data_tx_counter = 0;
-    ir_ota_data_tx_len = ota_len;
-    pir_ota_data_tx_buffer = s_qr_raw_ota;
-
-    __HAL_TIM_URS_ENABLE(&Timerhdl_IrTx);
-    Timerhdl_IrTx.Instance->ARR = s_qr_raw_ota[0];
-    HAL_TIM_GenerateEvent(&Timerhdl_IrTx, TIM_EVENTSOURCE_UPDATE);
-    __HAL_TIM_URS_DISABLE(&Timerhdl_IrTx);
-
-    if (HAL_IS_BIT_SET(Timerhdl_IrTx.Instance->SR, TIM_FLAG_UPDATE))
-        CLEAR_BIT(Timerhdl_IrTx.Instance->SR, TIM_FLAG_UPDATE);
-
-    if (s_qr_raw_ota[0] & 0x0001)
-        irsnd_on();
-
-    __HAL_TIM_ENABLE(&Timerhdl_IrTx);
-
-    if (ota_len > 1)
-        Timerhdl_IrTx.Instance->ARR = s_qr_raw_ota[++ir_ota_data_tx_counter];
-
-    m1_buzzer_notification();
+    if (infrared_raw_start(&s_qr_raw_sig))
+        m1_buzzer_notification();
 }
 
 /*============================================================================*/
@@ -757,247 +670,11 @@ static void qr_transmit_raw(const ir_universal_cmd_t *cmd)
 /*============================================================================*/
 static bool browse_for_device(ir_category_t cat, char *out_path, uint16_t path_len)
 {
-    S_M1_Buttons_Status btn;
-    S_M1_Main_Q_t q_item;
-    BaseType_t ret;
-    char browse_path[QR_PATH_MAX];
-    char child_path[QR_PATH_MAX];
-    char names[16][64];
-    uint16_t count;
-    subghz_submenu_model_t model;
-    M1SceneApp menu_app = {0};
-    FILINFO fno;
-    DIR dir;
-    bool need_rescan = true;
-
-    /* Start in the category subdirectory */
-    snprintf(browse_path, sizeof(browse_path), "%s/%s",
-             IR_UNIVERSAL_IRDB_ROOT, s_layouts[cat].irdb_subdir);
-
-    while (1)
-    {
-        if (need_rescan)
-        {
-            /* Scan directory */
-            count = 0;
-            if (f_opendir(&dir, browse_path) == FR_OK)
-            {
-                while (count < 16)
-                {
-                    if (f_readdir(&dir, &fno) != FR_OK || fno.fname[0] == '\0')
-                        break;
-                    if (fno.fname[0] == '.')
-                        continue;
-                    strncpy(names[count], fno.fname, 63);
-                    names[count][63] = '\0';
-                    count++;
-                }
-                f_closedir(&dir);
-            }
-
-            if (count == 0)
-            {
-                /* Category directory is empty — fall back to IRDB root
-                 * so the user can browse any .ir files on the SD card. */
-                if (strcmp(browse_path, IR_UNIVERSAL_IRDB_ROOT) != 0)
-                {
-                    strncpy(browse_path, IR_UNIVERSAL_IRDB_ROOT,
-                            sizeof(browse_path) - 1);
-                    browse_path[sizeof(browse_path) - 1] = '\0';
-                    /* Show a brief hint before re-scanning */
-                    m1_u8g2_firstpage();
-                    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-                    u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-                    u8g2_DrawStr(&m1_u8g2, 4, 20, "No category files.");
-                    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-                    u8g2_DrawStr(&m1_u8g2, 4, 34, "Browsing all IR");
-                    u8g2_DrawStr(&m1_u8g2, 4, 46, "files on SD card.");
-                    m1_u8g2_nextpage();
-                    vTaskDelay(pdMS_TO_TICKS(1200));
-                    /* Discard key events entered during the hint so they
-                     * cannot be applied immediately by the next browser view. */
-                    xQueueReset(main_q_hdl);
-                    xQueueReset(button_events_q_hdl);
-                    continue; /* re-scan the root */
-                }
-                /* Still nothing at root — fall back to m1_file_browser so
-                 * the user can navigate the SD card freely instead of hitting
-                 * a dead-end.  This mirrors the ir_browse_with_fb() approach
-                 * used for "Browse IRDB" and "Learned" in the dashboard. */
-                {
-                    uint8_t fb_i;
-                    const uint8_t fb_level = 1; /* "0:/IR" is 1 level deep */
-                    S_M1_file_browser_hdl *fb;
-                    S_M1_file_info *f_info;
-                    S_M1_Main_Q_t fb_q;
-                    S_M1_Buttons_Status fb_btn;
-                    BaseType_t fb_ret;
-
-                    /* Brief informational screen before launching browser */
-                    m1_u8g2_firstpage();
-                    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-                    u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-                    u8g2_DrawStr(&m1_u8g2, 4, 20, "No IR files found.");
-                    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-                    u8g2_DrawStr(&m1_u8g2, 4, 34, "Browsing SD card.");
-                    m1_u8g2_nextpage();
-                    vTaskDelay(pdMS_TO_TICKS(1200));
-                    xQueueReset(main_q_hdl);
-                    xQueueReset(button_events_q_hdl);
-
-                    fb = m1_fb_init(&m1_u8g2);
-                    if (!fb)
-                        return false;
-
-                    m1_fb_set_dir(IR_UNIVERSAL_IRDB_ROOT);
-                    fb->dir_level = fb_level;
-
-                    /* Resize navigation buffers for the starting depth */
-                    {
-                        uint16_t *tmp_l = (uint16_t *)realloc(
-                            fb->listing_index_buffer,
-                            ((uint16_t)fb_level + 1) * sizeof(uint16_t));
-                        uint16_t *tmp_r = (uint16_t *)realloc(
-                            fb->row_index_buffer,
-                            ((uint16_t)fb_level + 1) * sizeof(uint16_t));
-                        if (!tmp_l || !tmp_r)
-                        {
-                            if (tmp_l) fb->listing_index_buffer = tmp_l;
-                            if (tmp_r) fb->row_index_buffer     = tmp_r;
-                            m1_fb_deinit();
-                            return false;
-                        }
-                        fb->listing_index_buffer = tmp_l;
-                        fb->row_index_buffer     = tmp_r;
-                    }
-                    for (fb_i = 0; fb_i <= fb_level; fb_i++)
-                    {
-                        fb->listing_index_buffer[fb_i] = 0;
-                        fb->row_index_buffer[fb_i]     = 0;
-                    }
-
-                    /* Initial render */
-                    m1_u8g2_firstpage();
-                    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-                    u8g2_SetFont(&m1_u8g2, M1_DISP_MAIN_MENU_FONT_N);
-                    m1_u8g2_nextpage();
-                    f_info = m1_fb_display(NULL);
-                    if (f_info->status != FB_OK)
-                    {
-                        m1_fb_deinit();
-                        return false;
-                    }
-
-                    while (1)
-                    {
-                        fb_ret = xQueueReceive(main_q_hdl, &fb_q, pdMS_TO_TICKS(M1_FB_SCROLL_WAIT_MS));
-                        if (fb_ret != pdTRUE)
-                        {
-                            m1_fb_animate();
-                            continue;
-                        }
-                        if (fb_q.q_evt_type != Q_EVENT_KEYPAD)
-                            continue;
-                        fb_ret = xQueueReceive(button_events_q_hdl, &fb_btn, 0);
-                        if (fb_ret != pdTRUE)
-                            continue;
-
-                        if (fb_btn.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-                        {
-                            xQueueReset(main_q_hdl);
-                            m1_fb_deinit();
-                            return false;
-                        }
-
-                        f_info = m1_fb_display(&fb_btn);
-                        if (f_info->status == FB_OK && f_info->file_is_selected)
-                        {
-                            size_t name_len = strlen(f_info->file_name);
-                            if (name_len >= 3 &&
-                                strcmp(&f_info->file_name[name_len - 3], ".ir") == 0)
-                            {
-                                snprintf(out_path, path_len, "%s/%s",
-                                         f_info->dir_name, f_info->file_name);
-                                xQueueReset(main_q_hdl);
-                                m1_fb_deinit();
-                                return true;
-                            }
-                            /* Non-.ir file selected — redisplay */
-                            f_info = m1_fb_display(NULL);
-                            if (f_info->status != FB_OK)
-                            {
-                                m1_fb_deinit();
-                                return false;
-                            }
-                        }
-                    }
-                }
-            }
-
-            subghz_submenu_model_init(&model, (uint8_t)count, M1_MENU_VIS((uint8_t)count));
-            need_rescan = false;
-        }
-
-        /* Draw list */
-        {
-            const char *title = browse_path;
-            const char *p = browse_path;
-            while (*p) { if (*p == '/') title = p + 1; p++; }
-            if (*title == '\0') title = "Select";
-
-            const char *labels[16];
-            for (uint16_t i = 0; i < count; i++)
-                labels[i] = names[i];
-
-            m1_submenu_draw(&model, title, labels);
-        }
-
-        ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-        if (ret != pdTRUE || q_item.q_evt_type != Q_EVENT_KEYPAD)
-            continue;
-
-        xQueueReceive(button_events_q_hdl, &btn, 0);
-
-        if (btn.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            xQueueReset(main_q_hdl);
-            return false;
-        }
-        else if (btn.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            m1_submenu_event(&menu_app, M1SceneEventUp, &model, NULL);
-        }
-        else if (btn.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            m1_submenu_event(&menu_app, M1SceneEventDown, &model, NULL);
-        }
-        else if (btn.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            snprintf(child_path, sizeof(child_path), "%s/%s", browse_path, names[model.selected]);
-
-            if (f_stat(child_path, &fno) == FR_OK)
-            {
-                if (fno.fattrib & AM_DIR)
-                {
-                    /* Navigate into subdirectory */
-                    strncpy(browse_path, child_path, sizeof(browse_path) - 1);
-                    browse_path[sizeof(browse_path) - 1] = '\0';
-                    need_rescan = true;
-                }
-                else
-                {
-                    size_t len = strlen(names[model.selected]);
-                    if (len >= 3 && strcmp(&names[model.selected][len - 3], ".ir") == 0)
-                    {
-                        strncpy(out_path, child_path, path_len - 1);
-                        out_path[path_len - 1] = '\0';
-                        xQueueReset(main_q_hdl);
-                        return true;
-                    }
-                }
-            }
-        }
-    }
+    char start_dir[QR_PATH_MAX];
+    int length = snprintf(start_dir, sizeof(start_dir), "%s/%s",
+                          IR_UNIVERSAL_IRDB_ROOT, s_layouts[cat].irdb_subdir);
+    if (length <= 0 || length >= (int)sizeof(start_dir)) return false;
+    return ir_universal_pick_file(start_dir, 2, out_path, path_len);
 }
 
 /*============================================================================*/
@@ -1034,91 +711,20 @@ static void extract_device_name(const char *path, char *name, uint16_t name_len)
 #define IR_GRID_ACT_SCAN   1
 #define IR_GRID_ACT_CHANGE 2
 
-static void draw_grid_action_menu(uint8_t item_count, const char *const *labels,
-                                  uint8_t sel)
-{
-    const u8g2_uint_t disp_w = u8g2_GetDisplayWidth(&m1_u8g2);
-    const uint8_t row_h = m1_menu_item_h();
-
-    m1_u8g2_firstpage();
-    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-    u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-    const char *title = disp_w < u8g2_GetDisplayHeight(&m1_u8g2) ? "Options" : "Remote Options";
-    m1_draw_text(&m1_u8g2, 2, 9, disp_w - 4, title, TEXT_ALIGN_CENTER);
-    u8g2_DrawHLine(&m1_u8g2, 0, 10, disp_w);
-    u8g2_SetFont(&m1_u8g2, m1_menu_font());
-
-    for (uint8_t i = 0; i < item_count; i++)
-    {
-        uint8_t y = M1_MENU_AREA_TOP + i * row_h;
-        if (i == sel)
-        {
-            u8g2_DrawRBox(&m1_u8g2, 1, y, disp_w - 2, row_h, 2);
-            u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
-        }
-        u8g2_DrawStr(&m1_u8g2, 4, y + row_h - 1, labels[i]);
-        u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-    }
-
-    m1_u8g2_nextpage();
-}
-
 static uint8_t ir_grid_action_menu(const ir_category_layout_t *layout)
 {
-    S_M1_Buttons_Status ab;
-    S_M1_Main_Q_t aq;
-    BaseType_t aret;
-
-    /* Build dynamic menu: "Power Scan" only if universal file exists */
-    const char *menu_items[3];
-    uint8_t     menu_actions[3];
-    uint8_t     n = 0;
-
+    const char *menu_items[2];
+    uint8_t menu_actions[2];
+    uint8_t count = 0;
     if (layout->universal_file != NULL)
     {
-        menu_items[n]   = "Power Scan";
-        menu_actions[n] = IR_GRID_ACT_SCAN;
-        n++;
+        menu_items[count] = "Power Scan";
+        menu_actions[count++] = IR_GRID_ACT_SCAN;
     }
-    menu_items[n]   = "Change Device";
-    menu_actions[n] = IR_GRID_ACT_CHANGE;
-    n++;
-
-    if (n == 0)
-        return IR_GRID_ACT_NONE;
-
-    uint8_t asel = 0;
-    draw_grid_action_menu(n, menu_items, asel);
-
-    while (1)
-    {
-        aret = xQueueReceive(main_q_hdl, &aq, portMAX_DELAY);
-        if (aret != pdTRUE)
-            continue;
-        if (aq.q_evt_type != Q_EVENT_KEYPAD)
-            continue;
-
-        xQueueReceive(button_events_q_hdl, &ab, 0);
-
-        if (ab.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            return IR_GRID_ACT_NONE;
-        }
-        else if (ab.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            asel = (asel > 0) ? (asel - 1) : (n - 1);
-            draw_grid_action_menu(n, menu_items, asel);
-        }
-        else if (ab.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            asel = (asel < n - 1) ? (asel + 1) : 0;
-            draw_grid_action_menu(n, menu_items, asel);
-        }
-        else if (ab.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            return menu_actions[asel];
-        }
-    }
+    menu_items[count] = "Change Device";
+    menu_actions[count++] = IR_GRID_ACT_CHANGE;
+    uint8_t selected = ir_universal_menu_pick("Options", menu_items, count, 0);
+    return selected == UINT8_MAX ? IR_GRID_ACT_NONE : menu_actions[selected];
 }
 
 /*============================================================================*/
@@ -1345,16 +951,7 @@ void ir_brute_force_scan(ir_category_t category)
         u8g2_DrawStr(&m1_u8g2, 10, 45, "Press any key");
         m1_u8g2_nextpage();
 
-        /* Wait for any key press (async dismiss) */
-        while (1)
-        {
-            ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-            if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-            {
-                xQueueReceive(button_events_q_hdl, &btn, 0);
-                break;
-            }
-        }
+        ir_wait_key(-1);
         return;
     }
 
@@ -1405,15 +1002,13 @@ void ir_brute_force_scan(ir_category_t category)
         /* Transmit — raw commands are already skipped above */
         {
             const ir_universal_cmd_t *cmd = &s_qr_commands[i];
-            s_qr_tx_data.protocol = cmd->protocol;
-            s_qr_tx_data.address  = cmd->address;
-            s_qr_tx_data.command  = cmd->command;
-            s_qr_tx_data.flags    = cmd->flags;
-
-            infrared_encode_sys_init();
-            irsnd_generate_tx_data(s_qr_tx_data);
-            infrared_transmit(1);
-            infrared_transmit(0);
+            const IRMP_DATA data = {
+                .protocol = cmd->protocol,
+                .address = cmd->address,
+                .command = cmd->command,
+                .flags = cmd->flags,
+            };
+            infrared_parsed_start(&data);
         }
 
         /* Wait for TX complete or user input */
@@ -1456,16 +1051,7 @@ void ir_brute_force_scan(ir_category_t category)
                         u8g2_DrawStr(&m1_u8g2, 10, 50, "Press any key");
                         m1_u8g2_nextpage();
 
-                        /* Wait for dismiss */
-                        while (1)
-                        {
-                            ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-                            if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-                            {
-                                xQueueReceive(button_events_q_hdl, &btn, 0);
-                                break;
-                            }
-                        }
+                        ir_wait_key(-1);
                         return;
                     }
                     else if (btn.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
@@ -1503,14 +1089,6 @@ void ir_brute_force_scan(ir_category_t category)
     u8g2_DrawStr(&m1_u8g2, 10, 50, "Press any key");
     m1_u8g2_nextpage();
 
-    while (1)
-    {
-        ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-        if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-        {
-            xQueueReceive(button_events_q_hdl, &btn, 0);
-            break;
-        }
-    }
+    ir_wait_key(-1);
     xQueueReset(main_q_hdl);
 }

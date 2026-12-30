@@ -30,6 +30,7 @@
 #include "m1_flipper_integration.h"
 #include "flipper_subghz.h"
 #include "flipper_nfc.h"
+#include "nfc_file_parse.h"
 #include "flipper_rfid.h"
 #include "m1_sub_ghz.h"
 #include "m1_sub_ghz_api.h"
@@ -326,9 +327,11 @@ void nfc_import_flipper(void)
             case FLIPPER_NFC_TYPE_ISO15693:
             case FLIPPER_NFC_TYPE_SLIX:
                 c->head.tech   = M1NFC_TECH_V;
+                c->head.family = M1NFC_FAM_15693;
                 break;
             case FLIPPER_NFC_TYPE_ST25TB:
                 c->head.tech   = M1NFC_TECH_B;
+                c->head.family = M1NFC_FAM_ST25TB;
                 break;
             default:
                 c->head.tech   = M1NFC_TECH_A;
@@ -338,6 +341,10 @@ void nfc_import_flipper(void)
             /* Copy UID */
             c->head.uid_len = card.uid_len;
             memcpy(c->head.uid, card.uid, card.uid_len);
+            if (c->head.family == M1NFC_FAM_ST25TB ||
+                (c->head.family == M1NFC_FAM_15693 && c->head.uid_len == 8 &&
+                 c->head.uid[0] == 0xE0U))
+                nfc_uid_reverse(c->head.uid, c->head.uid_len);
 
             /* Copy ATQA and SAK (Tech A) */
             if (c->head.tech == M1NFC_TECH_A)

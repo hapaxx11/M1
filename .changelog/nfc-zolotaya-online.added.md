@@ -1,0 +1,1 @@
+**NFC: Zolotaya Korona Online parsing** — Added strict BCD card-number validation with the required 9643 prefix, 15-digit suffix formatting, eight tariff mappings, region decoding, and a dedicated Info view. Synthetic host and saved-card HIL fixtures cover valid and damaged cards.

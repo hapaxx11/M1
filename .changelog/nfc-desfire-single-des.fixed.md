@@ -1,0 +1,1 @@
+**NFC: DESFire single-DES fallback** — corrected native `0x0A` authentication to use an 8-byte DES schedule for arbitrary keys instead of inheriting 2-key 3DES behavior, with an independent OpenSSL CBC regression vector.

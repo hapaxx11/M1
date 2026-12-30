@@ -143,6 +143,21 @@ static inline FRESULT f_sync(FIL *fp)
 	return (fp && fp->f && fflush(fp->f) == 0) ? FR_OK : FR_DISK_ERR;
 }
 
+static inline uint32_t f_size(FIL *fp)
+{
+	if (!fp || !fp->f) return 0;
+	if (fseek(fp->f, 0, SEEK_END) != 0) return 0;
+	long size = ftell(fp->f);
+	rewind(fp->f);
+	return size > 0 ? (uint32_t)size : 0;
+}
+
+static inline FRESULT f_lseek(FIL *fp, FSIZE_t offset)
+{
+	if (!fp || !fp->f) return FR_DISK_ERR;
+	return fseek(fp->f, (long)offset, SEEK_SET) == 0 ? FR_OK : FR_DISK_ERR;
+}
+
 static inline FRESULT f_read(FIL *fp, void *buf, UINT btr, UINT *br)
 {
 	if (!fp || !fp->f || !buf || !br) return FR_DISK_ERR;

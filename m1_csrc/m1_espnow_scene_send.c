@@ -98,7 +98,7 @@ static void send_progress_draw(M1SceneApp *app)
     u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
     u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
     m1_draw_text(&m1_u8g2, 2, 9, 120, "Send Capture", TEXT_ALIGN_CENTER);
-    u8g2_SetFont(&m1_u8g2, u8g2_font_NokiaSmallPlain_tf);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
     m1_draw_text(&m1_u8g2, 2, 32, 120,
                  m1_espnow_capture_share_status(), TEXT_ALIGN_CENTER);
     m1_u8g2_nextpage();

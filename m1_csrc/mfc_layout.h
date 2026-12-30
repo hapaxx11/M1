@@ -88,6 +88,9 @@ uint16_t mfc_sector_block_count(uint16_t sector, uint16_t total_sectors);
  */
 void mfc_uid4_from_nfcid(const uint8_t *nfcid, uint8_t nfcid_len,
                           uint8_t uid4_out[4]);
+void mfc_generate_dump(uint8_t *dump, uint16_t total_blocks,
+                       const uint8_t *uid, uint8_t uid_len, uint8_t sak,
+                       uint8_t atqa0, uint8_t atqa1);
 
 /* =========================================================================
  * Key dictionary
@@ -95,11 +98,20 @@ void mfc_uid4_from_nfcid(const uint8_t *nfcid, uint8_t nfcid_len,
 
 /** Length of a Mifare Classic key in bytes. */
 #define MFC_KEY_BYTES  6
+#define MFC_BLOCK_SIZE 16U
+#define MFC_KEY_CACHE_SECTORS 40U
+#define MFC_KEY_CACHE_PATH_MAX 48U
+
+const char *mfc_type_name(uint16_t total_sectors);
+bool mfc_key_cache_path(const uint8_t *uid, uint8_t uid_len,
+                        char *out, size_t out_size);
+bool mfc_key_cache_parse_record(const char *line, uint8_t *sector, bool *key_b,
+                                uint8_t key_out[MFC_KEY_BYTES]);
 
 /**
  * Parse one line from a Mifare Classic key dictionary file.
  *
- * Accepts lines in the format "FFFFFFFFFFFFFF" (12 uppercase or lowercase
+ * Accepts lines in the format "FFFFFFFFFFFF" (12 uppercase or lowercase
  * hex digits representing 6 bytes).  Leading ASCII whitespace is skipped.
  * Lines that are empty or begin with '#' are silently rejected (return false)
  * to allow the caller to skip them and read the next line.
@@ -110,6 +122,8 @@ void mfc_uid4_from_nfcid(const uint8_t *nfcid, uint8_t nfcid_len,
  * @return         true if a valid 6-byte key was parsed, false otherwise.
  */
 bool mfc_parse_key_line(const char *line, uint8_t key_out[MFC_KEY_BYTES]);
+void mfc_format_key_line(const uint8_t key[MFC_KEY_BYTES],
+                         char text[MFC_KEY_BYTES * 2U + 1U]);
 
 #ifdef __cplusplus
 }

@@ -18,6 +18,7 @@
 
 #include "unity.h"
 #include "ir_signal_record.h"
+#include "m1_ir_universal.h"
 #include <string.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -152,6 +153,215 @@ void test_protocol_case_sensitive(void)
 	TEST_ASSERT_EQUAL_UINT8(0, ir_map_flipper_protocol("nec"));
 	TEST_ASSERT_EQUAL_UINT8(0, ir_map_flipper_protocol("rc5"));
 	TEST_ASSERT_EQUAL_UINT8(0, ir_map_flipper_protocol("SAMSUNG"));
+}
+
+void test_cli_rx_parses_only_bounded_listener_forms(void)
+{
+	bool raw = true;
+	TEST_ASSERT_TRUE(ir_cli_parse_rx("ir rx", &raw));
+	TEST_ASSERT_FALSE(raw);
+	TEST_ASSERT_TRUE(ir_cli_parse_rx("ir rx raw", &raw));
+	TEST_ASSERT_TRUE(raw);
+	TEST_ASSERT_FALSE(ir_cli_parse_rx("ir rx RAW", &raw));
+	TEST_ASSERT_FALSE(ir_cli_parse_rx("ir rx raw extra", &raw));
+	TEST_ASSERT_FALSE(ir_cli_parse_rx(NULL, &raw));
+	TEST_ASSERT_FALSE(ir_cli_parse_rx("ir rx", NULL));
+}
+
+void test_cli_tx_parses_momentum_nec(void)
+{
+	IRMP_DATA data = {0};
+	TEST_ASSERT_TRUE(ir_cli_parse_tx("ir tx NEC 07 02", &data));
+	TEST_ASSERT_EQUAL_UINT8(IRMP_NEC_PROTOCOL, data.protocol);
+	TEST_ASSERT_EQUAL_HEX16(0x0007, data.address);
+	TEST_ASSERT_EQUAL_HEX16(0x0002, data.command);
+	TEST_ASSERT_EQUAL_UINT8(0, data.flags);
+}
+
+void test_cli_tx_accepts_hex_prefix_and_max_values(void)
+{
+	IRMP_DATA data = {0};
+	TEST_ASSERT_TRUE(ir_cli_parse_tx("ir tx Samsung32 0xFFFF 0xffff", &data));
+	TEST_ASSERT_EQUAL_UINT8(IRMP_SAMSUNG32_PROTOCOL, data.protocol);
+	TEST_ASSERT_EQUAL_HEX16(0xFFFF, data.address);
+	TEST_ASSERT_EQUAL_HEX16(0xFFFF, data.command);
+}
+
+void test_cli_tx_rejects_unknown_and_wrong_case_protocol(void)
+{
+	IRMP_DATA data = {0};
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx Unknown 1 2", &data));
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx nec 1 2", &data));
+}
+
+void test_cli_tx_rejects_missing_and_trailing_arguments(void)
+{
+	IRMP_DATA data = {0};
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx NEC 1", &data));
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx NEC 1 2 repeat", &data));
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx NEC 1+2", &data));
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("mtest 40 2 1 2 0", &data));
+}
+
+void test_cli_tx_rejects_overflow_and_non_hex(void)
+{
+	IRMP_DATA data = {0};
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx NEC 10000 2", &data));
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx NEC 1 10000", &data));
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx NEC xyz 2", &data));
+}
+
+void test_cli_tx_rejects_null_and_does_not_write_on_failure(void)
+{
+	IRMP_DATA data = { .protocol = 2, .address = 3, .command = 4, .flags = 5 };
+	TEST_ASSERT_FALSE(ir_cli_parse_tx(NULL, &data));
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx NEC 1 2", NULL));
+	TEST_ASSERT_FALSE(ir_cli_parse_tx("ir tx NEC nope 2", &data));
+	TEST_ASSERT_EQUAL_UINT8(2, data.protocol);
+	TEST_ASSERT_EQUAL_HEX16(3, data.address);
+	TEST_ASSERT_EQUAL_HEX16(4, data.command);
+	TEST_ASSERT_EQUAL_UINT8(5, data.flags);
+}
+
+void test_cli_raw_tx_parses_momentum_signal(void)
+{
+	uint32_t frequency = 0;
+	uint8_t duty = 0;
+	uint16_t count = 0;
+	int32_t samples[6] = {0};
+
+	TEST_ASSERT_TRUE(ir_cli_parse_raw_tx(
+		"ir tx RAW F:38000 DC:33 9000 4500 560 1690 560 560",
+		&frequency, &duty, samples, 6, &count));
+	TEST_ASSERT_EQUAL_UINT32(38000, frequency);
+	TEST_ASSERT_EQUAL_UINT8(33, duty);
+	TEST_ASSERT_EQUAL_UINT16(6, count);
+	TEST_ASSERT_EQUAL_INT32_ARRAY(
+		((int32_t[]){9000, 4500, 560, 1690, 560, 560}), samples, 6);
+}
+
+void test_cli_raw_tx_accepts_512_samples_and_timing_limit(void)
+{
+	char command[4096];
+	int32_t samples[512];
+	uint32_t frequency;
+	uint8_t duty;
+	uint16_t count;
+	int offset = snprintf(command, sizeof(command), "ir tx RAW F:10000 DC:100 ");
+
+	for (uint16_t i = 0; i < 512; i++)
+		offset += snprintf(command + offset, sizeof(command) - (size_t)offset,
+		                   "%u ", (unsigned int)(i + 1));
+	TEST_ASSERT_TRUE(ir_cli_parse_raw_tx(command, &frequency, &duty,
+	                                     samples, 512, &count));
+	TEST_ASSERT_EQUAL_UINT32(10000, frequency);
+	TEST_ASSERT_EQUAL_UINT8(100, duty);
+	TEST_ASSERT_EQUAL_UINT16(512, count);
+	TEST_ASSERT_EQUAL_INT32(1, samples[0]);
+	TEST_ASSERT_EQUAL_INT32(512, samples[511]);
+
+	TEST_ASSERT_TRUE(ir_cli_parse_raw_tx(
+		"ir tx RAW F:1000000 DC:1 2147483647", &frequency, &duty,
+		samples, 512, &count));
+	TEST_ASSERT_EQUAL_UINT32(1000000, frequency);
+	TEST_ASSERT_EQUAL_INT32(2147483647, samples[0]);
+}
+
+void test_cli_raw_tx_rejects_invalid_arguments_without_output_writes(void)
+{
+	int32_t samples[4] = {11, 22, 33, 44};
+	uint32_t frequency = 123;
+	uint8_t duty = 45;
+	uint16_t count = 6;
+	const char *invalid[] = {
+		"ir tx raw F:38000 DC:33 9000 4500",
+		"ir tx RAW F:9999 DC:33 9000 4500",
+		"ir tx RAW F:1000001 DC:33 9000 4500",
+		"ir tx RAW F:38000 DC:0 9000 4500",
+		"ir tx RAW F:38000 DC:101 9000 4500",
+		"ir tx RAW F:38000 DC:33",
+		"ir tx RAW F:38000 DC:33 0",
+		"ir tx RAW F:38000 DC:33 -1",
+		"ir tx RAW F:38000 DC:33 2147483648",
+		"ir tx RAW F:38000 DC:33 9000 nope",
+		"ir tx RAW F:38000 DC:33 1 2 3 4 5",
+		"ir tx NEC 07 02",
+	};
+
+	for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+		TEST_ASSERT_FALSE_MESSAGE(ir_cli_parse_raw_tx(
+			invalid[i], &frequency, &duty, samples, 4, &count), invalid[i]);
+	}
+	TEST_ASSERT_FALSE(ir_cli_parse_raw_tx(NULL, &frequency, &duty, samples, 4, &count));
+	TEST_ASSERT_FALSE(ir_cli_parse_raw_tx("ir tx RAW F:38000 DC:33 1", NULL,
+	                                      &duty, samples, 4, &count));
+	TEST_ASSERT_FALSE(ir_cli_parse_raw_tx("ir tx RAW F:38000 DC:33 1", &frequency,
+	                                      NULL, samples, 4, &count));
+	TEST_ASSERT_FALSE(ir_cli_parse_raw_tx("ir tx RAW F:38000 DC:33 1", &frequency,
+	                                      &duty, NULL, 4, &count));
+	TEST_ASSERT_FALSE(ir_cli_parse_raw_tx("ir tx RAW F:38000 DC:33 1", &frequency,
+	                                      &duty, samples, 0, &count));
+	TEST_ASSERT_FALSE(ir_cli_parse_raw_tx("ir tx RAW F:38000 DC:33 1", &frequency,
+	                                      &duty, samples, 4, NULL));
+	TEST_ASSERT_EQUAL_UINT32(123, frequency);
+	TEST_ASSERT_EQUAL_UINT8(45, duty);
+	TEST_ASSERT_EQUAL_UINT16(6, count);
+	TEST_ASSERT_EQUAL_INT32_ARRAY(((int32_t[]){11, 22, 33, 44}), samples, 4);
+}
+
+void test_cli_universal_paths_are_exact_and_bounded_to_available_assets(void)
+{
+	TEST_ASSERT_TRUE(ir_cli_universal_is_list("ir universal list tv"));
+	TEST_ASSERT_FALSE(ir_cli_universal_is_list("ir universal tv Shared"));
+	TEST_ASSERT_FALSE(ir_cli_universal_is_list("ir universal lister tv"));
+	TEST_ASSERT_FALSE(ir_cli_universal_is_list(NULL));
+	TEST_ASSERT_TRUE(ir_cli_universal_remote("tv"));
+	TEST_ASSERT_TRUE(ir_cli_universal_remote("audio"));
+	TEST_ASSERT_TRUE(ir_cli_universal_remote("projector"));
+	TEST_ASSERT_TRUE(ir_cli_universal_remote("fan"));
+	TEST_ASSERT_FALSE(ir_cli_universal_remote("ac"));
+	TEST_ASSERT_FALSE(ir_cli_universal_remote("led"));
+	TEST_ASSERT_FALSE(ir_cli_universal_remote("TV"));
+	TEST_ASSERT_FALSE(ir_cli_universal_remote("tv.ir"));
+	TEST_ASSERT_FALSE(ir_cli_universal_remote(""));
+	TEST_ASSERT_FALSE(ir_cli_universal_remote(NULL));
+	TEST_ASSERT_TRUE(ir_cli_universal_signal("Samsung_2"));
+	TEST_ASSERT_TRUE(ir_cli_universal_signal("Brand-1"));
+	TEST_ASSERT_FALSE(ir_cli_universal_signal(""));
+	TEST_ASSERT_FALSE(ir_cli_universal_signal("../secret"));
+	TEST_ASSERT_FALSE(ir_cli_universal_signal("two words"));
+	TEST_ASSERT_FALSE(ir_cli_universal_signal("slash/name"));
+	TEST_ASSERT_FALSE(ir_cli_universal_signal(NULL));
+
+	bool list = false;
+	char parsed_remote[16];
+	char parsed_signal[32];
+	TEST_ASSERT_TRUE(ir_cli_parse_universal("ir universal list tv", &list,
+		parsed_remote, sizeof(parsed_remote), parsed_signal, sizeof(parsed_signal)));
+	TEST_ASSERT_TRUE(list);
+	TEST_ASSERT_EQUAL_STRING("tv", parsed_remote);
+	TEST_ASSERT_TRUE(ir_cli_parse_universal("ir universal tv Samsung_2", &list,
+		parsed_remote, sizeof(parsed_remote), parsed_signal, sizeof(parsed_signal)));
+	TEST_ASSERT_FALSE(list);
+	TEST_ASSERT_EQUAL_STRING("tv", parsed_remote);
+	TEST_ASSERT_EQUAL_STRING("Samsung_2", parsed_signal);
+	TEST_ASSERT_FALSE(ir_cli_parse_universal("ir universal list ac", &list,
+		parsed_remote, sizeof(parsed_remote), parsed_signal, sizeof(parsed_signal)));
+	TEST_ASSERT_FALSE(ir_cli_parse_universal("ir universal tv ../bad", &list,
+		parsed_remote, sizeof(parsed_remote), parsed_signal, sizeof(parsed_signal)));
+	TEST_ASSERT_FALSE(ir_cli_parse_universal("ir universal tv", &list,
+		parsed_remote, sizeof(parsed_remote), parsed_signal, sizeof(parsed_signal)));
+	TEST_ASSERT_FALSE(ir_cli_parse_universal("ir universal tv Brand extra", &list,
+		parsed_remote, sizeof(parsed_remote), parsed_signal, sizeof(parsed_signal)));
+
+	ir_universal_cmd_t command = {.valid = true, .is_raw = false};
+	TEST_ASSERT_TRUE(m1_ir_file_tx_poll_parsed(&command));
+	command.is_raw = true;
+	TEST_ASSERT_FALSE(m1_ir_file_tx_poll_parsed(&command));
+	command.is_raw = false;
+	command.valid = false;
+	TEST_ASSERT_FALSE(m1_ir_file_tx_poll_parsed(&command));
+	TEST_ASSERT_FALSE(m1_ir_file_tx_poll_parsed(NULL));
 }
 
 /* =========================================================================
@@ -401,6 +611,35 @@ void test_int32_array_max_count_clamped(void)
 	TEST_ASSERT_EQUAL_INT32(3, out[2]);
 }
 
+void test_cli_decode_parses_input_and_optional_output(void)
+{
+	ir_cli_decode_request_t request;
+	TEST_ASSERT_TRUE(ir_cli_parse_decode("ir decode 0:/IR/input.ir", &request));
+	TEST_ASSERT_EQUAL_STRING("0:/IR/input.ir", request.input);
+	TEST_ASSERT_EQUAL_CHAR('\0', request.output[0]);
+	TEST_ASSERT_TRUE(ir_cli_parse_decode(
+		"ir decode 0:/IR/input.ir 0:/IR/output.ir", &request));
+	TEST_ASSERT_EQUAL_STRING("0:/IR/output.ir", request.output);
+}
+
+void test_cli_decode_rejects_invalid_and_identical_paths(void)
+{
+	ir_cli_decode_request_t request;
+	const char *invalid[] = {
+		NULL, "ir decode", "ir decode  ", "ir decode 0:/IR/a.ir 0:/IR/a.ir",
+		"ir decode 0:/IR/a.ir 0:/IR/b.ir extra", "ir decoder 0:/IR/a.ir",
+	};
+	for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++)
+		TEST_ASSERT_FALSE(ir_cli_parse_decode(invalid[i], &request));
+	TEST_ASSERT_FALSE(ir_cli_parse_decode("ir decode 0:/IR/a.ir", NULL));
+
+	char command[300];
+	memset(command, 0, sizeof(command));
+	memcpy(command, "ir decode ", 10U);
+	memset(command + 10U, 'A', IR_CLI_DECODE_PATH_MAX);
+	TEST_ASSERT_FALSE(ir_cli_parse_decode(command, &request));
+}
+
 /* =========================================================================
  * Runner
  * =========================================================================*/
@@ -432,6 +671,19 @@ int main(void)
 	RUN_TEST(test_protocol_unknown_returns_zero);
 	RUN_TEST(test_protocol_null_returns_zero);
 	RUN_TEST(test_protocol_case_sensitive);
+	RUN_TEST(test_cli_rx_parses_only_bounded_listener_forms);
+	RUN_TEST(test_cli_tx_parses_momentum_nec);
+	RUN_TEST(test_cli_tx_accepts_hex_prefix_and_max_values);
+	RUN_TEST(test_cli_tx_rejects_unknown_and_wrong_case_protocol);
+	RUN_TEST(test_cli_tx_rejects_missing_and_trailing_arguments);
+	RUN_TEST(test_cli_tx_rejects_overflow_and_non_hex);
+	RUN_TEST(test_cli_tx_rejects_null_and_does_not_write_on_failure);
+	RUN_TEST(test_cli_raw_tx_parses_momentum_signal);
+	RUN_TEST(test_cli_raw_tx_accepts_512_samples_and_timing_limit);
+	RUN_TEST(test_cli_raw_tx_rejects_invalid_arguments_without_output_writes);
+	RUN_TEST(test_cli_universal_paths_are_exact_and_bounded_to_available_assets);
+	RUN_TEST(test_cli_decode_parses_input_and_optional_output);
+	RUN_TEST(test_cli_decode_rejects_invalid_and_identical_paths);
 
 	/* ir_is_ir_file */
 	RUN_TEST(test_is_ir_file_typical);

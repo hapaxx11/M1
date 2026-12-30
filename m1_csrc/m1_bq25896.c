@@ -1192,28 +1192,28 @@ void bq_cli_status(void)
 	res = bq_readRegister(0x00);
 	m1_text_enable(stat_msg, res, 0x40);
 	f = m1_float_convert(res & 0x3f, 50, 100);
-	M1_LOG_N("", "Input Current Limit: Pin(%s) %d mA\r\n", stat_msg, (int)f);
+	M1_LOG_N("", "Input: %s %d mA\r\n", stat_msg, (int)f);
 
 	// Configuration
 	res = bq_readRegister(0x03);
 	m1_text_enable(stat_msg, res, 0x20);
 	m1_text_enable(stat_msg2, res, 0x10);
-	M1_LOG_N("", "Boost Mode %s, Charge %s\r\n", stat_msg, stat_msg2);
+	M1_LOG_N("", "Boost %s, charge %s\r\n", stat_msg, stat_msg2);
 
 	// Fast Charge Current Limit
 	res = bq_readRegister(0x04);
 	f = m1_float_convert(res & 0x7f, 64, 0);
-	M1_LOG_N("", "Fast Charge Current Limit: %d mA\r\n", (int)f);
+	M1_LOG_N("", "Fast: %d mA\r\n", (int)f);
 
 	// Pre-charge, Termination
 	res = bq_readRegister(0x05);
 	f = m1_float_convert((res & 0xf0)>>4, 64, 0);
 	f2 = m1_float_convert(res & 0x0f, 64, 0);
-	M1_LOG_N("", "Precharge (%d mA), Termination (%d mA)\r\n", (int)f, (int)f2);
+	M1_LOG_N("", "Pre %d mA, term %d mA\r\n", (int)f, (int)f2);
 
 	// Charge Voltage Limit
 	res = bq_readRegister(0x06);
 	f = m1_float_convert(res >> 2, 0.016f, 3.840f);
 	m1_float_to_string(stat_msg, f, 3);
-	M1_LOG_N("", "Charge Voltage Limit: %s V\r\n", stat_msg);
+	M1_LOG_N("", "Charge V: %s V\r\n", stat_msg);
 }

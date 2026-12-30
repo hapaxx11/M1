@@ -1,0 +1,1 @@
+**Tests: NFC host stub dependency** — Include the RFAL base types in the NFC host stub so full clean test builds compile the production NFC header chain. The Crypto-1 host targets also include the directory providing `mfc_layout.h` for clean rebuilds.

@@ -1,0 +1,1 @@
+**NFC: RPC card reads** — RPC 0xA0 performs a bounded worker read and returns found status, technology, family, and up to ten UID bytes through response 0xA1; CLI dump shares the same lifecycle helper.

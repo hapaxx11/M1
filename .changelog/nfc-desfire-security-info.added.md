@@ -1,0 +1,1 @@
+**NFC: DESFire capacity and master-key settings** — Read free memory with native command 0x6E and master-key flags/max-key count with 0x45, validate response status/length, persist both, and show them on a RIGHT-cycled DESFire security page. Host tests cover little-endian free-memory parsing, key settings, and malformed lengths; physical card validation remains a fixture skip.

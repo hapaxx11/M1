@@ -572,7 +572,7 @@ static void trex_draw(void)
     }
 
     /* Score display */
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
     trex_int_to_str(buf, trex.score);
     uint8_t sw = u8g2_GetStrWidth(&m1_u8g2, buf);
     u8g2_DrawStr(&m1_u8g2, GAME_SCREEN_W - sw - 2, 8, buf);
@@ -597,7 +597,7 @@ static void trex_draw_title(void)
     u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
     u8g2_DrawStr(&m1_u8g2, 35, 35, "RUNNER");
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
     u8g2_DrawStr(&m1_u8g2, 22, 48, "Press OK to start");
     m1_button_bar_draw(arrowdown_8x8, "Duck", ok_circle_8x8, "Jump", NULL, NULL);
 

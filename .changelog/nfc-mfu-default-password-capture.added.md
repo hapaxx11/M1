@@ -1,0 +1,1 @@
+**NFC: NTAG default-password and credential capture** — Password-capable Ultralight/NTAG reads now try Momentum's public default password when AUTHLIM permits, and successful PWD_AUTH responses persist the actual PWD/PACK values in the saved dump while keeping on-screen credential masking unchanged.

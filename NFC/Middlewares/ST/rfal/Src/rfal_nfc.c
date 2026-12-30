@@ -62,7 +62,12 @@
 #include "rfal_utils.h"
 #include "rfal_analogConfig.h"
 #include "legacy/nfc_listener.h"   /* Emu_GetPersona for T2T persona gating */
+#include "nfc_ats_restore.h"
+#include "nfc_ctx.h"
 #include "logger.h"          /* hex2Str() function declaration */
+
+#undef platformLog
+#define platformLog(...) ((void)0)
 
 /*
 ******************************************************************************
@@ -2028,8 +2033,13 @@ static ReturnCode rfalNfcListenActivation( void )
                     atsParam.sfgi       = RFAL_ISODEP_DEFAULT_SFGI;
                     atsParam.didSupport = false;
                     atsParam.ta         = RFAL_ISODEP_ATS_TA_SAME_D;
+                    atsParam.t0         = RFAL_ISODEP_ATS_T0_TA_PRESENCE_MASK |
+                                          RFAL_ISODEP_ATS_T0_TB_PRESENCE_MASK |
+                                          RFAL_ISODEP_ATS_T0_TC_PRESENCE_MASK;
                     atsParam.hb         = NULL;
                     atsParam.hbLen      = 0;
+
+                    nfc_ats_restore(nfc_ctx_get()->head.a.ats, nfc_ctx_get()->head.a.ats_len, &atsParam);
 
                     /* Set Rx parameters */
                     rxParam.rxBuf        = (rfalIsoDepBufFormat*) &gNfcDev.rxBuf.isoDepBuf;   /*  PRQA S 0310 # MISRA 11.3 - Intentional safe cast to avoiding large buffer duplication */
@@ -2041,9 +2051,6 @@ static ReturnCode rfalNfcListenActivation( void )
                     rfalIsoDepInitialize();                                           /* Initialize ISO-DEP layer to handle ISO14443-a activation / RATS */
                     
                     /* Set ISO-DEP layer to digest RATS and handle activation */
-                    uint16_t ratsBytes = rfalConvBitsToBytes(gNfcDev.rxLen);
-                    uint16_t ratsHex = gNfcDev.rxBuf.rfBuf[0];
-                    platformLog("[LA] RATS (%u bits / %u bytes): %s ratsHex %x\r\n", gNfcDev.rxLen, ratsBytes, hex2Str(gNfcDev.rxBuf.rfBuf, ratsBytes),ratsHex);
                     RFAL_EXIT_ON_ERR(ret, rfalIsoDepListenStartActivation(&atsParam, NULL, gNfcDev.rxBuf.rfBuf, gNfcDev.rxLen, rxParam));
                     return RFAL_ERR_PROTO;//RFAL_ERR_NONE; //ACTIVATE
                 }

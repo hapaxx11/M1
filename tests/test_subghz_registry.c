@@ -28,6 +28,7 @@
 #include "m1_sub_ghz_decenc.h"
 #include "subghz_signal_format.h"
 #include "subghz_freq_presets.h"
+#include "subghz_raw_decoder.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -38,6 +39,9 @@ const uint8_t * const nice_flor_s_table_builtin = NULL;
 const uint32_t nice_flor_s_table_builtin_len = 0;
 const uint8_t * const alutech_at_4n_table_builtin = NULL;
 const uint32_t alutech_at_4n_table_builtin_len = 0;
+
+static SubGHz_protocol_t test_protocol_timing[1];
+SubGHz_protocol_t *subghz_protocols_list_ptr = test_protocol_timing;
 
 /* ===================================================================
  * subghz_protocol_find_by_name — exact match lookup
@@ -1206,9 +1210,35 @@ static void test_protocol_descriptor_is_compact(void)
 	TEST_ASSERT_EQUAL(SubGhzProtocolFilter_Industrial, compact.filter);
 }
 
+void test_princeton_offline_through_real_registry(void)
+{
+	static const uint16_t captured[48] = {
+		139, 374, 355, 138, 137, 346, 361, 132, 139, 362, 385, 104,
+		143, 342, 387, 140, 105, 388, 359, 124, 129, 372, 377, 126,
+		127, 344, 377, 126, 121, 396, 383, 104, 141, 342, 123, 374,
+		127, 374, 127, 370, 127, 370, 127, 372, 383, 106, 371, 134,
+	};
+	int16_t samples[49];
+	for (uint8_t i = 0; i < 48; i++)
+		samples[i] = i % 2 == 0 ? captured[i] : -(int16_t)captured[i];
+	samples[48] = -10000;
+	SubGhzRawDecodeResult results[4];
+	const int16_t princeton = subghz_protocol_find_by_name("Princeton");
+	TEST_ASSERT_GREATER_OR_EQUAL_INT16(0, princeton);
+	subghz_protocols_list[princeton].te_tolerance = 30;
+	subghz_protocols_list[princeton].data_bits = 24;
+	uint8_t count = subghz_decode_raw_offline(samples, 49, 433920000,
+	        results, 4, subghz_registry_decode_try_fn, NULL);
+	TEST_ASSERT_GREATER_THAN_UINT8(0, count);
+	TEST_ASSERT_EQUAL_HEX32(0x555503, results[0].key);
+	TEST_ASSERT_EQUAL_STRING("Princeton",
+	        subghz_protocol_get_name(results[0].protocol));
+}
+
 int main(void)
 {
 	UNITY_BEGIN();
+	RUN_TEST(test_princeton_offline_through_real_registry);
 
 	/* Protocol lookup by name */
 	RUN_TEST(test_find_princeton);

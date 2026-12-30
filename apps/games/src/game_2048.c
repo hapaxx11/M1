@@ -344,7 +344,7 @@ static void g2048_draw_cell(uint8_t col, uint8_t row, uint16_t val)
 
     if (len <= 2)
     {
-        u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+        u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
     }
     else if (len == 3)
     {
@@ -391,7 +391,7 @@ static void g2048_draw(const state_2048_t *s)
     u8g2_DrawStr(&m1_u8g2, PANEL_X, 9, "2048");
 
     /* Score label + value */
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
     u8g2_DrawStr(&m1_u8g2, PANEL_X, 22, "SCR");
     g2048_uint_to_str(s->score, buf, sizeof(buf));
     buf[6] = '\0';  /* truncate to fit panel */
@@ -426,7 +426,7 @@ static void g2048_draw_title(void)
     u8g2_SetFont(&m1_u8g2, M1_DISP_LARGE_FONT_2B);
     u8g2_DrawStr(&m1_u8g2, 22, 22, "2048");
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
     u8g2_DrawStr(&m1_u8g2, 14, 38, "Slide tiles to merge");
     m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Start", NULL, NULL);
 
@@ -485,7 +485,7 @@ static void g2048_draw_you_win(const state_2048_t *s)
     u8g2_SetFont(&m1_u8g2, M1_DISP_LARGE_FONT_2B);
     u8g2_DrawStr(&m1_u8g2, 12, 18, "YOU WIN!");
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_finderskeepers_tf);
+    u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_b7_tr);
     u8g2_DrawStr(&m1_u8g2, 6, 34, "You reached 2048!");
     u8g2_DrawStr(&m1_u8g2, 6, 46, "Keep going or quit.");
     m1_button_bar_draw(NULL, NULL, ok_circle_8x8, "Next", NULL, NULL);

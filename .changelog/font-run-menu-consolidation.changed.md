@@ -1,0 +1,1 @@
+- Consolidated run-menu and bundled-game text on the existing 8-point bold `helvB08_tr` font, removing the duplicate full `courB08_tf` payload and recovering FLASH. All 14 external-app launch checks plus CAN and legacy app HIL coverage pass.

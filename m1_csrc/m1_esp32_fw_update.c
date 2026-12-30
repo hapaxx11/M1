@@ -360,7 +360,7 @@ static bool esp32_load_selected_image(void)
 
 bool setting_esp32_image_file(void)
 {
-	f_info = storage_browse(ESP32_FW_DOWNLOAD_DIR);
+	f_info = storage_browse(NULL);
 	bool ready = esp32_load_selected_image();
 	if (!ready && f_info->file_is_selected &&
 	    esp32_update_status == M1_FW_IMAGE_FILE_TYPE_ERROR)

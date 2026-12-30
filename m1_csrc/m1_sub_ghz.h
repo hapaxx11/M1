@@ -184,7 +184,12 @@ void subghz_fine_sweep_points_ext(uint32_t base_hz, uint8_t start_idx,
 bool subghz_fine_sweep_refine_ext(uint32_t center_hz, uint32_t *out_center_hz,
                                   int16_t *out_peak_dbm, bool *out_is_am);
 uint8_t subghz_replay_flipper_to_tmp(const char *sub_path);
+uint8_t subghz_replay_flipper_to_tmp_repeat(const char *sub_path, uint8_t repeat_override);
 uint8_t sub_ghz_replay_flipper_file(const char *sub_path);
+uint8_t sub_ghz_replay_file_once(const char *path, uint8_t repeat);
+void sub_ghz_cli_rx(uint32_t frequency_hz, char *output, size_t capacity);
+void sub_ghz_cli_rx_raw(uint32_t frequency_hz, char *output, size_t capacity);
+void sub_ghz_cli_carrier(uint32_t frequency_hz, bool transmit, char *output, size_t capacity);
 
 /**
  * @brief  Replay an M1 native .sgh NOISE file directly without conversion.

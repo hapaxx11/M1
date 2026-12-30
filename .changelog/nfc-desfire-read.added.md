@@ -1,0 +1,1 @@
+**NFC: default-key DESFire reads** — Extra Actions provides Read DESFire without requiring a custom-key prompt, rejects mismatched card families, and offers Save on successful reads; the existing custom-key action remains available.

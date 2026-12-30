@@ -1,0 +1,1 @@
+**NFC: smaller bounded hex formatting** — Replace per-byte and line-wrapper printf formatting with direct bounds-checked hex writes, preserving saved-file and Info output while reducing firmware flash use and formatting overhead. Includes exact-capacity and malformed-input regression tests.

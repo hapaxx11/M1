@@ -11,11 +11,11 @@
 SubGhzKeyParams replay_captured_params;
 SubGhzKeyExtension replay_captured_extension;
 uint8_t replay_captured_raw[40];
+uint8_t replay_captured_repetitions;
 
 bool subghz_key_use_custom_encoder(const SubGhzKeyParams *params)
 {
-    (void)params;
-    return true;
+    return params != NULL && strcmp(params->protocol, "Princeton") != 0;
 }
 
 uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
@@ -38,6 +38,7 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
 {
     if (max_pairs < 2u || repetitions == 0u)
         return 0u;
+    replay_captured_repetitions = repetitions;
     memcpy(&replay_captured_params, params, sizeof(replay_captured_params));
     replay_captured_params.extension = NULL;
     if (params->extension != NULL)
@@ -71,9 +72,9 @@ uint32_t subghz_key_encode(const SubGhzKeyParams *params,
                             uint32_t max_pairs,
                             uint8_t repetitions)
 {
-    (void)params;
     (void)timing;
-    (void)repetitions;
+    memcpy(&replay_captured_params, params, sizeof(replay_captured_params));
+    replay_captured_repetitions = repetitions;
     if (max_pairs < 2u)
         return 0u;
     out[0] = (SubGhzRawPair){100u, 200u};

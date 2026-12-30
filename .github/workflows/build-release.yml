@@ -363,7 +363,13 @@ jobs:
           python3 scripts/build_web_assets.py \
             --repository-root . \
             --apps-dir build/apps \
-            --output build/m1-assets.zip
+            --output build/m1-assets.zip \
+            --profile full
+          python3 scripts/build_web_assets.py \
+            --repository-root . \
+            --apps-dir build/apps \
+            --output build/m1-assets-essential.zip \
+            --profile essential
 
       # ------------------------------------------------------------------ #
       # 6b. Check RAM budget (early warning, non-blocking)
@@ -387,8 +393,9 @@ jobs:
           HEX="build/${PROJECT}.hex"
           WCRC="build/${{ steps.meta.outputs.release_file_base }}_wCRC.bin"
           ASSET_BUNDLE="build/m1-assets.zip"
+          ESSENTIAL_BUNDLE="build/m1-assets-essential.zip"
 
-          for f in "$ELF" "$BIN" "$HEX" "$WCRC" "$ASSET_BUNDLE"; do
+          for f in "$ELF" "$BIN" "$HEX" "$WCRC" "$ASSET_BUNDLE" "$ESSENTIAL_BUNDLE"; do
             if [ ! -f "$f" ]; then
               echo "ERROR: expected artifact missing: $f"
               exit 1
@@ -421,6 +428,7 @@ jobs:
             build/${{ steps.meta.outputs.project_name }}.bin
             build/${{ steps.meta.outputs.release_file_base }}_wCRC.bin
             build/m1-assets.zip
+            build/m1-assets-essential.zip
           if-no-files-found: error
           retention-days: 90
 
@@ -459,6 +467,7 @@ jobs:
             artifacts/${{ needs.build.outputs.project_name }}.bin
             artifacts/${{ needs.build.outputs.release_file_base }}_wCRC.bin
             artifacts/m1-assets.zip
+            artifacts/m1-assets-essential.zip
           body: |
             ## M1 Hapax ${{ needs.build.outputs.tag }}
 
@@ -472,9 +481,16 @@ jobs:
             | `${{ needs.build.outputs.project_name }}.bin`         | Raw binary (no CRC — for direct flashing / reference) |
             | `${{ needs.build.outputs.project_name }}.hex`         | Intel HEX (ST-Link / OpenOCD) |
             | `${{ needs.build.outputs.project_name }}.elf`         | ELF with debug symbols |
-            | `m1-assets.zip`                                      | SD-card databases, playlists, external apps, and source notices |
+            | `m1-assets-essential.zip`                            | **Recommended essentials**: apps, NFC resources, universal IR, and model metadata; used by browser and Hapax OTA installs |
+            | `m1-assets.zip`                                      | Full IR remote library plus essentials; no random Sub-GHz captures or sample playlists |
 
-            > **Flash via SD card:** copy `*_wCRC.bin` to the root of the SD card and use the M1 firmware update menu.
+            ## Install or migrate
+
+            - **Existing Hapax:** use the Web Updater with **Copy SD-card assets** and **Essentials** checked (the default), or select Hapax under **Settings → FW Update → Download**. OTA installs essentials before offering the firmware update.
+            - **From stock Monstatek, C3, or SiN360:** install the release `.hex` once using DFU, boot Hapax, then use the Web Updater to install essentials. Compatible saved files and unrelated SD-card content are preserved.
+            - Browser installs ask before replacing matching package files. OTA replaces package-owned files only after CRC validation. Both leave unrelated files untouched.
+
+            > **Flash via SD card:** copy `*_wCRC.bin` to the root of the SD card and use the M1 firmware update menu, then install `m1-assets-essential.zip` through the Web Updater.
 
             ${{ needs.build.outputs.compare_line }}
 

@@ -1,0 +1,1 @@
+**RFID: Momentum-compatible typed CLI** — Add `rfid read [normal|ask|indala|psk]`, typed `write`/`emulate`, and `raw_emulate <path>` with bounded parsing and direct worker initialization, without temporary files.

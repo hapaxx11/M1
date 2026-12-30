@@ -164,6 +164,15 @@ void test_devtype_ntag215(void)
     TEST_ASSERT_EQUAL_UINT8(1, fi.family);
 }
 
+void test_devtype_ntag4xx_is_iso_dep_not_type2(void)
+{
+    nfc_family_info_t fi;
+    TEST_ASSERT_EQUAL_INT(0, nfc_parse_device_type("NTAG4xx", &fi));
+    TEST_ASSERT_EQUAL_UINT8(0, fi.tech);
+    TEST_ASSERT_EQUAL_UINT8(9, fi.family);
+    TEST_ASSERT_EQUAL_UINT16(4, fi.unit_size);
+}
+
 void test_devtype_mifare_ultralight(void)
 {
     nfc_family_info_t fi;
@@ -210,6 +219,15 @@ void test_devtype_type4_felica_and_st25tb_are_not_misclassified(void)
     TEST_ASSERT_EQUAL_INT(0, nfc_parse_device_type("ISO14443-4A", &fi));
     TEST_ASSERT_EQUAL_UINT8(0, fi.tech);
     TEST_ASSERT_EQUAL_UINT8(5, fi.family);
+    TEST_ASSERT_EQUAL_INT(0, nfc_parse_device_type("EMV", &fi));
+    TEST_ASSERT_EQUAL_UINT8(0, fi.tech);
+    TEST_ASSERT_EQUAL_UINT8(10, fi.family);
+    TEST_ASSERT_EQUAL_INT(0, nfc_parse_device_type("ISO14443-4B", &fi));
+    TEST_ASSERT_EQUAL_UINT8(1, fi.tech);
+    TEST_ASSERT_EQUAL_UINT8(5, fi.family);
+    TEST_ASSERT_EQUAL_INT(0, nfc_parse_device_type("ISO14443-3B", &fi));
+    TEST_ASSERT_EQUAL_UINT8(1, fi.tech);
+    TEST_ASSERT_EQUAL_UINT8(8, fi.family);
     TEST_ASSERT_EQUAL_INT(0, nfc_parse_device_type("Mifare DESFire EV3", &fi));
     TEST_ASSERT_EQUAL_UINT8(2, fi.family);
     TEST_ASSERT_EQUAL_INT(0, nfc_parse_device_type("FeliCa", &fi));
@@ -449,6 +467,47 @@ void test_dump_format_bounds_checks_small_block_unit_bitmap(void)
     TEST_ASSERT_EQUAL_STRING("Block 4095: ??\r\n", line);
 }
 
+void test_nfcb_metadata_uses_momentum_byte_layout(void)
+{
+    uint8_t application[4] = {0};
+    uint8_t protocol[3] = {0};
+    const uint8_t expected_application[] = {0x12, 0x34, 0x56, 0x01};
+    const uint8_t expected_protocol[] = {0x77, 0x81, 0xA2};
+    TEST_ASSERT_TRUE(nfc_nfcb_parse_metadata("12 34 56 01", "77 81 A2",
+                                             application, protocol));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected_application, application, sizeof(application));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected_protocol, protocol, sizeof(protocol));
+    TEST_ASSERT_EQUAL_HEX8(0x01, protocol[1] & 0x0F);
+    TEST_ASSERT_EQUAL_HEX8(0x08, protocol[1] >> 4);
+    TEST_ASSERT_EQUAL_HEX8(0x0A, protocol[2] >> 4);
+    TEST_ASSERT_EQUAL_HEX8(0x02, protocol[2] & 0x03);
+}
+
+void test_nfcb_metadata_rejects_missing_truncated_and_excess_data(void)
+{
+    uint8_t application[4];
+    uint8_t protocol[3];
+    TEST_ASSERT_FALSE(nfc_nfcb_parse_metadata(NULL, "77 81 A2", application, protocol));
+    TEST_ASSERT_FALSE(nfc_nfcb_parse_metadata("12 34 56", "77 81 A2", application, protocol));
+    TEST_ASSERT_FALSE(nfc_nfcb_parse_metadata("12 34 56 01", "77 81", application, protocol));
+    TEST_ASSERT_FALSE(nfc_nfcb_parse_metadata("12 34 56 01 02", "77 81 A2",
+                                              application, protocol));
+    TEST_ASSERT_FALSE(nfc_nfcb_parse_metadata("12 34 56 01", "77 81 A2 00",
+                                              application, protocol));
+}
+
+void test_uid_reverse_supports_momentum_and_wire_orders(void)
+{
+    uint8_t uid[8] = {0xE0, 0x04, 0x01, 0x08, 4, 3, 2, 1};
+    const uint8_t expected[8] = {1, 2, 3, 4, 0x08, 0x01, 0x04, 0xE0};
+    TEST_ASSERT_TRUE(nfc_uid_reverse(uid, sizeof(uid)));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, uid, sizeof(uid));
+    TEST_ASSERT_TRUE(nfc_uid_reverse(uid, sizeof(uid)));
+    TEST_ASSERT_EQUAL_HEX8(0xE0, uid[0]);
+    TEST_ASSERT_FALSE(nfc_uid_reverse(NULL, 8));
+    TEST_ASSERT_FALSE(nfc_uid_reverse(uid, 0));
+}
+
 /* =========================================================================
  * main
  * =========================================================================*/
@@ -473,6 +532,7 @@ int main(void)
     RUN_TEST(test_devtype_mifare_classic_1k);
     RUN_TEST(test_devtype_ultralight);
     RUN_TEST(test_devtype_ntag215);
+    RUN_TEST(test_devtype_ntag4xx_is_iso_dep_not_type2);
     RUN_TEST(test_devtype_mifare_ultralight);
     RUN_TEST(test_devtype_iso14443_3a);
     RUN_TEST(test_devtype_desfire);
@@ -481,6 +541,9 @@ int main(void)
     RUN_TEST(test_devtype_unknown);
     RUN_TEST(test_devtype_null);
     RUN_TEST(test_block_size_accepts_full_nfcv_range_and_rejects_invalid_values);
+    RUN_TEST(test_nfcb_metadata_uses_momentum_byte_layout);
+    RUN_TEST(test_nfcb_metadata_rejects_missing_truncated_and_excess_data);
+    RUN_TEST(test_uid_reverse_supports_momentum_and_wire_orders);
 
     /* body parsing */
     RUN_TEST(test_body_pages);

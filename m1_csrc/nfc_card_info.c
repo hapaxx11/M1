@@ -48,10 +48,10 @@ const char *nfc_manufacturer_name(uint8_t mfr_byte)
 
 const char *nfc_sak_type_str(uint8_t sak, const uint8_t atqa[2])
 {
-    if (sak == 0x08) return "Classic 1K";
-    if (sak == 0x18) return "Classic 4K";
+    if (sak == 0x01 || sak == 0x08) return "Classic 1K";
+    if (sak == 0x18 || sak == 0x38) return "Classic 4K";
     if (sak == 0x09) return "Classic Mini";
-    if (sak == 0x10) return "Classic 2K";
+    if (sak == 0x10 || sak == 0x19) return "Classic 2K";
     if (sak == 0x11) return "Classic 4K (Plus)";
     if (sak == 0x00 && atqa[0] == 0x44) return "Ultralight/NTAG";
     if (sak == 0x20) return "DESFire/ISO-DEP";

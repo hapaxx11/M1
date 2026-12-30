@@ -1,0 +1,1 @@
+**NFC: Type 2 lock-aware emulation writes** — Enforce read-only UID pages, static/dynamic lock bits, AUTH0/PROT/CFGLCK, and Momentum-compatible one-way static-lock, dynamic-lock, and capability-container updates across selected sectors.

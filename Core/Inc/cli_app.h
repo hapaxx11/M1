@@ -28,8 +28,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "stdint.h"
 
 void processRxedChar(uint8_t rxChar);
-void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint8_t *cInputIndex);
-void handleCharacterInput(uint8_t *cInputIndex, char *pcInputString);
+void handleNewline(const char *const pcInputString, char *cOutputBuffer, uint16_t *cInputIndex);
+void handleCharacterInput(uint16_t *cInputIndex, char *pcInputString);
 void vRegisterCLICommands(void);
 void vCommandConsoleTask(void *pvParameters);
 #endif // CLI_APP_H

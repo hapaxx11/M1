@@ -1,0 +1,1 @@
+**NFC: NTAG I2C general reads** — Added model-specific 1K/2K and Plus capacities, Momentum-compatible linear-to-sector/register mapping, and 16-bit page iteration using RFAL sector selection. This fixes 2K page-counter overflow and permits bounded reads across sector and session-register boundaries.

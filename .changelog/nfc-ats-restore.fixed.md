@@ -1,0 +1,1 @@
+**NFC: saved ATS restoration** — Type 4 listener emulation now restores valid saved FSCI, FWI, SFGI, DID, optional interface-byte presence, and historical bytes, with bounded malformed-input handling and RFAL-supported bitrate filtering.

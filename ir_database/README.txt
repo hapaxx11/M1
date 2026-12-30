@@ -34,7 +34,7 @@ Directory Structure
   ├── LED/                     LED lighting remotes (from IRDB)
   └── Streaming/               Streaming device remotes (from IRDB)
 
-Total: 1,435 IR files. Top-level category files are M1 originals; nested brand
+Total: 1,438 IR files. Top-level category files are M1 originals; nested brand
 directories contain Flipper-IRDB files. See SOURCES.md for attribution.
 
 Sources

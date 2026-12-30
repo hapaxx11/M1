@@ -1,0 +1,1 @@
+**NFC: Read and reader-detection reliability** — Prevent stale read-complete notifications after cancellation, initialize listener roles once, and stop and clean up the NFC worker before module exit. Allow MIFARE Classic Detect Reader to transmit AUTH nonces and recover keys from partial card reads without requiring a completed dump.

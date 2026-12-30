@@ -95,7 +95,7 @@ static void send_progress_draw_card(void)
     m1_draw_text(&m1_u8g2, 2, 9, 120, "Send Capture", TEXT_ALIGN_CENTER);
     u8g2_DrawHLine(&m1_u8g2, 0, 10, M1_LCD_DISPLAY_WIDTH);
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_NokiaSmallPlain_tf);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
     m1_draw_text(&m1_u8g2, 2, 24, 120, s_send_ctx.filename, TEXT_ALIGN_CENTER);
     m1_draw_text(&m1_u8g2, 2, 38, 120, s_send_status, TEXT_ALIGN_CENTER);
 

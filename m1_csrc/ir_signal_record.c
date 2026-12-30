@@ -12,57 +12,244 @@
 #include "ir_signal_record.h"
 
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "cli_args.h"
 
 /* =========================================================================
  * Protocol mapping
  * =========================================================================*/
 
-uint8_t ir_map_flipper_protocol(const char *name)
+typedef struct {
+	const char *name;
+	uint8_t protocol;
+} ir_protocol_map_t;
+
+static const ir_protocol_map_t ir_protocol_map[] = {
+	{ "NEC", IRMP_NEC_PROTOCOL },
+	{ "NECext", IRMP_NEC_PROTOCOL },
+	{ "NEC42", IRMP_NEC42_PROTOCOL },
+	{ "NEC42ext", IRMP_NEC42_PROTOCOL },
+	{ "NEC16", IRMP_NEC16_PROTOCOL },
+	{ "Samsung32", IRMP_SAMSUNG32_PROTOCOL },
+	{ "Samsung", IRMP_SAMSUNG32_PROTOCOL },
+	{ "Samsung48", IRMP_SAMSUNG48_PROTOCOL },
+	{ "RC5", IRMP_RC5_PROTOCOL },
+	{ "RC5X", IRMP_RC5_PROTOCOL },
+	{ "RC6", IRMP_RC6_PROTOCOL },
+	{ "SIRC", IRMP_SIRCS_PROTOCOL },
+	{ "SIRC15", IRMP_SIRCS_PROTOCOL },
+	{ "SIRC20", IRMP_SIRCS_PROTOCOL },
+	{ "Sony12", IRMP_SIRCS_PROTOCOL },
+	{ "Sony15", IRMP_SIRCS_PROTOCOL },
+	{ "Sony20", IRMP_SIRCS_PROTOCOL },
+	{ "Kaseikyo", IRMP_KASEIKYO_PROTOCOL },
+	{ "Panasonic", IRMP_KASEIKYO_PROTOCOL },
+	{ "Matsushita", IRMP_MATSUSHITA_PROTOCOL },
+	{ "RCA", IRMP_RCA_PROTOCOL },
+	{ "Pioneer", IRMP_PIONEER_PROTOCOL },
+	{ "Denon", IRMP_DENON_PROTOCOL },
+	{ "Sharp", IRMP_DENON_PROTOCOL },
+	{ "JVC", IRMP_JVC_PROTOCOL },
+	{ "LG", IRMP_LGAIR_PROTOCOL },
+	{ "Apple", IRMP_APPLE_PROTOCOL },
+	{ "Nokia", IRMP_NOKIA_PROTOCOL },
+	{ "Bose", IRMP_BOSE_PROTOCOL },
+	{ "RCMM", IRMP_RCMM32_PROTOCOL },
+	{ NULL, IRMP_UNKNOWN_PROTOCOL }
+};
+
+static bool ir_protocol_name_equal(const char *a, const char *b, bool fold_case)
+{
+	while (*a != '\0' && *b != '\0') {
+		char ca = *a++;
+		char cb = *b++;
+		if (fold_case) {
+			if (ca >= 'A' && ca <= 'Z') ca += 'a' - 'A';
+			if (cb >= 'A' && cb <= 'Z') cb += 'a' - 'A';
+		}
+		if (ca != cb)
+			return false;
+	}
+	return *a == *b;
+}
+
+static uint8_t ir_protocol_lookup(const char *name, bool fold_case)
 {
 	if (name == NULL)
-		return 0;
+		return IRMP_UNKNOWN_PROTOCOL;
 
-	/* Common Flipper protocol names mapped to IRMP IDs.
-	 * Must stay in sync with flipper_ir.c ir_proto_table[]. */
-	if (strcmp(name, "NEC") == 0 || strcmp(name, "NECext") == 0)
-		return IRMP_NEC_PROTOCOL;
-	if (strcmp(name, "Samsung48") == 0)
-		return IRMP_SAMSUNG48_PROTOCOL;
-	if (strcmp(name, "Samsung32") == 0 || strcmp(name, "Samsung") == 0)
-		return IRMP_SAMSUNG32_PROTOCOL;
-	if (strcmp(name, "RC5") == 0 || strcmp(name, "RC5X") == 0)
-		return IRMP_RC5_PROTOCOL;
-	if (strcmp(name, "RC6") == 0)
-		return IRMP_RC6_PROTOCOL;
-	if (strcmp(name, "Sony12") == 0 || strcmp(name, "Sony15") == 0 || strcmp(name, "Sony20") == 0 ||
-	    strcmp(name, "SIRC") == 0 || strcmp(name, "SIRC15") == 0 || strcmp(name, "SIRC20") == 0)
-		return IRMP_SIRCS_PROTOCOL;
-	if (strcmp(name, "Kaseikyo") == 0 || strcmp(name, "Panasonic") == 0)
-		return IRMP_KASEIKYO_PROTOCOL;
-	if (strcmp(name, "NEC42") == 0 || strcmp(name, "NEC42ext") == 0)
-		return IRMP_NEC42_PROTOCOL;
-	if (strcmp(name, "NEC16") == 0)
-		return IRMP_NEC16_PROTOCOL;
-	if (strcmp(name, "Denon") == 0 || strcmp(name, "Sharp") == 0)
-		return IRMP_DENON_PROTOCOL;
-	if (strcmp(name, "JVC") == 0)
-		return IRMP_JVC_PROTOCOL;
-	if (strcmp(name, "LG") == 0)
-		return IRMP_LGAIR_PROTOCOL;
-	if (strcmp(name, "Pioneer") == 0)
-		return IRMP_PIONEER_PROTOCOL;
-	if (strcmp(name, "Apple") == 0)
-		return IRMP_APPLE_PROTOCOL;
-	if (strcmp(name, "Bose") == 0)
-		return IRMP_BOSE_PROTOCOL;
-	if (strcmp(name, "Nokia") == 0)
-		return IRMP_NOKIA_PROTOCOL;
-	if (strcmp(name, "RCA") == 0)
-		return IRMP_RCA_PROTOCOL;
-	if (strcmp(name, "RCMM") == 0)
-		return IRMP_RCMM32_PROTOCOL;
+	for (const ir_protocol_map_t *entry = ir_protocol_map;
+	     entry->name != NULL; entry++) {
+		if (ir_protocol_name_equal(name, entry->name, fold_case))
+			return entry->protocol;
+	}
+	return IRMP_UNKNOWN_PROTOCOL;
+}
 
-	return 0; /* Unknown protocol */
+uint8_t ir_map_flipper_protocol(const char *name)
+{
+	return ir_protocol_lookup(name, false);
+}
+
+uint8_t ir_map_flipper_protocol_icase(const char *name)
+{
+	return ir_protocol_lookup(name, true);
+}
+
+const char *ir_map_irmp_protocol(uint8_t irmp_id)
+{
+	for (const ir_protocol_map_t *entry = ir_protocol_map;
+	     entry->name != NULL; entry++) {
+		if (entry->protocol == irmp_id)
+			return entry->name;
+	}
+	return "Unknown";
+}
+
+bool ir_cli_parse_rx(const char *command, bool *raw)
+{
+	if (!command || !raw) return false;
+	*raw = strcmp(command, "ir rx raw") == 0;
+	return *raw || strcmp(command, "ir rx") == 0;
+}
+
+bool ir_cli_parse_tx(const char *command, IRMP_DATA *out)
+{
+	char protocol_name[16];
+	char *end;
+	const char *cursor;
+	unsigned long address;
+	unsigned long command_value;
+	uint8_t protocol;
+
+	if (command == NULL || out == NULL ||
+	    strncmp(command, "ir tx ", 6) != 0)
+		return false;
+
+	cursor = cli_path_token(command + 6, protocol_name, sizeof(protocol_name));
+	if (cursor == NULL) return false;
+	cursor = cli_skip_spaces(cursor);
+	address = strtoul(cursor, &end, 16);
+	if (end == cursor || (*end != ' ' && *end != '\t')) return false;
+	cursor = cli_skip_spaces(end);
+	command_value = strtoul(cursor, &end, 16);
+	if (end == cursor || *end != '\0') return false;
+
+	protocol = ir_map_flipper_protocol(protocol_name);
+	if (protocol == IRMP_UNKNOWN_PROTOCOL || address > 0xFFFFUL ||
+	    command_value > 0xFFFFUL)
+		return false;
+
+	out->protocol = protocol;
+	out->address = (uint16_t)address;
+	out->command = (uint16_t)command_value;
+	out->flags = 0;
+	return true;
+}
+
+bool ir_cli_parse_raw_tx(const char *command, uint32_t *frequency,
+                         uint8_t *duty_percent, int32_t *samples,
+                         uint16_t capacity, uint16_t *sample_count)
+{
+	unsigned long parsed_frequency = 0;
+	unsigned long parsed_duty = 0;
+	uint16_t count = 0;
+	const char *cursor;
+	const char *timings;
+	char *end;
+
+	if (command == NULL || frequency == NULL || duty_percent == NULL ||
+	    samples == NULL || sample_count == NULL || capacity == 0)
+		return false;
+
+	if (strncmp(command, "ir tx RAW F:", 12) != 0)
+		return false;
+	parsed_frequency = strtoul(command + 12, &end, 10);
+	if (end == command + 12) return false;
+	cursor = cli_skip_spaces(end);
+	if (strncmp(cursor, "DC:", 3) != 0) return false;
+	parsed_duty = strtoul(cursor + 3, &end, 10);
+	if (end == cursor + 3 || parsed_frequency < 10000UL ||
+	    parsed_frequency > 1000000UL || parsed_duty == 0 || parsed_duty > 100UL)
+		return false;
+
+	timings = end;
+	cursor = timings;
+	while (*cursor != '\0') {
+		unsigned long value;
+
+		while (*cursor == ' ' || *cursor == '\t')
+			cursor++;
+		if (*cursor == '\0')
+			break;
+		if (count == capacity)
+			return false;
+		value = strtoul(cursor, &end, 10);
+		if (end == cursor || value == 0 || value > INT32_MAX ||
+		    (*end != '\0' && *end != ' ' && *end != '\t'))
+			return false;
+		count++;
+		cursor = end;
+	}
+	if (count == 0)
+		return false;
+
+	cursor = timings;
+	for (uint16_t i = 0; i < count; i++) {
+		samples[i] = (int32_t)strtoul(cursor, &end, 10);
+		cursor = end;
+	}
+	*frequency = (uint32_t)parsed_frequency;
+	*duty_percent = (uint8_t)parsed_duty;
+	*sample_count = count;
+	return true;
+}
+
+bool ir_cli_universal_remote(const char *remote)
+{
+	static const char *const names[] = { "tv", "audio", "projector", "fan" };
+
+	if (remote == NULL)
+		return false;
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		if (ir_protocol_name_equal(remote, names[i], false))
+			return true;
+	}
+	return false;
+}
+
+bool ir_cli_universal_signal(const char *signal)
+{
+	if (signal == NULL || *signal == '\0')
+		return false;
+	for (const unsigned char *p = (const unsigned char *)signal; *p != '\0'; p++) {
+		if (!((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
+		      (*p >= '0' && *p <= '9') || *p == '_' || *p == '-'))
+			return false;
+	}
+	return true;
+}
+
+bool ir_cli_parse_universal(const char *command, bool *list,
+                            char *remote, size_t remote_size,
+                            char *signal, size_t signal_size)
+{
+	if (!command || !list || !remote || !signal ||
+	    strncmp(command, "ir universal ", 13U) != 0)
+		return false;
+	const char *cursor = cli_path_token(command + 13U, remote, remote_size);
+	if (!cursor) return false;
+	cursor = cli_skip_spaces(cursor);
+	if (strcmp(remote, "list") == 0) {
+		*list = true;
+		cursor = cli_path_token(cursor, remote, remote_size);
+		return cursor && *cli_skip_spaces(cursor) == '\0' && ir_cli_universal_remote(remote);
+	}
+	*list = false;
+	cursor = cli_path_token(cursor, signal, signal_size);
+	return cursor && *cli_skip_spaces(cursor) == '\0' &&
+	       ir_cli_universal_remote(remote) && ir_cli_universal_signal(signal);
 }
 
 /* =========================================================================
@@ -372,4 +559,28 @@ bool ir_cmd_parse(const ir_block_reader_t *ops, void *ctx, ir_universal_cmd_t *c
 	}
 
 	return false;
+}
+
+bool ir_cli_parse_decode(const char *command, ir_cli_decode_request_t *request)
+{
+    const char *p;
+    if (command == NULL || request == NULL)
+        return false;
+    memset(request, 0, sizeof(*request));
+    if (strncmp(command, "ir decode", 9U) != 0 ||
+        (command[9] != ' ' && command[9] != '\t'))
+        return false;
+    p = command + 9U;
+    while (*p == ' ' || *p == '\t') p++;
+    p = cli_path_token(p, request->input, sizeof(request->input));
+    if (p == NULL)
+        return false;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p != '\0') {
+        p = cli_path_token(p, request->output, sizeof(request->output));
+        if (p == NULL)
+            return false;
+        while (*p == ' ' || *p == '\t') p++;
+    }
+    return *p == '\0' && strcmp(request->input, request->output) != 0;
 }

@@ -40,6 +40,9 @@ subghz_playlist/
 
 ## Usage
 
+These sample playlists are reference material and are not included in release asset
+packages. Copy only playlists and signals that are useful for your own hardware.
+
 1. Copy the desired `.txt` playlist files to `/SUBGHZ/playlist/` on your M1
    SD card.
 2. Ensure the referenced `.sub` files also exist at the paths specified in the

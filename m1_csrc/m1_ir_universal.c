@@ -47,7 +47,7 @@
 #define BROWSE_NAMES_MAX     16
 #define BROWSE_NAME_MAX_LEN  64
 
-#define DASHBOARD_ITEM_COUNT  12
+#define DASHBOARD_ITEM_COUNT  15
 
 #define IR_SEARCH_RESULTS_MAX BROWSE_NAMES_MAX
 
@@ -114,12 +114,12 @@ static char s_search_results[IR_SEARCH_RESULTS_MAX][IR_UNIVERSAL_PATH_MAX_LEN];
 static uint16_t s_search_count;
 
 /* Transmit state */
-static IRMP_DATA s_tx_irmp_data;
 
 /* Raw IR TX support */
-#define IR_RAW_OTA_BUFFER_MAX  FLIPPER_IR_RAW_MAX_SAMPLES
 static char s_raw_tx_filepath[IR_UNIVERSAL_PATH_MAX_LEN];
 static flipper_ir_signal_t s_raw_tx_signal;
+static char *s_pick_path;
+static size_t s_pick_path_size;
 
 /* Dashboard menu text */
 static const char *s_dashboard_items[DASHBOARD_ITEM_COUNT] = {
@@ -129,6 +129,9 @@ static const char *s_dashboard_items[DASHBOARD_ITEM_COUNT] = {
 	"Projector",
 	"Fan Remote",
 	"LED Remote",
+	"Blu-ray/DVD",
+	"Monitor",
+	"Digital Sign",
 	"Browse IRDB",
 	"Search",
 	"Learned",
@@ -144,13 +147,12 @@ static uint8_t s_builder_n_slots;
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
 
 static void dashboard_screen(void);
-static void browse_directory(const char *path);
 static void ir_browse_with_fb(const char *start_dir, uint8_t start_level);
 static void show_commands(const char *ir_file_path);
 static bool ir_file_action_menu(const char *ir_file_path);
-static void transmit_command(const ir_universal_cmd_t *cmd);
-static void transmit_raw_command(const ir_universal_cmd_t *cmd);
-static bool wait_for_ir_tx_complete(bool *cancelled);
+static bool transmit_command(const ir_universal_cmd_t *cmd);
+static bool transmit_raw_command(const ir_universal_cmd_t *cmd);
+static void ir_show_tx(const char *name, const char *info);
 static void load_favorites(void);
 static void save_favorites(void);
 static void add_to_recent(const char *path);
@@ -164,7 +166,6 @@ static void show_favorites_screen(void);
 static void show_recent_screen(void);
 static void show_search_screen(void);
 static uint16_t parse_ir_file(const char *filepath);
-static bool parse_ir_signal_block(flipper_file_t *ff, ir_universal_cmd_t *cmd);
 static void ir_custom_builder_run(void);
 static bool builder_browse_irdb_pick(ir_builder_slot_t *slot);
 static bool builder_pick_signal_from_file(const char *filepath, ir_builder_slot_t *slot);
@@ -349,6 +350,13 @@ static void ir_browse_with_fb(const char *start_dir, uint8_t start_level)
 				/* Build full path and open command viewer */
 				snprintf(filepath, sizeof(filepath), "%s/%s",
 				         f_info->dir_name, f_info->file_name);
+				if (s_pick_path)
+				{
+					strncpy(s_pick_path, filepath, s_pick_path_size - 1);
+					s_pick_path[s_pick_path_size - 1] = '\0';
+					m1_fb_deinit();
+					return;
+				}
 				add_to_recent(filepath);
 				show_commands(filepath);
 			}
@@ -372,6 +380,66 @@ static void ir_browse_with_fb(const char *start_dir, uint8_t start_level)
 
 
 /*============================================================================*/
+bool ir_universal_pick_file(const char *start_dir, uint8_t start_level,
+                            char *out_path, size_t out_size)
+{
+	bool picked;
+	if (out_path == NULL || out_size == 0)
+		return false;
+	out_path[0] = '\0';
+	s_pick_path = out_path;
+	s_pick_path_size = out_size;
+	ir_browse_with_fb(start_dir, start_level);
+	s_pick_path = NULL;
+	s_pick_path_size = 0;
+	picked = out_path[0] != '\0';
+	return picked;
+}
+
+uint8_t ir_universal_menu_pick(const char *title, const char *const *labels,
+                               uint8_t count, uint8_t start_sel)
+{
+	S_M1_Main_Q_t q_item;
+	S_M1_Buttons_Status buttons;
+	subghz_submenu_model_t model;
+	M1SceneApp app = {0};
+	if (count == 0) return UINT8_MAX;
+	subghz_submenu_model_init(&model, count, M1_MENU_VIS(count));
+	subghz_submenu_model_set_selected(&model, start_sel);
+	m1_submenu_draw(&model, title, labels);
+	for (;;) {
+		if (xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY) != pdTRUE ||
+		    q_item.q_evt_type != Q_EVENT_KEYPAD)
+			continue;
+		xQueueReceive(button_events_q_hdl, &buttons, 0);
+		if (buttons.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+			return UINT8_MAX;
+		if (buttons.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
+			return model.selected;
+		if (buttons.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
+			m1_submenu_event(&app, M1SceneEventUp, &model, NULL);
+		else if (buttons.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
+			m1_submenu_event(&app, M1SceneEventDown, &model, NULL);
+		else
+			continue;
+		m1_submenu_draw(&model, title, labels);
+	}
+}
+
+void ir_wait_key(int8_t button)
+{
+	S_M1_Main_Q_t q_item;
+	S_M1_Buttons_Status buttons;
+	for (;;)
+	{
+		if (xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY) == pdTRUE &&
+		    q_item.q_evt_type == Q_EVENT_KEYPAD &&
+		    xQueueReceive(button_events_q_hdl, &buttons, 0) == pdTRUE &&
+		    (button < 0 || buttons.event[(uint8_t)button] == BUTTON_EVENT_CLICK))
+			return;
+	}
+}
+
 static subghz_submenu_model_t s_dashboard_model;
 
 static void draw_dashboard(void)
@@ -432,26 +500,29 @@ static void dashboard_screen(void)
 						case 3: /* Projector */
 						case 4: /* Fan Remote */
 						case 5: /* LED Remote */
+						case 6: /* Blu-ray/DVD */
+						case 7: /* Monitor */
+						case 8: /* Digital Sign */
 						{
 							ir_quick_remote((ir_category_t)s_dashboard_model.selected);
 							break;
 						}
-						case 6: /* Browse IRDB */
-						case 8: /* Learned — browse user-saved remotes */
+						case 9: /* Browse IRDB */
+						case 11: /* Learned — browse user-saved remotes */
 						{
 							uint8_t prev_orient = m1_screen_orientation;
 							settings_apply_orientation(M1_ORIENT_NORMAL);
-							if (s_dashboard_model.selected == 6)
+							if (s_dashboard_model.selected == 9)
 								ir_browse_with_fb(IR_UNIVERSAL_IRDB_ROOT, 1);
 							else
 								ir_browse_with_fb(IR_LEARNED_DIR, 2);
 							settings_apply_orientation(prev_orient);
 							break;
 						}
-						case 7: /* Search IRDB */
+						case 10: /* Search IRDB */
 							show_search_screen();
 							break;
-						case 9: /* Create Remote — custom remote builder */
+						case 12: /* Create Remote — custom remote builder */
 						{
 							uint8_t prev_orient = m1_screen_orientation;
 							settings_apply_orientation(M1_ORIENT_NORMAL);
@@ -459,10 +530,10 @@ static void dashboard_screen(void)
 							settings_apply_orientation(prev_orient);
 							break;
 						}
-						case 10: /* Favorites */
+						case 13: /* Favorites */
 							show_favorites_screen();
 							break;
-						case 11: /* Recent */
+						case 14: /* Recent */
 							show_recent_screen();
 							break;
 						default:
@@ -567,266 +638,6 @@ static uint16_t scan_directory_page(const char *path, uint16_t page, uint16_t pa
 /*
  * Check if a filename has the .ir extension
  */
-/*============================================================================*/
-/*============================================================================*/
-/*
- * Browse a directory in the IRDB hierarchy.
- * Handles pagination with LEFT/RIGHT, selection with UP/DOWN/OK,
- * and BACK to navigate up.
- */
-/*============================================================================*/
-static void browse_directory(const char *path)
-{
-	S_M1_Buttons_Status this_button_status;
-	S_M1_Main_Q_t q_item;
-	BaseType_t ret;
-	char saved_path[IR_UNIVERSAL_PATH_MAX_LEN];
-	char child_path[IR_UNIVERSAL_PATH_MAX_LEN];
-	FILINFO fno;
-	uint8_t is_directory;
-
-	strncpy(s_current_path, path, IR_UNIVERSAL_PATH_MAX_LEN - 1);
-	s_current_path[IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
-
-	s_browse_page = 0;
-	s_browse_selection = 0;
-	s_browse_count = scan_directory_page(s_current_path, s_browse_page, BROWSE_NAMES_MAX);
-
-	if (s_browse_count == 0)
-	{
-		/* Empty directory — show a context-sensitive message.
-		 * Match IR_LEARNED_DIR exactly or one of its subdirectories only,
-		 * so similarly-prefixed sibling folders (for example "Learned2")
-		 * are not treated as learned content. */
-		size_t learned_dir_len = strlen(IR_LEARNED_DIR);
-		bool is_learned =
-			(strncmp(path, IR_LEARNED_DIR, learned_dir_len) == 0) &&
-			(path[learned_dir_len] == '\0' || path[learned_dir_len] == '/');
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 25, "No files found");
-		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		if (is_learned)
-		{
-			u8g2_DrawStr(&m1_u8g2, 4, 38, "Use 'Learn' to capture");
-			u8g2_DrawStr(&m1_u8g2, 4, 50, "and save IR signals.");
-		}
-		else
-		{
-			u8g2_DrawStr(&m1_u8g2, 4, 38, "Copy .ir files to");
-			u8g2_DrawStr(&m1_u8g2, 4, 50, "0:/IR/ on SD card.");
-		}
-		m1_u8g2_nextpage();
-
-		/* Wait for BACK press */
-		while (1)
-		{
-			ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-			if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-				if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return;
-				}
-			}
-		}
-	}
-
-	/* Extract a short title from the path */
-	{
-		const char *title = s_current_path;
-		const char *p = s_current_path;
-		while (*p)
-		{
-			if (*p == '/')
-				title = p + 1;
-			p++;
-		}
-		if (*title == '\0')
-			title = "IRDB";
-		draw_list_screen(title, s_browse_count, s_browse_selection, NULL);
-	}
-
-	while (1)
-	{
-		ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-		if (ret == pdTRUE)
-		{
-			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-
-				if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return; /* Exit to caller */
-				}
-				else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (s_browse_selection > 0)
-						s_browse_selection--;
-					else
-						s_browse_selection = s_browse_count - 1;
-				}
-				else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (s_browse_selection < s_browse_count - 1)
-						s_browse_selection++;
-					else
-						s_browse_selection = 0;
-				}
-				else if (this_button_status.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					/* Next page */
-					uint16_t next_count;
-					next_count = scan_directory_page(s_current_path, s_browse_page + 1, BROWSE_NAMES_MAX);
-					if (next_count > 0)
-					{
-						s_browse_page++;
-						s_browse_count = next_count;
-						s_browse_selection = 0;
-					}
-				}
-				else if (this_button_status.event[BUTTON_LEFT_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					/* Previous page */
-					if (s_browse_page > 0)
-					{
-						s_browse_page--;
-						s_browse_count = scan_directory_page(s_current_path, s_browse_page, BROWSE_NAMES_MAX);
-						s_browse_selection = 0;
-					}
-				}
-				else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (s_browse_count > 0 && s_browse_selection < s_browse_count)
-					{
-						/* Build child path */
-						strncpy(child_path, s_current_path, IR_UNIVERSAL_PATH_MAX_LEN - 1);
-						child_path[IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
-						ir_path_append(child_path, s_browse_names[s_browse_selection], IR_UNIVERSAL_PATH_MAX_LEN);
-
-						/* Check if it's a directory or file */
-						if (f_stat(child_path, &fno) == FR_OK)
-						{
-							is_directory = (fno.fattrib & AM_DIR) ? 1 : 0;
-						}
-						else
-						{
-							is_directory = 0;
-						}
-
-						if (is_directory)
-						{
-							/* Save current state and recurse into subdirectory */
-							strncpy(saved_path, s_current_path, IR_UNIVERSAL_PATH_MAX_LEN - 1);
-							saved_path[IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
-
-							browse_directory(child_path);
-
-							/* Restore state after returning */
-							strncpy(s_current_path, saved_path, IR_UNIVERSAL_PATH_MAX_LEN - 1);
-							s_current_path[IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
-							s_browse_count = scan_directory_page(s_current_path, s_browse_page, BROWSE_NAMES_MAX);
-							if (s_browse_selection >= s_browse_count && s_browse_count > 0)
-								s_browse_selection = s_browse_count - 1;
-						}
-						else if (ir_is_ir_file(s_browse_names[s_browse_selection]))
-						{
-							/* Open .ir file and show commands */
-							add_to_recent(child_path);
-							show_commands(child_path);
-
-							/* Restore browse state after returning */
-							s_browse_count = scan_directory_page(s_current_path, s_browse_page, BROWSE_NAMES_MAX);
-							if (s_browse_selection >= s_browse_count && s_browse_count > 0)
-								s_browse_selection = s_browse_count - 1;
-						}
-					}
-				}
-
-				/* Redraw list */
-				{
-					const char *title = s_current_path;
-					const char *p = s_current_path;
-					while (*p)
-					{
-						if (*p == '/')
-							title = p + 1;
-						p++;
-					}
-					if (*title == '\0')
-						title = "IRDB";
-					draw_list_screen(title, s_browse_count, s_browse_selection, NULL);
-				}
-			} /* if (q_item.q_evt_type == Q_EVENT_KEYPAD) */
-		} /* if (ret == pdTRUE) */
-	} /* while (1) */
-} // static void browse_directory(...)
-
-
-
-/*============================================================================*/
-/*
- * Parse a single IR signal block from a Flipper .ir file.
- * The flipper_file cursor should be positioned at the start of a signal block.
- * Returns true if a valid signal was parsed.
- *
- * Phase G: thin FatFS adapter — actual parsing delegated to ir_cmd_parse()
- * in ir_signal_record.c via the ir_block_reader_t vtable.
- */
-/*============================================================================*/
-
-static bool ff_next_wrap(void *ctx)     { return ff_read_line((flipper_file_t *)ctx);    }
-static bool ff_is_sep_wrap(void *ctx)   { return ff_is_separator((flipper_file_t *)ctx); }
-static bool ff_parse_kv_wrap(void *ctx) { return ff_parse_kv((flipper_file_t *)ctx);     }
-static const char *ff_get_key_wrap(void *ctx) { return ff_get_key((flipper_file_t *)ctx);   }
-static const char *ff_get_val_wrap(void *ctx) { return ff_get_value((flipper_file_t *)ctx); }
-
-static const ir_block_reader_t s_ff_reader = {
-	.next      = ff_next_wrap,
-	.is_sep    = ff_is_sep_wrap,
-	.parse_kv  = ff_parse_kv_wrap,
-	.get_key   = ff_get_key_wrap,
-	.get_value = ff_get_val_wrap,
-};
-
-static bool parse_ir_signal_block(flipper_file_t *ff, ir_universal_cmd_t *cmd)
-{
-	return ir_cmd_parse(&s_ff_reader, ff, cmd);
-}
-
-static bool wait_for_ir_tx_complete(bool *cancelled)
-{
-	S_M1_Main_Q_t tx_q;
-	uint32_t deadline = HAL_GetTick() + 3000;
-
-	while (1)
-	{
-		uint32_t now = HAL_GetTick();
-		uint32_t remaining = (now < deadline) ? (deadline - now) : 0;
-		if (remaining == 0)
-			return false;
-		if (xQueueReceive(main_q_hdl, &tx_q, pdMS_TO_TICKS(remaining)) != pdTRUE)
-			return false;
-		if (tx_q.q_evt_type == Q_EVENT_IRRED_TX)
-			return true;
-		if (tx_q.q_evt_type == Q_EVENT_KEYPAD)
-		{
-			S_M1_Buttons_Status bs;
-			xQueueReceive(button_events_q_hdl, &bs, 0);
-			if (cancelled != NULL &&
-			    bs.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-			{
-				*cancelled = true;
-				return false;
-			}
-		}
-	}
-}
 
 
 /*============================================================================*/
@@ -839,55 +650,15 @@ static bool wait_for_ir_tx_complete(bool *cancelled)
 /*============================================================================*/
 static uint16_t parse_ir_file(const char *filepath)
 {
-	flipper_file_t ff;
-	uint16_t count = 0;
-
-	if (!ff_open(&ff, filepath))
-		return 0;
-
-	/*
-	 * Flipper uses two IR filetypes:
-	 *   "IR signals file"  — individual device remote (e.g. user-saved)
-	 *   "IR library file"  — universal remote database (tv.ir, ac.ir, etc.)
-	 * Accept either so files from Flipper SD card work without conversion.
-	 */
-	if (!ff_validate_header(&ff, "IR signals file", 1))
-	{
-		/* Not a signals file — try library format */
-		ff_close(&ff);
-		if (!ff_open(&ff, filepath))
-			return 0;
-		if (!ff_validate_header(&ff, "IR library file", 1))
-		{
-			ff_close(&ff);
-			return 0;
-		}
-	}
-
-	/* Parse signal blocks */
-	while (count < IR_UNIVERSAL_MAX_CMDS)
-	{
-		if (!parse_ir_signal_block(&ff, &s_commands[count]))
-		{
-			/* Check if we've reached EOF */
-			if (ff.eof)
-				break;
-			continue; /* Skip invalid blocks */
-		}
-		count++;
-	}
-
-	ff_close(&ff);
-	return count;
-} // static uint16_t parse_ir_file(...)
+	return flipper_ir_load_commands(filepath, s_commands, IR_UNIVERSAL_MAX_CMDS);
+}
 
 static bool start_next_file_command(void)
 {
 	while (s_file_tx_index < s_cmd_count) {
-		if (s_commands[s_file_tx_index++].valid) {
-			transmit_command(&s_commands[s_file_tx_index - 1u]);
+		if (s_commands[s_file_tx_index++].valid &&
+		    transmit_command(&s_commands[s_file_tx_index - 1u]))
 			return true;
-		}
 	}
 	return false;
 }
@@ -932,23 +703,24 @@ void m1_ir_universal_abort_file_all(void)
 
 bool m1_ir_universal_send_file_all(const char *ir_file_path)
 {
-	bool sent_any;
-	bool cancelled = false;
-
 	if (!m1_ir_universal_start_file_all(ir_file_path))
 		return false;
 
-	sent_any = true;
-	while (!cancelled) {
-		if (!wait_for_ir_tx_complete(&cancelled)) {
-			m1_ir_universal_abort_file_all();
+	while (s_file_tx_index > 0) {
+		bool parsed = m1_ir_file_tx_poll_parsed(&s_commands[s_file_tx_index - 1]);
+		if (!infrared_wait_tx_completion(parsed)) {
+			s_file_tx_active = false;
+			m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
 			return false;
 		}
-		if (m1_ir_universal_continue_file_all() != M1_IR_FILE_TX_RUNNING)
-			break;
 		vTaskDelay(pdMS_TO_TICKS(200));
+		if (!start_next_file_command()) {
+			s_file_tx_active = false;
+			m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
+			return true;
+		}
 	}
-	return sent_any && !cancelled;
+	return false;
 }
 
 
@@ -976,14 +748,6 @@ bool m1_ir_universal_send_file_all(const char *ir_file_path)
 static const char *ir_action_labels[IR_ACTION_COUNT] = {
     "Send All", "Send to Peer", "Info", "Rename", "Delete"
 };
-
-static void draw_ir_action_menu(const char *filename, uint8_t sel)
-{
-    subghz_submenu_model_t model;
-    subghz_submenu_model_init(&model, IR_ACTION_COUNT, M1_MENU_VIS(IR_ACTION_COUNT));
-    subghz_submenu_model_set_selected(&model, sel);
-    m1_submenu_draw(&model, filename, ir_action_labels);
-}
 
 static void draw_ir_info_screen(const char *filepath)
 {
@@ -1040,39 +804,13 @@ static void draw_ir_info_screen(const char *filepath)
 
 static bool ir_file_action_menu(const char *ir_file_path)
 {
-    S_M1_Buttons_Status this_button_status;
-    S_M1_Main_Q_t q_item;
-    BaseType_t ret;
-    uint8_t action_sel = 0;
-
     const char *short_name = fu_get_filename(ir_file_path);
-
-    draw_ir_action_menu(short_name, action_sel);
-
-    while (1)
-    {
-        ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-        if (ret != pdTRUE || q_item.q_evt_type != Q_EVENT_KEYPAD)
-            continue;
-
-        xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-
-        if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
+    for (;;) {
+        uint8_t action_sel = ir_universal_menu_pick(
+            short_name, ir_action_labels, IR_ACTION_COUNT, 0);
+        if (action_sel == UINT8_MAX) return true;
+        switch (action_sel)
         {
-            return true;  /* Cancel — file unchanged */
-        }
-        else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            action_sel = (action_sel > 0) ? action_sel - 1 : IR_ACTION_COUNT - 1;
-        }
-        else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            action_sel = (action_sel + 1) % IR_ACTION_COUNT;
-        }
-        else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-        {
-            switch (action_sel)
-            {
                 case IR_ACTION_SEND_ALL:
                 {
                     m1_ir_universal_send_file_all(ir_file_path);
@@ -1088,16 +826,7 @@ static bool ir_file_action_menu(const char *ir_file_path)
                 case IR_ACTION_INFO:
                 {
                     draw_ir_info_screen(ir_file_path);
-                    /* Wait for any button to dismiss */
-                    while (1)
-                    {
-                        ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-                        if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-                        {
-                            xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-                            break;
-                        }
-                    }
+                    ir_wait_key(-1);
                     break;  /* Redraw action menu */
                 }
 
@@ -1132,10 +861,7 @@ static bool ir_file_action_menu(const char *ir_file_path)
                     }
                     break;  /* Cancelled — redraw action menu */
                 }
-            }
         }
-
-        draw_ir_action_menu(short_name, action_sel);
     }
 }
 
@@ -1153,6 +879,7 @@ static void show_commands(const char *ir_file_path)
 	S_M1_Main_Q_t q_item;
 	BaseType_t ret;
 	uint16_t selection = 0;
+	bool transmitting = false;
 	uint16_t i;
 	const char *short_name;
 	const char *p;
@@ -1175,19 +902,9 @@ static void show_commands(const char *ir_file_path)
 		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
 		m1_u8g2_nextpage();
 
-		while (1)
-		{
-			ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-			if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-				if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return;
-				}
-			}
-		}
+		ir_wait_key(BUTTON_BACK_KP_ID);
+		xQueueReset(main_q_hdl);
+		return;
 	}
 
 	/* Copy command names into s_browse_names for the list renderer */
@@ -1219,6 +936,7 @@ static void show_commands(const char *ir_file_path)
 			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
 			{
 				ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
+				if (transmitting) continue;
 
 				if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
 				{
@@ -1242,9 +960,7 @@ static void show_commands(const char *ir_file_path)
 				else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
 				{
 					if (selection < s_cmd_count && s_commands[selection].valid)
-					{
-						transmit_command(&s_commands[selection]);
-					}
+						transmitting = transmit_command(&s_commands[selection]);
 				}
 				else if (this_button_status.event[BUTTON_LEFT_KP_ID] == BUTTON_EVENT_CLICK)
 				{
@@ -1261,9 +977,11 @@ static void show_commands(const char *ir_file_path)
 			} /* if (q_item.q_evt_type == Q_EVENT_KEYPAD) */
 			else if (q_item.q_evt_type == Q_EVENT_IRRED_TX)
 			{
-				/* IR TX completed — tear down hardware cleanly */
 				infrared_encode_sys_deinit();
 				m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_OFF, LED_FASTBLINK_ONTIME_OFF);
+				if (transmitting && infrared_tx_ok_held() &&
+				    transmit_command(&s_commands[selection])) continue;
+				transmitting = false;
 				draw_list_screen(title, s_browse_count, selection, "Send");
 			}
 		} /* if (ret == pdTRUE) */
@@ -1279,66 +997,40 @@ static void show_commands(const char *ir_file_path)
  * Raw signals: re-reads .ir file, converts timing data to OTA format, transmits.
  */
 /*============================================================================*/
-static void transmit_command(const ir_universal_cmd_t *cmd)
+static bool transmit_command(const ir_universal_cmd_t *cmd)
 {
 	char tx_info[32];
 
 	if (cmd == NULL || !cmd->valid)
-		return;
+		return false;
 
 	if (cmd->is_raw)
-	{
-		transmit_raw_command(cmd);
-		return;
-	}
+		return transmit_raw_command(cmd);
 
 	/* Check for unknown/unsupported protocol */
 	if (cmd->protocol == IRMP_UNKNOWN_PROTOCOL)
 	{
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 15, "Unsupported");
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 30, "Protocol not recognized");
-		u8g2_DrawStr(&m1_u8g2, 10, 45, cmd->name);
-		m1_u8g2_nextpage();
-		vTaskDelay(pdMS_TO_TICKS(1500));
-		return;
+		m1_message_box(&m1_u8g2, "Unsupported", "Protocol not recognized",
+		               cmd->name, "BACK to return");
+		return false;
 	}
 
 	/* Parsed signal: use IRSND to transmit */
 	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
 
-	/* Show transmitting screen */
-	m1_u8g2_firstpage();
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-	u8g2_DrawStr(&m1_u8g2, 10, 15, "Transmitting...");
-	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-	u8g2_DrawStr(&m1_u8g2, 10, 30, cmd->name);
 	snprintf(tx_info, sizeof(tx_info), "Addr:0x%04X Cmd:0x%04X", cmd->address, cmd->command);
-	u8g2_DrawStr(&m1_u8g2, 4, 45, tx_info);
-	m1_u8g2_nextpage();
+	ir_show_tx(cmd->name, tx_info);
 
-	/* Set up IRMP_DATA for transmission */
-	s_tx_irmp_data.protocol = cmd->protocol;
-	s_tx_irmp_data.address = cmd->address;
-	s_tx_irmp_data.command = cmd->command;
-	s_tx_irmp_data.flags = cmd->flags;
-
-	/* Initialize the IR encoder system */
-	infrared_encode_sys_init();
-
-	/* Generate OTA data from the IRMP_DATA structure */
-	irsnd_generate_tx_data(s_tx_irmp_data);
-
-	/* Start the transmit process */
-	infrared_transmit(1); /* 1 = initialize state machine */
-	infrared_transmit(0); /* 0 = run state machine (kicks off TX) */
-
+	const IRMP_DATA data = {
+		.protocol = cmd->protocol,
+		.address = cmd->address,
+		.command = cmd->command,
+		.flags = cmd->flags,
+	};
+	if (!infrared_parsed_start(&data)) return false;
 	m1_buzzer_notification();
-} // static void transmit_command(...)
+	return true;
+} // static bool transmit_command(...)
 
 
 
@@ -1352,126 +1044,63 @@ static void transmit_command(const ir_universal_cmd_t *cmd)
  * OTA buffer format: uint16_t with LSB=1 for mark, LSB=0 for space.
  */
 /*============================================================================*/
-static void transmit_raw_command(const ir_universal_cmd_t *cmd)
+static void ir_raw_error(const char *message)
+{
+	m1_message_box(&m1_u8g2, "IR RAW", message, "", "BACK to return");
+}
+
+static void ir_show_tx(const char *name, const char *info)
+{
+	m1_u8g2_firstpage();
+	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+	u8g2_DrawStr(&m1_u8g2, 10, 15, "Transmitting...");
+	u8g2_DrawStr(&m1_u8g2, 10, 30, name);
+	u8g2_DrawStr(&m1_u8g2, 4, 45, info);
+	m1_u8g2_nextpage();
+}
+
+static bool transmit_raw_command(const ir_universal_cmd_t *cmd)
 {
 	flipper_file_t ff;
-	uint16_t i;
-	uint16_t ota_len;
-	uint32_t duration;
 	char tx_info[32];
 	bool found = false;
-	uint16_t *raw_ota_buffer = infrared_raw_ota_buffer();
 
 	if (cmd == NULL || !cmd->valid || !cmd->is_raw)
-		return;
+		return false;
 
 	/* Re-open the .ir file to read raw timing data */
 	if (!flipper_ir_open(&ff, s_raw_tx_filepath))
 	{
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 30, "File read error");
-		m1_u8g2_nextpage();
-		vTaskDelay(pdMS_TO_TICKS(1000));
-		return;
+		ir_raw_error("File read error");
+		return false;
 	}
 
-	/* Find the signal by name */
-	while (flipper_ir_read_signal(&ff, &s_raw_tx_signal))
-	{
-		if (strcmp(s_raw_tx_signal.name, cmd->name) == 0 &&
-		    s_raw_tx_signal.type == FLIPPER_IR_SIGNAL_RAW)
-		{
-			found = true;
-			break;
-		}
-	}
+	found = flipper_ir_find_raw(&ff, cmd->name, &s_raw_tx_signal);
 	ff_close(&ff);
 
-	if (!found || s_raw_tx_signal.raw.sample_count == 0)
+	if (!found)
 	{
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 30, "Signal not found");
-		m1_u8g2_nextpage();
-		vTaskDelay(pdMS_TO_TICKS(1000));
-		return;
+		ir_raw_error("Signal not found");
+		return false;
 	}
 
 	/* Show transmitting screen */
 	m1_led_fast_blink(LED_BLINK_ON_RGB, LED_FASTBLINK_PWM_M, LED_FASTBLINK_ONTIME_M);
 
-	m1_u8g2_firstpage();
-	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-	u8g2_DrawStr(&m1_u8g2, 10, 15, "Transmitting...");
-	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-	u8g2_DrawStr(&m1_u8g2, 10, 30, cmd->name);
 	snprintf(tx_info, sizeof(tx_info), "Raw %luHz %u smp",
 	         (unsigned long)s_raw_tx_signal.raw.frequency,
 	         (unsigned)s_raw_tx_signal.raw.sample_count);
-	u8g2_DrawStr(&m1_u8g2, 4, 45, tx_info);
-	m1_u8g2_nextpage();
+	ir_show_tx(cmd->name, tx_info);
 
-	/* Convert Flipper raw data to OTA buffer format.
-	 * Flipper raw: all positive values, alternating mark/space starting with mark.
-	 * OTA: uint16_t, LSB=1 for mark (carrier ON), LSB=0 for space (carrier OFF). */
-	ota_len = s_raw_tx_signal.raw.sample_count;
-	if (ota_len > IR_RAW_OTA_BUFFER_MAX)
-		ota_len = IR_RAW_OTA_BUFFER_MAX;
-
-	for (i = 0; i < ota_len; i++)
-	{
-		duration = (uint32_t)abs(s_raw_tx_signal.raw.samples[i]);
-		if (duration > 65534)
-			duration = 65534;
-		if (duration < 2)
-			duration = 2;
-
-		if (i % 2 == 0) /* Even index = mark (carrier ON) */
-			raw_ota_buffer[i] = (uint16_t)duration | IR_OTA_PULSE_BIT_MASK;
-		else /* Odd index = space (carrier OFF) */
-			raw_ota_buffer[i] = (uint16_t)duration & IR_OTA_SPACE_BIT_MASK;
-	}
-
-	/* Initialize the IR encoder hardware (TIM1 carrier + TIM16 baseband) */
-	infrared_encode_sys_init();
-
-	/* Set carrier frequency for this raw signal */
-	irsnd_set_carrier_freq(s_raw_tx_signal.raw.frequency);
-
-	/* Set up TX variables directly (bypassing IRSND OTA frame generation) */
-	ir_ota_data_tx_active = TRUE;
-	ir_ota_data_tx_counter = 0;
-	ir_ota_data_tx_len = ota_len;
-	pir_ota_data_tx_buffer = raw_ota_buffer;
-
-	/* Configure TIM16 with first entry and start transmission */
-	__HAL_TIM_URS_ENABLE(&Timerhdl_IrTx);
-	Timerhdl_IrTx.Instance->ARR = raw_ota_buffer[0];
-	HAL_TIM_GenerateEvent(&Timerhdl_IrTx, TIM_EVENTSOURCE_UPDATE);
-	__HAL_TIM_URS_DISABLE(&Timerhdl_IrTx);
-
-	if (HAL_IS_BIT_SET(Timerhdl_IrTx.Instance->SR, TIM_FLAG_UPDATE))
-		CLEAR_BIT(Timerhdl_IrTx.Instance->SR, TIM_FLAG_UPDATE);
-
-	if (raw_ota_buffer[0] & 0x0001) /* First entry is a mark */
-		irsnd_on();
-
-	__HAL_TIM_ENABLE(&Timerhdl_IrTx);
-
-	/* Load next entry for the second period */
-	if (ota_len > 1)
-		Timerhdl_IrTx.Instance->ARR = raw_ota_buffer[++ir_ota_data_tx_counter];
-
+	if (!infrared_raw_start(&s_raw_tx_signal)) return false;
 	m1_buzzer_notification();
 
 	/* TX is now running asynchronously via TIM16 ISR.
 	 * The ISR steps through the shared raw buffer and sends Q_EVENT_IRRED_TX
 	 * when complete. The caller's event loop handles cleanup. */
-} // static void transmit_raw_command(...)
+	return true;
+} // static bool transmit_raw_command(...)
 
 
 
@@ -1480,60 +1109,36 @@ static void transmit_raw_command(const ir_universal_cmd_t *cmd)
  * Load favorite paths from SD card file
  */
 /*============================================================================*/
-static void load_favorites(void)
+static uint8_t load_path_list(const char *path,
+	char items[][IR_UNIVERSAL_PATH_MAX_LEN], uint8_t max_items)
 {
 	FIL file;
-	FRESULT res;
-	UINT br;
 	char line[IR_UNIVERSAL_PATH_MAX_LEN];
 	uint8_t count = 0;
 
-	s_favorite_count = 0;
-
-	res = f_open(&file, FAV_FILE_PATH, FA_READ);
-	if (res != FR_OK)
-		return;
-
-	while (count < IR_UNIVERSAL_MAX_FAVORITES)
+	if (f_open(&file, path, FA_READ) != FR_OK)
+		return 0;
+	while (count < max_items && f_gets(line, sizeof(line), &file))
 	{
-		/* Read a line manually */
-		uint16_t i = 0;
-		char ch;
-
-		while (i < IR_UNIVERSAL_PATH_MAX_LEN - 1)
+		size_t len = strlen(line);
+		while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == '\n'))
+			line[--len] = '\0';
+		if (len > 0)
 		{
-			res = f_read(&file, &ch, 1, &br);
-			if (res != FR_OK || br == 0)
-			{
-				if (i > 0) /* Partial line without newline at EOF */
-				{
-					line[i] = '\0';
-					strncpy(s_favorites[count], line, IR_UNIVERSAL_PATH_MAX_LEN - 1);
-					s_favorites[count][IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
-					count++;
-				}
-				goto done_fav;
-			}
-
-			if (ch == '\n' || ch == '\r')
-			{
-				if (i > 0)
-				{
-					line[i] = '\0';
-					strncpy(s_favorites[count], line, IR_UNIVERSAL_PATH_MAX_LEN - 1);
-					s_favorites[count][IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
-					count++;
-				}
-				break;
-			}
-			line[i++] = ch;
+			strncpy(items[count], line, IR_UNIVERSAL_PATH_MAX_LEN - 1);
+			items[count][IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
+			count++;
 		}
 	}
-
-done_fav:
-	s_favorite_count = count;
 	f_close(&file);
-} // static void load_favorites(void)
+	return count;
+}
+
+static void load_favorites(void)
+{
+	s_favorite_count = load_path_list(FAV_FILE_PATH, s_favorites,
+	                                  IR_UNIVERSAL_MAX_FAVORITES);
+}
 
 
 
@@ -1542,31 +1147,26 @@ done_fav:
  * Save favorites to SD card file
  */
 /*============================================================================*/
-static void save_favorites(void)
+static void save_path_list(const char *path,
+	const char items[][IR_UNIVERSAL_PATH_MAX_LEN], uint8_t count)
 {
 	FIL file;
-	FRESULT res;
-	UINT bw;
-	uint8_t i;
 
-	/* Ensure the System directory exists */
 	f_mkdir("0:/System");
-
-	res = f_open(&file, FAV_FILE_PATH, FA_WRITE | FA_CREATE_ALWAYS);
-	if (res != FR_OK)
+	if (f_open(&file, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
 		return;
-
-	for (i = 0; i < s_favorite_count; i++)
+	for (uint8_t i = 0; i < count; i++)
 	{
-		UINT slen = strlen(s_favorites[i]);
-		if (f_write(&file, s_favorites[i], slen, &bw) != FR_OK || bw != slen)
-			break;
-		if (f_write(&file, "\n", 1, &bw) != FR_OK || bw != 1)
+		if (f_puts(items[i], &file) < 0 || f_puts("\n", &file) < 0)
 			break;
 	}
-
 	f_close(&file);
-} // static void save_favorites(void)
+}
+
+static void save_favorites(void)
+{
+	save_path_list(FAV_FILE_PATH, s_favorites, s_favorite_count);
+}
 
 
 
@@ -1628,57 +1228,9 @@ static void add_to_recent(const char *path)
 /*============================================================================*/
 static void load_recent(void)
 {
-	FIL file;
-	FRESULT res;
-	UINT br;
-	char line[IR_UNIVERSAL_PATH_MAX_LEN];
-	uint8_t count = 0;
-
-	s_recent_count = 0;
-
-	res = f_open(&file, RECENT_FILE_PATH, FA_READ);
-	if (res != FR_OK)
-		return;
-
-	while (count < IR_UNIVERSAL_MAX_RECENT)
-	{
-		uint16_t i = 0;
-		char ch;
-
-		while (i < IR_UNIVERSAL_PATH_MAX_LEN - 1)
-		{
-			res = f_read(&file, &ch, 1, &br);
-			if (res != FR_OK || br == 0)
-			{
-				if (i > 0)
-				{
-					line[i] = '\0';
-					strncpy(s_recent[count], line, IR_UNIVERSAL_PATH_MAX_LEN - 1);
-					s_recent[count][IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
-					count++;
-				}
-				goto done_recent;
-			}
-
-			if (ch == '\n' || ch == '\r')
-			{
-				if (i > 0)
-				{
-					line[i] = '\0';
-					strncpy(s_recent[count], line, IR_UNIVERSAL_PATH_MAX_LEN - 1);
-					s_recent[count][IR_UNIVERSAL_PATH_MAX_LEN - 1] = '\0';
-					count++;
-				}
-				break;
-			}
-			line[i++] = ch;
-		}
-	}
-
-done_recent:
-	s_recent_count = count;
-	f_close(&file);
-} // static void load_recent(void)
+	s_recent_count = load_path_list(RECENT_FILE_PATH, s_recent,
+	                                IR_UNIVERSAL_MAX_RECENT);
+}
 
 
 
@@ -1689,29 +1241,8 @@ done_recent:
 /*============================================================================*/
 static void save_recent(void)
 {
-	FIL file;
-	FRESULT res;
-	UINT bw;
-	uint8_t i;
-
-	/* Ensure the System directory exists */
-	f_mkdir("0:/System");
-
-	res = f_open(&file, RECENT_FILE_PATH, FA_WRITE | FA_CREATE_ALWAYS);
-	if (res != FR_OK)
-		return;
-
-	for (i = 0; i < s_recent_count; i++)
-	{
-		UINT slen = strlen(s_recent[i]);
-		if (f_write(&file, s_recent[i], slen, &bw) != FR_OK || bw != slen)
-			break;
-		if (f_write(&file, "\n", 1, &bw) != FR_OK || bw != 1)
-			break;
-	}
-
-	f_close(&file);
-} // static void save_recent(void)
+	save_path_list(RECENT_FILE_PATH, s_recent, s_recent_count);
+}
 
 
 
@@ -1720,98 +1251,72 @@ static void save_recent(void)
  * Show the favorites screen
  */
 /*============================================================================*/
-static void show_favorites_screen(void)
+static void show_path_history_screen(
+	const char paths[][IR_UNIVERSAL_PATH_MAX_LEN], uint8_t path_count,
+	const char *title, const char *empty_text)
 {
 	S_M1_Buttons_Status this_button_status;
 	S_M1_Main_Q_t q_item;
 	BaseType_t ret;
 	uint16_t selection = 0;
-	uint8_t i;
 
-	if (s_favorite_count == 0)
+	if (path_count == 0)
 	{
 		m1_u8g2_firstpage();
 		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
 		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 32, "No favorites");
-		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+		u8g2_DrawStr(&m1_u8g2, 10, 32, empty_text);
 		m1_u8g2_nextpage();
 
-		while (1)
-		{
-			ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-			if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-				if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return;
-				}
-			}
-		}
+		ir_wait_key(BUTTON_BACK_KP_ID);
+		xQueueReset(main_q_hdl);
+		return;
 	}
 
-	/* Copy favorites to browse names, extracting just the filename */
-	for (i = 0; i < s_favorite_count && i < BROWSE_NAMES_MAX; i++)
+	for (uint8_t i = 0; i < path_count && i < BROWSE_NAMES_MAX; i++)
 	{
-		const char *fname = s_favorites[i];
-		const char *p = s_favorites[i];
-		while (*p)
-		{
-			if (*p == '/')
-				fname = p + 1;
-			p++;
-		}
-		strncpy(s_browse_names[i], fname, BROWSE_NAME_MAX_LEN - 1);
+		strncpy(s_browse_names[i], fu_get_filename(paths[i]), BROWSE_NAME_MAX_LEN - 1);
 		s_browse_names[i][BROWSE_NAME_MAX_LEN - 1] = '\0';
 	}
-	s_browse_count = (s_favorite_count < BROWSE_NAMES_MAX) ? s_favorite_count : BROWSE_NAMES_MAX;
+	s_browse_count = (path_count < BROWSE_NAMES_MAX) ? path_count : BROWSE_NAMES_MAX;
 
-	draw_list_screen("Favorites", s_browse_count, selection, NULL);
+	draw_list_screen(title, s_browse_count, selection, NULL);
 
 	while (1)
 	{
 		ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-		if (ret == pdTRUE)
+		if (ret != pdTRUE || q_item.q_evt_type != Q_EVENT_KEYPAD)
+			continue;
+		ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
+
+		if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
 		{
-			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
+			xQueueReset(main_q_hdl);
+			return;
+		}
+		else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
+		{
+			selection = selection > 0 ? selection - 1 : s_browse_count - 1;
+		}
+		else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
+		{
+			selection = selection < s_browse_count - 1 ? selection + 1 : 0;
+		}
+		else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK &&
+		         selection < path_count)
+		{
+			show_commands(paths[selection]);
+		}
 
-				if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return;
-				}
-				else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (selection > 0)
-						selection--;
-					else
-						selection = s_browse_count - 1;
-				}
-				else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (selection < s_browse_count - 1)
-						selection++;
-					else
-						selection = 0;
-				}
-				else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (selection < s_favorite_count)
-					{
-						show_commands(s_favorites[selection]);
-						/* Refresh display after returning */
-					}
-				}
+		draw_list_screen(title, s_browse_count, selection, NULL);
+	}
+}
 
-				draw_list_screen("Favorites", s_browse_count, selection, NULL);
-			} /* if (q_item.q_evt_type == Q_EVENT_KEYPAD) */
-		} /* if (ret == pdTRUE) */
-	} /* while (1) */
-} // static void show_favorites_screen(void)
+static void show_favorites_screen(void)
+{
+	show_path_history_screen(s_favorites, s_favorite_count,
+	                         "Favorites", "No favorites");
+}
 
 
 
@@ -1822,95 +1327,8 @@ static void show_favorites_screen(void)
 /*============================================================================*/
 static void show_recent_screen(void)
 {
-	S_M1_Buttons_Status this_button_status;
-	S_M1_Main_Q_t q_item;
-	BaseType_t ret;
-	uint16_t selection = 0;
-	uint8_t i;
-
-	if (s_recent_count == 0)
-	{
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 10, 32, "No recent files");
-		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		m1_u8g2_nextpage();
-
-		while (1)
-		{
-			ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-			if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-				if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return;
-				}
-			}
-		}
-	}
-
-	/* Copy recent paths to browse names, extracting just the filename */
-	for (i = 0; i < s_recent_count && i < BROWSE_NAMES_MAX; i++)
-	{
-		const char *fname = s_recent[i];
-		const char *p = s_recent[i];
-		while (*p)
-		{
-			if (*p == '/')
-				fname = p + 1;
-			p++;
-		}
-		strncpy(s_browse_names[i], fname, BROWSE_NAME_MAX_LEN - 1);
-		s_browse_names[i][BROWSE_NAME_MAX_LEN - 1] = '\0';
-	}
-	s_browse_count = (s_recent_count < BROWSE_NAMES_MAX) ? s_recent_count : BROWSE_NAMES_MAX;
-
-	draw_list_screen("Recent", s_browse_count, selection, NULL);
-
-	while (1)
-	{
-		ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-		if (ret == pdTRUE)
-		{
-			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
-			{
-				ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
-
-				if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					xQueueReset(main_q_hdl);
-					return;
-				}
-				else if (this_button_status.event[BUTTON_UP_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (selection > 0)
-						selection--;
-					else
-						selection = s_browse_count - 1;
-				}
-				else if (this_button_status.event[BUTTON_DOWN_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (selection < s_browse_count - 1)
-						selection++;
-					else
-						selection = 0;
-				}
-				else if (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
-				{
-					if (selection < s_recent_count)
-					{
-						show_commands(s_recent[selection]);
-					}
-				}
-
-				draw_list_screen("Recent", s_browse_count, selection, NULL);
-			} /* if (q_item.q_evt_type == Q_EVENT_KEYPAD) */
-		} /* if (ret == pdTRUE) */
-	} /* while (1) */
-} // static void show_recent_screen(void)
+	show_path_history_screen(s_recent, s_recent_count, "Recent", "No recent files");
+}
 
 
 
@@ -2451,6 +1869,20 @@ static bool builder_browse_irdb_pick(ir_builder_slot_t *slot)
 * The user is prompted for a filename via the virtual keyboard.
 * Returns true on success.
 */
+static void builder_error(const char *title, const char *detail)
+{
+	m1_u8g2_firstpage();
+	u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+	u8g2_DrawStr(&m1_u8g2, 4, 30, title);
+	if (detail != NULL) {
+		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+		u8g2_DrawStr(&m1_u8g2, 4, 46, detail);
+	}
+	m1_u8g2_nextpage();
+	vTaskDelay(pdMS_TO_TICKS(1500));
+}
+
 static bool builder_save_remote(ir_builder_slot_t *slots, uint8_t n_slots)
 {
 	char remote_name[M1_VIRTUAL_KB_FILENAME_MAX + 1];
@@ -2468,25 +1900,13 @@ static bool builder_save_remote(ir_builder_slot_t *slots, uint8_t n_slots)
 	{
 		if (*p == '/' || *p == '\\' || *p == ':')
 		{
-			m1_u8g2_firstpage();
-			u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-			u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-			u8g2_DrawStr(&m1_u8g2, 4, 30, "Invalid name");
-			u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-			u8g2_DrawStr(&m1_u8g2, 4, 46, "No / \\ : allowed");
-			m1_u8g2_nextpage();
-			vTaskDelay(pdMS_TO_TICKS(1500));
+			builder_error("Invalid name", "No / \\ : allowed");
 			return false;
 		}
 	}
 	if (strstr(remote_name, "..") != NULL)
 	{
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 4, 30, "Invalid name");
-		m1_u8g2_nextpage();
-		vTaskDelay(pdMS_TO_TICKS(1500));
+		builder_error("Invalid name", NULL);
 		return false;
 	}
 
@@ -2497,12 +1917,7 @@ static bool builder_save_remote(ir_builder_slot_t *slots, uint8_t n_slots)
 	/* Open / create output file */
 	if (!ff_open_write(&ff, out_path))
 	{
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 4, 30, "File create failed");
-		m1_u8g2_nextpage();
-		vTaskDelay(pdMS_TO_TICKS(1500));
+		builder_error("File create failed", NULL);
 		return false;
 	}
 
@@ -2510,12 +1925,7 @@ static bool builder_save_remote(ir_builder_slot_t *slots, uint8_t n_slots)
 	{
 		ff_close(&ff);
 		f_unlink(out_path);
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 4, 30, "File write failed");
-		m1_u8g2_nextpage();
-		vTaskDelay(pdMS_TO_TICKS(1500));
+		builder_error("File write failed", NULL);
 		return false;
 	}
 
@@ -2590,21 +2000,13 @@ static bool builder_save_remote(ir_builder_slot_t *slots, uint8_t n_slots)
 				flipper_file_t src_ff;
 				if (flipper_ir_open(&src_ff, slots[i].src_filepath))
 				{
-					bool found = false;
-					while (flipper_ir_read_signal(&src_ff, &sig))
+					bool found = flipper_ir_find_raw(&src_ff, slots[i].src_signal_name, &sig);
+					if (found)
 					{
-						if (strcmp(sig.name, slots[i].src_signal_name) == 0
-						    && sig.type == FLIPPER_IR_SIGNAL_RAW
-						    && sig.valid)
-						{
-							/* Write under the slot name */
-							snprintf(sig.name, FLIPPER_IR_NAME_MAX_LEN, "%s",
-							         slots[i].slot_name);
-							if (!flipper_ir_write_signal(&ff, &sig))
-								write_ok = false;
-							found = true;
-							break;
-						}
+						/* Write under the slot name */
+						snprintf(sig.name, FLIPPER_IR_NAME_MAX_LEN, "%s", slots[i].slot_name);
+						if (!flipper_ir_write_signal(&ff, &sig))
+							write_ok = false;
 					}
 					ff_close(&src_ff);
 					if (!found)
@@ -2624,14 +2026,7 @@ static bool builder_save_remote(ir_builder_slot_t *slots, uint8_t n_slots)
 	{
 		/* Delete the incomplete file and show error */
 		f_unlink(out_path);
-		m1_u8g2_firstpage();
-		u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
-		u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 4, 30, "Write failed");
-		u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-		u8g2_DrawStr(&m1_u8g2, 4, 46, "Check SD card");
-		m1_u8g2_nextpage();
-		vTaskDelay(pdMS_TO_TICKS(1500));
+		builder_error("Write failed", "Check SD card");
 		return false;
 	}
 

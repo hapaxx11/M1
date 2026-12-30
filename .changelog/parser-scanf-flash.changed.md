@@ -1,0 +1,1 @@
+**Firmware: bounded parser consolidation** — Replace selected NFC, profile, BadBT, and Sub-GHz `sscanf` paths with shared bounded token/numeric helpers, reducing duplicated parser code and improving malformed-input handling.

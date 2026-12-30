@@ -136,6 +136,30 @@ void test_is_psk_true_only_for_psk(void)
 	TEST_ASSERT_FALSE(lfrfid_carrier_is_psk(LFRFID_CARRIER_ASK_134));
 }
 
+void test_filtered_carrier_modes_never_leave_selected_modulation(void)
+{
+    TEST_ASSERT_EQUAL(LFRFID_CARRIER_ASK,
+                      lfrfid_carrier_first_for_mode(LFRFID_READ_MODE_AUTO));
+    TEST_ASSERT_EQUAL(LFRFID_CARRIER_ASK,
+                      lfrfid_carrier_first_for_mode(LFRFID_READ_MODE_ASK_ONLY));
+    TEST_ASSERT_EQUAL(LFRFID_CARRIER_PSK,
+                      lfrfid_carrier_first_for_mode(LFRFID_READ_MODE_PSK_ONLY));
+
+    lfrfid_carrier_t carrier = LFRFID_CARRIER_ASK;
+    for (uint8_t i = 0; i < 8; i++) {
+        carrier = lfrfid_carrier_next_for_mode(carrier, LFRFID_READ_MODE_ASK_ONLY);
+        TEST_ASSERT_FALSE(lfrfid_carrier_is_psk(carrier));
+    }
+    for (uint8_t i = 0; i < 4; i++) {
+        carrier = lfrfid_carrier_next_for_mode(carrier, LFRFID_READ_MODE_PSK_ONLY);
+        TEST_ASSERT_EQUAL(LFRFID_CARRIER_PSK, carrier);
+    }
+    for (uint8_t i = 0; i < 4; i++) {
+        carrier = lfrfid_carrier_next_for_mode(carrier, LFRFID_READ_MODE_ASK_125_ONLY);
+        TEST_ASSERT_EQUAL(LFRFID_CARRIER_ASK, carrier);
+    }
+}
+
 int main(void)
 {
 	UNITY_BEGIN();
@@ -150,5 +174,6 @@ int main(void)
 	RUN_TEST(test_carrier_params_psk);
 	RUN_TEST(test_carrier_params_null_pointers_are_safe);
 	RUN_TEST(test_is_psk_true_only_for_psk);
+	RUN_TEST(test_filtered_carrier_modes_never_leave_selected_modulation);
 	return UNITY_END();
 }

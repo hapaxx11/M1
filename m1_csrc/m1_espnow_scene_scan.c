@@ -129,7 +129,7 @@ static void scan_draw(M1SceneApp *app)
     m1_draw_text(&m1_u8g2, 2, 9, 120, "Scanning...", TEXT_ALIGN_CENTER);
     u8g2_DrawHLine(&m1_u8g2, 0, 10, M1_LCD_DISPLAY_WIDTH);
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_NokiaSmallPlain_tf);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
 
     if (s_session.peer_count == 0) {
         u8g2_DrawStr(&m1_u8g2, 20, 36, "No peers found");
@@ -239,7 +239,7 @@ static void pair_draw(M1SceneApp *app)
     m1_draw_text(&m1_u8g2, 2, 9, 120, "Pairing...", TEXT_ALIGN_CENTER);
     u8g2_DrawHLine(&m1_u8g2, 0, 10, M1_LCD_DISPLAY_WIDTH);
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_NokiaSmallPlain_tf);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
     const char *peer_name = s_session.peers[s_session.selected_peer_idx].name;
     char line[32];
     snprintf(line, sizeof(line), "-> %s",

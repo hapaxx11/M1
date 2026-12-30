@@ -1,0 +1,1 @@
+**Build: shared CLI token parsing** — NFC APDU/raw/dump and IR decode now share bounded option, hex, decimal, and path token helpers, reclaiming 96 bytes of FLASH without changing accepted command forms.

@@ -1,0 +1,13 @@
+Filetype: Flipper NFC resources
+Version: 1
+# Agency ID: Name
+0001: AC Transit
+0004: BART
+0006: Caltrain
+0008: CCTA
+000B: GGT
+000F: SamTrans
+0011: VTA
+0012: Muni
+0019: GG Ferry
+001B: SF Bay Ferry

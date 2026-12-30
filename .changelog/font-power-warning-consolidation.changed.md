@@ -1,0 +1,1 @@
+**Display: shared power-warning font** — consolidated Reboot and Power Off warnings on the existing large `profont17_tr` payload, preserving centered readable layouts while reclaiming FLASH for user-facing features.

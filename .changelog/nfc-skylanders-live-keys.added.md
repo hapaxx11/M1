@@ -1,0 +1,1 @@
+**NFC: live Skylanders key derivation** — Classic reads now probe the fixed sector-zero key, use UID-derived keys for later sectors, try the reference zero key-B fallback, and retain normal dictionary fallback for all cards. Source integration and fixed-vector tests pass; physical card reception requires a compatible fixture.

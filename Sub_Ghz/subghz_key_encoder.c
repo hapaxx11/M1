@@ -808,6 +808,8 @@ uint32_t subghz_key_encode_custom(const SubGhzKeyParams *params,
 
 uint8_t subghz_key_custom_default_repetitions(const SubGhzKeyParams *params)
 {
+    if (params && params->repeat > 0u && params->repeat <= 255u)
+        return (uint8_t)params->repeat;
     if (params && (subghz_ascii_strcasecmp(params->protocol, "Mazda Siemens") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "MazdaSiemens") == 0 ||
                    subghz_ascii_strcasecmp(params->protocol, "BMW FZV") == 0 ||

@@ -109,7 +109,7 @@ static void trigger_draw_card(const char *title, const char *line1,
     if (line2)
         m1_draw_text(&m1_u8g2, 2, 38, 120, line2, TEXT_ALIGN_CENTER);
 
-    u8g2_SetFont(&m1_u8g2, u8g2_font_NokiaSmallPlain_tf);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
     if (line3)
         m1_draw_text(&m1_u8g2, 2, 62, 120, line3, TEXT_ALIGN_CENTER);
     m1_u8g2_nextpage();

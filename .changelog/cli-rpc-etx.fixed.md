@@ -1,0 +1,1 @@
+**CLI: RPC-safe Ctrl+C input** — Distinguish raw terminal input from binary RPC frames so sequence bytes and file payloads containing `0x03` no longer trigger false cancellation. Single-byte ETX and interactive text remain supported, with host regression coverage.
