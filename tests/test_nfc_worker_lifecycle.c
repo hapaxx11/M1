@@ -443,7 +443,7 @@ void test_mfc_plus_sl2_identity_and_storage_are_wired(void)
     poller = read_file("NFC/NFC_drv/legacy/nfc_poller.c");
     char *native_body = function_body(poller, "static ReturnCode t4t_native_transceive(");
     TEST_ASSERT_NOT_NULL(strstr(native_body, "rfalIsoDepStartTransceive"));
-    TEST_ASSERT_NOT_NULL(strstr(native_body, "*rx_len > rx_capacity"));
+    TEST_ASSERT_NOT_NULL(strstr(native_body, "nfc_copy_bounded"));
     TEST_ASSERT_NOT_NULL(strstr(native_body, "chained"));
     free(poller);
 }
@@ -1381,6 +1381,17 @@ void test_nfc_rpc_read_shares_bounded_worker_lifecycle(void)
     free(rpc);
 }
 
+void test_raw_keep_field_requires_success_and_current_activation(void)
+{
+    char *cli = read_file("m1_csrc/m1_cli.c");
+    char *cleanup = function_body(cli, "static ReturnCode cli_nfc_apdu_run(");
+    TEST_ASSERT_NOT_NULL(strstr(cleanup, "request->keep_field && err == RFAL_ERR_NONE"));
+    TEST_ASSERT_NOT_NULL(strstr(cleanup,
+        "rfalNfcGetActiveDevice(&dev) == RFAL_ERR_NONE && dev"));
+    TEST_ASSERT_NOT_NULL(strstr(cleanup, "cli_nfc_polling_stop();"));
+    free(cli);
+}
+
 void test_listener_uses_direct_t2t_loop_and_shared_cleanup(void)
 {
     char *listener = read_file("NFC/NFC_drv/legacy/nfc_listener.c");
@@ -1569,6 +1580,7 @@ int main(void)
     RUN_TEST(test_legacy_ultralight_fallback_probes_ntag203_page_41);
     RUN_TEST(test_manual_ntag_i2c_variants_share_bounded_generator);
     RUN_TEST(test_nfc_rpc_read_shares_bounded_worker_lifecycle);
+    RUN_TEST(test_raw_keep_field_requires_success_and_current_activation);
     RUN_TEST(test_listener_uses_direct_t2t_loop_and_shared_cleanup);
     return UNITY_END();
 }

@@ -158,7 +158,7 @@ static void desfire_read_metadata(const rfalNfcDevice *dev);
 #define SET_FAMILY(fmt, ...)  do { snprintf(NFC_Family, sizeof(NFC_Family), fmt, ##__VA_ARGS__); } while(0)
 
 static ReturnCode t4t_apdu_transceive(const rfalNfcDevice *dev, const uint8_t *tx, uint16_t tx_len,
-                                      uint8_t *rx, uint16_t *rx_len)
+                                      uint8_t *rx, uint16_t rx_capacity, uint16_t *rx_len)
 {
     static rfalIsoDepApduBufFormat tx_apdu;
     static rfalIsoDepApduBufFormat rx_apdu;
@@ -166,6 +166,7 @@ static ReturnCode t4t_apdu_transceive(const rfalNfcDevice *dev, const uint8_t *t
     if (!dev || dev->rfInterface != RFAL_NFC_INTERFACE_ISODEP ||
         !tx || !rx || !rx_len || tx_len > sizeof(tx_apdu.apdu))
         return RFAL_ERR_PARAM;
+    *rx_len = 0U;
 
     memcpy(tx_apdu.apdu, tx, tx_len);
     const rfalIsoDepInfo *info = &dev->proto.isoDep.info;
@@ -188,7 +189,9 @@ static ReturnCode t4t_apdu_transceive(const rfalNfcDevice *dev, const uint8_t *t
         err = rfalIsoDepGetApduTransceiveStatus();
         if (err != RFAL_ERR_BUSY) break;
     }
-    if (err == RFAL_ERR_NONE) memcpy(rx, rx_apdu.apdu, *rx_len);
+    if (err == RFAL_ERR_NONE &&
+        !nfc_copy_bounded(rx, rx_capacity, rx_apdu.apdu, *rx_len))
+        return RFAL_ERR_PARAM;
     return err;
 }
 
@@ -197,21 +200,7 @@ ReturnCode nfc_poller_t4t_apdu_exchange(const rfalNfcDevice *dev,
                                         uint8_t *rx, uint16_t rx_capacity,
                                         uint16_t *rx_len)
 {
-    uint8_t response[RFAL_FEATURE_ISO_DEP_APDU_MAX_LEN];
-    uint16_t response_len = 0U;
-    ReturnCode err;
-
-    if (rx == NULL || rx_len == NULL)
-        return RFAL_ERR_PARAM;
-    *rx_len = 0U;
-    err = t4t_apdu_transceive(dev, tx, tx_len, response, &response_len);
-    if (err != RFAL_ERR_NONE)
-        return err;
-    if (response_len > rx_capacity)
-        return RFAL_ERR_PARAM;
-    memcpy(rx, response, response_len);
-    *rx_len = response_len;
-    return RFAL_ERR_NONE;
+    return t4t_apdu_transceive(dev, tx, tx_len, rx, rx_capacity, rx_len);
 }
 
 ReturnCode nfc_poller_nfcv_apdu_exchange(const rfalNfcDevice *dev,
@@ -315,9 +304,9 @@ static ReturnCode t4t_native_transceive(const rfalNfcDevice *dev,
         err = rfalIsoDepGetTransceiveStatus();
         if (err != RFAL_ERR_BUSY) break;
     }
-    if (err != RFAL_ERR_NONE || chained || *rx_len > rx_capacity) return RFAL_ERR_PARAM;
-    memcpy(rx, rx_buf.inf, *rx_len);
-    return RFAL_ERR_NONE;
+    if (err != RFAL_ERR_NONE || chained) return RFAL_ERR_PARAM;
+    return nfc_copy_bounded(rx, rx_capacity, rx_buf.inf, *rx_len) ?
+           RFAL_ERR_NONE : RFAL_ERR_PARAM;
 }
 
 static bool t4t_status_success(const uint8_t *rx, uint16_t rx_len)
@@ -327,7 +316,8 @@ static bool t4t_status_success(const uint8_t *rx, uint16_t rx_len)
 
 static ReturnCode desfire_native_command_payload(const rfalNfcDevice *dev, uint8_t command,
                                                  const uint8_t *payload, uint8_t payload_len,
-                                                 uint8_t *rx, uint16_t *rx_len)
+                                                 uint8_t *rx, uint16_t rx_capacity,
+                                                 uint16_t *rx_len)
 {
     uint8_t tx[NFC_DESFIRE_AES_REQUEST_SIZE + 6U];
     if (payload_len > sizeof(tx) - 6U || (payload_len > 0 && !payload))
@@ -343,13 +333,14 @@ static ReturnCode desfire_native_command_payload(const rfalNfcDevice *dev, uint8
         tx[5 + payload_len] = 0x00;
         tx_len += (uint16_t)payload_len + 1U;
     }
-    return t4t_apdu_transceive(dev, tx, tx_len, rx, rx_len);
+    return t4t_apdu_transceive(dev, tx, tx_len, rx, rx_capacity, rx_len);
 }
 
 static ReturnCode desfire_native_command(const rfalNfcDevice *dev, uint8_t command,
-                                         uint8_t *rx, uint16_t *rx_len)
+                                         uint8_t *rx, uint16_t rx_capacity,
+                                         uint16_t *rx_len)
 {
-    return desfire_native_command_payload(dev, command, NULL, 0, rx, rx_len);
+    return desfire_native_command_payload(dev, command, NULL, 0, rx, rx_capacity, rx_len);
 }
 
 static uint8_t nxp_read_version(const rfalNfcDevice *dev,
@@ -364,7 +355,7 @@ static uint8_t nxp_read_version(const rfalNfcDevice *dev,
         uint8_t command = i == 0 ? 0x60 : 0xAF;
         uint16_t rx_len = 0;
         ReturnCode err = wrapped ?
-            desfire_native_command(dev, command, response, &rx_len) :
+            desfire_native_command(dev, command, response, sizeof(response), &rx_len) :
             t4t_native_transceive(dev, &command, 1U, response, 16U, &rx_len);
         uint16_t status_len = wrapped ? 2U : 1U;
         if (err != RFAL_ERR_NONE || rx_len < status_len) return 0;
@@ -390,7 +381,7 @@ static bool desfire_read_key_settings(const rfalNfcDevice *dev, uint8_t *flags,
 {
     uint8_t response[4];
     uint16_t rx_len = 0;
-    ReturnCode err = desfire_native_command(dev, 0x45, response, &rx_len);
+    ReturnCode err = desfire_native_command(dev, 0x45, response, sizeof(response), &rx_len);
     return err == RFAL_ERR_NONE && rx_len == sizeof(response) && response[2] == 0x91 &&
            response[3] == 0x00 &&
            nfc_desfire_key_settings_parse(response, 2, flags, max_keys, key_type);
@@ -404,7 +395,7 @@ static void desfire_read_key_versions(const rfalNfcDevice *dev, uint8_t max_keys
     for (uint8_t key = 0; key < max_keys; key++) {
         uint8_t response[3];
         uint16_t rx_len = 0;
-        ReturnCode err = desfire_native_command_payload(dev, 0x64, &key, 1, response, &rx_len);
+        ReturnCode err = desfire_native_command_payload(dev, 0x64, &key, 1, response, sizeof(response), &rx_len);
         if (err != RFAL_ERR_NONE || rx_len != sizeof(response) || response[1] != 0x91 ||
             response[2] != 0x00 ||
             !nfc_desfire_key_version_parse(response, 1, &versions[key]))
@@ -419,7 +410,7 @@ static bool desfire_authenticate_ex(const rfalNfcDevice *dev, uint8_t key_number
 {
     uint8_t response[10];
     uint16_t rx_len = 0;
-    if (desfire_native_command_payload(dev, command, &key_number, 1, response, &rx_len) !=
+    if (desfire_native_command_payload(dev, command, &key_number, 1, response, sizeof(response), &rx_len) !=
             RFAL_ERR_NONE ||
         rx_len != sizeof(response) || response[8] != 0x91 || response[9] != 0xAF)
         return false;
@@ -434,7 +425,7 @@ static bool desfire_authenticate_ex(const rfalNfcDevice *dev, uint8_t key_number
 
     rx_len = 0;
     if (desfire_native_command_payload(dev, 0xAF, request, sizeof(request),
-                                       response, &rx_len) != RFAL_ERR_NONE ||
+                                       response, sizeof(response), &rx_len) != RFAL_ERR_NONE ||
         rx_len != sizeof(response) || response[8] != 0x91 || response[9] != 0x00)
         return false;
     return nfc_ulc_auth_verify_ex(&session, key, key_size, response);
@@ -452,7 +443,7 @@ static bool desfire_authenticate_aes(const rfalNfcDevice *dev,
     uint8_t response[NFC_DESFIRE_AES_BLOCK_SIZE + 2U];
     uint16_t rx_len = 0;
     uint8_t key_number = 0;
-    if (desfire_native_command_payload(dev, 0xAA, &key_number, 1U, response, &rx_len) !=
+    if (desfire_native_command_payload(dev, 0xAA, &key_number, 1U, response, sizeof(response), &rx_len) !=
             RFAL_ERR_NONE || rx_len != sizeof(response) ||
         response[NFC_DESFIRE_AES_BLOCK_SIZE] != 0x91 ||
         response[NFC_DESFIRE_AES_BLOCK_SIZE + 1U] != 0xAF)
@@ -467,7 +458,7 @@ static bool desfire_authenticate_aes(const rfalNfcDevice *dev,
 
     rx_len = 0;
     if (desfire_native_command_payload(dev, 0xAF, request, sizeof(request),
-                                       response, &rx_len) != RFAL_ERR_NONE ||
+                                       response, sizeof(response), &rx_len) != RFAL_ERR_NONE ||
         rx_len != sizeof(response) || response[NFC_DESFIRE_AES_BLOCK_SIZE] != 0x91 ||
         response[NFC_DESFIRE_AES_BLOCK_SIZE + 1U] != 0x00)
         return false;
@@ -496,7 +487,7 @@ static bool desfire_read_file_chunk(const rfalNfcDevice *dev, uint8_t command,
     uint16_t rx_len = 0;
     if (data_len == 0 || data_len > NFC_DESFIRE_READ_CHUNK ||
         desfire_native_command_payload(dev, command, request, request_len,
-                                       response, &rx_len) != RFAL_ERR_NONE ||
+                                       response, sizeof(response), &rx_len) != RFAL_ERR_NONE ||
         rx_len != data_len + 2U || response[data_len] != 0x91 ||
         response[data_len + 1U] != 0x00)
         return false;
@@ -578,7 +569,7 @@ static void desfire_read_metadata(const rfalNfcDevice *dev)
     desfire_authenticate_any(dev, auth_key, auth_key_size);
 
     uint16_t rx_len = 0;
-    ReturnCode err = desfire_native_command(dev, 0x6A, response, &rx_len);
+    ReturnCode err = desfire_native_command(dev, 0x6A, response, sizeof(response), &rx_len);
     if (err == RFAL_ERR_NONE && rx_len >= 2U &&
         response[rx_len - 2U] == 0x91 && response[rx_len - 1U] == 0x00) {
         size_t count = 0;
@@ -588,7 +579,7 @@ static void desfire_read_metadata(const rfalNfcDevice *dev)
     }
 
     rx_len = 0;
-    err = desfire_native_command(dev, 0x6E, response, &rx_len);
+    err = desfire_native_command(dev, 0x6E, response, sizeof(response), &rx_len);
     if (err == RFAL_ERR_NONE && rx_len == 5U && response[3] == 0x91 &&
         response[4] == 0x00)
         ctx->desfire.free_valid = nfc_desfire_free_memory_parse(
@@ -603,7 +594,7 @@ static void desfire_read_metadata(const rfalNfcDevice *dev)
     for (uint8_t app = 0; app < ctx->desfire.app_count; app++) {
         rx_len = 0;
         err = desfire_native_command_payload(dev, 0x5A, ctx->desfire.app_ids[app],
-                                             NFC_DESFIRE_APP_ID_SIZE, response, &rx_len);
+                                             NFC_DESFIRE_APP_ID_SIZE, response, sizeof(response), &rx_len);
         if (err != RFAL_ERR_NONE || rx_len != 2U || response[0] != 0x91 ||
             response[1] != 0x00) {
             m1_wdt_reset();
@@ -621,7 +612,7 @@ static void desfire_read_metadata(const rfalNfcDevice *dev)
         }
 
         rx_len = 0;
-        err = desfire_native_command(dev, 0x6F, response, &rx_len);
+        err = desfire_native_command(dev, 0x6F, response, sizeof(response), &rx_len);
         size_t file_count = 0;
         if (err != RFAL_ERR_NONE || rx_len < 2U || response[rx_len - 2U] != 0x91 ||
             response[rx_len - 1U] != 0x00 ||
@@ -635,7 +626,7 @@ static void desfire_read_metadata(const rfalNfcDevice *dev)
         for (uint8_t file = 0; file < ctx->desfire.file_counts[app]; file++) {
             uint8_t file_id = ctx->desfire.file_ids[app][file];
             rx_len = 0;
-            err = desfire_native_command_payload(dev, 0xF5, &file_id, 1, response, &rx_len);
+            err = desfire_native_command_payload(dev, 0xF5, &file_id, 1, response, sizeof(response), &rx_len);
             if (err == RFAL_ERR_NONE && rx_len >= 2U && response[rx_len - 2U] == 0x91 &&
                 response[rx_len - 1U] == 0x00) {
                 nfc_desfire_file_settings_info_t settings;
@@ -669,7 +660,7 @@ static bool m1_emv_get_data(const rfalNfcDevice *dev, uint16_t tag,
 {
     const uint8_t command[] = {0x80, 0xCA, (uint8_t)(tag >> 8), (uint8_t)tag, 0x00};
     uint16_t rx_len = 0;
-    return t4t_apdu_transceive(dev, command, sizeof(command), io, &rx_len) == RFAL_ERR_NONE &&
+    return t4t_apdu_transceive(dev, command, sizeof(command), io, sizeof(io), &rx_len) == RFAL_ERR_NONE &&
            nfc_emv_response_parse(io, rx_len, app);
 }
 
@@ -678,7 +669,7 @@ static bool m1_emv_read_record(const rfalNfcDevice *dev, uint8_t sfi, uint8_t re
 {
     const uint8_t command[] = {0x00, 0xB2, record, (uint8_t)((sfi << 3) | 0x04), 0x00};
     uint16_t rx_len = 0;
-    return t4t_apdu_transceive(dev, command, sizeof(command), io, &rx_len) == RFAL_ERR_NONE &&
+    return t4t_apdu_transceive(dev, command, sizeof(command), io, sizeof(io), &rx_len) == RFAL_ERR_NONE &&
            nfc_emv_response_parse(io, rx_len, app);
 }
 
@@ -694,7 +685,7 @@ static bool m1_emv_read(const rfalNfcDevice *dev)
     ctx->emv.pin_try_counter = 0xFFU;
     uint8_t io[262];
     uint16_t rx_len = 0;
-    if (t4t_apdu_transceive(dev, select_ppse, sizeof(select_ppse), io, &rx_len) != RFAL_ERR_NONE ||
+    if (t4t_apdu_transceive(dev, select_ppse, sizeof(select_ppse), io, sizeof(io), &rx_len) != RFAL_ERR_NONE ||
         !nfc_emv_response_parse(io, rx_len, &ctx->emv) ||
         !(ctx->emv.present & NFC_EMV_FIELD_AID))
         return false;
@@ -709,7 +700,7 @@ static bool m1_emv_read(const rfalNfcDevice *dev)
     memcpy(&io[5], ctx->emv.aid, aid_len);
     io[5U + aid_len] = 0;
     rx_len = 0;
-    if (t4t_apdu_transceive(dev, io, aid_len + 6U, io, &rx_len) == RFAL_ERR_NONE)
+    if (t4t_apdu_transceive(dev, io, aid_len + 6U, io, sizeof(io), &rx_len) == RFAL_ERR_NONE)
         nfc_emv_response_parse(io, rx_len, &ctx->emv);
 
     rx_len = 0;
@@ -717,7 +708,7 @@ static bool m1_emv_read(const rfalNfcDevice *dev)
     if (nfc_emv_build_gpo(ctx->emv.pdol,
                           (ctx->emv.present & NFC_EMV_FIELD_PDOL) ? ctx->emv.pdol_len : 0,
                           io, sizeof(io), &gpo_len) &&
-        t4t_apdu_transceive(dev, io, gpo_len, io, &rx_len) == RFAL_ERR_NONE)
+        t4t_apdu_transceive(dev, io, gpo_len, io, sizeof(io), &rx_len) == RFAL_ERR_NONE)
         nfc_emv_response_parse(io, rx_len, &ctx->emv);
 
     uint8_t records = 0;
@@ -755,7 +746,7 @@ extra:
                 0x00, 0xB2, record, (uint8_t)((ctx->emv.log_sfi << 3) | 0x04), 0x00,
             };
             rx_len = 0;
-            if (t4t_apdu_transceive(dev, command, sizeof(command), io, &rx_len) !=
+            if (t4t_apdu_transceive(dev, command, sizeof(command), io, sizeof(io), &rx_len) !=
                     RFAL_ERR_NONE || rx_len < 2U ||
                 io[rx_len - 2U] != 0x90U || io[rx_len - 1U] != 0x00U)
                 break;
@@ -792,15 +783,15 @@ static void m1_t4t_read_ndef(const rfalNfcDevice *dev)
     uint8_t rx[260];
     uint16_t rx_len = 0;
 
-    if (t4t_apdu_transceive(dev, select_app, sizeof(select_app), rx, &rx_len) != RFAL_ERR_NONE ||
+    if (t4t_apdu_transceive(dev, select_app, sizeof(select_app), rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
         !t4t_status_success(rx, rx_len))
         return;
-    if (t4t_apdu_transceive(dev, select_ndef, sizeof(select_ndef), rx, &rx_len) != RFAL_ERR_NONE ||
+    if (t4t_apdu_transceive(dev, select_ndef, sizeof(select_ndef), rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
         !t4t_status_success(rx, rx_len))
         return;
 
     const uint8_t read_len[] = {0x00, 0xB0, 0x00, 0x00, 0x02};
-    if (t4t_apdu_transceive(dev, read_len, sizeof(read_len), rx, &rx_len) != RFAL_ERR_NONE ||
+    if (t4t_apdu_transceive(dev, read_len, sizeof(read_len), rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
         rx_len < 4 || !t4t_status_success(rx, rx_len))
         return;
 
@@ -812,7 +803,7 @@ static void m1_t4t_read_ndef(const rfalNfcDevice *dev)
         uint16_t chunk = ndef_len - offset;
         if (chunk > 32) chunk = 32;
         read_cmd[4] = (uint8_t)chunk;
-        if (t4t_apdu_transceive(dev, read_cmd, sizeof(read_cmd), rx, &rx_len) != RFAL_ERR_NONE ||
+        if (t4t_apdu_transceive(dev, read_cmd, sizeof(read_cmd), rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
             rx_len != chunk + 2 || !t4t_status_success(rx, rx_len))
             return;
         memcpy(&g_nfc_dump_buf[offset], rx, chunk);
@@ -836,15 +827,15 @@ ReturnCode nfc_poller_t4t_write_ndef(const uint8_t *data, uint16_t length)
     if (err != RFAL_ERR_NONE) return err;
     uint8_t rx[260];
     uint16_t rx_len = 0;
-    if (t4t_apdu_transceive(dev, select_app, sizeof(select_app), rx, &rx_len) != RFAL_ERR_NONE ||
+    if (t4t_apdu_transceive(dev, select_app, sizeof(select_app), rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
         !t4t_status_success(rx, rx_len))
         return RFAL_ERR_PROTO;
     rx_len = 0;
-    if (t4t_apdu_transceive(dev, select_cc, sizeof(select_cc), rx, &rx_len) != RFAL_ERR_NONE ||
+    if (t4t_apdu_transceive(dev, select_cc, sizeof(select_cc), rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
         !t4t_status_success(rx, rx_len))
         return RFAL_ERR_PROTO;
     rx_len = 0;
-    if (t4t_apdu_transceive(dev, read_cc, sizeof(read_cc), rx, &rx_len) != RFAL_ERR_NONE ||
+    if (t4t_apdu_transceive(dev, read_cc, sizeof(read_cc), rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
         rx_len != 17U || !t4t_status_success(rx, rx_len) ||
         !nfc_ndef_t4t_write_capacity(rx, 15U, length))
         return RFAL_ERR_PARAM;
@@ -852,7 +843,7 @@ ReturnCode nfc_poller_t4t_write_ndef(const uint8_t *data, uint16_t length)
     if (max_write == 0) return RFAL_ERR_PARAM;
 
     rx_len = 0;
-    if (t4t_apdu_transceive(dev, select_ndef, sizeof(select_ndef), rx, &rx_len) != RFAL_ERR_NONE ||
+    if (t4t_apdu_transceive(dev, select_ndef, sizeof(select_ndef), rx, sizeof(rx), &rx_len) != RFAL_ERR_NONE ||
         !t4t_status_success(rx, rx_len))
         return RFAL_ERR_PROTO;
     uint16_t offset = 0;
@@ -865,7 +856,7 @@ ReturnCode nfc_poller_t4t_write_ndef(const uint8_t *data, uint16_t length)
                               (uint8_t)file_offset, (uint8_t)chunk};
         memcpy(&update[5], data + offset, chunk);
         rx_len = 0;
-        err = t4t_apdu_transceive(dev, update, chunk + 5U, rx, &rx_len);
+        err = t4t_apdu_transceive(dev, update, chunk + 5U, rx, sizeof(rx), &rx_len);
         if (err != RFAL_ERR_NONE || !t4t_status_success(rx, rx_len))
             return err == RFAL_ERR_NONE ? RFAL_ERR_PROTO : err;
         offset += chunk;
@@ -875,7 +866,7 @@ ReturnCode nfc_poller_t4t_write_ndef(const uint8_t *data, uint16_t length)
     uint8_t commit_len[] = {0x00, 0xD6, 0x00, 0x00, 0x02,
                             (uint8_t)(length >> 8), (uint8_t)length};
     rx_len = 0;
-    err = t4t_apdu_transceive(dev, commit_len, sizeof(commit_len), rx, &rx_len);
+    err = t4t_apdu_transceive(dev, commit_len, sizeof(commit_len), rx, sizeof(rx), &rx_len);
     return err == RFAL_ERR_NONE && !t4t_status_success(rx, rx_len) ? RFAL_ERR_PROTO : err;
 }
 

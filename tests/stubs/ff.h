@@ -231,12 +231,17 @@ static inline FRESULT f_getfree(const char *path, DWORD *nclust, FATFS **fatfs)
 }
 
 FRESULT ff_stub_rename_result __attribute__((weak)) = FR_OK;
+int ff_stub_rename_fail_call __attribute__((weak)) = 0;
+int ff_stub_rename_call_count __attribute__((weak)) = 0;
 
 static inline FRESULT f_rename(const char *old_name, const char *new_name)
 {
 	if (!old_name || !new_name) return FR_DISK_ERR;
+	ff_stub_rename_call_count++;
 	if (ff_stub_rename_result != FR_OK) return ff_stub_rename_result;
-	return (rename(old_name, new_name) == 0) ? FR_OK : FR_DISK_ERR;
+	if (ff_stub_rename_fail_call == ff_stub_rename_call_count) return FR_DISK_ERR;
+	return (rename(old_name, new_name) == 0) ? FR_OK :
+	       (errno == ENOENT ? FR_NO_FILE : FR_DISK_ERR);
 }
 
 #endif /* FF_H_STUB */

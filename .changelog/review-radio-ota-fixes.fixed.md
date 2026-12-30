@@ -1,0 +1,1 @@
+**Radio and OTA review fixes** — Bound every ISO-DEP response copy to its destination; insert an idle slot instead of replaying an exhausted LF-RAW bank; retain NFC fields only after a successful exchange with a current activated device; and use shared backup/rollback file replacement so failed OTA renames preserve existing assets.

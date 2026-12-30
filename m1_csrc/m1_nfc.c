@@ -6925,15 +6925,9 @@ static bool nfc_ulc_user_key_delete(const uint8_t target[16])
 		return false;
 	}
 
-	f_unlink(NFC_ULC_USER_DICT_BACKUP);
-	ok = f_rename(NFC_ULC_USER_DICT_PATH, NFC_ULC_USER_DICT_BACKUP) == FR_OK;
-	if (ok) ok = f_rename(NFC_ULC_USER_DICT_TEMP, NFC_ULC_USER_DICT_PATH) == FR_OK;
-	if (!ok) {
-		f_rename(NFC_ULC_USER_DICT_BACKUP, NFC_ULC_USER_DICT_PATH);
-		f_unlink(NFC_ULC_USER_DICT_TEMP);
+	if (!fs_replace_file(NFC_ULC_USER_DICT_TEMP, NFC_ULC_USER_DICT_PATH,
+	                     NFC_ULC_USER_DICT_BACKUP))
 		return false;
-	}
-	f_unlink(NFC_ULC_USER_DICT_BACKUP);
 	uint8_t active[16];
 	if (nfc_ctx_get_auth_key(active, NFC_AUTH_KEY_ULC) && memcmp(active, target, 16) == 0)
 		nfc_ctx_clear_auth_key();

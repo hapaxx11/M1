@@ -22,6 +22,19 @@ void tearDown(void) { }
 
 /* --- Positive cases: all known Classic SAK values --- */
 
+void test_apdu_copy_rejects_oversized_response_before_writing(void)
+{
+    uint8_t destination[8];
+    uint8_t source[16];
+    memset(destination, 0xA5, sizeof(destination));
+    memset(source, 0x5A, sizeof(source));
+    TEST_ASSERT_FALSE(nfc_copy_bounded(destination, sizeof(destination), source, sizeof(source)));
+    TEST_ASSERT_EQUAL_HEX8(0xA5, destination[0]);
+    TEST_ASSERT_TRUE(nfc_copy_bounded(destination, sizeof(destination), source, 8));
+    TEST_ASSERT_EQUAL_HEX8(0x5A, destination[7]);
+    TEST_ASSERT_FALSE(nfc_copy_bounded(NULL, 8, source, 1));
+}
+
 void test_classic_1k_tnp3xxx(void)
 {
     TEST_ASSERT_TRUE(mfc_is_classic_sak(0x01));
@@ -512,6 +525,8 @@ void test_emv_transaction_log_decode_is_bounded(void)
 int main(void)
 {
     UNITY_BEGIN();
+
+    RUN_TEST(test_apdu_copy_rejects_oversized_response_before_writing);
 
     /* Positive cases */
     RUN_TEST(test_classic_1k_tnp3xxx);

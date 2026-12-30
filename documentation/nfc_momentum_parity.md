@@ -113,8 +113,8 @@ logs.
 
 FeliCa reads capture the Lite/Lite-S ID block (`0x82`) after ordinary data blocks
 and store it as Momentum-compatible block 130 with an explicit validity bit.
-The current combined build uses 1,047,512 bytes of FLASH (40 bytes free) and
-638,992 bytes of RAM, including 56 bytes for Ultralight signature/counter/tearing/authentication persistence; including 8 bytes for the enlarged authentication session and 16 bytes for Classic key-type masks; the full IR-library archive contains 1,565 files and 1,453,303 bytes; essentials contains 127 files and 519,261 bytes. All 332 host tests and 385 Python lifecycle/fixture tests pass on this source.
+The current combined build uses 1,047,552 bytes of FLASH (0 bytes free) and
+638,992 bytes of RAM, including 56 bytes for Ultralight signature/counter/tearing/authentication persistence; including 8 bytes for the enlarged authentication session and 16 bytes for Classic key-type masks; the full IR-library archive contains 1,565 files and 1,453,303 bytes; essentials contains 127 files and 519,261 bytes. All 333 host tests and 385 Python lifecycle/fixture tests pass on this source.
 Saved ATS host tests verify exact RFAL listener output, but external-reader ATS
 interoperability still requires a compatible reader fixture.
 

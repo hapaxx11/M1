@@ -202,8 +202,10 @@ Hapax OTA derives `m1-assets-essential.zip` from the selected firmware URL, down
 before offering the update, and calls `m1_ota_assets_install()`. That stored-ZIP reader
 accepts only apps, NFC resources, `IR/Universal/`, and `SubGHz/models_db/models.txt`,
 skips `SOURCES/`, rejects unsafe/unknown paths and compressed or truncated entries, and
-verifies each file CRC before renaming its temporary output. It removes the downloaded
-archive and preserves unrelated files. `tests/test_ota_assets.c` uses the host FatFS
+verifies each file CRC before calling the shared `fs_replace_file()` helper. OTA, pager
+history, HiTag2 storage, and ULC dictionary deletion use the same backup/rollback
+replacement, so a failed replacement rename preserves the existing file. OTA removes
+the downloaded archive and preserves unrelated files. `tests/test_ota_assets.c` uses the host FatFS
 adapter to exercise real writes, abort cleanup, source skipping, and malformed input.
 Shared STM32/ESP32 download helpers own source/release loading, ESP32 acquire/deinit/
 release order, progress, confirmation, errors, and success screens; keep both callers on

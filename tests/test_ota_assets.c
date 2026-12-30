@@ -12,6 +12,8 @@
 #include <unistd.h>
 
 extern uint32_t espnow_ft_crc32(uint32_t crc, const uint8_t *data, size_t len);
+extern int ff_stub_rename_fail_call;
+extern int ff_stub_rename_call_count;
 
 void m1_wdt_reset(void) {}
 
@@ -40,6 +42,8 @@ void setUp(void)
     snprintf(s_temp, sizeof(s_temp), "%s", directory);
     TEST_ASSERT_EQUAL_INT(0, chdir(directory));
     snprintf(s_root, sizeof(s_root), "0:/");
+    ff_stub_rename_fail_call = 0;
+    ff_stub_rename_call_count = 0;
     TEST_ASSERT_EQUAL_INT(0, mkdir("0:", 0700));
     const char *directories[] = {
         "apps", "apps/Games", "NFC", "NFC/assets", "IR", "IR/Universal",
@@ -55,7 +59,7 @@ void setUp(void)
 void tearDown(void)
 {
     const char *files[] = {
-        "archive.zip", "ota_asset.tmp", "apps/Games/test.m1app", "NFC/assets/test.nfc",
+        "archive.zip", "t", "b", "apps/Games/test.m1app", "NFC/assets/test.nfc",
         "IR/Universal/tv.ir", "SubGHz/models_db/models.txt", "SOURCES/COPYING.txt",
     };
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
@@ -220,7 +224,7 @@ static void test_installs_stored_essentials_and_skips_sources(void)
     assert_file("IR/Universal/tv.ir", "remote");
     assert_file("SubGHz/models_db/models.txt", "models");
     assert_no_file("archive.zip");
-    assert_no_file("ota_asset.tmp");
+    assert_no_file("t");
 }
 
 static void test_skips_source_notices(void)
@@ -242,7 +246,7 @@ static void assert_rejected_entry(const char *path)
     fixture_zip_t zip;
     build_zip(&zip, &entry, 1);
     TEST_ASSERT_FALSE(install_zip(&zip, zip.size));
-    assert_no_file("ota_asset.tmp");
+    assert_no_file("t");
 }
 
 static void test_rejects_unsafe_or_unapproved_destinations(void)
@@ -277,7 +281,25 @@ static void test_crc_mismatch_aborts_without_committing(void)
     zip.data[17] = 0x12;
     TEST_ASSERT_FALSE(install_zip(&zip, zip.size));
     assert_no_file("apps/Games/test.m1app");
-    assert_no_file("ota_asset.tmp");
+    assert_no_file("t");
+}
+
+static void test_rename_failure_restores_existing_asset(void)
+{
+    const char *original = "old";
+    FILE *file = fopen("0:/apps/Games/test.m1app", "wb");
+    TEST_ASSERT_NOT_NULL(file);
+    TEST_ASSERT_EQUAL_size_t(strlen(original), fwrite(original, 1, strlen(original), file));
+    TEST_ASSERT_EQUAL_INT(0, fclose(file));
+
+    const fixture_entry_t entry = { "apps/Games/test.m1app", "abcd" };
+    fixture_zip_t zip;
+    build_zip(&zip, &entry, 1);
+    ff_stub_rename_fail_call = 2;
+    TEST_ASSERT_FALSE(install_zip(&zip, zip.size));
+    assert_file("apps/Games/test.m1app", original);
+    assert_no_file("t");
+    assert_no_file("b");
 }
 
 int main(void)
@@ -289,5 +311,6 @@ int main(void)
     RUN_TEST(test_rejects_unsafe_or_unapproved_destinations);
     RUN_TEST(test_rejects_compressed_or_truncated_archives);
     RUN_TEST(test_crc_mismatch_aborts_without_committing);
+    RUN_TEST(test_rename_failure_restores_existing_asset);
     return UNITY_END();
 }

@@ -11,6 +11,7 @@
 #include "nfc_poller_helpers.h"
 #include <string.h>
 
+
 bool nfcv_parse_security_status(const uint8_t *response, uint16_t length,
                                 uint8_t expected_count, uint8_t *out)
 {

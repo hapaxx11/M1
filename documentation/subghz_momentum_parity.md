@@ -68,7 +68,7 @@ claiming off-air reception. `subghz-cli-chat` passes one-shot and interactive
 packet TX, continuous RX, Ctrl+C, and RPC recovery; no peer reception is claimed.
 `subghz-cli-encrypt` passes both M1 container commands, caller-IV verification,
 invalid/missing input, cleanup, and subsequent CLI RPC. The current build uses
-1,047,512 bytes of FLASH (40 bytes free) and 638,992 bytes of RAM.
+1,047,552 bytes of FLASH (0 bytes free) and 638,992 bytes of RAM.
 
 Live RF validation for every protocol requires corresponding external
 transmitters or receivers and is not inferred from host fixtures.

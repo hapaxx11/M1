@@ -53,7 +53,7 @@ bounded completion semantics.
 
 1. Validate RPC and local write/read-back on writable tags and protocol reception on matching fixtures.
 
-The `rfid-rpc-emulate` case passes two typed and one RAW saved-key load/start/stop session, duplicate-operation rejection, malformed-file handling, fixture cleanup, and re-entry. Automatic and PSK-only RPC reads also return bounded results. The corresponding build uses 1,047,512 bytes of FLASH (40 bytes free) and 638,992 bytes of RAM; the full IR-library archive contains 1,565 files and 1,453,303 bytes, while essentials contains 127 files and 519,261 bytes. All 332 host tests and 385 Python lifecycle/fixture tests pass on this source.
+The `rfid-rpc-emulate` case passes two typed and one RAW saved-key load/start/stop session, duplicate-operation rejection, malformed-file handling, fixture cleanup, and re-entry. Automatic and PSK-only RPC reads also return bounded results. The corresponding build uses 1,047,552 bytes of FLASH (0 bytes free) and 638,992 bytes of RAM; the full IR-library archive contains 1,565 files and 1,453,303 bytes, while essentials contains 127 files and 519,261 bytes. All 333 host tests and 385 Python lifecycle/fixture tests pass on this source.
 
 Carrier-specific reads and password-protected T5577 writing are implemented.
 

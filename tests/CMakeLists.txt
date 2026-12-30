@@ -3302,6 +3302,21 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME lfrfid_raw_file COMMAND test_lfrfid_raw_file)
 
+add_executable(test_lfrfid_raw_emulate
+    test_lfrfid_raw_emulate.c
+    ${M1_ROOT}/lfrfid/lfrfid_raw_emulate.c
+    ${M1_ROOT}/lfrfid/lfrfid_raw_file.c
+)
+target_include_directories(test_lfrfid_raw_emulate PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/lfrfid
+)
+target_link_libraries(test_lfrfid_raw_emulate PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_lfrfid_raw_emulate PRIVATE sanitizers)
+endif()
+add_test(NAME lfrfid_raw_emulate COMMAND test_lfrfid_raw_emulate)
+
 # ------------------------------------------------------------------
 # TIM5 calls ISR-safe FreeRTOS APIs, so its priority must not exceed the
 # kernel's syscall ceiling (numerically lower means higher priority).
@@ -3415,6 +3430,7 @@ add_test(NAME fw_source_releases COMMAND test_fw_source_releases)
 add_executable(test_ota_assets
     test_ota_assets.c
     ${M1_ROOT}/m1_csrc/m1_ota_assets.c
+    ${M1_ROOT}/m1_csrc/m1_file_util.c
     ${M1_ROOT}/m1_csrc/espnow_file_transfer.c
 )
 target_include_directories(test_ota_assets PRIVATE
@@ -5971,6 +5987,7 @@ add_executable(test_pager_history
     ${M1_ROOT}/Sub_Ghz/pager_history_format.c
     ${M1_ROOT}/Sub_Ghz/pocsag_receiver.c
     ${M1_ROOT}/m1_csrc/pager_history_storage.c
+    ${M1_ROOT}/m1_csrc/m1_file_util.c
 )
 target_compile_definitions(test_pager_history PRIVATE
     PAGER_HISTORY_PATH="/tmp/m1_pager_history_test.dat"
@@ -6482,6 +6499,7 @@ add_test(NAME hitag2_keys COMMAND test_hitag2_keys)
 add_executable(test_hitag2_key_store
     test_hitag2_key_store.c
     ${M1_ROOT}/m1_csrc/subghz_hitag2_key_store.c
+    ${M1_ROOT}/m1_csrc/m1_file_util.c
     ${M1_ROOT}/Sub_Ghz/subghz_hitag2_keys.c
     ${M1_ROOT}/Sub_Ghz/subghz_hitag2_hell.c
     ${M1_ROOT}/Sub_Ghz/subghz_bruteforce_job.c

@@ -4,6 +4,7 @@
 
 #include "ff.h"
 #include "pager_history_format.h"
+#include "m1_file_util.h"
 
 #include <string.h>
 
@@ -115,19 +116,6 @@ bool pager_history_storage_save(const pocsag_history_t *history)
         (void)f_unlink(PAGER_HISTORY_TEMP_PATH);
         return false;
     }
-    (void)f_unlink(PAGER_HISTORY_BACKUP_PATH);
-    if (had_previous && f_rename(PAGER_HISTORY_PATH, PAGER_HISTORY_BACKUP_PATH) != FR_OK)
-    {
-        (void)f_unlink(PAGER_HISTORY_TEMP_PATH);
-        return false;
-    }
-    if (f_rename(PAGER_HISTORY_TEMP_PATH, PAGER_HISTORY_PATH) != FR_OK)
-    {
-        if (had_previous)
-            (void)f_rename(PAGER_HISTORY_BACKUP_PATH, PAGER_HISTORY_PATH);
-        (void)f_unlink(PAGER_HISTORY_TEMP_PATH);
-        return false;
-    }
-    (void)f_unlink(PAGER_HISTORY_BACKUP_PATH);
-    return true;
+    return fs_replace_file(PAGER_HISTORY_TEMP_PATH, PAGER_HISTORY_PATH,
+                           PAGER_HISTORY_BACKUP_PATH);
 }

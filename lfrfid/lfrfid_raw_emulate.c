@@ -33,6 +33,7 @@ typedef struct {
 } lfrfid_raw_player_t;
 
 static lfrfid_raw_player_t s_player;
+static const Encoded_Data_t raw_idle[] = {{0x00040000UL, 100U}};
 
 static Encoded_Data_t *raw_bank(uint8_t bank)
 {
@@ -242,6 +243,8 @@ bool lfrfid_raw_emulate_advance(void)
     if (s_player.eof && s_player.bank_len[s_player.active_bank] == s_player.total_pulses)
         return true;
     if (s_player.eof) s_player.need_rewind = true;
+    lfrfid_encoded_data.data = (Encoded_Data_t *)raw_idle;
+    lfrfid_encoded_data.length = 1U;
     raw_refill_notify();
     return true;
 }

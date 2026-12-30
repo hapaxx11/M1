@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ff.h"
+#include "m1_file_util.h"
 #include "m1_wdt_hw.h"
 
 #define OTA_ZIP_LOCAL_SIZE 30U
@@ -13,7 +14,8 @@
 #define OTA_ASSET_CHUNK_SIZE 256U
 #define OTA_ASSET_MAX_ZIP_SIZE (1024UL * 1024UL)
 #define OTA_ASSET_ROOT "0:/"
-#define OTA_ASSET_TEMP_PATH OTA_ASSET_ROOT "ota_asset.tmp"
+#define OTA_ASSET_TEMP_PATH OTA_ASSET_ROOT "t"
+#define OTA_ASSET_BACKUP_PATH OTA_ASSET_ROOT "b"
 
 extern uint32_t espnow_ft_crc32(uint32_t crc, const uint8_t *data, size_t len);
 
@@ -99,16 +101,12 @@ static bool ota_open(FIL *output, const char *path,
 
 static bool ota_close(FIL *output, const char *temporary, const char *destination, bool commit)
 {
-    bool ok = f_close(output) == FR_OK;
-    if (!commit)
-        ok = false;
-    else if (ok) {
-        f_unlink(destination);
-        ok = f_rename(temporary, destination) == FR_OK;
-    }
-    if (!ok)
-        f_unlink(temporary);
-    return ok;
+    if (f_close(output) != FR_OK)
+        commit = false;
+    if (commit)
+        return fs_replace_file(temporary, destination, OTA_ASSET_BACKUP_PATH);
+    f_unlink(temporary);
+    return false;
 }
 
 static bool ota_install_entry(FIL *archive, const char *path,
@@ -143,8 +141,8 @@ bool m1_ota_assets_install(const char *zip_path)
     FIL archive;
     uint8_t header[OTA_ZIP_LOCAL_SIZE];
     uint32_t offset = 0;
-    uint16_t count = 0;
-    if (!zip_path || f_open(&archive, zip_path, FA_READ) != FR_OK)
+    uint8_t count = 0;
+    if (f_open(&archive, zip_path, FA_READ) != FR_OK)
         return false;
     uint32_t zip_size = f_size(&archive);
     bool valid = zip_size >= OTA_ZIP_LOCAL_SIZE + 22U &&
@@ -192,7 +190,7 @@ bool m1_ota_assets_install(const char *zip_path)
             valid = false;
             break;
         }
-        count += kind > 0;
+        count |= (uint8_t)kind;
         offset = data_offset + size;
     }
 

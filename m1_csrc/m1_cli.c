@@ -758,8 +758,6 @@ BaseType_t cmd_subghz(char *pconsole, size_t xWriteBufferLen,
 	return pdFALSE;
 }
 
-extern bool isNFCDeviceOk;
-
 static bool cli_nfc_raw_active;
 static nfc_apdu_protocol_t cli_nfc_raw_protocol;
 
@@ -973,7 +971,8 @@ static ReturnCode cli_nfc_apdu_run(const nfc_apdu_cli_request_t *request)
 	}
 
 cleanup:
-	if (request->raw_mode && request->keep_field && isNFCDeviceOk)
+	if (request->raw_mode && request->keep_field && err == RFAL_ERR_NONE && dev &&
+	    rfalNfcGetActiveDevice(&dev) == RFAL_ERR_NONE && dev)
 	{
 		cli_nfc_raw_active = true;
 		cli_nfc_raw_protocol = request->protocol;

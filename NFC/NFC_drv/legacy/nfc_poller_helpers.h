@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <string.h>
 
 /**
  * @brief Check whether a SAK byte indicates a MIFARE Classic variant.
@@ -25,6 +26,14 @@
  * @retval false SAK does not match
  */
 bool mfc_is_classic_sak(uint8_t sak);
+static inline bool nfc_copy_bounded(uint8_t *destination, uint16_t capacity,
+                                    const uint8_t *source, uint16_t length)
+{
+    if (!destination || !source || length > capacity)
+        return false;
+    memcpy(destination, source, length);
+    return true;
+}
 
 typedef struct {
     uint16_t block_count;
