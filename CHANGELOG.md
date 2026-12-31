@@ -250,6 +250,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sub-GHz: strict bounded CLI parsing** — replaced `sscanf`/`%n` parsing in TX, RX, carrier, and file commands with shared bounded token helpers. This preserves Momentum defaults and device-0 handling, rejects malformed/trailing input with unchanged outputs, and removes watchdog-prone scanner paths.
 - **Sub-GHz: replay watchdog and idle timeout** — Blocking TX now services the watchdog while waiting, aborts after ten seconds without events, returns an error, and performs normal queue/radio cleanup instead of resetting during CLI replay. Large Sub-GHz file-parser contexts use checked, bounded heap allocations to reduce CLI stack pressure.
 - **Settings: Update image browsing** — STM32 and ESP32 image pickers now open at the SD-card root so images can be selected from any folder.
+- **Release build:** Restored keyed firmware releases by retaining only the ESP32-C6
+  flasher-stub payloads used by M1, reclaiming about 56 KiB of STM32 flash. Release
+  and PR builds now use the same ARM toolchain, and PR CI exercises synthetic
+  release-shaped key data so flash regressions are caught before merge.
 
 ## [0.9.10.3] - 2026-12-24
 
