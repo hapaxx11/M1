@@ -12,6 +12,23 @@ SEGMENT = re.compile(
     re.DOTALL,
 )
 EXPECTED_SEGMENT_COUNT = 14
+C6_SEGMENT_COUNT = 2
+FIRST_NON_C6_TARGET = "    // esp32.json\n"
+C6_TARGET = "    // esp32c6.json\n"
+
+
+def select_c6_source(text: str) -> str:
+    first = text.find(FIRST_NON_C6_TARGET)
+    c6 = text.find(C6_TARGET)
+    if first < 0 or c6 < first:
+        raise ValueError("unrecognised ESP stub table layout")
+    empty = "    { .header = {0}, .segments = {{0}} },\n"
+    placeholders = (
+        "    // Unsupported on M1: ESP32, S2, C3, S3, C2, C5 and H2.\n"
+        + empty * 7 + "\n"
+    )
+    selected = text[:first] + placeholders + text[c6:]
+    return selected.replace("    {},\n", empty)
 
 
 def _length(out: bytearray, length: int) -> None:
@@ -147,7 +164,9 @@ def format_checksums(checksums: list[int]) -> str:
     )
 
 
-def compress_source(text: str) -> tuple[str, list[int], int, int]:
+def compress_source(
+        text: str, expected_segment_count: int = EXPECTED_SEGMENT_COUNT
+) -> tuple[str, list[int], int, int]:
     if ".stored_size" in text:
         raise ValueError("input already contains compressed segments; use the uncompressed upstream source")
 
@@ -174,20 +193,20 @@ def compress_source(text: str) -> tuple[str, list[int], int, int]:
         )
 
     result = SEGMENT.sub(replace, text)
-    if len(checksums) != EXPECTED_SEGMENT_COUNT:
-        raise ValueError(f"expected {EXPECTED_SEGMENT_COUNT} nonempty ESP stub segments, found {len(checksums)}")
+    if len(checksums) != expected_segment_count:
+        raise ValueError(f"expected {expected_segment_count} nonempty ESP stub segments, found {len(checksums)}")
     return result, checksums, original_total, stored_total
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Compress ESP ROM stub segments using LZ4 blocks")
+    parser = argparse.ArgumentParser(description="Retain and LZ4-compress the M1 ESP32-C6 ROM stub segments")
     parser.add_argument("input", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--checksum-output", type=Path)
     args = parser.parse_args()
 
     result, checksums, original_total, stored_total = compress_source(
-        args.input.read_text(encoding="utf-8"))
+        select_c6_source(args.input.read_text(encoding="utf-8")), C6_SEGMENT_COUNT)
     print(f"Original payload: {original_total} bytes")
     print(f"Stored payload: {stored_total} bytes")
     print(f"Saved: {original_total - stored_total} bytes ({100 * (original_total - stored_total) / original_total:.1f}%)")

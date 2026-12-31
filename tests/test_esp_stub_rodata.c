@@ -2,8 +2,8 @@
 /*
  * Regression guard for the ESP32 flasher-stub RAM reduction (issue #747).
  *
- * The ~91 KB `esp_stub[]` table in Esp32_serial_flasher/src/esp_stubs.c must
- * live in flash (.rodata), NOT in RAM (.data).  It only lands in flash when
+ * The ESP32-C6 payloads in Esp32_serial_flasher/src/esp_stubs.c must
+ * live in flash (.rodata), NOT in RAM (.data).  They only land in flash when
  * BOTH of the following hold:
  *
  *   1. `esp_loader_bin_segment_t.data` is declared `const uint8_t *`
@@ -13,8 +13,7 @@
  *
  * If a future regeneration of the auto-generated esp_stubs.c drops `const`
  * from the compound literals, or the header field loses `const`, the stub
- * payloads silently move back into .data and RAM usage jumps ~91 KB (from
- * ~85.8% back to ~99.98%, overflowing the STM32H573 RAM budget).
+ * payloads silently move back into .data and consume the STM32H573 RAM budget.
  *
  * This host-side test parses the two source files as text and fails if either
  * const qualifier is missing. The separate test_lz4_block suite compiles the
@@ -67,11 +66,9 @@ static void test_stub_payloads_are_const(void)
     TEST_ASSERT_TRUE_MESSAGE(
         has_const, "expected const-qualified stub payload compound literals");
 
-    /* A non-const `.data = (uint8_t[])` would place ~91 KB in RAM. */
     TEST_ASSERT_FALSE_MESSAGE(
         has_nonconst,
-        "esp_stubs.c has a non-const stub payload — this pushes ~91 KB into "
-        "RAM (.data) and overflows the STM32H573 RAM budget");
+        "esp_stubs.c has a non-const stub payload that would move into RAM");
 }
 
 /* The segment `data` field must be const for the compound literals to bind

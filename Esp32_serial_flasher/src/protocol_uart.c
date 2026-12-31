@@ -88,6 +88,10 @@ static esp_loader_error_t loader_write_stub_segment(const esp_loader_bin_segment
 
 esp_loader_error_t loader_run_stub(target_chip_t target)
 {
+    if (target != ESP32C6_CHIP) {
+        return ESP_LOADER_ERROR_UNSUPPORTED_CHIP;
+    }
+
     esp_loader_error_t err;
     const esp_stub_t *stub = &esp_stub[target];
 

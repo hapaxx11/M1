@@ -90,7 +90,7 @@ typedef struct {
     uint32_t size;
     uint32_t stored_size; /* LZ4 byte count, or zero for an uncompressed segment. */
     /* M1 LOCAL MODIFICATION (issue #747) — do not remove during upgrades.
-     * `const` keeps the ~91 KB `esp_stub[]` payloads in flash (.rodata)
+     * `const` keeps the ESP32-C6 `esp_stub[]` payloads in flash (.rodata)
      * instead of RAM (.data).  See esp_stubs.c and the Local Modification
      * Registry in .github/skills/vendored-deps/SKILL.md. */
     const uint8_t *data;
