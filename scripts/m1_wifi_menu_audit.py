@@ -117,12 +117,36 @@ def _wait_title(client: M1Hil, expected: int, timeout_s: float) -> bytes:
         time.sleep(0.1)
 
 
-MAIN_MENU_TITLE_CRC = 0xACFBC90D
+MAIN_MENU_LOGO_CRC = 0x4C70D5D8
+
+
+def _main_menu_logo_crc(framebuffer: bytes) -> int:
+    region = bytes(
+        (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+        for y in range(24, 40)
+        for x in range(48)
+    )
+    return zlib.crc32(region)
+
+
+def _main_menu_ready(framebuffer: bytes) -> bool:
+    return len(framebuffer) == 1024 and _main_menu_logo_crc(framebuffer) == MAIN_MENU_LOGO_CRC
+
+
+def _wait_main_menu(client: M1Hil, timeout_s: float = 5.0) -> bytes:
+    deadline = time.monotonic() + timeout_s
+    while True:
+        current = _frame(client)
+        if _main_menu_ready(current):
+            return current
+        if time.monotonic() >= deadline:
+            raise AssertionError("main menu did not render before timeout")
+        time.sleep(0.1)
 
 
 def _open_main_menu(client: M1Hil, timeout_s: float = 20.0) -> bytes:
     current = _frame(client)
-    if _title_crc(current) == MAIN_MENU_TITLE_CRC:
+    if _main_menu_ready(current):
         return current
 
     deadline = time.monotonic() + timeout_s
@@ -130,7 +154,7 @@ def _open_main_menu(client: M1Hil, timeout_s: float = 20.0) -> bytes:
         previous = current
         _click(client, "ok")
         current = _wait_change(client, previous, 4.0)
-        if _title_crc(current) == MAIN_MENU_TITLE_CRC:
+        if _main_menu_ready(current):
             return current
         time.sleep(0.2)
     raise AssertionError("main menu did not become ready before timeout")
@@ -248,7 +272,7 @@ def _check_saved_network_hint(client: M1Hil) -> None:
         _click(client, "back")
         _wait_title(client, wifi_title, 5.0)
         _click(client, "back")
-        _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
+        _wait_main_menu(client, 5.0)
         raise HILSkip("no saved networks; add one to verify the RIGHT=BOOT hint")
     _click(client, "back")
     _wait_title(client, general_title, 5.0)
@@ -303,7 +327,7 @@ def run_boot_autoconnect_toggle(client: M1Hil) -> str:
             _click(client, "back")
             _wait_title(client, wifi_title, 5.0)
             _click(client, "back")
-            _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
+            _wait_main_menu(client, 5.0)
             raise HILSkip("no primary saved network; select one in Saved Networks first")
 
         if changed == original:
@@ -322,7 +346,7 @@ def run_boot_autoconnect_toggle(client: M1Hil) -> str:
         _click(client, "back")
         _wait_title(client, wifi_title, 5.0)
         _click(client, "back")
-        _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
+        _wait_main_menu(client, 5.0)
     finally:
         try:
             client.close()

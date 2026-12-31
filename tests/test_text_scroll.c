@@ -117,6 +117,14 @@ void test_value_position_keeps_full_mode_names_and_arrows_in_bounds(void)
     TEST_ASSERT_EQUAL_UINT8(4, text_scroll_value_x(20, 18));
 }
 
+void test_crowded_config_rows_use_compact_font_before_arrows_overflow(void)
+{
+    TEST_ASSERT_FALSE(text_scroll_compact_row(122, 60, 35));
+    TEST_ASSERT_TRUE(text_scroll_compact_row(122, 66, 47));
+    TEST_ASSERT_FALSE(text_scroll_compact_row(122, 40, 20));
+    TEST_ASSERT_TRUE(text_scroll_compact_row(58, 40, 20));
+}
+
 void test_timed_advance_uses_momentum_interval(void)
 {
     TEST_ASSERT_EQUAL_UINT32(7, text_scroll_advance(7, TEXT_SCROLL_INTERVAL_MS - 1U));
@@ -138,6 +146,7 @@ int main(void)
     RUN_TEST(test_standard_cycles_forward_and_reveals_tail);
     RUN_TEST(test_large_position_wraps_without_overflow);
     RUN_TEST(test_value_position_keeps_full_mode_names_and_arrows_in_bounds);
+    RUN_TEST(test_crowded_config_rows_use_compact_font_before_arrows_overflow);
     RUN_TEST(test_timed_advance_uses_momentum_interval);
     return UNITY_END();
 }

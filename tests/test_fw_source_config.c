@@ -31,6 +31,12 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size,
     return HTTP_OK;
 }
 
+http_status_t http_get_releases(const char *url, char *response_buf, uint16_t buf_size,
+                                uint8_t timeout_sec)
+{
+    return http_get(url, response_buf, buf_size, timeout_sec);
+}
+
 void setUp(void)
 {
     strcpy(s_temp_dir, "/tmp/m1-fwsrc-XXXXXX");

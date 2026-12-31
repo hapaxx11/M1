@@ -41,7 +41,7 @@ void m1app_set_keyboard_service_callback(void (*callback)(void))
 	s_keyboard_service_callback = callback;
 }
 
-#define M1_VIRTUAL_KB_FONT_N			u8g2_font_squeezed_r7_tr //u8g2_font_6x10_tf // u8g2_font_5x8_tf, u8g2_font_7x13_tf
+#define M1_VIRTUAL_KB_FONT_N			u8g2_font_NokiaSmallPlain_tf
 
 #define M1_VIRTUAL_KB_FONT_SIZE_5x8		0
 #define M1_VIRTUAL_KB_FONT_SIZE_6x10	1

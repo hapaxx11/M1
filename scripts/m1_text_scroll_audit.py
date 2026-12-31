@@ -13,11 +13,11 @@ from m1_wifi_menu_audit import _click, _frame, _wait_change
 
 
 TEXT_SCROLL_FILENAMES = (
-    b"/zz_hil_prefix_alpha_tail.txt",
-    b"/zz_hil_prefix_omega_tail.txt",
+    b"/zzzzzz_hil_prefix_alpha_tail.txt",
+    b"/zzzzzz_hil_prefix_omega_tail.txt",
 )
-OMEGA_SUFFIX_ROW_CRCS = (0x8DFF4CE7,)
-SMALL_TEXT_SIZE_ROW_CRC = 0x2750ABA4
+OMEGA_SUFFIX_ROW_CRCS = (0x99659191,)
+SMALL_TEXT_SIZE_ROW_CRC = 0xB7304401
 
 
 def _selected_row(frame: bytes) -> bytes:

@@ -106,6 +106,7 @@ class TestRegistry(unittest.TestCase):
             mock.patch.object(wifi_audit, "_title_crc", return_value=123),
             mock.patch.object(wifi_audit, "_reboot_wifi", return_value=rebooted),
             mock.patch.object(wifi_audit, "_wait_title") as wait_title,
+            mock.patch.object(wifi_audit, "_wait_main_menu") as wait_main,
             mock.patch.object(wifi_audit, "_click") as click,
         ):
             result = wifi_audit.run_boot_autoconnect_toggle(client)
@@ -115,7 +116,8 @@ class TestRegistry(unittest.TestCase):
                          select.call_args_list)
         self.assertEqual(1, click.call_args_list.count(mock.call(client, "ok")))
         self.assertEqual(1, click.call_args_list.count(mock.call(rebooted, "ok")))
-        self.assertEqual(2, wait_title.call_count)
+        self.assertEqual(1, wait_title.call_count)
+        wait_main.assert_called_once_with(rebooted, 5.0)
         rebooted.close.assert_called_once_with()
 
     def test_wifi_hint_check_leaves_wifi_menu_with_remembered_selections(self):
@@ -301,7 +303,8 @@ class TestRegistry(unittest.TestCase):
                               side_effect=lambda frame: title_crc[frame]),
             mock.patch.object(wifi_audit, "_wait_title",
                               side_effect=(AssertionError("picker remains open"),
-                                           b"general", b"wifi", b"main")),
+                                           b"general", b"wifi")),
+            mock.patch.object(wifi_audit, "_wait_main_menu", return_value=b"main") as wait_main,
             mock.patch.object(wifi_audit, "_click") as click,
             mock.patch.object(wifi_audit, "_reboot_wifi", return_value=recovered) as reboot,
             mock.patch.object(wifi_audit, "connect", return_value=mock.MagicMock()),
@@ -311,6 +314,7 @@ class TestRegistry(unittest.TestCase):
 
         self.assertEqual(3, click.call_args_list.count(mock.call(client, "back")))
         reboot.assert_called_once()
+        wait_main.assert_called_once_with(client, 5.0)
         self.assertNotIn(mock.call(recovered, "ok"), click.call_args_list)
 
     def test_explicit_hil_skip_does_not_trigger_recovery(self):
@@ -2461,11 +2465,16 @@ class TestTransmitReview(unittest.TestCase):
             mock.patch.object(settings_audit, "_title_crc", return_value=1),
             mock.patch.object(settings_audit, "_click") as click,
             mock.patch.object(settings_audit, "_wait_change",
-                              side_effect=[b"medium", b"large", b"small"]),
+                              side_effect=[b"medium", b"medium-scrolled", b"medium-reentry"] +
+                                          [f"row{i}".encode() for i in range(7)] +
+                                          [b"large", b"small"]),
             mock.patch.object(settings_audit, "_wait_title", return_value=b"settings"),
+            mock.patch("m1_text_scroll_audit._selected_row_crc",
+                       side_effect=lambda frame: settings_audit.MEDIUM_TEXT_SIZE_ROW_CRC
+                       if frame == b"medium" else 0),
         ):
             result = settings_audit.run_text_size(client)
-        self.assertIn("full cycle", result)
+        self.assertIn("selected-label animation", result)
         self.assertEqual(3, click.call_args_list.count(mock.call(client, "right")))
         click.assert_any_call(client, "back")
         client.info.assert_called_once_with()
@@ -3032,13 +3041,25 @@ class TestRecovery(unittest.TestCase):
     def tearDown(self):
         self._menu_ready_patch.stop()
 
+    def test_main_menu_logo_ignores_battery_and_charging_pixels(self):
+        frame = bytearray(1024)
+        frame[3 * 128] = 1
+        changed_status = frame.copy()
+        changed_status[:48] = b"\xFF" * 48
+        self.assertEqual(wifi_audit._main_menu_logo_crc(bytes(frame)),
+                         wifi_audit._main_menu_logo_crc(bytes(changed_status)))
+        with mock.patch.object(wifi_audit, "_main_menu_logo_crc",
+                               return_value=wifi_audit.MAIN_MENU_LOGO_CRC):
+            self.assertTrue(wifi_audit._main_menu_ready(bytes(frame)))
+        self.assertFalse(wifi_audit._main_menu_ready(bytes(1024)))
+        self.assertFalse(wifi_audit._main_menu_ready(b"short"))
+
     def test_early_rpc_success_still_waits_for_main_menu(self):
         client = mock.MagicMock()
         home, main = b"home", b"main"
         with (
             mock.patch.object(wifi_audit, "_frame", side_effect=[home, main]),
-            mock.patch.object(wifi_audit, "_title_crc",
-                              side_effect=[0, wifi_audit.MAIN_MENU_TITLE_CRC]),
+            mock.patch.object(wifi_audit, "_main_menu_ready", side_effect=[False, True]),
             mock.patch.object(wifi_audit, "_wait_change", return_value=main),
             mock.patch.object(wifi_audit, "_click") as click,
         ):

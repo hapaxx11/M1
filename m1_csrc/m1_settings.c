@@ -189,7 +189,7 @@ void settings_apply_orientation(uint8_t orient)
 /**
   * @brief  LCD & Notifications settings — config-style menu matching the
   *         SubGhz Config scene layout: no bottom bar, < > arrows on the
-  *         selected item to indicate L/R cycling, 8px rows from y=12.
+  *         selected item to indicate L/R cycling, font-aware rows from y=12.
   */
 /*============================================================================*/
 
@@ -308,9 +308,8 @@ void settings_lcd_and_notifications(void)
         {
             needs_redraw = 0;
 
-            const uint8_t item_h   = m1_menu_item_h();
-            const uint8_t text_ofs = item_h - 1;
-            const uint8_t visible  = M1_MENU_VIS(LCD_SETTINGS_ITEMS);
+            const uint8_t item_h  = m1_menu_item_h();
+            const uint8_t visible = M1_MENU_VIS(LCD_SETTINGS_ITEMS);
 
             m1_u8g2_firstpage();
             u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
@@ -325,36 +324,21 @@ void settings_lcd_and_notifications(void)
             /* Config items */
             u8g2_SetFont(&m1_u8g2, m1_menu_font());
 
-            /* Compute value x-position so the longest label never abuts
-             * its value — in medium/large fonts labels are wider, but
-             * keep it inside the text area so long values and arrows
-             * still fit before the scrollbar. */
-            u8g2_uint_t max_lw = 0;
-            for (uint8_t j = 0; j < LCD_SETTINGS_ITEMS; j++)
-            {
-                u8g2_uint_t w = u8g2_GetStrWidth(&m1_u8g2, lcd_cfg_labels[j]);
-                if (w > max_lw) max_lw = w;
-            }
-            u8g2_uint_t val_x_pref = 4 + max_lw + 4;   /* label start + max width + gap */
-            u8g2_uint_t val_x_max  = LCD_CFG_TEXT_W - 18; /* keep value/arrows within text area */
-            u8g2_uint_t val_x      = (val_x_pref < val_x_max) ? val_x_pref : val_x_max;
-            u8g2_uint_t arrow_x    = val_x - 6;         /* "<" one glyph-cell left       */
-
             for (uint8_t v = 0; v < visible && (scroll + v) < LCD_SETTINGS_ITEMS; v++)
             {
                 uint8_t i = scroll + v;
                 uint8_t y = LCD_CFG_AREA_TOP + v * item_h;
                 const char *val = lcd_cfg_get_value(i);
-                bool compact = (i == LCD_SET_TEXT_SCROLL);
-                u8g2_SetFont(&m1_u8g2, compact ? M1_DISP_SUB_MENU_FONT_N : m1_menu_font());
-                u8g2_uint_t row_val_x = val_x;
-                u8g2_uint_t row_arrow_x = arrow_x;
+                u8g2_uint_t lw = u8g2_GetStrWidth(&m1_u8g2, lcd_cfg_labels[i]);
                 u8g2_uint_t vw = u8g2_GetStrWidth(&m1_u8g2, val);
-                if (compact)
-                {
-                    row_val_x = text_scroll_value_x(LCD_CFG_TEXT_W, vw);
-                    row_arrow_x = (row_val_x >= 6) ? row_val_x - 6 : 0;
-                }
+                bool compact = i == LCD_SET_TEXT_SCROLL ||
+                               text_scroll_compact_row(LCD_CFG_TEXT_W, lw, vw);
+                u8g2_SetFont(&m1_u8g2, compact ? M1_DISP_SUB_MENU_FONT_N : m1_menu_font());
+                vw = u8g2_GetStrWidth(&m1_u8g2, val);
+                uint8_t text_ofs = m1_menu_text_baseline(item_h,
+                    u8g2_GetAscent(&m1_u8g2), u8g2_GetDescent(&m1_u8g2));
+                u8g2_uint_t row_val_x = text_scroll_value_x(LCD_CFG_TEXT_W, vw);
+                u8g2_uint_t row_arrow_x = (row_val_x >= 6) ? row_val_x - 6 : 0;
 
                 if (i == sel)
                 {
@@ -363,10 +347,13 @@ void settings_lcd_and_notifications(void)
                     u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
                 }
 
-                /* Label on left */
+                /* Keep the label and right-aligned value in separate bounds. */
+                u8g2_uint_t value_left = (i == sel) ? row_arrow_x : row_val_x;
+                u8g2_SetClipWindow(&m1_u8g2, 1, y,
+                                   value_left > 3 ? value_left - 2 : 1, y + item_h);
                 u8g2_DrawStr(&m1_u8g2, 4, y + text_ofs, lcd_cfg_labels[i]);
 
-                /* Value on right with < > arrows for selected item */
+                u8g2_SetClipWindow(&m1_u8g2, 1, y, 1 + LCD_CFG_TEXT_W, y + item_h);
                 if (i == sel)
                 {
                     u8g2_DrawStr(&m1_u8g2, row_arrow_x, y + text_ofs, "<");
@@ -378,6 +365,7 @@ void settings_lcd_and_notifications(void)
                     u8g2_DrawStr(&m1_u8g2, row_val_x, y + text_ofs, val);
                 }
 
+                u8g2_SetMaxClipWindow(&m1_u8g2);
                 u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
             }
 

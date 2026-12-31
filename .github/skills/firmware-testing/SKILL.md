@@ -214,7 +214,10 @@ the downloaded archive and preserves unrelated files. `tests/test_ota_assets.c` 
 adapter to exercise real writes, abort cleanup, source skipping, and malformed input.
 Shared STM32/ESP32 download helpers own source/release loading, ESP32 acquire/deinit/
 release order, progress, confirmation, errors, and success screens; keep both callers on
-those helpers. Live network download/install validation is separate from host file I/O.
+those helpers. `http_get_releases()` compacts JSON release-note `body` values incrementally
+while tracking raw response bytes separately, allowing release catalogs with notes larger
+than the retained-metadata buffer. `test_json_mini` covers arbitrary input splits, escapes,
+and output bounds; `test_esp32_rpc_http` covers the streaming integration. Live network download/install validation is separate from host file I/O.
 
 Before writing, query the SD-card directories and detect matching paths.
 Existing files must never be silently overwritten: offer one all-or-none

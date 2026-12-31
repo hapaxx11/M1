@@ -295,7 +295,7 @@ void m1_app_api_init(void)
         { "u8g2_font_6x10_tr",             (void *)u8g2_font_5x8_tr },
         { "u8g2_font_squeezed_b7_tr",      (void *)u8g2_font_squeezed_b7_tr },
         { "u8g2_font_finderskeepers_tf",   (void *)u8g2_font_squeezed_b7_tr },
-        { "u8g2_font_NokiaSmallPlain_tf",  (void *)u8g2_font_squeezed_r7_tr },
+        { "u8g2_font_NokiaSmallPlain_tf",  (void *)u8g2_font_NokiaSmallPlain_tf },
         { "u8g2_font_profont12_mr",        (void *)u8g2_font_profont12_mr },
         { "u8g2_font_profont17_tr",         (void *)u8g2_font_profont17_tr },
         { "u8g2_font_VCR_OSD_tu",           (void *)u8g2_font_profont17_tr },

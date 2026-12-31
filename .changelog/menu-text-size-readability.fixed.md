@@ -1,0 +1,1 @@
+**Text Size readability** — Use readable NokiaSmallPlain text throughout the regular UI, restore a compact Large font, align text centrally within selection highlights, keep menu labels within their rows, and scroll selected overflowing labels using the configured Text Scroll behavior.

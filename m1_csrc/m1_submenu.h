@@ -51,8 +51,9 @@ extern "C" {
  *
  * Renders the same Flipper-style menu used elsewhere in the firmware:
  * centred title, separator line, rounded highlight on the selected row,
- * proportional scrollbar.  Item rows use the user-selected text-size font
- * (`m1_menu_font()`), so the rendering automatically follows
+ * proportional scrollbar. Item rows use the user-selected text-size font
+ * (`m1_menu_font()`), clip overflow to each row, and scroll the selected long
+ * label using the configured Text Scroll mode. Rendering follows
  * `Settings → LCD & Notifications → Text Size`.
  *
  * Automatically re-syncs `model->visible_count` via `M1_MENU_VIS()` before

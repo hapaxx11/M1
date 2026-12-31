@@ -189,7 +189,9 @@ Treat findings as source-review candidates, not automatic failures.
 
 The suite reboots each case into a known home screen, uses only one M1 and
 native USB RPC, checks entry/exit/re-entry and responsiveness, and stops active
-features before finishing. The default cases need no AP, BLE peer, second M1,
+features before finishing. Main-menu readiness checks the static M1 logo/menu region,
+excluding battery percentage and charging pixels so font or power-state changes do not
+invalidate navigation coverage. The default cases need no AP, BLE peer, second M1,
 qMonstatek, internet service, or manual intervention. Captures, JSON, and PR Markdown
 are written under the ignored `build/hil-results/` directory. Hardware absence
 or a missing dependency produces unchecked `SKIP` results and a successful exit;
@@ -259,7 +261,7 @@ receiver/decode/pass/fail outcomes. Never log or persist station protocol, ID,
 channel, measurements, RSSI, frequency, pulse timings, or raw display data.
 Smart ID handoff and live Honda V1/Kia decoding need an external transmitter
 and must use a bounded guided validation, not an automated single-device case.
-`settings-text-size` cycles all three visible text-size frames and restores the original setting; `settings-power-reboot-visual` checks the exact Reboot confirmation text region after the shared-font consolidation, then verifies reboot/reconnect and subsequent RPC. The opt-in `stm32-ota-catalog` and `esp32-ota-catalog` cases require a live WiFi connection and GitHub access. They open Hapax and SiN360 release lists and cancel before downloading. Each source is temporarily limited to one release to avoid unrelated paginated history, with one bounded reconnect/retry and exact source-file restoration. Missing hardware remains a SKIP; an observed catalog or network failure must remain a failed/unrun result rather than becoming a pass.
+`settings-text-size` cycles all three visible text-size frames, verifies the selected overflowing Medium Settings label animates without additional input, and restores the original setting; `settings-power-reboot-visual` checks the exact Reboot confirmation text region after the shared-font consolidation, then verifies reboot/reconnect and subsequent RPC. The opt-in `stm32-ota-catalog` and `esp32-ota-catalog` cases require a live WiFi connection and GitHub access. They open Hapax and SiN360 release lists and cancel before downloading. Each source is temporarily limited to one release to avoid unrelated paginated history, with one bounded reconnect/retry and exact source-file restoration. Missing hardware remains a SKIP; an observed catalog or network failure must remain a failed/unrun result rather than becoming a pass.
 
 `ir-cli-rx` checks bounded decoded reception and subsequent RPC. `ir-learn-cancel` checks main Learn entry/cancel/re-entry without claiming live RAW capture. `ir-custom-move` stages three synthetic custom buttons, moves the first to the last through the destination picker, verifies file order, exercises held Send release, and removes the fixture. `ir-raw-tx` covers click and RPC-held saved-RAW transmission, repetition beyond one frame, release, and RPC recovery. The recursive audit also covers Move cancellation and the shifted Delete action. `ir-cli-decode` converts a synthetic NEC RAW fixture, verifies the parsed output file and console-only decode, rejects identical input/output paths, and removes both fixtures without RF activity.
 

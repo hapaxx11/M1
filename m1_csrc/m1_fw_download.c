@@ -35,6 +35,7 @@
 #include "m1_scene.h"
 #include "m1_submenu.h"
 #include "m1_button_bar.h"
+#include "text_scroll.h"
 
 #define FW_DL_TAG "FW_DL"
 
@@ -123,7 +124,9 @@ bool fw_download_ui_select_from_list(const char *title, const char **items, uint
 
 	for (;;)
 	{
-		if (xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY) == pdTRUE)
+		TickType_t wait = m1_menu_text_scroll_active() ?
+		                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+		if (xQueueReceive(main_q_hdl, &q_item, wait) == pdTRUE)
 		{
 			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
 			{
@@ -146,6 +149,10 @@ bool fw_download_ui_select_from_list(const char *title, const char **items, uint
 				}
 				m1_submenu_draw(&model, title, items);
 			}
+		}
+		else if (m1_menu_text_scroll_tick())
+		{
+			m1_submenu_draw(&model, title, items);
 		}
 	}
 }

@@ -207,6 +207,29 @@ static void test_get_streams_release_json(void)
     TEST_ASSERT_EQUAL_INT(1, s_close_count);
 }
 
+static void test_release_get_omits_large_note_bodies_across_reads(void)
+{
+    static const char part1[] = "[{\"tag_name\":\"v1\",\"bo";
+    static const char part2[] = "dy\":\"release notes \\\"quoted\\\"";
+    static const char part3[] = " and more\",\"assets\":[{\"name\":\"fw.bin\"}]}]";
+    uint32_t raw_length = (uint32_t)(strlen(part1) + strlen(part2) + strlen(part3));
+    queue_open(M1_ESP32_RPC_HTTP_RESULT_OK, 200u, (int32_t)raw_length);
+    queue_step(M1_ESP32_RPC_NET_HTTP_READ, part1, (uint16_t)strlen(part1));
+    queue_step(M1_ESP32_RPC_NET_HTTP_READ, part2, (uint16_t)strlen(part2));
+    queue_step(M1_ESP32_RPC_NET_HTTP_READ, part3, (uint16_t)strlen(part3));
+    queue_close();
+
+    char response[96];
+    TEST_ASSERT_EQUAL(HTTP_OK,
+        m1_esp32_rpc_http_get_releases("https://api.github.com/repos/hapaxx11/M1/releases?per_page=1",
+                                       response, sizeof(response), 30u));
+    TEST_ASSERT_EQUAL_STRING(
+        "[{\"tag_name\":\"v1\",\"body\":\"\",\"assets\":[{\"name\":\"fw.bin\"}]}]",
+        response);
+    TEST_ASSERT_EQUAL_INT(3, s_read_count);
+    TEST_ASSERT_EQUAL_INT(1, s_close_count);
+}
+
 static void test_get_rejects_truncated_json(void)
 {
     queue_open(M1_ESP32_RPC_HTTP_RESULT_OK, 200u, 10);
@@ -403,6 +426,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_get_streams_release_json);
+    RUN_TEST(test_release_get_omits_large_note_bodies_across_reads);
     RUN_TEST(test_get_rejects_truncated_json);
     RUN_TEST(test_get_unknown_length_exact_fit_succeeds);
     RUN_TEST(test_get_unknown_length_overflow_is_rejected);

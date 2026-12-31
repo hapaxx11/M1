@@ -348,6 +348,7 @@ add_executable(test_esp32_rpc_http
     test_esp32_rpc_http.c
     ${M1_ROOT}/m1_csrc/m1_esp32_rpc_http.c
     ${M1_ROOT}/m1_csrc/m1_esp32_rpc.c
+    ${M1_ROOT}/m1_csrc/m1_json_mini.c
     ${M1_ROOT}/m1_csrc/esp32_feature_map.c
 )
 target_include_directories(test_esp32_rpc_http PRIVATE

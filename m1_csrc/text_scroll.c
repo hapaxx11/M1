@@ -97,3 +97,9 @@ uint8_t text_scroll_value_x(uint8_t area_width, uint8_t value_width)
         return 4;
     return area_width - value_width - 8U;
 }
+
+bool text_scroll_compact_row(uint8_t area_width, uint8_t label_width,
+                             uint8_t value_width)
+{
+    return (uint16_t)label_width + value_width + 16U > area_width;
+}

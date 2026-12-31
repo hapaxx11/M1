@@ -164,7 +164,7 @@ uint8_t m1_menu_max_visible(void);
 
 /**
  * @brief  Get the u8g2 font for menu items based on m1_menu_style.
- * @return NokiaSmallPlain (Small), profont12 (Medium), or profont17 (Large).
+ * @return NokiaSmallPlain (Small), profont12 (Medium), or nine_by_five (Large).
  */
 const uint8_t *m1_menu_font(void);
 
@@ -176,6 +176,20 @@ static inline uint8_t m1_menu_scroll_selected(uint8_t selected, uint8_t visible)
 {
     return selected >= visible ? (uint8_t)(selected - visible + 1U) : 0U;
 }
+
+static inline uint8_t m1_menu_text_baseline(uint8_t row_height,
+                                            int16_t ascent, int16_t descent)
+{
+    if (row_height == 0U || ascent <= 0)
+        return 0U;
+    int16_t font_height = ascent - descent;
+    int16_t padding = font_height < row_height ? row_height - font_height : 0;
+    return (uint8_t)(ascent + padding / 2);
+}
+
+bool m1_menu_text_scroll_active(void);
+bool m1_menu_text_scroll_tick(void);
+void m1_menu_text_scroll_begin(void);
 
 /**
  * @brief  Draw a scrollable menu with title and scrollbar.
