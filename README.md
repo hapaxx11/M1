@@ -46,7 +46,7 @@ project discussion, and related project resources:
 >
 > Working browser-based flashing if Hapax is already installed. Plug in via USB-C, open
 > Chrome/Edge, pick a release, and flash. For a first install from stock firmware,
-> use the DFU method below.
+> use the stock-compatible binary or DFU method below.
 >
 > **Required from v0.9.11.0:** install `m1-assets-essential.zip` onto the SD card.
 > It contains the external apps, NFC resources, universal IR controls, and Models DB
@@ -389,10 +389,14 @@ You never need to compile firmware yourself — just pick a method below.
 
 ### Coming from other firmware
 
-- **Stock Monstatek, C3, or SiN360:** perform the first installation with **DFU Mode**
-  and the release `.hex` file. Boot into Hapax, then open the Web Updater and install
+- **Stock Monstatek:** copy the release `*_wCRC.bin` file to the SD-card root and select
+  it from stock's firmware-update file picker. Do not select `.hex` there: Intel HEX is
+  ASCII text and is larger than the binary image accepted by stock's on-device updater.
+- **C3, SiN360, or DFU recovery:** perform the first installation with **DFU Mode** and
+  the release `.hex` file in STM32CubeProgrammer.
+- **After either first-install method:** boot Hapax, open the Web Updater, and install
   once more with **Copy SD-card assets** and **Essentials** checked (the default). This
-  asset installation is required from v0.9.11.0, including after a DFU first install.
+  asset installation is required from v0.9.11.0, including after a binary or DFU install.
 - **Existing Hapax:** use the Web Updater, or **Settings → FW Update → Download** for
   OTA. Hapax OTA downloads and installs the essential assets before offering firmware.
 - **Existing files:** unrelated SD-card content is preserved. Browser installs ask before
@@ -454,7 +458,9 @@ brain firmware v1.6.0+ after a one-time full factory-image migration; see the
 
 ### Via DFU Mode (recovery / first install)
 Enter DFU mode using the hardware strap below. In STM32CubeProgrammer, select **USB**,
-connect to the device, open the firmware `.hex` release artifact, and click **Download**.
+connect to the device, open the CRC-enabled firmware `.hex` release artifact, and click
+**Download**. This is the only first-install path that uses `.hex`; stock's on-device
+firmware-update file picker uses `*_wCRC.bin` instead.
 After booting, install the essential assets through the Web Updater, or extract
 `m1-assets-essential.zip` and copy its `apps/`, `NFC/`, `IR/`, and `SubGHz/` directories
 to the SD-card root. This step is required from v0.9.11.0; the firmware image alone does

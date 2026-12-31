@@ -155,16 +155,6 @@ add_custom_command(
     #COMMENT "Generating .bin file"
 )
 
-# Command to generate .hex file
-add_custom_command(
-    COMMAND ${CMAKE_COMMAND} -E echo "Generating hex file ${CMAKE_PROJECT_NAME}.hex"
-    TARGET ${CMAKE_PROJECT_NAME}
-    POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY}
--O ihex ${TARGET_ELF} ${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}.hex
-    #COMMENT "Generating .hex file"
-)
-
 # Command to inject CRC32 + Hapax metadata into the .bin file
 # Output: ${CMAKE_PROJECT_NAME}_wCRC.bin  (version derived from m1_fw_update_bl.h)
 add_custom_command(
@@ -175,6 +165,7 @@ add_custom_command(
         ${CMAKE_SOURCE_DIR}/tools/append_crc32.py
         ${TARGET_BIN}
         --output ${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}_wCRC.bin
+        --hex-output ${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}.hex
         --hapax-revision ${M1_HAPAX_REVISION}
         --verbose
 )

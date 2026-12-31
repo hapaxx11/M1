@@ -20,3 +20,13 @@
 - **Description**: Run full host suites, build/flash firmware, run ESP32 OTA and affected recursive UX audits, update screenshots and PR results, then remove this checklist.
 - **Status**: 🔄 In progress
 - **Commit**: `Remove phase checklist before PR update`
+
+### Phase 4 — HIL failure fixes
+- **Description**: Diagnose and fix WiFi capture preconditions, Bluetooth Saved Devices navigation, Settings, Sub-GHz Protocol Filter, and any further defects with regression coverage.
+- **Status**: 🔄 In progress
+- **Commit**: `Fix recursive HIL failures`
+
+### Phase 5 — Stock-installation HEX failure
+- **Description**: Generate DFU HEX from the CRC-enabled image, clarify the stock binary-update path, add focused artifact coverage, and update the same PR.
+- **Status**: ✅ Complete
+- **Commit**: `Fix first-install HEX metadata and stock update guidance`

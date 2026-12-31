@@ -33,11 +33,13 @@ heap-wrapper definitions in `Core/Src/memmgr.c` must retain their
 linker's `--wrap` redirection runs; `test_memmgr` guards that invariant.
 
 The CMake `POST_BUILD` step automatically runs `tools/append_crc32.py` to inject CRC
-and Hapax metadata into the binary.  For non-CMake builds (STM32CubeIDE), run manually:
+and Hapax metadata into the binary and generate Intel HEX from that final image. For
+non-CMake builds (STM32CubeIDE), run manually:
 
 ```bash
 python tools/append_crc32.py build/M1_Hapax_v<VERSION>.bin \
     --output build/M1_Hapax_v<VERSION>_wCRC.bin \
+    --hex-output build/M1_Hapax_v<VERSION>.hex \
     --hapax-revision 1 --verbose
 ```
 
@@ -54,7 +56,7 @@ See [`documentation/mbt.md`](documentation/mbt.md) for STM32CubeIDE and SRecord 
 |------|-------------|
 | `M1_Hapax_v{ver}.elf` | ELF with debug symbols |
 | `M1_Hapax_v{ver}.bin` | Raw binary |
-| `M1_Hapax_v{ver}.hex` | Intel HEX |
+| `M1_Hapax_v{ver}.hex` | CRC-enabled Intel HEX at `0x08000000` for STM32CubeProgrammer/DFU |
 | `M1_Hapax_v{ver}_wCRC.bin` | Binary with CRC + Hapax metadata (for SD card / OTA) |
 | `m1-assets-essential.zip` | **Required from v0.9.11.0**: external apps, NFC resources, universal IR controls, Models DB, source notices, and licenses |
 | `m1-assets.zip` | Optional full IR remote library plus all essential assets; no random Sub-GHz captures or sample playlists |
