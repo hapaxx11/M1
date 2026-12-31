@@ -60,6 +60,41 @@ jobs:
           ninja --version
           python3 --version
 
+      # Build with deterministic placeholders that occupy the same flash paths
+      # as release secrets. PRs do not need access to the private key vaults.
+      - name: Generate synthetic release key data
+        run: |
+          mkdir -p build/release-shape
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("build/release-shape")
+          root.joinpath("keeloq.txt").write_text("".join(
+              f"{index + 1:016X}:{index % 5 + 1}:Synthetic manufacturer {index:02d}\n"
+              for index in range(54)
+          ), encoding="utf-8")
+          root.joinpath("kia.txt").write_text(
+              "0000000000000010:10:KIA_KEY1\n"
+              "0000000000000011:11:KIA_KEY2\n"
+              "0000000000000012:12:KIA_KEY3\n"
+              "0000000000000013:13:KIA_KEY4\n",
+              encoding="utf-8",
+          )
+          root.joinpath("vag.txt").write_text(bytes(range(48)).hex() + "\n", encoding="utf-8")
+          PY
+          python3 scripts/gen_keeloq_mfkeys_builtin.py \
+            build/release-shape/keeloq.txt Sub_Ghz/subghz_keeloq_mfkeys_builtin.c
+          python3 scripts/gen_protopirate_keys_builtin.py \
+            --kia-keystore build/release-shape/kia.txt \
+            --vag-keystore build/release-shape/vag.txt \
+            Sub_Ghz/subghz_protopirate_keys_builtin.c
+          python3 scripts/gen_nice_flor_s_table_builtin.py \
+            --hex 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f \
+            Sub_Ghz/subghz_nice_flor_s_table_builtin.c
+          python3 scripts/gen_alutech_at_4n_table_builtin.py \
+            --hex 202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f \
+            Sub_Ghz/subghz_alutech_at_4n_table_builtin.c
+
       # ------------------------------------------------------------------ #
       # 3. Configure CMake
       # ------------------------------------------------------------------ #
@@ -74,6 +109,7 @@ jobs:
       # ------------------------------------------------------------------ #
       - name: Build firmware
         run: |
+          set -o pipefail
           cmake --build build --parallel $(nproc) 2>&1 | tee build-firmware.log
 
       # ------------------------------------------------------------------ #

@@ -241,7 +241,8 @@ The factory image is the recommended format for M1 flashing.
 
 The M1 puts the ESP32-C6 into ROM bootloader mode by holding IO9 (GPIO 9) low
 during reset, then flashes via UART at 921600 baud using the esp-serial-flasher
-library.
+library. The embedded stub supports the ESP32-C6 used by M1; payloads for other
+chip targets are omitted to preserve STM32 flash space.
 
 > **Note:** WiFi is unavailable during flashing because the ESP32 is in
 > bootloader mode. The download feature stages firmware on SD card, validates it,

@@ -5907,8 +5907,8 @@ add_test(NAME lz4_block COMMAND test_lz4_block)
 
 # ------------------------------------------------------------------
 # Module under test: esp_stub .rodata placement guard (issue #747)
-# Source-level regression guard ensuring the ~91 KB ESP32 flasher-stub
-# table stays in flash (.rodata) and does not regress into RAM (.data).
+# Source-level regression guard ensuring the ESP32-C6 flasher-stub
+# payloads stay in flash (.rodata) and do not regress into RAM (.data).
 # Parses esp_stubs.c and esp_loader.h as text — no firmware/vendored deps.
 # ------------------------------------------------------------------
 add_executable(test_esp_stub_rodata

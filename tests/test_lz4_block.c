@@ -127,6 +127,23 @@ static void test_requires_exact_output_and_input_consumption(void)
     TEST_ASSERT_FALSE(lz4_block_decompress(trailing, sizeof(trailing), output, 5));
 }
 
+static void test_only_c6_stub_is_embedded(void)
+{
+    for (size_t target = 0; target < ESP_MAX_CHIP; target++) {
+        for (size_t index = 0; index < 2; index++) {
+            const esp_loader_bin_segment_t *segment = &esp_stub[target].segments[index];
+            if (target == ESP32C6_CHIP) {
+                TEST_ASSERT_NOT_EQUAL(0, segment->size);
+                TEST_ASSERT_NOT_NULL(segment->data);
+            } else {
+                TEST_ASSERT_EQUAL(0, segment->size);
+                TEST_ASSERT_EQUAL(0, segment->stored_size);
+                TEST_ASSERT_NULL(segment->data);
+            }
+        }
+    }
+}
+
 static void test_all_generated_stub_payloads_match_original_crc32(void)
 {
     size_t compressed_segments = 0;
@@ -167,7 +184,7 @@ static void test_all_generated_stub_payloads_match_original_crc32(void)
 
     TEST_ASSERT_EQUAL(sizeof(esp_stub_expected_crc32) / sizeof(esp_stub_expected_crc32[0]), expected_index);
     TEST_ASSERT_TRUE(compressed_segments > 0);
-    TEST_ASSERT_TRUE(original_total >= stored_total + 16160);
+    TEST_ASSERT_EQUAL(4472, original_total - stored_total);
 }
 
 int main(void)
@@ -182,6 +199,7 @@ int main(void)
     RUN_TEST(test_rejects_invalid_offsets);
     RUN_TEST(test_rejects_output_overrun_without_writing_past_bound);
     RUN_TEST(test_requires_exact_output_and_input_consumption);
+    RUN_TEST(test_only_c6_stub_is_embedded);
     RUN_TEST(test_all_generated_stub_payloads_match_original_crc32);
     return UNITY_END();
 }
