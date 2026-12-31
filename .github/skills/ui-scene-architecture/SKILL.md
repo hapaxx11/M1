@@ -157,6 +157,7 @@ changes restart its position. Generic scenes and Sub-GHz scenes schedule redraws
 4. **Use metric-aware baselines in shared submenus** — call
    `m1_menu_text_baseline(m1_menu_item_h(), u8g2_GetAscent(...), u8g2_GetDescent(...))`
    and clip each row so ascenders/descenders cannot bleed into adjacent rows.
+   Enforce `baseline - descent <= row_height` after any optical adjustment.
    Specialized lists using `m1_menu_item_h() − 1` must verify their font metrics fit.
 5. **Highlight box width must be `M1_MENU_TEXT_W` (124px)**, not 128px, to leave
    room for the scrollbar.

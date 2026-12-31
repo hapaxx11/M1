@@ -1875,6 +1875,43 @@ class TestRegistry(unittest.TestCase):
             misc_audit.run(client)
         self.assertTrue(all(selection not in (7, 9) for selection in audited_menus))
 
+    def test_slot_action_animation_audit_restores_original_text_size(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(misc_audit, "_reboot_settings", return_value=client),
+            mock.patch.object(misc_audit, "_open_lcd_row", return_value=b"original"),
+            mock.patch.object(misc_audit, "_selected_row_crc", return_value=123),
+            mock.patch.object(misc_audit, "_set_text_size", return_value=client) as set_size,
+            mock.patch.object(misc_audit, "_reboot_menu", return_value=client),
+            mock.patch.object(misc_audit, "_frame", return_value=b"initial"),
+            mock.patch.object(misc_audit, "_wait_change", return_value=b"animated"),
+            mock.patch.object(misc_audit.m1_ux_audit, "observe") as observe,
+            mock.patch.object(misc_audit, "_click"),
+        ):
+            result = misc_audit._audit_slot_action_animation(client)
+        self.assertIs(client, result)
+        self.assertEqual([
+            mock.call(client, misc_audit.MEDIUM_TEXT_SIZE_ROW_CRC),
+            mock.call(client, 123),
+        ], set_size.call_args_list)
+        self.assertEqual(2, observe.call_count)
+
+    def test_slot_action_animation_rejects_static_frame_and_restores(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(misc_audit, "_reboot_settings", return_value=client),
+            mock.patch.object(misc_audit, "_open_lcd_row", return_value=b"original"),
+            mock.patch.object(misc_audit, "_selected_row_crc", return_value=123),
+            mock.patch.object(misc_audit, "_set_text_size", return_value=client) as set_size,
+            mock.patch.object(misc_audit, "_reboot_menu", return_value=client),
+            mock.patch.object(misc_audit, "_frame", return_value=b"static"),
+            mock.patch.object(misc_audit, "_wait_change", return_value=b"static"),
+            mock.patch.object(misc_audit, "_click"),
+        ):
+            with self.assertRaisesRegex(AssertionError, "did not animate"):
+                misc_audit._audit_slot_action_animation(client)
+        self.assertEqual(mock.call(client, 123), set_size.call_args_list[-1])
+
     def test_custom_remote_detection_ignores_keyboard_animation(self):
         client = mock.MagicMock()
         title_crcs = {

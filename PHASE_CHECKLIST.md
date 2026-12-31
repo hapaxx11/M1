@@ -13,10 +13,10 @@
 
 ### Phase 2 — Custom-remote visual coverage
 - **Description**: Extend misc-menu-audit through template and slot-action selection with Medium animation and glyph-bound checks; add Python regression tests and documentation.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Cover custom remote label animation in HIL`
 
 ### Phase 3 — Build and on-device validation
 - **Description**: Run full host suites, build/flash firmware, run ESP32 OTA and affected recursive UX audits, update screenshots and PR results, then remove this checklist.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Remove phase checklist before PR update`
