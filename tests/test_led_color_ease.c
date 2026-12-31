@@ -9,7 +9,7 @@
  *   level <  90  → d = (90 - level) / 90
  *                  weight = 100 * (e^(-d^2) - e^(-1)) / (1 - e^(-1))
  *
- * Boundary values: weight(0)=0 → low color; weight(≥90)=100 → full color.
+ * Boundary values: weight(0)=0 → secondary color; weight(≥90)=100 → full color.
  */
 
 #include "unity.h"
@@ -21,12 +21,12 @@ void tearDown(void) {}
 
 /* ---- Boundary tests ---- */
 
-void test_ease_level_0_returns_low_color(void)
+void test_ease_level_0_returns_secondary_color(void)
 {
     uint8_t r, g, b;
     m1_led_color_ease(0,
                       0xFF, 0x00, 0x80,  /* full */
-                      0x00, 0xFF, 0x40,  /* low  */
+                      0x00, 0xFF, 0x40,  /* secondary  */
                       &r, &g, &b);
     TEST_ASSERT_EQUAL_HEX8(0x00, r);
     TEST_ASSERT_EQUAL_HEX8(0xFF, g);
@@ -76,14 +76,14 @@ void test_ease_level_50_returns_gaussian_blend(void)
     uint8_t r, g, b;
     /*
      * level=50: d=(90-50)/90≈0.444, gauss weight≈72
-     * full=(0,255,100), low=(0,0,0)
+     * full=(0,255,100), secondary=(0,0,0)
      *   r = 0
      *   g = 255*72/100 = 183
      *   b = 100*72/100 = 72
      */
     m1_led_color_ease(50,
                       0x00, 0xFF, 0x64,  /* full: 0, 255, 100 */
-                      0x00, 0x00, 0x00,  /* low:  0,   0,   0 */
+                      0x00, 0x00, 0x00,  /* secondary:  0,   0,   0 */
                       &r, &g, &b);
     TEST_ASSERT_EQUAL_HEX8(0x00, r);
     TEST_ASSERT_EQUAL_HEX8(183,  g);  /* 255*72/100 = 183 */
@@ -151,7 +151,7 @@ void test_ease_null_output_r(void)
     uint8_t g, b;
     /*
      * level=50: gauss weight ≈ 72
-     * full=(0xFF,0xFF,0xFF), low=(0,0,0)
+     * full=(0xFF,0xFF,0xFF), secondary=(0,0,0)
      *   g = b = 255*72/100 = 183
      */
     m1_led_color_ease(50, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00,
@@ -192,7 +192,7 @@ int main(void)
 {
     UNITY_BEGIN();
 
-    RUN_TEST(test_ease_level_0_returns_low_color);
+    RUN_TEST(test_ease_level_0_returns_secondary_color);
     RUN_TEST(test_ease_level_100_returns_full_color);
     RUN_TEST(test_ease_level_90_returns_full_color);
     RUN_TEST(test_ease_level_91_returns_full_color);

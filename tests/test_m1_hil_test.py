@@ -1714,6 +1714,8 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual(len(labels), len(set(labels)))
         for _label, path, _edit in settings_audit.TOP_LEVEL_TARGETS:
             self.assertIn(path[0], range(7))
+        self.assertIn(("LCD/Secondary Color", (1, 4), False),
+                      settings_audit.TOP_LEVEL_TARGETS)
         self.assertIn(("LCD/Text Scroll", (1, 13), False),
                       settings_audit.TOP_LEVEL_TARGETS)
 

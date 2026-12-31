@@ -186,7 +186,7 @@ void m1_led_fw_update_off(void)
 /*============================================================================*/
 /**
  * @brief Turn on LED indicator for battery charge status.
- *        Color is eased between low-batt and full-charge user colors
+ *        Color is eased between secondary and full-charge user colors
  *        based on the current battery level.
  */
 /*============================================================================*/
@@ -203,7 +203,7 @@ void m1_led_batt_charged_on(uint8_t *params)
 	uint8_t r, g, b;
 	m1_led_color_ease(level,
 	                  m1_led_color_r, m1_led_color_g, m1_led_color_b,
-	                  m1_led_lowbatt_r, m1_led_lowbatt_g, m1_led_lowbatt_b,
+	                  m1_led_sec_r, m1_led_sec_g, m1_led_sec_b,
 	                  &r, &g, &b);
 	if (r) lp5814_led_on_Red(r);
 	if (g) lp5814_led_on_Green(g);
