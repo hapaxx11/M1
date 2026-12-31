@@ -552,6 +552,19 @@ void test_squeezed_regular_font_is_not_used_by_firmware_ui(void)
     }
 }
 
+void test_slot_action_picker_animates_overflowing_label(void)
+{
+    char *content = read_file("m1_csrc/m1_ir_universal.c");
+    char *picker = strstr(content, "static bool builder_slot_action(");
+    TEST_ASSERT_NOT_NULL(picker);
+    char *next = strstr(picker, "static bool builder_pick_signal_from_file(");
+    TEST_ASSERT_NOT_NULL(next);
+    *next = '\0';
+    assert_contains(picker, "m1_menu_text_scroll_active()");
+    assert_contains(picker, "m1_menu_text_scroll_tick()");
+    free(content);
+}
+
 void test_shared_menus_clip_and_scroll_selected_labels(void)
 {
     char *scene = read_file("m1_csrc/m1_scene.c");
@@ -665,6 +678,7 @@ int main(void)
     RUN_TEST(test_unused_spleen_font_is_not_linked_through_app_api);
     RUN_TEST(test_main_menu_logo_uses_shared_font);
     RUN_TEST(test_squeezed_regular_font_is_not_used_by_firmware_ui);
+    RUN_TEST(test_slot_action_picker_animates_overflowing_label);
     RUN_TEST(test_shared_menus_clip_and_scroll_selected_labels);
     RUN_TEST(test_bold_font_is_shared_across_builtin_apps);
     RUN_TEST(test_power_warnings_share_the_existing_large_font);

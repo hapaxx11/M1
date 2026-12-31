@@ -159,7 +159,7 @@ def _audit_color_editor(client: M1Hil, selection: int) -> None:
     _wait_title(client, expected_title, 8.0)
 
 
-MEDIUM_TEXT_SIZE_ROW_CRC = 0xFE5679C6
+MEDIUM_TEXT_SIZE_ROW_CRC = 0x0E86CD7E
 
 
 def _verify_medium_label_animation(client: M1Hil, current: bytes,

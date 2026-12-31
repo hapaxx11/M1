@@ -1586,8 +1586,14 @@ static bool builder_slot_action(ir_builder_slot_t *slot)
 
 	while (1)
 	{
-		if (xQueueReceive(main_q_hdl, &q, portMAX_DELAY) != pdTRUE)
+		TickType_t wait = m1_menu_text_scroll_active() ?
+		                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+		if (xQueueReceive(main_q_hdl, &q, wait) != pdTRUE)
+		{
+			if (m1_menu_text_scroll_tick())
+				DRAW_SLOT_MENU();
 			continue;
+		}
 		if (q.q_evt_type != Q_EVENT_KEYPAD)
 			continue;
 		xQueueReceive(button_events_q_hdl, &bs, 0);
