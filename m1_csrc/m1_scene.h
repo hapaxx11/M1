@@ -184,7 +184,7 @@ static inline uint8_t m1_menu_text_baseline(uint8_t row_height,
         return 0U;
     int16_t font_height = ascent - descent;
     int16_t padding = font_height < row_height ? row_height - font_height : 0;
-    return (uint8_t)(ascent + padding / 2);
+    return (uint8_t)(ascent + padding / 2 + (row_height > M1_MENU_ITEM_H_SMALL ? 1 : 0));
 }
 
 bool m1_menu_text_scroll_active(void);

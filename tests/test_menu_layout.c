@@ -256,8 +256,8 @@ void test_area_scrolling_needed_large(void)
 void test_text_baseline_uses_font_metrics_without_row_overflow(void)
 {
     TEST_ASSERT_EQUAL_UINT8(7, m1_menu_text_baseline(8, 7, -1));
-    TEST_ASSERT_EQUAL_UINT8(8, m1_menu_text_baseline(10, 8, -2));
-    TEST_ASSERT_EQUAL_UINT8(10, m1_menu_text_baseline(13, 9, -2));
+    TEST_ASSERT_EQUAL_UINT8(9, m1_menu_text_baseline(10, 8, -2));
+    TEST_ASSERT_EQUAL_UINT8(11, m1_menu_text_baseline(13, 9, -2));
     TEST_ASSERT_EQUAL_UINT8(0, m1_menu_text_baseline(4, 0, 0));
 }
 
