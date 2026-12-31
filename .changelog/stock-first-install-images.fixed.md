@@ -1,1 +1,0 @@
-**Installation: stock migration and DFU images** — Direct stock's binary-only on-device updater to the bank-compatible `_wCRC.bin` instead of the larger ASCII Intel HEX file. Generate DFU/release HEX from the final CRC-enabled image so it includes stock compatibility, Hapax integrity, and build metadata.

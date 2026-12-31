@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.11.2] - 2026-12-31
+
+### Fixed
+
+- **HIL: recursive menu reliability** — Verify WiFi selection transitions with bounded retries, handle missing capture/peer preconditions explicitly, accept identical single-BSSID Cycle AP frames, and normalize Protocol Filter's dynamic ignored-group count. Accept the expected Settings reboot disconnect and retry Main Menu entry once if the first post-reboot connection encounters USB teardown.
+- **Text Size readability** — Use readable NokiaSmallPlain text throughout the regular UI, restore a compact Large font, align text centrally within selection highlights, keep menu labels within their rows, and scroll selected overflowing labels using the configured Text Scroll behavior.
+- **Hapax OTA: large GitHub release responses** — Stream and compact release-note bodies so catalogs such as v0.9.11.0 retain their release and asset metadata within the existing response buffer.
+- **WiFi: Saved Networks connection flow** — Successful saved-network connections now open Connected Menu directly; failed attempts retain a user-visible failure message.
+- **Installation: stock migration and DFU images** — Direct stock's binary-only on-device updater to the bank-compatible `_wCRC.bin` instead of the larger ASCII Intel HEX file. Generate DFU/release HEX from the final CRC-enabled image so it includes stock compatibility, Hapax integrity, and build metadata.
+
 ## [0.9.11.1] - 2026-12-31
 
 ### Changed
