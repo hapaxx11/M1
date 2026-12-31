@@ -24,18 +24,18 @@ static const float GAUSS_DENOM = 0.63212055883f;
 
 /**
  * @brief  Interpolate a single channel by weight (0–100).
- *         result = low + (full - low) * weight / 100
+ *         result = sec + (full - sec) * weight / 100
  */
-static uint8_t lerp_channel(uint8_t low, uint8_t full, uint8_t weight)
+static uint8_t lerp_channel(uint8_t sec, uint8_t full, uint8_t weight)
 {
-    /* Use signed arithmetic to handle full < low correctly */
-    int16_t diff = (int16_t)full - (int16_t)low;
-    return (uint8_t)((int16_t)low + diff * weight / 100);
+    /* Use signed arithmetic to handle full < sec correctly */
+    int16_t diff = (int16_t)full - (int16_t)sec;
+    return (uint8_t)((int16_t)sec + diff * weight / 100);
 }
 
 void m1_led_color_ease(uint8_t level,
                        uint8_t full_r, uint8_t full_g, uint8_t full_b,
-                       uint8_t low_r,  uint8_t low_g,  uint8_t low_b,
+                       uint8_t sec_r,  uint8_t sec_g,  uint8_t sec_b,
                        uint8_t *out_r, uint8_t *out_g, uint8_t *out_b)
 {
     if (level > 100) level = 100;
@@ -58,7 +58,7 @@ void m1_led_color_ease(uint8_t level,
          * d = depletion fraction within the eased range:
          *     d = (LED_EASE_THRESHOLD - level) / LED_EASE_THRESHOLD
          *     d = 0 at level == threshold (seam — matches weight 100)
-         *     d = 1 at level == 0         (weight 0 → low-battery color)
+         *     d = 1 at level == 0         (weight 0 → secondary color)
          *
          * Normalized Gaussian:
          *   weight = 100 * (e^(-d^2) - GAUSS_EMPTY) / GAUSS_DENOM
@@ -69,7 +69,7 @@ void m1_led_color_ease(uint8_t level,
         weight          = (uint8_t)(weight_f + 0.5f);
     }
 
-    if (out_r) *out_r = lerp_channel(low_r, full_r, weight);
-    if (out_g) *out_g = lerp_channel(low_g, full_g, weight);
-    if (out_b) *out_b = lerp_channel(low_b, full_b, weight);
+    if (out_r) *out_r = lerp_channel(sec_r, full_r, weight);
+    if (out_g) *out_g = lerp_channel(sec_g, full_g, weight);
+    if (out_b) *out_b = lerp_channel(sec_b, full_b, weight);
 }

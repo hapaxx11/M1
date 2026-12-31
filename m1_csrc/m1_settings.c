@@ -65,7 +65,7 @@
 #define LCD_SET_BUZZER       1
 #define LCD_SET_LED          2
 #define LCD_SET_LED_COLOR    3
-#define LCD_SET_LOWBATT_CLR  4
+#define LCD_SET_SEC_CLR      4
 #define LCD_SET_ORIENT       5
 #define LCD_SET_SLEEP        6
 #define LCD_SET_TEXT_SIZE    7
@@ -204,7 +204,7 @@ static const char *const lcd_cfg_labels[LCD_SETTINGS_ITEMS] = {
     "Buzzer:",
     "LED Notify:",
     "LED Color:",
-    "LowBatt Clr:",
+    "Sec Color:",
     "Orientation:",
     "Sleep After:",
     "Text Size:",
@@ -219,7 +219,7 @@ static const char *const lcd_cfg_labels[LCD_SETTINGS_ITEMS] = {
 };
 
 static char led_color_buf[8]; /* "#RRGGBB" + NUL */
-static char lowbatt_color_buf[8]; /* "#RRGGBB" + NUL */
+static char sec_color_buf[8]; /* "#RRGGBB" + NUL */
 static char tz_label_buf[8]; /* "UTC+14" + NUL */
 
 static const char *lcd_cfg_get_value(uint8_t item)
@@ -233,10 +233,10 @@ static const char *lcd_cfg_get_value(uint8_t item)
         snprintf(led_color_buf, sizeof(led_color_buf), "#%02X%02X%02X",
                  m1_led_color_r, m1_led_color_g, m1_led_color_b);
         return led_color_buf;
-    case LCD_SET_LOWBATT_CLR:
-        snprintf(lowbatt_color_buf, sizeof(lowbatt_color_buf), "#%02X%02X%02X",
-                 m1_led_lowbatt_r, m1_led_lowbatt_g, m1_led_lowbatt_b);
-        return lowbatt_color_buf;
+    case LCD_SET_SEC_CLR:
+        snprintf(sec_color_buf, sizeof(sec_color_buf), "#%02X%02X%02X",
+                 m1_led_sec_r, m1_led_sec_g, m1_led_sec_b);
+        return sec_color_buf;
     case LCD_SET_ORIENT:     return s_orient_text[m1_screen_orientation];
     case LCD_SET_SLEEP:      return s_sleep_text[m1_sleep_timeout_idx];
     case LCD_SET_TEXT_SIZE:
@@ -404,8 +404,8 @@ void settings_lcd_and_notifications(void)
             break;
         }
 
-        /* LED Color / Low Batt Color editor — allow OK/LEFT/RIGHT so UI cues match behavior */
-        if ((sel == LCD_SET_LED_COLOR || sel == LCD_SET_LOWBATT_CLR) &&
+        /* LED Color / Secondary Color editor — allow OK/LEFT/RIGHT so UI cues match behavior */
+        if ((sel == LCD_SET_LED_COLOR || sel == LCD_SET_SEC_CLR) &&
             (this_button_status.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK ||
              this_button_status.event[BUTTON_LEFT_KP_ID] == BUTTON_EVENT_CLICK ||
              this_button_status.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK))
@@ -419,8 +419,8 @@ void settings_lcd_and_notifications(void)
             }
             else
             {
-                cr = &m1_led_lowbatt_r; cg = &m1_led_lowbatt_g; cb = &m1_led_lowbatt_b;
-                prompt = "LowBatt Clr (hex)";
+                cr = &m1_led_sec_r; cg = &m1_led_sec_g; cb = &m1_led_sec_b;
+                prompt = "Sec Color (hex)";
             }
             char cur_hex[8];
             char new_hex[8];
@@ -640,8 +640,8 @@ void settings_save_to_sd(void)
     SETTINGS_WRITE("led_color=%02X%02X%02X\n",
              m1_led_color_r, m1_led_color_g, m1_led_color_b);
 
-    SETTINGS_WRITE("led_lowbatt=%02X%02X%02X\n",
-             m1_led_lowbatt_r, m1_led_lowbatt_g, m1_led_lowbatt_b);
+    SETTINGS_WRITE("led_sec=%02X%02X%02X\n",
+             m1_led_sec_r, m1_led_sec_g, m1_led_sec_b);
 
     SETTINGS_WRITE("orientation=%d\n", m1_screen_orientation);
 
@@ -826,16 +826,18 @@ void settings_load_from_sd(void)
         }
     }
 
-    /* Parse "led_lowbatt=RRGGBB" */
-    p = strstr(buf, "led_lowbatt=");
+    /* Parse "led_sec=RRGGBB", falling back to the legacy key. */
+    p = strstr(buf, "led_sec=");
+    if (p == NULL)
+        p = strstr(buf, "led_lowbatt=");
     if (p != NULL)
     {
         uint8_t r, g, b;
-        if (settings_parse_hex_color(p + 12, &r, &g, &b))
+        if (settings_parse_hex_color(strchr(p, '=') + 1, &r, &g, &b))
         {
-            m1_led_lowbatt_r = r;
-            m1_led_lowbatt_g = g;
-            m1_led_lowbatt_b = b;
+            m1_led_sec_r = r;
+            m1_led_sec_g = g;
+            m1_led_sec_b = b;
         }
     }
 
