@@ -1869,6 +1869,8 @@ class TestRegistry(unittest.TestCase):
                               side_effect=lambda current: (current, 0, [])),
             mock.patch.object(misc_audit, "_run_custom_actions",
                               side_effect=lambda current: (current, 0, [])),
+            mock.patch.object(misc_audit, "_audit_slot_action_animation",
+                              side_effect=lambda current: current),
             mock.patch.object(misc_audit, "_frame", return_value=b"frame"),
             mock.patch.object(misc_audit, "_title_crc", return_value=0xB103D59A),
         ):
