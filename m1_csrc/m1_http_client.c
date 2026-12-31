@@ -18,6 +18,7 @@
 #include "stm32h5xx_hal.h"
 #include "main.h"
 #include "m1_http_client.h"
+#include "m1_json_mini.h"
 #include "m1_wifi.h"
 #include "m1_esp32_rpc.h"
 #include "m1_esp32_rpc_http.h"
@@ -207,7 +208,9 @@ static uint16_t decode_chunked_body(char *body, uint16_t body_len)
 	return (uint16_t)(dst - body);
 }
 
-http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, uint8_t timeout_sec)
+static http_status_t http_get_impl(const char *url, char *response_buf,
+                                   uint16_t buf_size, uint8_t timeout_sec,
+                                   bool release_catalog)
 {
 	char host[128];
 	char path[256];
@@ -220,6 +223,9 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 	int header_end_offset = 0;
 	int status_code;
 	uint16_t total = 0;
+	uint32_t raw_total = 0;
+	json_release_filter_t release_filter;
+	json_release_filter_init(&release_filter);
 
 	if (!url || !response_buf || buf_size < 2)
 		return HTTP_ERR_INVALID_ARG;
@@ -238,7 +244,11 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 		timeout_sec = HTTP_DEFAULT_TIMEOUT;
 
 	if (rpc_transport)
+	{
+		if (release_catalog)
+			return m1_esp32_rpc_http_get_releases(url, response_buf, buf_size, timeout_sec);
 		return m1_esp32_rpc_http_get(url, response_buf, buf_size, timeout_sec);
+	}
 
 	/* Parse URL */
 	if (!parse_url(url, host, sizeof(host), &port, path, sizeof(path), &is_https))
@@ -312,6 +322,11 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 		tcp_close();
 		return HTTP_ERR_HTTP_ERROR;
 	}
+	if (release_catalog && chunked)
+	{
+		tcp_close();
+		return HTTP_ERR_PARSE_FAIL;
+	}
 
 	/* Copy body bytes that arrived with the headers */
 	int body_in_first = initial_len - header_end_offset;
@@ -319,11 +334,26 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 		body_in_first = 0;
 	if (body_in_first > 0)
 	{
-		int copy = body_in_first;
-		if (copy > (int)(buf_size - 1))
-			copy = buf_size - 1;
-		memmove(response_buf, s_at_buf + header_end_offset, copy);
-		total = (uint16_t)copy;
+		if (release_catalog)
+		{
+			if (!json_release_filter_append(&release_filter,
+			                                s_at_buf + header_end_offset,
+			                                (uint16_t)body_in_first, response_buf,
+			                                buf_size, &total))
+			{
+				tcp_close();
+				return HTTP_ERR_RESPONSE_TOO_LARGE;
+			}
+		}
+		else
+		{
+			int copy = body_in_first;
+			if (copy > (int)(buf_size - 1))
+				copy = buf_size - 1;
+			memmove(response_buf, s_at_buf + header_end_offset, copy);
+			total = (uint16_t)copy;
+		}
+		raw_total = (uint32_t)body_in_first;
 	}
 
 	/*
@@ -344,17 +374,18 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 	uint32_t idle_start = HAL_GetTick();  /* idle-completion heuristic */
 	bool hard_deadline_hit = false;
 
-	while (total < buf_size - 1)
+	while ((release_catalog || total < buf_size - 1) &&
+	       (content_length == 0 || raw_total < content_length))
 	{
 		m1_wdt_reset();
 
 		/* Done if we have all bytes indicated by Content-Length */
-		if (content_length > 0 && (uint32_t)total >= content_length)
+		if (content_length > 0 && raw_total >= content_length)
 			break;
 
 		/* Check timeouts once per iteration */
 		uint32_t now = HAL_GetTick();
-		if (total > 0 && (now - idle_start) >= HTTP_GET_IDLE_TIMEOUT_MS)
+		if (raw_total > 0 && (now - idle_start) >= HTTP_GET_IDLE_TIMEOUT_MS)
 			break; /* server closed connection after sending complete response */
 		if ((now - start_tick) >= (uint32_t)timeout_sec * 1000U)
 		{
@@ -375,8 +406,15 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 		int to_read = avail;
 		if (to_read > HTTP_DOWNLOAD_CHUNK)
 			to_read = HTTP_DOWNLOAD_CHUNK;
-		if (total + to_read > (int)(buf_size - 1))
+		if (release_catalog)
+		{
+			if (content_length > 0 && to_read > (int)(content_length - raw_total))
+				to_read = (int)(content_length - raw_total);
+		}
+		else if (total + to_read > (int)(buf_size - 1))
+		{
 			to_read = (int)(buf_size - 1) - total;
+		}
 		if (to_read <= 0)
 		{
 			/* Buffer full — response is truncated; closing before returning */
@@ -392,8 +430,22 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 			continue;
 		}
 
-		memcpy(response_buf + total, recv_buf, received);
-		total += (uint16_t)received;
+		if (release_catalog)
+		{
+			if (!json_release_filter_append(&release_filter, recv_buf,
+			                                (uint16_t)received, response_buf,
+			                                buf_size, &total))
+			{
+				tcp_close();
+				return HTTP_ERR_RESPONSE_TOO_LARGE;
+			}
+		}
+		else
+		{
+			memcpy(response_buf + total, recv_buf, received);
+			total += (uint16_t)received;
+		}
+		raw_total += (uint32_t)received;
 	}
 
 	response_buf[total] = '\0';
@@ -415,7 +467,7 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 	if (hard_deadline_hit)
 	{
 		bool complete = false;
-		if (content_length > 0 && (uint32_t)total >= content_length)
+		if (content_length > 0 && raw_total >= content_length)
 			complete = true;
 		if (!complete)
 			return HTTP_ERR_TIMEOUT;
@@ -429,15 +481,27 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, u
 	 * body as successful JSON. */
 	{
 		bool complete = false;
-		if (content_length > 0 && (uint32_t)total >= content_length)
+		if (content_length > 0 && raw_total >= content_length)
 			complete = true;
 
-		if ((content_length > 0 && (uint32_t)total < content_length) ||
-		    (total == (int)(buf_size - 1) && !complete))
+		if ((content_length > 0 && raw_total < content_length) ||
+		    (!release_catalog && total == (int)(buf_size - 1) && !complete))
 			return HTTP_ERR_RESPONSE_TOO_LARGE;
 	}
 
 	return HTTP_OK;
+}
+
+http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size,
+                       uint8_t timeout_sec)
+{
+	return http_get_impl(url, response_buf, buf_size, timeout_sec, false);
+}
+
+http_status_t http_get_releases(const char *url, char *response_buf,
+                                uint16_t buf_size, uint8_t timeout_sec)
+{
+	return http_get_impl(url, response_buf, buf_size, timeout_sec, true);
 }
 
 /*

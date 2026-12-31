@@ -38,6 +38,12 @@ http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size,
     return s_forced_status[call];
 }
 
+http_status_t http_get_releases(const char *url, char *response_buf, uint16_t buf_size,
+                                uint8_t timeout_sec)
+{
+    return http_get(url, response_buf, buf_size, timeout_sec);
+}
+
 void setUp(void)
 {
     s_response_count = 0;

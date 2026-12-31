@@ -6804,8 +6804,9 @@ void wifi_saved_networks(void)
 		}
 		else if (btn.event[BUTTON_OK_KP_ID] == BUTTON_EVENT_CLICK)
 		{
-			/* Connect using stored password — no prompt */
-			(void)wifi_connect_from_saved(&creds[sel], true, true);
+			/* Success returns to the scene delegate, which opens Connected Menu. */
+			if (!wifi_connect_from_saved(&creds[sel], false, true))
+				wifi_show_message("Connect", "Connect failed", "Check status");
 			redraw = true;
 		}
 		else if (btn.event[BUTTON_RIGHT_KP_ID] == BUTTON_EVENT_CLICK)

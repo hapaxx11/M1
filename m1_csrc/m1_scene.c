@@ -22,6 +22,19 @@
 #include "m1_lcd.h"
 #include "m1_lib.h"
 #include "m1_button_bar.h"
+#include "text_scroll.h"
+
+typedef struct {
+    const char *label;
+    const uint8_t *font;
+    uint32_t counter;
+    uint32_t last_tick;
+    uint8_t selected;
+    uint8_t width;
+    bool active;
+} menu_text_scroll_state_t;
+
+static menu_text_scroll_state_t s_menu_text_scroll;
 
 /*============================================================================*/
 /* Scene Manager API                                                          */
@@ -136,6 +149,7 @@ bool m1_scene_send_event(M1SceneApp *app, M1SceneEvent event)
 void m1_scene_draw(M1SceneApp *app)
 {
     const M1SceneHandlers *cur = get_handlers(app, m1_scene_current(app));
+    m1_menu_text_scroll_begin();
     if (cur && cur->draw)
         cur->draw(app);
 }
@@ -213,6 +227,9 @@ void m1_scene_run(const M1SceneHandlers *const *registry,
             m1_scene_send_event(&app, M1SceneEventNone);
         }
 
+        if (m1_menu_text_scroll_tick())
+            app.need_redraw = true;
+
         if (app.need_redraw)
         {
             m1_scene_draw(&app);
@@ -261,6 +278,60 @@ const uint8_t *m1_menu_font(void)
     }
 }
 
+bool m1_menu_text_scroll_active(void)
+{
+    return s_menu_text_scroll.active;
+}
+
+void m1_menu_text_scroll_begin(void)
+{
+    s_menu_text_scroll.active = false;
+}
+
+bool m1_menu_text_scroll_tick(void)
+{
+    if (!s_menu_text_scroll.active)
+        return false;
+
+    uint32_t now = HAL_GetTick();
+    uint32_t elapsed = now - s_menu_text_scroll.last_tick;
+    if (elapsed < TEXT_SCROLL_INTERVAL_MS)
+        return false;
+
+    s_menu_text_scroll.counter = text_scroll_advance(s_menu_text_scroll.counter, elapsed);
+    s_menu_text_scroll.last_tick +=
+        (elapsed / TEXT_SCROLL_INTERVAL_MS) * TEXT_SCROLL_INTERVAL_MS;
+    return true;
+}
+
+static size_t scene_menu_text_width(const char *text, void *context)
+{
+    return u8g2_GetStrWidth((u8g2_t *)context, text);
+}
+
+static void scene_menu_text_scroll_prepare(const char *const *labels, uint8_t count,
+                                           uint8_t selected, uint8_t width)
+{
+    if (!labels || selected >= count ||
+        u8g2_GetStrWidth(&m1_u8g2, labels[selected]) <= width)
+        return;
+
+    const char *label = labels[selected];
+    const uint8_t *font = m1_menu_font();
+    if (s_menu_text_scroll.label != label ||
+        s_menu_text_scroll.selected != selected ||
+        s_menu_text_scroll.font != font || s_menu_text_scroll.width != width)
+    {
+        s_menu_text_scroll.label = label;
+        s_menu_text_scroll.selected = selected;
+        s_menu_text_scroll.font = font;
+        s_menu_text_scroll.width = width;
+        s_menu_text_scroll.counter = 0;
+        s_menu_text_scroll.last_tick = HAL_GetTick();
+    }
+    s_menu_text_scroll.active = true;
+}
+
 /*============================================================================*/
 /* Menu drawing helper                                                        */
 /*============================================================================*/
@@ -272,8 +343,7 @@ static void scene_draw_menu_content(const char *title,
                                     uint8_t scroll,
                                     uint8_t visible)
 {
-    const uint8_t item_h   = m1_menu_item_h();
-    const uint8_t text_ofs = item_h - 1;
+    const uint8_t item_h = m1_menu_item_h();
     const u8g2_uint_t disp_w = u8g2_GetDisplayWidth(&m1_u8g2);
     const u8g2_uint_t text_w = M1_MENU_TEXT_W + disp_w - M1_LCD_DISPLAY_WIDTH;
     const u8g2_uint_t scrollbar_x = M1_MENU_SCROLLBAR_X + disp_w - M1_LCD_DISPLAY_WIDTH;
@@ -290,19 +360,34 @@ static void scene_draw_menu_content(const char *title,
 
     /* Menu items */
     u8g2_SetFont(&m1_u8g2, m1_menu_font());
+    const uint8_t text_ofs = m1_menu_text_baseline(item_h,
+        u8g2_GetAscent(&m1_u8g2), u8g2_GetDescent(&m1_u8g2));
+    const uint8_t label_w = (uint8_t)(text_w - 6U);
+    scene_menu_text_scroll_prepare(labels, count, sel, label_w);
     for (uint8_t i = 0; i < visible && (scroll + i) < count; i++)
     {
         uint8_t idx = scroll + i;
         uint8_t y = M1_MENU_AREA_TOP + i * item_h;
+        const char *label = labels[idx];
 
         if (idx == sel)
         {
             /* Highlight selected item — rounded corners, leave room for scrollbar */
-            u8g2_DrawRBox(&m1_u8g2, 1, y, text_w, item_h, 2);
+            u8g2_DrawRBox(&m1_u8g2, M1_MENU_HIGHLIGHT_X, y, text_w, item_h, 2);
             u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_BG);
+            if (s_menu_text_scroll.active)
+            {
+                size_t hidden = text_scroll_hidden(label, label_w,
+                                                   scene_menu_text_width, &m1_u8g2);
+                label += text_scroll_offset(s_menu_text_scroll.counter, hidden,
+                                            text_scroll_marquee());
+            }
         }
 
-        u8g2_DrawStr(&m1_u8g2, 4, y + text_ofs, labels[idx]);
+        u8g2_SetClipWindow(&m1_u8g2, M1_MENU_HIGHLIGHT_X, y,
+                           M1_MENU_HIGHLIGHT_X + text_w, y + item_h);
+        u8g2_DrawStr(&m1_u8g2, 4, y + text_ofs, label);
+        u8g2_SetMaxClipWindow(&m1_u8g2);
         u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
     }
 
@@ -335,6 +420,7 @@ void m1_scene_draw_menu(const char *title,
                         uint8_t scroll,
                         uint8_t visible)
 {
+    m1_menu_text_scroll_begin();
     m1_u8g2_firstpage();
     scene_draw_menu_content(title, labels, count, sel, scroll, visible);
     m1_u8g2_nextpage();
@@ -353,6 +439,7 @@ void m1_scene_draw_menu_with_bar(const char *title,
                                  const uint8_t *right_icon,
                                  const char *right_text)
 {
+    m1_menu_text_scroll_begin();
     m1_u8g2_firstpage();
     scene_draw_menu_content(title, labels, count, sel, scroll, visible);
     m1_button_bar_draw(left_icon, left_text, center_icon, center_text,

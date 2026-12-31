@@ -19,12 +19,12 @@
 #define M1_DISP_DRAW_COLOR_BG		0
 #define M1_DISP_DRAW_COLOR_TXT		1
 
-#define M1_DISP_MAIN_MENU_FONT_N		u8g2_font_squeezed_r7_tr // 5x10 //u8g2_font_6x10_tf //, , u8g2_font_medsans_tr: clear font
+#define M1_DISP_MAIN_MENU_FONT_N		u8g2_font_NokiaSmallPlain_tf
 #define M1_DISP_MAIN_MENU_FONT_B		u8g2_font_squeezed_b7_tr
-#define M1_DISP_SUB_MENU_FONT_N			u8g2_font_squeezed_r7_tr
+#define M1_DISP_SUB_MENU_FONT_N			u8g2_font_NokiaSmallPlain_tf
 #define M1_DISP_SUB_MENU_FONT_B			u8g2_font_squeezed_b7_tr //, u8g2_font_ncenB08_tf: slightly wide bold,
 #define M1_DISP_FUNC_MENU_FONT_N		u8g2_font_profont12_mr // 6x12 mono, ascent 8 — genuine step up from Small (ascent 7)
-#define M1_DISP_FUNC_MENU_FONT_N2		u8g2_font_profont17_tr // larger font; shares the large-text payload
+#define M1_DISP_FUNC_MENU_FONT_N2		u8g2_font_nine_by_five_nbp_tf // compact 9px ascent; readable without profont17's width
 
 #define M1_DISP_RUN_MENU_FONT_B			u8g2_font_squeezed_b7_tr
 
@@ -57,7 +57,7 @@
 	u8g2_DrawStr(&m1_u8g2, 2, 12, "WMwmijqyekt%.,:");
 	u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
 	u8g2_DrawStr(&m1_u8g2, 2, 22, "WMwmijqyekt%.,:");
-	u8g2_SetFont(&m1_u8g2, u8g2_font_squeezed_r7_tr); // u8g2_font_squeezed_r7_tr: normal clear, u8g2_font_simple1_tf: normal clear narrower
+	u8g2_SetFont(&m1_u8g2, u8g2_font_NokiaSmallPlain_tf);
 	u8g2_DrawStr(&m1_u8g2, 2, 32, "WMwmijqyekt%.,:"); // u8g2_font_8bitclassic_tf: large bold clear
 	u8g2_SetFont(&m1_u8g2, u8g2_font_balthasar_regular_nbp_tf); // u8g2_font_frigidaire_mr: larger and clear, u8g2_font_finderskeepers_tf: small narrow clear
 	u8g2_DrawStr(&m1_u8g2, 2, 42, "WMwmijqyekt%.,:"); // u8g2_font_NokiaSmallPlain_tf: small clear narrower

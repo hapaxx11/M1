@@ -529,10 +529,62 @@ void test_main_menu_logo_uses_shared_font(void)
 {
     char *display = read_file("m1_csrc/m1_display.h");
     assert_contains(display, "#define M1_MAIN_LOGO_FONT_1B\t\t\tu8g2_font_5x8_tr");
-    assert_contains(display, "#define M1_DISP_MAIN_MENU_FONT_N\t\tu8g2_font_squeezed_r7_tr");
-    assert_contains(display, "M1_DISP_SUB_MENU_FONT_N\t\t\tu8g2_font_squeezed_r7_tr");
+    assert_contains(display, "#define M1_DISP_MAIN_MENU_FONT_N\t\tu8g2_font_NokiaSmallPlain_tf");
+    assert_contains(display, "M1_DISP_SUB_MENU_FONT_N\t\t\tu8g2_font_NokiaSmallPlain_tf");
+    assert_contains(display, "M1_DISP_FUNC_MENU_FONT_N2\t\tu8g2_font_nine_by_five_nbp_tf");
     assert_absent(display, "#define M1_MAIN_LOGO_FONT_1B\t\t\tu8g2_font_Pixellari_tu");
     free(display);
+}
+
+void test_squeezed_regular_font_is_not_used_by_firmware_ui(void)
+{
+    const char *files[] = {
+        "m1_csrc/m1_display.h",
+        "m1_csrc/m1_virtual_kb.c",
+        "m1_csrc/m1_app_api.c",
+        "apps/meshtastic/include/m1app.h",
+    };
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++)
+    {
+        char *content = read_file(files[i]);
+        assert_absent(content, "u8g2_font_squeezed_r7_tr");
+        free(content);
+    }
+}
+
+void test_slot_action_picker_animates_overflowing_label(void)
+{
+    char *content = read_file("m1_csrc/m1_ir_universal.c");
+    char *picker = strstr(content, "static bool builder_slot_action(");
+    TEST_ASSERT_NOT_NULL(picker);
+    char *next = strstr(picker, "static bool builder_pick_signal_from_file(");
+    TEST_ASSERT_NOT_NULL(next);
+    *next = '\0';
+    assert_contains(picker, "m1_menu_text_scroll_active()");
+    assert_contains(picker, "m1_menu_text_scroll_tick()");
+    free(content);
+}
+
+void test_shared_menus_clip_and_scroll_selected_labels(void)
+{
+    char *scene = read_file("m1_csrc/m1_scene.c");
+    assert_contains(scene, "u8g2_SetClipWindow(&m1_u8g2");
+    assert_contains(scene, "text_scroll_hidden(");
+    assert_contains(scene, "text_scroll_offset(");
+    assert_contains(scene, "m1_menu_text_scroll_tick()");
+    assert_contains(scene, "m1_menu_text_baseline(");
+    free(scene);
+
+    char *subghz = read_file("m1_csrc/m1_subghz_scene.c");
+    assert_contains(subghz, "m1_menu_text_scroll_active()");
+    assert_contains(subghz, "m1_menu_text_scroll_tick()");
+    free(subghz);
+
+    char *settings = read_file("m1_csrc/m1_settings.c");
+    assert_contains(settings, "text_scroll_compact_row(");
+    assert_contains(settings, "m1_menu_text_baseline(");
+    assert_contains(settings, "u8g2_SetClipWindow(&m1_u8g2");
+    free(settings);
 }
 
 void test_bold_font_is_shared_across_builtin_apps(void)
@@ -593,7 +645,7 @@ void test_game_text_font_alias_uses_shared_payload(void)
     assert_contains(api, "\"u8g2_font_VCR_OSD_tu\",           (void *)u8g2_font_profont17_tr");
     assert_contains(api, "\"u8g2_font_courB08_tf\",           (void *)u8g2_font_squeezed_b7_tr");
     assert_contains(api, "\"u8g2_font_helvB08_tr\",           (void *)u8g2_font_squeezed_b7_tr");
-    assert_contains(api, "\"u8g2_font_NokiaSmallPlain_tf\",  (void *)u8g2_font_squeezed_r7_tr");
+    assert_contains(api, "\"u8g2_font_NokiaSmallPlain_tf\",  (void *)u8g2_font_NokiaSmallPlain_tf");
     free(api);
     char *games_header = read_file("apps/games/src/m1_games.h");
     assert_contains(games_header, "#define M1_DISP_LARGE_FONT_2B u8g2_font_profont17_tr");
@@ -625,6 +677,9 @@ int main(void)
     RUN_TEST(test_smartrider_history_selection_precedes_t2t_scroll_guard);
     RUN_TEST(test_unused_spleen_font_is_not_linked_through_app_api);
     RUN_TEST(test_main_menu_logo_uses_shared_font);
+    RUN_TEST(test_squeezed_regular_font_is_not_used_by_firmware_ui);
+    RUN_TEST(test_slot_action_picker_animates_overflowing_label);
+    RUN_TEST(test_shared_menus_clip_and_scroll_selected_labels);
     RUN_TEST(test_bold_font_is_shared_across_builtin_apps);
     RUN_TEST(test_power_warnings_share_the_existing_large_font);
     RUN_TEST(test_game_text_font_alias_uses_shared_payload);

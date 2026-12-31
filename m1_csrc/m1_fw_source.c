@@ -32,16 +32,14 @@
 /*
  * GitHub API response buffer.
  *
- * Each GitHub release JSON object includes the full author/uploader objects
- * and all release assets with download URLs.  The size varies with the
- * number of assets per release:
- *   - Hapax (4 assets: .elf, .bin, .hex, _wCRC.bin): ~5-6 KB per release
- *   - C3 (1 asset: _wCRC.bin): ~3 KB per release
- *   - Monstatek (1-2 assets): ~2-3 KB per release
+ * GitHub release objects include author/uploader metadata, every asset, and
+ * arbitrarily large release notes. http_get_releases() streams the response and
+ * empties JSON "body" strings before storing it, so this buffer only needs to
+ * retain metadata used by the catalog.
  *
- * Requests are limited to two releases per page. If a page still exceeds the
- * buffer, the same page is retried with one release instead of parsing a
- * truncated response.
+ * Requests are limited to two releases per page. If the retained metadata still
+ * exceeds the buffer, the same page is retried with one release instead of
+ * parsing a truncated response.
  */
 #define API_RESPONSE_BUF_SIZE  32768
 static char s_api_buf[API_RESPONSE_BUF_SIZE];
@@ -658,7 +656,7 @@ static uint8_t github_fetch_releases(const fw_source_t *source, fw_release_t *re
 		uint16_t page = offset / page_size + 1;
 		snprintf(url, sizeof(url), GITHUB_API_RELEASES_FMT,
 		         source->github.owner, source->github.repo, page_size, page);
-		http_status_t status = http_get(url, s_api_buf, sizeof(s_api_buf), 30);
+		http_status_t status = http_get_releases(url, s_api_buf, sizeof(s_api_buf), 30);
 		requests++;
 		if (out_status) *out_status = status;
 

@@ -47,11 +47,10 @@ binary when section garbage collection is enabled.
 
 | Font | Macro / API | Role | Ascent | Lowercase |
 |------|-------------|------|--------|-----------|
-| `u8g2_font_squeezed_r7_tr` | `M1_DISP_MAIN_MENU_FONT_N` + virtual keyboard | Main-menu/keyboard normal text; shares the sub-menu payload | 7 | Yes |
-| `u8g2_font_squeezed_r7_tr` (`NokiaSmallPlain_tf` alias) | `M1_DISP_SUB_MENU_FONT_N` + API | Sub-menu and external-app normal text | 7 | Yes |
+| `u8g2_font_NokiaSmallPlain_tf` | Main/sub-menu normal macros + virtual keyboard + API | Readable regular UI text | 7 | Yes |
 | `u8g2_font_squeezed_b7_tr` | Main/run/sub-menu bold + splash + API | Shared bold text | 7 | Yes |
 | `u8g2_font_profont12_mr` | `M1_DISP_FUNC_MENU_FONT_N` + API | Function menu monospace (Medium) | 8 | Yes |
-| `u8g2_font_profont17_tr` | `M1_DISP_FUNC_MENU_FONT_N2` | Function menu larger; shares the large-text payload | 11 | Yes |
+| `u8g2_font_nine_by_five_nbp_tf` | `M1_DISP_FUNC_MENU_FONT_N2` | Compact Large function-menu text | 9 | Yes |
 | `u8g2_font_courB08_tf` | `M1_DISP_RUN_MENU_FONT_B` + API | Running menu bold | 6 | Yes |
 | `u8g2_font_Terminal_tr` | `M1_DISP_RUN_ERROR_FONT_1B` | Error messages | 9 | Yes |
 | `u8g2_font_lubB08_tf` | `M1_DISP_RUN_ERROR_FONT_2B` | Error messages bold | 9 | Yes |
@@ -106,7 +105,7 @@ The setting is stored as `m1_menu_style` (declared in `m1_system.h`, defined in
 |-----------------|--------|------------|---------------|------|
 | 0 (default)     | Small  | 8 px       | 6             | `M1_DISP_SUB_MENU_FONT_N` (`NokiaSmallPlain`) |
 | 1               | Medium | 10 px      | 5             | `M1_DISP_FUNC_MENU_FONT_N` (`profont12`) |
-| 2               | Large  | 13 px      | 4             | `M1_DISP_FUNC_MENU_FONT_N2` (`profont17`) |
+| 2               | Large  | 13 px      | 4             | `M1_DISP_FUNC_MENU_FONT_N2` (`nine_by_five`) |
 
 Text Size changes recompute `scroll` with `m1_menu_scroll_selected()` so cycling back to a larger visible-row capacity restores the original visible slice. `settings-text-size` covers the full visible cycle and restoration.
 The visible-item counts and area constants describe 128×64 landscape. Portrait
@@ -130,6 +129,11 @@ pauses, then reverses; `Standard` cycles forward instead. The setting is persist
 restarts after a selection change, and leaves unselected rows static. Use
 `text_scroll_offset()` for position decisions and `m1_fb_animate()` for timed redraws
 in browser event loops; do not truncate the selected name with a fixed character count.
+Shared submenu rows use the same helpers and interval: every row is clipped to its
+highlight bounds, only the selected overflowing label moves, and selection/font/width
+changes restart its position. Generic scenes and Sub-GHz scenes schedule redraws through
+`m1_menu_text_scroll_tick()`; blocking pickers must cap their queue wait at
+`TEXT_SCROLL_INTERVAL_MS` only while `m1_menu_text_scroll_active()` is true.
 
 **Layout constants** (in `m1_scene.h`):
 
@@ -150,8 +154,11 @@ in browser event loops; do not truncate the selected name with a fixed character
    `M1_DISP_FUNC_MENU_FONT_N` or `M1_DISP_SUB_MENU_FONT_N` — the correct font
    depends on the user's text size setting.
 3. **Use `M1_MENU_VIS(count)`** when computing the visible slice of a list.
-4. **The text baseline offset is `m1_menu_item_h() − 1`** — this places text
-   1px above the bottom of its row.
+4. **Use metric-aware baselines in shared submenus** — call
+   `m1_menu_text_baseline(m1_menu_item_h(), u8g2_GetAscent(...), u8g2_GetDescent(...))`
+   and clip each row so ascenders/descenders cannot bleed into adjacent rows.
+   Enforce `baseline - descent <= row_height` after any optical adjustment.
+   Specialized lists using `m1_menu_item_h() − 1` must verify their font metrics fit.
 5. **Highlight box width must be `M1_MENU_TEXT_W` (124px)**, not 128px, to leave
    room for the scrollbar.
 6. **Include `m1_scene.h`** in any `.c` file that draws a scrollable list.

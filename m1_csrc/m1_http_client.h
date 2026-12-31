@@ -60,6 +60,12 @@ typedef bool (*http_progress_cb_t)(uint32_t downloaded, uint32_t total);
  */
 http_status_t http_get(const char *url, char *response_buf, uint16_t buf_size, uint8_t timeout_sec);
 
+/* Fetch a GitHub release catalog while discarding release-note body contents.
+ * Release metadata and assets are retained and completion is checked against
+ * the original response length. */
+http_status_t http_get_releases(const char *url, char *response_buf,
+                                uint16_t buf_size, uint8_t timeout_sec);
+
 /*
  * Download a file via HTTP(S) and save to SD card.
  * Uses AT+CIPSTART for streaming large files.

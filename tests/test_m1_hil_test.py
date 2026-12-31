@@ -91,6 +91,43 @@ class TestRegistry(unittest.TestCase):
         self.assertIn(("General/Boot WiFi", (6, 13)), wifi_audit.TOP_LEVEL_TARGETS)
         self.assertIn("wifi-boot-autoconnect", {case.test_id for case in hil.CASES})
 
+    def test_path_selection_retries_a_dropped_down_event(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(wifi_audit, "_frame", return_value=b"before"),
+            mock.patch.object(wifi_audit, "_wait_change",
+                              side_effect=[b"before", b"after"]),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            wifi_audit._move_selection(client, 1)
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "down")))
+
+    def test_send_capture_without_peer_or_file_is_an_explicit_skip(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(wifi_audit, "_frame", return_value=b"root"),
+            mock.patch.object(wifi_audit, "_wait_change",
+                              side_effect=[b"peer", b"picker", b"picker"]),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            result, started = wifi_audit._audit_send_capture(client, 0)
+        self.assertIs(client, result)
+        self.assertFalse(started)
+        self.assertEqual(1, click.call_args_list.count(mock.call(client, "back")))
+
+    def test_send_capture_active_transfer_is_cancelled_safely(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(wifi_audit, "_frame", return_value=b"root"),
+            mock.patch.object(wifi_audit, "_wait_change",
+                              side_effect=[b"peer", b"picker", b"progress", b"picker"]),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            result, started = wifi_audit._audit_send_capture(client, 1)
+        self.assertIs(client, result)
+        self.assertTrue(started)
+        self.assertEqual(2, click.call_args_list.count(mock.call(client, "back")))
+
     def test_wifi_boot_toggle_case_restores_persisted_state(self):
         original = b"original-row"
         changed = b"changed-row"
@@ -106,6 +143,7 @@ class TestRegistry(unittest.TestCase):
             mock.patch.object(wifi_audit, "_title_crc", return_value=123),
             mock.patch.object(wifi_audit, "_reboot_wifi", return_value=rebooted),
             mock.patch.object(wifi_audit, "_wait_title") as wait_title,
+            mock.patch.object(wifi_audit, "_wait_main_menu") as wait_main,
             mock.patch.object(wifi_audit, "_click") as click,
         ):
             result = wifi_audit.run_boot_autoconnect_toggle(client)
@@ -115,7 +153,8 @@ class TestRegistry(unittest.TestCase):
                          select.call_args_list)
         self.assertEqual(1, click.call_args_list.count(mock.call(client, "ok")))
         self.assertEqual(1, click.call_args_list.count(mock.call(rebooted, "ok")))
-        self.assertEqual(2, wait_title.call_count)
+        self.assertEqual(1, wait_title.call_count)
+        wait_main.assert_called_once_with(rebooted, 5.0)
         rebooted.close.assert_called_once_with()
 
     def test_wifi_hint_check_leaves_wifi_menu_with_remembered_selections(self):
@@ -301,7 +340,8 @@ class TestRegistry(unittest.TestCase):
                               side_effect=lambda frame: title_crc[frame]),
             mock.patch.object(wifi_audit, "_wait_title",
                               side_effect=(AssertionError("picker remains open"),
-                                           b"general", b"wifi", b"main")),
+                                           b"general", b"wifi")),
+            mock.patch.object(wifi_audit, "_wait_main_menu", return_value=b"main") as wait_main,
             mock.patch.object(wifi_audit, "_click") as click,
             mock.patch.object(wifi_audit, "_reboot_wifi", return_value=recovered) as reboot,
             mock.patch.object(wifi_audit, "connect", return_value=mock.MagicMock()),
@@ -311,6 +351,7 @@ class TestRegistry(unittest.TestCase):
 
         self.assertEqual(3, click.call_args_list.count(mock.call(client, "back")))
         reboot.assert_called_once()
+        wait_main.assert_called_once_with(client, 5.0)
         self.assertNotIn(mock.call(recovered, "ok"), click.call_args_list)
 
     def test_explicit_hil_skip_does_not_trigger_recovery(self):
@@ -1867,11 +1908,50 @@ class TestRegistry(unittest.TestCase):
                               side_effect=lambda current: (current, 0, [])),
             mock.patch.object(misc_audit, "_run_custom_actions",
                               side_effect=lambda current: (current, 0, [])),
+            mock.patch.object(misc_audit, "_audit_slot_action_animation",
+                              side_effect=lambda current: current),
             mock.patch.object(misc_audit, "_frame", return_value=b"frame"),
             mock.patch.object(misc_audit, "_title_crc", return_value=0xB103D59A),
         ):
             misc_audit.run(client)
         self.assertTrue(all(selection not in (7, 9) for selection in audited_menus))
+
+    def test_slot_action_animation_audit_restores_original_text_size(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(misc_audit, "_reboot_settings", return_value=client),
+            mock.patch.object(misc_audit, "_open_lcd_row", return_value=b"original"),
+            mock.patch.object(misc_audit, "_selected_row_crc", return_value=123),
+            mock.patch.object(misc_audit, "_set_text_size", return_value=client) as set_size,
+            mock.patch.object(misc_audit, "_reboot_menu", return_value=client),
+            mock.patch.object(misc_audit, "_frame", return_value=b"initial"),
+            mock.patch.object(misc_audit, "_wait_change", return_value=b"animated"),
+            mock.patch.object(misc_audit.m1_ux_audit, "observe") as observe,
+            mock.patch.object(misc_audit, "_click"),
+        ):
+            result = misc_audit._audit_slot_action_animation(client)
+        self.assertIs(client, result)
+        self.assertEqual([
+            mock.call(client, misc_audit.MEDIUM_TEXT_SIZE_ROW_CRC),
+            mock.call(client, 123),
+        ], set_size.call_args_list)
+        self.assertEqual(2, observe.call_count)
+
+    def test_slot_action_animation_rejects_static_frame_and_restores(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(misc_audit, "_reboot_settings", return_value=client),
+            mock.patch.object(misc_audit, "_open_lcd_row", return_value=b"original"),
+            mock.patch.object(misc_audit, "_selected_row_crc", return_value=123),
+            mock.patch.object(misc_audit, "_set_text_size", return_value=client) as set_size,
+            mock.patch.object(misc_audit, "_reboot_menu", return_value=client),
+            mock.patch.object(misc_audit, "_frame", return_value=b"static"),
+            mock.patch.object(misc_audit, "_wait_change", return_value=b"static"),
+            mock.patch.object(misc_audit, "_click"),
+        ):
+            with self.assertRaisesRegex(AssertionError, "did not animate"):
+                misc_audit._audit_slot_action_animation(client)
+        self.assertEqual(mock.call(client, 123), set_size.call_args_list[-1])
 
     def test_custom_remote_detection_ignores_keyboard_animation(self):
         client = mock.MagicMock()
@@ -2024,6 +2104,45 @@ class TestAuditSafety(unittest.TestCase):
             settings_audit._audit_power_reboot(client)
         reopen.assert_called_once_with(client)
 
+    def test_reboot_audit_accepts_disconnect_during_reboot_request(self):
+        client = mock.MagicMock()
+        fresh = mock.MagicMock()
+        with (
+            mock.patch.object(settings_audit, "_reboot_settings", return_value=client),
+            mock.patch.object(settings_audit, "_frame", return_value=b"frame"),
+            mock.patch.object(settings_audit, "_click",
+                              side_effect=(None, None, None, None, OSError("disconnected"))),
+            mock.patch.object(settings_audit, "_wait_change", return_value=b"confirmation"),
+            mock.patch.object(settings_audit, "_check_power_reboot_font"),
+            mock.patch.object(settings_audit, "connect", return_value=fresh) as reconnect,
+            mock.patch.object(settings_audit, "_open_main_menu") as open_main,
+        ):
+            result = settings_audit._audit_power_reboot(client)
+        self.assertIs(fresh, result)
+        client.close.assert_called_once_with()
+        reconnect.assert_called_once()
+        open_main.assert_called_once_with(fresh)
+
+    def test_reboot_audit_retries_main_menu_after_usb_teardown(self):
+        client = mock.MagicMock()
+        fresh = mock.MagicMock()
+        retry = mock.MagicMock()
+        with (
+            mock.patch.object(settings_audit, "_reboot_settings", return_value=client),
+            mock.patch.object(settings_audit, "_frame", return_value=b"frame"),
+            mock.patch.object(settings_audit, "_click"),
+            mock.patch.object(settings_audit, "_wait_change", return_value=b"confirmation"),
+            mock.patch.object(settings_audit, "_check_power_reboot_font"),
+            mock.patch.object(settings_audit, "connect", side_effect=(fresh, retry)) as reconnect,
+            mock.patch.object(settings_audit, "_open_main_menu",
+                              side_effect=(OSError("USB teardown"), None)) as open_main,
+        ):
+            result = settings_audit._audit_power_reboot(client)
+        self.assertIs(retry, result)
+        fresh.close.assert_called_once_with()
+        self.assertEqual(2, reconnect.call_count)
+        self.assertEqual([mock.call(fresh), mock.call(retry)], open_main.call_args_list)
+
     def test_focused_power_reboot_visual_closes_reconnected_client(self):
         client = mock.MagicMock()
         fresh = mock.MagicMock()
@@ -2107,6 +2226,19 @@ class TestAuditSafety(unittest.TestCase):
         audit_path.assert_called_once_with(
             client, (1,), False, 8.0, reentry=False, ancestor_titles=(1234,),
         )
+
+    def test_cycle_ap_accepts_identical_single_bssid_frame(self):
+        client = mock.MagicMock()
+        with (
+            mock.patch.object(wifi_audit, "_move_selection") as move,
+            mock.patch.object(wifi_audit, "_frame", return_value=b"cycle"),
+            mock.patch.object(wifi_audit, "_wait_change", return_value=b"cycle"),
+            mock.patch.object(wifi_audit, "_click") as click,
+        ):
+            wifi_audit._audit_cycle_ap(client)
+        move.assert_called_once_with(client, 5)
+        click.assert_called_once_with(client, "ok")
+        client.info.assert_called_once_with()
 
     def test_recursive_audits_exclude_auto_start_rf_actions(self):
         self.assertFalse(any(label.startswith("Attacks/") or "Flood" in label
@@ -2463,11 +2595,16 @@ class TestTransmitReview(unittest.TestCase):
             mock.patch.object(settings_audit, "_title_crc", return_value=1),
             mock.patch.object(settings_audit, "_click") as click,
             mock.patch.object(settings_audit, "_wait_change",
-                              side_effect=[b"medium", b"large", b"small"]),
+                              side_effect=[b"medium", b"medium-scrolled", b"medium-reentry"] +
+                                          [f"row{i}".encode() for i in range(7)] +
+                                          [b"large", b"small"]),
             mock.patch.object(settings_audit, "_wait_title", return_value=b"settings"),
+            mock.patch("m1_text_scroll_audit._selected_row_crc",
+                       side_effect=lambda frame: settings_audit.MEDIUM_TEXT_SIZE_ROW_CRC
+                       if frame == b"medium" else 0),
         ):
             result = settings_audit.run_text_size(client)
-        self.assertIn("full cycle", result)
+        self.assertIn("selected-label animation", result)
         self.assertEqual(3, click.call_args_list.count(mock.call(client, "right")))
         click.assert_any_call(client, "back")
         client.info.assert_called_once_with()
@@ -2840,12 +2977,23 @@ class TestTransmitReview(unittest.TestCase):
             mock.call(client, "back"),
         ], click.call_args_list)
 
+    def test_protocol_filter_title_ignores_only_the_dynamic_count(self):
+        first = bytearray(1024)
+        second = bytearray(1024)
+        first[68] = 1
+        second[68] = 2
+        self.assertEqual(subghz_audit._protocol_filter_title_crc(bytes(first)),
+                         subghz_audit._protocol_filter_title_crc(bytes(second)))
+        second[67] = 1
+        self.assertNotEqual(subghz_audit._protocol_filter_title_crc(bytes(first)),
+                            subghz_audit._protocol_filter_title_crc(bytes(second)))
+
     def test_protocol_filter_audit_uses_row_12_and_verifies_destination(self):
         client = mock.MagicMock()
         with (
             mock.patch.object(subghz_audit, "_reboot_menu", return_value=client),
             mock.patch.object(subghz_audit, "_click") as click,
-            mock.patch.object(subghz_audit, "_frame", return_value=b"frame"),
+            mock.patch.object(subghz_audit, "_frame", return_value=bytes(1024)),
             mock.patch.object(subghz_audit, "_title_crc",
                               return_value=subghz_audit.PROTOCOL_FILTER_TITLE_CRC),
         ):
@@ -3034,13 +3182,25 @@ class TestRecovery(unittest.TestCase):
     def tearDown(self):
         self._menu_ready_patch.stop()
 
+    def test_main_menu_logo_ignores_battery_and_charging_pixels(self):
+        frame = bytearray(1024)
+        frame[3 * 128] = 1
+        changed_status = frame.copy()
+        changed_status[:48] = b"\xFF" * 48
+        self.assertEqual(wifi_audit._main_menu_logo_crc(bytes(frame)),
+                         wifi_audit._main_menu_logo_crc(bytes(changed_status)))
+        with mock.patch.object(wifi_audit, "_main_menu_logo_crc",
+                               return_value=wifi_audit.MAIN_MENU_LOGO_CRC):
+            self.assertTrue(wifi_audit._main_menu_ready(bytes(frame)))
+        self.assertFalse(wifi_audit._main_menu_ready(bytes(1024)))
+        self.assertFalse(wifi_audit._main_menu_ready(b"short"))
+
     def test_early_rpc_success_still_waits_for_main_menu(self):
         client = mock.MagicMock()
         home, main = b"home", b"main"
         with (
             mock.patch.object(wifi_audit, "_frame", side_effect=[home, main]),
-            mock.patch.object(wifi_audit, "_title_crc",
-                              side_effect=[0, wifi_audit.MAIN_MENU_TITLE_CRC]),
+            mock.patch.object(wifi_audit, "_main_menu_ready", side_effect=[False, True]),
             mock.patch.object(wifi_audit, "_wait_change", return_value=main),
             mock.patch.object(wifi_audit, "_click") as click,
         ):

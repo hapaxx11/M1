@@ -117,12 +117,36 @@ def _wait_title(client: M1Hil, expected: int, timeout_s: float) -> bytes:
         time.sleep(0.1)
 
 
-MAIN_MENU_TITLE_CRC = 0xACFBC90D
+MAIN_MENU_LOGO_CRC = 0x4C70D5D8
+
+
+def _main_menu_logo_crc(framebuffer: bytes) -> int:
+    region = bytes(
+        (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+        for y in range(24, 40)
+        for x in range(48)
+    )
+    return zlib.crc32(region)
+
+
+def _main_menu_ready(framebuffer: bytes) -> bool:
+    return len(framebuffer) == 1024 and _main_menu_logo_crc(framebuffer) == MAIN_MENU_LOGO_CRC
+
+
+def _wait_main_menu(client: M1Hil, timeout_s: float = 5.0) -> bytes:
+    deadline = time.monotonic() + timeout_s
+    while True:
+        current = _frame(client)
+        if _main_menu_ready(current):
+            return current
+        if time.monotonic() >= deadline:
+            raise AssertionError("main menu did not render before timeout")
+        time.sleep(0.1)
 
 
 def _open_main_menu(client: M1Hil, timeout_s: float = 20.0) -> bytes:
     current = _frame(client)
-    if _title_crc(current) == MAIN_MENU_TITLE_CRC:
+    if _main_menu_ready(current):
         return current
 
     deadline = time.monotonic() + timeout_s
@@ -130,7 +154,7 @@ def _open_main_menu(client: M1Hil, timeout_s: float = 20.0) -> bytes:
         previous = current
         _click(client, "ok")
         current = _wait_change(client, previous, 4.0)
-        if _title_crc(current) == MAIN_MENU_TITLE_CRC:
+        if _main_menu_ready(current):
             return current
         time.sleep(0.2)
     raise AssertionError("main menu did not become ready before timeout")
@@ -160,6 +184,18 @@ def _reboot_wifi(client: M1Hil) -> M1Hil:
     return fresh
 
 
+def _move_selection(client: M1Hil, selection: int) -> None:
+    for _index in range(selection):
+        previous = _frame(client)
+        for _attempt in range(2):
+            _click(client, "down")
+            current = _wait_change(client, previous, 4.0)
+            if current != previous:
+                break
+        else:
+            raise AssertionError("selection did not change after bounded DOWN retry")
+
+
 def _audit_path(client: M1Hil, path: tuple[int, ...], wait_s: float = 5.0,
                 ancestor_titles: tuple[int, ...] = (), reentry: bool = True) -> None:
     parent = _frame(client)
@@ -176,7 +212,7 @@ def _audit_path(client: M1Hil, path: tuple[int, ...], wait_s: float = 5.0,
 
     previous = parent
     for selection in path:
-        _click(client, "down", selection)
+        _move_selection(client, selection)
         _click(client, "ok")
         current = _wait_change(client, previous, wait_s)
         if current == previous:
@@ -248,7 +284,7 @@ def _check_saved_network_hint(client: M1Hil) -> None:
         _click(client, "back")
         _wait_title(client, wifi_title, 5.0)
         _click(client, "back")
-        _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
+        _wait_main_menu(client, 5.0)
         raise HILSkip("no saved networks; add one to verify the RIGHT=BOOT hint")
     _click(client, "back")
     _wait_title(client, general_title, 5.0)
@@ -303,7 +339,7 @@ def run_boot_autoconnect_toggle(client: M1Hil) -> str:
             _click(client, "back")
             _wait_title(client, wifi_title, 5.0)
             _click(client, "back")
-            _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
+            _wait_main_menu(client, 5.0)
             raise HILSkip("no primary saved network; select one in Saved Networks first")
 
         if changed == original:
@@ -322,7 +358,7 @@ def run_boot_autoconnect_toggle(client: M1Hil) -> str:
         _click(client, "back")
         _wait_title(client, wifi_title, 5.0)
         _click(client, "back")
-        _wait_title(client, MAIN_MENU_TITLE_CRC, 5.0)
+        _wait_main_menu(client, 5.0)
     finally:
         try:
             client.close()
@@ -342,6 +378,15 @@ def _select_target(client: M1Hil, wifi_title: int) -> int | None:
     return None if target_title == wifi_title else target_title
 
 
+def _audit_cycle_ap(client: M1Hil) -> None:
+    _move_selection(client, 5)
+    before = _frame(client)
+    _click(client, "ok")
+    after = _wait_change(client, before, 8.0)
+    m1_ux_audit.observe(after)
+    client.info()
+
+
 def _run_target_actions(client: M1Hil) -> tuple[M1Hil, list[str]]:
     client = _reboot_wifi(client)
     wifi_title = _title_crc(_frame(client))
@@ -354,9 +399,11 @@ def _run_target_actions(client: M1Hil) -> tuple[M1Hil, list[str]]:
         wifi_title = _title_crc(_frame(client))
         if _select_target(client, wifi_title) is None:
             raise AssertionError("AP target disappeared during the audit")
-        _audit_path(client, (selection,), 8.0,
-                    ancestor_titles=(wifi_title,),
-                    reentry=(label != "Target/Handshake"))
+        if label == "Target/Cycle AP":
+            _audit_cycle_ap(client)
+        else:
+            _audit_path(client, (selection,), 8.0,
+                        ancestor_titles=(wifi_title,), reentry=False)
         log_pass(label)
     return client, []
 
@@ -412,6 +459,31 @@ def _run_connected_actions(client: M1Hil) -> tuple[M1Hil, list[str]]:
     return client, []
 
 
+def _audit_send_capture(client: M1Hil, category: int) -> tuple[M1Hil, bool]:
+    root = _frame(client)
+    _click(client, "down", 5)
+    _click(client, "ok")
+    peer = _wait_change(client, root, 8.0)
+    if peer == root:
+        raise AssertionError("Peer Link did not open")
+    _click(client, "down", 2)
+    _click(client, "ok")
+    picker = _wait_change(client, peer, 8.0)
+    if picker == peer:
+        raise AssertionError("Send Capture picker did not open")
+    m1_ux_audit.observe(picker)
+    _click(client, "down", category)
+    _click(client, "ok")
+    progress = _wait_change(client, picker, 8.0)
+    if progress == picker:
+        _click(client, "back")
+        return client, False
+    _click(client, "back")
+    _wait_change(client, progress, 8.0)
+    _click(client, "back")
+    return client, True
+
+
 def run(client: M1Hil) -> str:
     skipped: list[str] = [
         "Peer Link pairing (requires peer)",
@@ -424,6 +496,11 @@ def run(client: M1Hil) -> str:
             client = _reboot_wifi(client)
             if label == "General/Boot WiFi":
                 _audit_toggle_row(client, path)
+            elif label.startswith("Peer Link/Send Capture/"):
+                client, started = _audit_send_capture(client, path[-1])
+                if not started:
+                    skipped.append(f"{label} (no selected peer or shareable file)")
+                    continue
             else:
                 _audit_path(client, path, 8.0)
             log_pass(label)

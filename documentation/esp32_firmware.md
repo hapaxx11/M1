@@ -459,6 +459,13 @@ chunked transfer decoding. Older brain builds NAK OPEN as unsupported, which
 the M1 reports as an ESP32 compatibility error instead of a DNS timeout. The
 legacy raw TCP/SSL AT path remains in use for CD3-AT and other AT firmware.
 
+Release-catalog GETs use `http_get_releases()` and
+`m1_esp32_rpc_http_get_releases()`. The incremental JSON filter empties `body`
+string values before storing each chunk, while a separate raw-byte counter checks
+the original `Content-Length`. Large GitHub release notes therefore do not consume
+the STM32's 32 KB retained-metadata buffer; release tags, names, asset URLs, and
+sizes remain available to the OTA picker.
+
 > **Feature-call diagnostics (issue #719 Phase 2).** A successful CD3 probe
 > only proves the tiny single-frame `SYS_PING`/`SYS_GET_STATUS` exchange
 > works — it does not prove a bulk-list feature call (`WIFI_SCAN`,

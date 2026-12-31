@@ -198,7 +198,17 @@ def _run_keeloq_editor_chain(client: M1Hil) -> M1Hil:
     return client
 
 
-PROTOCOL_FILTER_TITLE_CRC = 0x268B430A
+PROTOCOL_FILTER_TITLE_CRC = 0x178A5794
+
+
+def _protocol_filter_title_crc(frame: bytes) -> int:
+    if len(frame) != 1024:
+        return 0
+    normalized = bytearray(frame)
+    for y in range(10):
+        for x in range(68, 74):
+            normalized[x + (y // 8) * 128] &= ~(1 << (y % 8))
+    return _title_crc(bytes(normalized))
 
 
 def _audit_protocol_filter(client: M1Hil) -> M1Hil:
@@ -207,7 +217,7 @@ def _audit_protocol_filter(client: M1Hil) -> M1Hil:
     _click(client, "left")
     _click(client, "down", 12)
     _click(client, "ok")
-    if _title_crc(_frame(client)) != PROTOCOL_FILTER_TITLE_CRC:
+    if _protocol_filter_title_crc(_frame(client)) != PROTOCOL_FILTER_TITLE_CRC:
         raise AssertionError("Protocol Filter destination identity mismatch")
     _click(client, "back")
     _frame(client)

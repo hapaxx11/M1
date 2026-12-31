@@ -285,3 +285,125 @@ const char *json_object_end(const char *pos)
 	}
 	return (depth == 0) ? pos : NULL;
 }
+
+void json_release_filter_init(json_release_filter_t *filter)
+{
+	if (filter)
+		memset(filter, 0, sizeof(*filter));
+}
+
+static bool json_release_filter_emit(char c, char *dst, uint16_t dst_size,
+                                     uint16_t *out_len)
+{
+	if (*out_len >= dst_size - 1U)
+		return false;
+	dst[(*out_len)++] = c;
+	return true;
+}
+
+bool json_release_filter_append(json_release_filter_t *filter,
+                                const char *src, uint16_t src_len,
+                                char *dst, uint16_t dst_size,
+                                uint16_t *out_len)
+{
+	static const char body_key[] = "body";
+	if (!filter || (!src && src_len > 0U) || !dst || dst_size < 2U || !out_len ||
+	    *out_len >= dst_size)
+		return false;
+
+	for (uint16_t i = 0; i < src_len; i++)
+	{
+		char c = src[i];
+		if (filter->mode == JSON_RELEASE_FILTER_BODY)
+		{
+			if (filter->escaped)
+				filter->escaped = false;
+			else if (c == '\\')
+				filter->escaped = true;
+			else if (c == '"')
+			{
+				if (!json_release_filter_emit(c, dst, dst_size, out_len))
+					return false;
+				filter->mode = JSON_RELEASE_FILTER_NORMAL;
+			}
+			continue;
+		}
+
+		if (filter->mode == JSON_RELEASE_FILTER_STRING)
+		{
+			if (!json_release_filter_emit(c, dst, dst_size, out_len))
+				return false;
+			if (filter->escaped)
+			{
+				filter->escaped = false;
+				filter->key_matches = false;
+			}
+			else if (c == '\\')
+			{
+				filter->escaped = true;
+				filter->key_matches = false;
+			}
+			else if (c == '"')
+			{
+				filter->mode = JSON_RELEASE_FILTER_NORMAL;
+				filter->after_body_key = filter->key_matches && filter->key_length == 4U;
+			}
+			else if (filter->key_matches)
+			{
+				if (filter->key_length < 4U && c == body_key[filter->key_length])
+					filter->key_length++;
+				else
+					filter->key_matches = false;
+			}
+			continue;
+		}
+
+		if (filter->body_value_pending)
+		{
+			if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+			{
+				if (!json_release_filter_emit(c, dst, dst_size, out_len))
+					return false;
+				continue;
+			}
+			filter->body_value_pending = false;
+			if (c == '"')
+			{
+				if (!json_release_filter_emit(c, dst, dst_size, out_len))
+					return false;
+				filter->mode = JSON_RELEASE_FILTER_BODY;
+				filter->escaped = false;
+				continue;
+			}
+		}
+
+		if (filter->after_body_key)
+		{
+			if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+			{
+				if (!json_release_filter_emit(c, dst, dst_size, out_len))
+					return false;
+				continue;
+			}
+			filter->after_body_key = false;
+			if (c == ':')
+			{
+				if (!json_release_filter_emit(c, dst, dst_size, out_len))
+					return false;
+				filter->body_value_pending = true;
+				continue;
+			}
+		}
+
+		if (!json_release_filter_emit(c, dst, dst_size, out_len))
+			return false;
+		if (c == '"')
+		{
+			filter->mode = JSON_RELEASE_FILTER_STRING;
+			filter->key_length = 0;
+			filter->key_matches = true;
+			filter->escaped = false;
+		}
+	}
+	return true;
+}

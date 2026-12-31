@@ -67,4 +67,29 @@ const char *json_find_object(const char *json, const char *key);
  */
 const char *json_object_end(const char *pos);
 
+typedef enum {
+	JSON_RELEASE_FILTER_NORMAL = 0,
+	JSON_RELEASE_FILTER_STRING,
+	JSON_RELEASE_FILTER_BODY,
+} json_release_filter_mode_t;
+
+typedef struct {
+	json_release_filter_mode_t mode;
+	uint8_t key_length;
+	bool key_matches;
+	bool after_body_key;
+	bool body_value_pending;
+	bool escaped;
+} json_release_filter_t;
+
+void json_release_filter_init(json_release_filter_t *filter);
+
+/* Append a raw response chunk while replacing every "body" string value with
+ * an empty string. The output length excludes the NUL terminator reserved in
+ * dst. Returns false if retained metadata does not fit in dst. */
+bool json_release_filter_append(json_release_filter_t *filter,
+                                const char *src, uint16_t src_len,
+                                char *dst, uint16_t dst_size,
+                                uint16_t *out_len);
+
 #endif /* M1_JSON_MINI_H_ */

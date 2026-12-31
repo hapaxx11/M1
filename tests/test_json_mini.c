@@ -12,7 +12,9 @@
  *   2. The HTTP format string placed the HTTPS transport-type in the wrong
  *      parameter slot, defaulting to plain HTTP (rejected by api.github.com).
  *   The JSON parser itself must correctly handle GitHub API payloads including
- *   nested objects, arrays, escaped strings, booleans, and integers.
+ *   nested objects, arrays, escaped strings, booleans, and integers. Release
+ *   catalogs must also discard arbitrarily large note bodies across chunk
+ *   boundaries without truncating the metadata needed by the OTA picker.
  *
  * Build:
  *   cmake -B build-tests -S tests && cmake --build build-tests
@@ -503,6 +505,73 @@ void test_chunked_decode_with_extensions(void)
  * Runner
  * =================================================================== */
 
+static void assert_release_filter_all_splits(const char *input, const char *expected)
+{
+	size_t input_len = strlen(input);
+	for (size_t split = 0; split <= input_len; split++)
+	{
+		json_release_filter_t filter;
+		char output[256];
+		uint16_t output_len = 0;
+		json_release_filter_init(&filter);
+		TEST_ASSERT_TRUE(json_release_filter_append(&filter, input, (uint16_t)split,
+		                                            output, sizeof(output), &output_len));
+		TEST_ASSERT_TRUE(json_release_filter_append(&filter, input + split,
+		                                            (uint16_t)(input_len - split), output,
+		                                            sizeof(output), &output_len));
+		output[output_len] = '\0';
+		TEST_ASSERT_EQUAL_STRING(expected, output);
+	}
+}
+
+void test_json_release_filter_handles_every_chunk_boundary(void)
+{
+	assert_release_filter_all_splits(
+		"[{\"tag_name\":\"v1\",\"body\" : \"line \\r\\n \\\"quoted\\\" \\\\ slash\","
+		"\"name\":\"Release\"}]",
+		"[{\"tag_name\":\"v1\",\"body\" : \"\",\"name\":\"Release\"}]");
+}
+
+void test_json_release_filter_only_omits_body_values(void)
+{
+	assert_release_filter_all_splits(
+		"[{\"name\":\"body\",\"bodybuilder\":\"keep\",\"body\":null,"
+		"\"nested\":{\"body\":\"remove\"}}]",
+		"[{\"name\":\"body\",\"bodybuilder\":\"keep\",\"body\":null,"
+		"\"nested\":{\"body\":\"\"}}]");
+}
+
+void test_json_release_filter_accepts_notes_larger_than_output(void)
+{
+	char input[512];
+	char notes[401];
+	memset(notes, 'x', sizeof(notes) - 1U);
+	notes[sizeof(notes) - 1U] = '\0';
+	snprintf(input, sizeof(input),
+	         "[{\"tag_name\":\"v1\",\"body\":\"%s\",\"assets\":[]}]", notes);
+
+	json_release_filter_t filter;
+	char output[64];
+	uint16_t output_len = 0;
+	json_release_filter_init(&filter);
+	TEST_ASSERT_TRUE(json_release_filter_append(&filter, input, (uint16_t)strlen(input),
+	                                            output, sizeof(output), &output_len));
+	output[output_len] = '\0';
+	TEST_ASSERT_EQUAL_STRING("[{\"tag_name\":\"v1\",\"body\":\"\",\"assets\":[]}]", output);
+	TEST_ASSERT_LESS_THAN_UINT16(strlen(input), output_len);
+}
+
+void test_json_release_filter_rejects_metadata_overflow(void)
+{
+	json_release_filter_t filter;
+	char output[8];
+	uint16_t output_len = 0;
+	json_release_filter_init(&filter);
+	TEST_ASSERT_FALSE(json_release_filter_append(&filter, "[{\"tag_name\":\"v1\"}]",
+	                                             19U, output, sizeof(output), &output_len));
+	TEST_ASSERT_LESS_THAN_UINT16(sizeof(output), output_len);
+}
+
 int main(void)
 {
 	UNITY_BEGIN();
@@ -550,6 +619,12 @@ int main(void)
 
 	/* Truncated response handling */
 	RUN_TEST(test_json_truncated_release_object);
+
+	/* Incremental release-note filtering */
+	RUN_TEST(test_json_release_filter_handles_every_chunk_boundary);
+	RUN_TEST(test_json_release_filter_only_omits_body_values);
+	RUN_TEST(test_json_release_filter_accepts_notes_larger_than_output);
+	RUN_TEST(test_json_release_filter_rejects_metadata_overflow);
 
 	/* Chunked transfer encoding decoder */
 	RUN_TEST(test_chunked_decode_single_chunk);

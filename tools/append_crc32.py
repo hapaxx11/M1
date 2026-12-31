@@ -18,7 +18,8 @@ CRC extension block layout (within the 1KB reserved area at 0x080FFC00):
   Offset 0xFFC1C: CRC32 value
 
 Usage:
-    python append_crc32.py <firmware.bin> [--output <output.bin>] [--verbose]
+    python append_crc32.py <firmware.bin> [--output <output.bin>]
+        [--hex-output <output.hex>] [--verbose]
 
 If --output is not specified, the input file is modified in place.
 
@@ -191,12 +192,41 @@ def solve_self_referential_crc(data: bytes, placeholder_offset: int) -> int:
     return result
 
 
+def _ihex_record(address: int, record_type: int, data: bytes) -> str:
+    record = bytes((len(data), (address >> 8) & 0xFF, address & 0xFF, record_type)) + data
+    checksum = (-sum(record)) & 0xFF
+    return ":" + (record + bytes((checksum,))).hex().upper()
+
+
+def write_ihex(output, data: bytes, base_address: int = 0x08000000) -> None:
+    if base_address < 0 or base_address + len(data) > 0x100000000:
+        raise ValueError("Intel HEX image exceeds the 32-bit address space")
+
+    lines = []
+    upper = None
+    offset = 0
+    while offset < len(data):
+        address = base_address + offset
+        next_upper = address >> 16
+        if next_upper != upper:
+            upper = next_upper
+            lines.append(_ihex_record(0, 4, upper.to_bytes(2, "big")))
+        low = address & 0xFFFF
+        size = min(16, len(data) - offset, 0x10000 - low)
+        lines.append(_ihex_record(low, 0, data[offset:offset + size]))
+        offset += size
+    lines.append(_ihex_record(0, 1, b""))
+    with open(output, "w", encoding="ascii", newline="\n") as stream:
+        stream.write("\n".join(lines) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description='Inject STM32-compatible CRC32 into M1 firmware binary'
     )
     parser.add_argument('input', help='Input firmware .bin file')
     parser.add_argument('--output', '-o', help='Output file (default: modify in place)')
+    parser.add_argument('--hex-output', help='Write the final CRC-enabled image as Intel HEX')
     parser.add_argument('--hapax-revision', '--c3-revision', type=int, default=0,
                         dest='hapax_revision',
                         help='Hapax fork revision number (0 = stock Monstatek)')
@@ -309,6 +339,11 @@ def main():
     output_path = args.output if args.output else args.input
     with open(output_path, 'wb') as f:
         f.write(data)
+
+    if args.hex_output:
+        write_ihex(args.hex_output, data)
+        if args.verbose:
+            print(f"Intel HEX:    {args.hex_output}")
 
     if args.verbose:
         print(f"Output file:  {output_path}")

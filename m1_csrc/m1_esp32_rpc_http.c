@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "m1_esp32_rpc.h"
+#include "m1_json_mini.h"
 
 #define RPC_HTTP_CHUNK_SIZE   1024u
 #define RPC_HTTP_URL_MAX      1024u
@@ -152,8 +153,9 @@ static http_status_t rpc_http_read(uint8_t *out, uint16_t out_size,
     return rpc_http_status(rpc_status);
 }
 
-http_status_t m1_esp32_rpc_http_get(const char *url, char *response_buf,
-                                    uint16_t buf_size, uint8_t timeout_sec)
+static http_status_t rpc_http_get(const char *url, char *response_buf,
+                                  uint16_t buf_size, uint8_t timeout_sec,
+                                  bool release_catalog)
 {
     if (!url || !response_buf || buf_size < 2u)
         return HTTP_ERR_INVALID_ARG;
@@ -167,9 +169,12 @@ http_status_t m1_esp32_rpc_http_get(const char *url, char *response_buf,
     if (status != HTTP_OK)
         return status;
 
+    json_release_filter_t filter;
+    json_release_filter_init(&filter);
     uint16_t total = 0u;
-    while (total < buf_size - 1u &&
-           (content_length == 0u || total < content_length)) {
+    uint32_t raw_total = 0u;
+    while ((release_catalog || total < buf_size - 1u) &&
+           (content_length == 0u || raw_total < content_length)) {
         m1_wdt_reset();
         uint8_t remaining = rpc_http_remaining_timeout(start_tick, timeout_sec);
         if (remaining == 0u) {
@@ -177,25 +182,37 @@ http_status_t m1_esp32_rpc_http_get(const char *url, char *response_buf,
             break;
         }
 
-        uint16_t want = (uint16_t)(buf_size - 1u - total);
+        uint16_t want = release_catalog ? RPC_HTTP_CHUNK_SIZE :
+                        (uint16_t)(buf_size - 1u - total);
         if (want > RPC_HTTP_CHUNK_SIZE)
             want = RPC_HTTP_CHUNK_SIZE;
-        if (content_length > 0u && want > content_length - total)
-            want = (uint16_t)(content_length - total);
+        if (content_length > 0u && want > content_length - raw_total)
+            want = (uint16_t)(content_length - raw_total);
 
         uint16_t received = 0u;
-        status = rpc_http_read((uint8_t *)response_buf + total, want,
-                               &received, remaining);
+        if (release_catalog) {
+            uint8_t chunk[RPC_HTTP_CHUNK_SIZE];
+            status = rpc_http_read(chunk, want, &received, remaining);
+            if (status == HTTP_OK && received > 0u &&
+                !json_release_filter_append(&filter, (const char *)chunk, received,
+                                            response_buf, buf_size, &total))
+                status = HTTP_ERR_RESPONSE_TOO_LARGE;
+        } else {
+            status = rpc_http_read((uint8_t *)response_buf + total, want,
+                                   &received, remaining);
+            total = (uint16_t)(total + received);
+        }
         if (status != HTTP_OK || received == 0u)
             break;
-        total = (uint16_t)(total + received);
+        raw_total += received;
         if (rpc_http_remaining_timeout(start_tick, timeout_sec) == 0u) {
             status = HTTP_ERR_TIMEOUT;
             break;
         }
     }
 
-    if (status == HTTP_OK && total == buf_size - 1u && content_length == 0u) {
+    if (!release_catalog && status == HTTP_OK &&
+        total == buf_size - 1u && content_length == 0u) {
         uint8_t remaining = rpc_http_remaining_timeout(start_tick, timeout_sec);
         if (remaining == 0u) {
             status = HTTP_ERR_TIMEOUT;
@@ -215,9 +232,22 @@ http_status_t m1_esp32_rpc_http_get(const char *url, char *response_buf,
         return status;
     if (total == 0u)
         return HTTP_ERR_PARSE_FAIL;
-    if (content_length > 0u && total < content_length)
-        return total == buf_size - 1u ? HTTP_ERR_RESPONSE_TOO_LARGE : HTTP_ERR_TIMEOUT;
+    if (content_length > 0u && raw_total < content_length)
+        return !release_catalog && total == buf_size - 1u ?
+               HTTP_ERR_RESPONSE_TOO_LARGE : HTTP_ERR_TIMEOUT;
     return HTTP_OK;
+}
+
+http_status_t m1_esp32_rpc_http_get(const char *url, char *response_buf,
+                                    uint16_t buf_size, uint8_t timeout_sec)
+{
+    return rpc_http_get(url, response_buf, buf_size, timeout_sec, false);
+}
+
+http_status_t m1_esp32_rpc_http_get_releases(const char *url, char *response_buf,
+                                             uint16_t buf_size, uint8_t timeout_sec)
+{
+    return rpc_http_get(url, response_buf, buf_size, timeout_sec, true);
 }
 
 http_status_t m1_esp32_rpc_http_download_to_file(const char *url, const char *sd_path,

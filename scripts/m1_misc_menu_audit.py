@@ -13,6 +13,10 @@ from m1_bt_menu_audit import (
     _title_crc,
 )
 from m1_saved_item_audit import select_first_file
+from m1_settings_menu_audit import (
+    MEDIUM_TEXT_SIZE_ROW_CRC, _open_lcd_row, _reboot_settings,
+)
+from m1_text_scroll_audit import _selected_row_crc, _set_text_size
 from m1_wifi_menu_audit import _wait_change, _wait_title
 
 
@@ -334,6 +338,35 @@ def _audit_uart_bridge(client: M1Hil) -> M1Hil:
         raise
 
 
+SLOT_ACTION_ANIMATION = "Infrared/Universal/Create Remote/Slot action animation"
+
+
+def _audit_slot_action_animation(client: M1Hil) -> M1Hil:
+    client = _reboot_settings(client)
+    original = _open_lcd_row(client, 7)
+    original_crc = _selected_row_crc(original)
+    _click(client, "back")
+    try:
+        client = _set_text_size(client, MEDIUM_TEXT_SIZE_ROW_CRC)
+        client = _reboot_menu(client, 3)
+        _click(client, "ok")
+        _click(client, "down", 12)
+        _click(client, "ok")
+        _click(client, "ok")
+        _click(client, "ok")
+        initial = _frame(client)
+        animated = _wait_change(client, initial, 4.0)
+        if animated == initial:
+            raise AssertionError("slot-action label did not animate in Medium")
+        m1_ux_audit.observe(initial)
+        m1_ux_audit.observe(animated)
+        _click(client, "back")
+        _click(client, "back")
+    finally:
+        client = _set_text_size(client, original_crc)
+    return client
+
+
 def run(client: M1Hil) -> str:
     skipped = [
         "External app/script execution",
@@ -347,6 +380,11 @@ def run(client: M1Hil) -> str:
             client = _reboot_menu(client, 3)
             _audit_path(client, path, False, 8.0)
             log_pass(label)
+        if should_run(SLOT_ACTION_ANIMATION):
+            print(f"RUN  {SLOT_ACTION_ANIMATION}", flush=True)
+            client = _audit_slot_action_animation(client)
+            extra_completed += 1
+            log_pass(SLOT_ACTION_ANIMATION)
         client, completed, action_skips = _run_ir_saved_actions(client)
         extra_completed += completed
         skipped.extend(action_skips)

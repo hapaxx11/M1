@@ -37,6 +37,7 @@
 #include "m1_file_util.h"
 #include "m1_scene.h"
 #include "m1_submenu.h"
+#include "text_scroll.h"
 #include "m1_ir_quick_remote.h"
 #include "m1_settings.h"
 #include "ir_signal_record.h"
@@ -408,8 +409,15 @@ uint8_t ir_universal_menu_pick(const char *title, const char *const *labels,
 	subghz_submenu_model_set_selected(&model, start_sel);
 	m1_submenu_draw(&model, title, labels);
 	for (;;) {
-		if (xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY) != pdTRUE ||
-		    q_item.q_evt_type != Q_EVENT_KEYPAD)
+		TickType_t wait = m1_menu_text_scroll_active() ?
+		                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+		if (xQueueReceive(main_q_hdl, &q_item, wait) != pdTRUE)
+		{
+			if (m1_menu_text_scroll_tick())
+				m1_submenu_draw(&model, title, labels);
+			continue;
+		}
+		if (q_item.q_evt_type != Q_EVENT_KEYPAD)
 			continue;
 		xQueueReceive(button_events_q_hdl, &buttons, 0);
 		if (buttons.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
@@ -930,7 +938,15 @@ static void show_commands(const char *ir_file_path)
 
 	while (1)
 	{
-		ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
+		TickType_t wait = m1_menu_text_scroll_active() ?
+		                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+		ret = xQueueReceive(main_q_hdl, &q_item, wait);
+		if (ret != pdTRUE)
+		{
+			if (m1_menu_text_scroll_tick())
+				draw_list_screen(title, s_browse_count, selection, "Send");
+			continue;
+		}
 		if (ret == pdTRUE)
 		{
 			if (q_item.q_evt_type == Q_EVENT_KEYPAD)
@@ -1284,8 +1300,16 @@ static void show_path_history_screen(
 
 	while (1)
 	{
-		ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-		if (ret != pdTRUE || q_item.q_evt_type != Q_EVENT_KEYPAD)
+		TickType_t wait = m1_menu_text_scroll_active() ?
+		                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+		ret = xQueueReceive(main_q_hdl, &q_item, wait);
+		if (ret != pdTRUE)
+		{
+			if (m1_menu_text_scroll_tick())
+				draw_list_screen(title, s_browse_count, selection, NULL);
+			continue;
+		}
+		if (q_item.q_evt_type != Q_EVENT_KEYPAD)
 			continue;
 		ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
 
@@ -1562,8 +1586,14 @@ static bool builder_slot_action(ir_builder_slot_t *slot)
 
 	while (1)
 	{
-		if (xQueueReceive(main_q_hdl, &q, portMAX_DELAY) != pdTRUE)
+		TickType_t wait = m1_menu_text_scroll_active() ?
+		                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+		if (xQueueReceive(main_q_hdl, &q, wait) != pdTRUE)
+		{
+			if (m1_menu_text_scroll_tick())
+				DRAW_SLOT_MENU();
 			continue;
+		}
 		if (q.q_evt_type != Q_EVENT_KEYPAD)
 			continue;
 		xQueueReceive(button_events_q_hdl, &bs, 0);
@@ -1666,8 +1696,14 @@ ir_builder_slot_t *slot)
 
 	while (1)
 	{
-		if (xQueueReceive(main_q_hdl, &q, portMAX_DELAY) != pdTRUE)
+		TickType_t wait = m1_menu_text_scroll_active() ?
+		                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+		if (xQueueReceive(main_q_hdl, &q, wait) != pdTRUE)
+		{
+			if (m1_menu_text_scroll_tick())
+				draw_list_screen(title, disp_count, pick_sel, "Pick");
 			continue;
+		}
 		if (q.q_evt_type != Q_EVENT_KEYPAD)
 			continue;
 		xQueueReceive(button_events_q_hdl, &bs, 0);
@@ -1752,8 +1788,19 @@ static bool builder_browse_irdb_pick(ir_builder_slot_t *slot)
 		bool exit_dir = false;
 		while (!exit_dir)
 		{
-			if (xQueueReceive(main_q_hdl, &q, portMAX_DELAY) != pdTRUE)
+			TickType_t wait = m1_menu_text_scroll_active() ?
+			                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+			if (xQueueReceive(main_q_hdl, &q, wait) != pdTRUE)
+			{
+				if (m1_menu_text_scroll_tick())
+				{
+					const char *title = strrchr(browse_path, '/');
+					title = title ? title + 1 : browse_path;
+					draw_list_screen(*title ? title : "IRDB", s_browse_count,
+					                 s_browse_selection, NULL);
+				}
 				continue;
+			}
 			if (q.q_evt_type != Q_EVENT_KEYPAD)
 				continue;
 			xQueueReceive(button_events_q_hdl, &bs, 0);
@@ -2309,7 +2356,15 @@ static void show_search_screen(void)
 
 	while (1)
 	{
-		ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
+		TickType_t wait = m1_menu_text_scroll_active() ?
+		                  pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+		ret = xQueueReceive(main_q_hdl, &q_item, wait);
+		if (ret != pdTRUE)
+		{
+			if (m1_menu_text_scroll_tick())
+				draw_list_screen("Results", s_browse_count, selection, NULL);
+			continue;
+		}
 		if (ret == pdTRUE)
 		{
 			if (q_item.q_evt_type == Q_EVENT_KEYPAD)

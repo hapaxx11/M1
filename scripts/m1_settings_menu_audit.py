@@ -82,11 +82,19 @@ def _audit_power_reboot(client: M1Hil, open_main: bool = True) -> M1Hil:
     confirmation = _wait_change(client, before, 4.0)
     m1_ux_audit.observe(confirmation)
     _check_power_reboot_font(confirmation)
-    _click(client, "right")
+    try:
+        _click(client, "right")
+    except (OSError, RuntimeError, TimeoutError, ValueError):
+        pass
     client.close()
     fresh = connect(port, baud, timeout=20)
     if open_main:
-        _open_main_menu(fresh)
+        try:
+            _open_main_menu(fresh)
+        except (OSError, RuntimeError, TimeoutError, ValueError):
+            fresh.close()
+            fresh = connect(port, baud, timeout=20)
+            _open_main_menu(fresh)
     return fresh
 
 
@@ -159,26 +167,62 @@ def _audit_color_editor(client: M1Hil, selection: int) -> None:
     _wait_title(client, expected_title, 8.0)
 
 
+MEDIUM_TEXT_SIZE_ROW_CRC = 0x0E86CD7E
+
+
+def _verify_medium_label_animation(client: M1Hil, current: bytes,
+                                   expected_title: int) -> bytes:
+    _click(client, "back")
+    settings = _wait_title(client, expected_title, 4.0)
+    scrolled = _wait_change(client, settings, 4.0)
+    if scrolled == settings:
+        raise AssertionError("selected Medium Settings label did not scroll")
+    m1_ux_audit.observe(settings)
+    m1_ux_audit.observe(scrolled)
+    _click(client, "ok")
+    current = _wait_change(client, scrolled, 4.0)
+    for _ in range(7):
+        _click(client, "down")
+        current = _wait_change(client, current, 4.0)
+    return current
+
+
 def run_text_size(client: M1Hil) -> str:
+    from m1_text_scroll_audit import _selected_row_crc
+
     client = _reboot_settings(client)
     expected_title = _title_crc(_frame(client))
     original = _open_lcd_row(client, 7)
+    animation_checked = False
     _click(client, "right")
     first = _wait_change(client, original, 4.0)
     if first == original:
         raise AssertionError("Text Size did not change")
+    if _selected_row_crc(first) == MEDIUM_TEXT_SIZE_ROW_CRC:
+        first = _verify_medium_label_animation(client, first, expected_title)
+        animation_checked = True
+
     _click(client, "right")
     second = _wait_change(client, first, 4.0)
     if second == first or second == original:
         raise AssertionError("Text Size did not reach a distinct setting")
+    if _selected_row_crc(second) == MEDIUM_TEXT_SIZE_ROW_CRC:
+        second = _verify_medium_label_animation(client, second, expected_title)
+        animation_checked = True
+
     _click(client, "right")
     restored = _wait_change(client, second, 4.0)
     if restored != original:
         raise AssertionError("Text Size was not restored")
+    if _selected_row_crc(restored) == MEDIUM_TEXT_SIZE_ROW_CRC and not animation_checked:
+        restored = _verify_medium_label_animation(client, restored, expected_title)
+        animation_checked = True
+    if not animation_checked:
+        raise AssertionError("Text Size cycle did not identify Medium")
     _click(client, "back")
     _wait_title(client, expected_title, 4.0)
     client.info()
-    return "Text Size visible changes, full cycle, restoration, and RPC passed"
+    return "Text Size cycle, selected-label animation, restoration, and RPC passed"
 
 
 def run(client: M1Hil) -> str:

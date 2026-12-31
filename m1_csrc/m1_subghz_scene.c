@@ -27,6 +27,8 @@
 #include "subghz_freq_presets.h"
 #include "m1_esp32_hal.h"
 #include "m1_display.h"
+#include "m1_scene.h"
+#include "text_scroll.h"
 #include "m1_lcd.h"
 #include "m1_lp5814.h"
 #include "m1_buzzer.h"
@@ -335,6 +337,7 @@ bool subghz_scene_send_event(SubGhzApp *app, SubGhzEvent event)
 void subghz_scene_draw(SubGhzApp *app)
 {
     const SubGhzSceneHandlers *cur = get_handlers(subghz_scene_current(app));
+    m1_menu_text_scroll_begin();
     if (cur && cur->draw)
         cur->draw(app);
 }
@@ -447,6 +450,9 @@ void subghz_scene_app_run(void)
         if (app.tick_period_ms > 0U &&
             (wait_ms == 0U || app.tick_period_ms < wait_ms))
             wait_ms = app.tick_period_ms;
+        if (m1_menu_text_scroll_active() &&
+            (wait_ms == 0U || TEXT_SCROLL_INTERVAL_MS < wait_ms))
+            wait_ms = TEXT_SCROLL_INTERVAL_MS;
 
         TickType_t wait = (wait_ms == 0U) ?
             portMAX_DELAY : pdMS_TO_TICKS(wait_ms);
@@ -589,6 +595,9 @@ void subghz_scene_app_run(void)
                 subghz_scene_send_event(&app, SubGhzEventTick);
             }
         }
+
+        if (m1_menu_text_scroll_tick())
+            app.need_redraw = true;
 
         /* Redraw if needed */
         if (app.need_redraw)

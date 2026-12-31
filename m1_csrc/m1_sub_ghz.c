@@ -63,6 +63,7 @@
 #include "m1_settings.h"
 #include "m1_virtual_kb.h"
 #include "m1_scene.h"
+#include "text_scroll.h"
 #include "m1_submenu.h"
 #include "m1_subghz_button_bar.h"
 #include "uiView.h"
@@ -4532,8 +4533,16 @@ void sub_ghz_brute_force(void)
 
     while (running && state == 0)
     {
-        ret = xQueueReceive(main_q_hdl, &q_item, portMAX_DELAY);
-        if (ret == pdTRUE && q_item.q_evt_type == Q_EVENT_KEYPAD)
+        TickType_t wait = m1_menu_text_scroll_active() ?
+                          pdMS_TO_TICKS(TEXT_SCROLL_INTERVAL_MS) : portMAX_DELAY;
+        ret = xQueueReceive(main_q_hdl, &q_item, wait);
+        if (ret != pdTRUE)
+        {
+            if (m1_menu_text_scroll_tick())
+                m1_submenu_draw(&model, "Brute Force", labels);
+            continue;
+        }
+        if (q_item.q_evt_type == Q_EVENT_KEYPAD)
         {
             ret = xQueueReceive(button_events_q_hdl, &this_button_status, 0);
             if (this_button_status.event[BUTTON_BACK_KP_ID] == BUTTON_EVENT_CLICK)
