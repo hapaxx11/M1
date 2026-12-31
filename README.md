@@ -328,7 +328,7 @@ Flipper/doctor-firmware HiTag2 UID keys can be copied to `SubGHz/assets/hitag2_k
 - **Storage:** microSD card
 - **Hardware revision:** 2.x
 
-> **ESP32 firmware required:** The native **CD3 brain** firmware is recommended
+> **ESP32 firmware required:** The native [**Hapax**](https://github.com/hapaxx11/m1-esp32-brain/releases/latest) firmware is recommended
 > for its broad feature set and uses native M1_RPC. Hapax, C3 brain, MtkCore,
 > and SiN360 binary transports are supported. Legacy ESP-AT text firmware is
 > excluded from the current STM32 build. Feature availability varies by
