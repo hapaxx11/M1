@@ -22,8 +22,8 @@
 - **Commit**: `Remove phase checklist before PR update`
 
 ### Phase 4 — HIL failure fixes
-- **Description**: Diagnose and fix WiFi capture preconditions, Bluetooth Saved Devices navigation, Settings, Sub-GHz Protocol Filter, and any further defects with regression coverage.
-- **Status**: 🔄 In progress
+- **Description**: Diagnose and fix WiFi capture preconditions, Saved Networks navigation, Settings reboot recovery, Sub-GHz Protocol Filter, and any further defects with regression coverage.
+- **Status**: ✅ Complete
 - **Commit**: `Fix recursive HIL failures`
 
 ### Phase 5 — Stock-installation HEX failure

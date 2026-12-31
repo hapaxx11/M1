@@ -214,6 +214,20 @@ void test_connect_delegates_navigate_to_connected_menu(void)
     free(c);
 }
 
+void test_saved_network_success_returns_to_connected_scene(void)
+{
+    char *c = read_file("m1_csrc/m1_wifi.c");
+    char *saved = strstr(c, "void wifi_saved_networks(void)");
+    TEST_ASSERT_NOT_NULL(saved);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved,
+        "wifi_connect_from_saved(&creds[sel], false, true)"),
+        "Saved-network success must return to the Connected-menu scene delegate");
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved,
+        "wifi_show_message(\"Connect\", \"Connect failed\", \"Check status\")"),
+        "Saved-network failures must retain a user-visible failure");
+    free(c);
+}
+
 /*--------------------------------------------------------------------------*/
 /* 9. General menu does NOT have "Connected" item (#626-2)                  */
 /*--------------------------------------------------------------------------*/
@@ -868,6 +882,7 @@ int main(void)
     RUN_TEST(test_helpers_declared_in_header);
     RUN_TEST(test_status_references_scan_connect);
     RUN_TEST(test_connect_delegates_navigate_to_connected_menu);
+    RUN_TEST(test_saved_network_success_returns_to_connected_scene);
     RUN_TEST(test_general_menu_no_connected_item);
     RUN_TEST(test_boot_wifi_toggle_is_visible_and_persisted);
     RUN_TEST(test_deauth_uses_deauth_label);

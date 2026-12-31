@@ -82,11 +82,19 @@ def _audit_power_reboot(client: M1Hil, open_main: bool = True) -> M1Hil:
     confirmation = _wait_change(client, before, 4.0)
     m1_ux_audit.observe(confirmation)
     _check_power_reboot_font(confirmation)
-    _click(client, "right")
+    try:
+        _click(client, "right")
+    except (OSError, RuntimeError, TimeoutError, ValueError):
+        pass
     client.close()
     fresh = connect(port, baud, timeout=20)
     if open_main:
-        _open_main_menu(fresh)
+        try:
+            _open_main_menu(fresh)
+        except (OSError, RuntimeError, TimeoutError, ValueError):
+            fresh.close()
+            fresh = connect(port, baud, timeout=20)
+            _open_main_menu(fresh)
     return fresh
 
 
