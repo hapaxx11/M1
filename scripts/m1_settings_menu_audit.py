@@ -20,7 +20,7 @@ TOP_LEVEL_TARGETS = (
     ("LCD/Buzzer", (1, 1), False),
     ("LCD/LED Notify", (1, 2), False),
     ("LCD/LED Color", (1, 3), False),
-    ("LCD/Low Battery Color", (1, 4), False),
+    ("LCD/Secondary Color", (1, 4), False),
     ("LCD/Orientation", (1, 5), False),
     ("LCD/Sleep After", (1, 6), False),
     ("LCD/Text Size", (1, 7), False),
