@@ -49,6 +49,9 @@
 
 typedef struct {
     midi_event_t *events;
+    uint8_t *file_data;
+    FIL file;
+    bool file_open;
     midi_song_info_t info;
     uint64_t position_us;
     uint64_t target_us;
@@ -62,6 +65,10 @@ typedef struct {
     bool aborted;
 } midi_playback_t;
 
+static midi_playback_t *s_midi_playback;
+static MusicNote_t *s_fmf_notes;
+
+static void music_player_cleanup(void);
 static bool     music_parse_fmf(const char *path,
                                 uint32_t *bpm_out, uint32_t *def_dur_out,
                                 uint32_t *def_oct_out,
@@ -178,6 +185,7 @@ static bool music_play_fmf_file(const char *path)
     MusicNote_t *notes = pvPortMalloc(MP_MAX_NOTES * sizeof(MusicNote_t));
     if (!notes)
         return false;
+    s_fmf_notes = notes;
 
     uint32_t bpm, def_dur, def_oct;
     uint16_t note_count = 0;
@@ -186,6 +194,7 @@ static bool music_play_fmf_file(const char *path)
     if (!parsed || note_count == 0)
     {
         vPortFree(notes);
+        s_fmf_notes = NULL;
         m1_message_box(&m1_u8g2, "Music Player", "Cannot parse", path, " OK ");
         return false;
     }
@@ -284,58 +293,60 @@ static bool music_play_fmf_file(const char *path)
     }
 
     vPortFree(notes);
+    s_fmf_notes = NULL;
     return !aborted;
 }
 
 static bool midi_load_file(const char *path, midi_playback_t *playback)
 {
-    FIL file;
-    uint8_t *data = NULL;
-    midi_event_t *events = NULL;
     bool ok = false;
 
-    if (f_open(&file, path, FA_READ | FA_OPEN_EXISTING) != FR_OK)
+    if (f_open(&playback->file, path, FA_READ | FA_OPEN_EXISTING) != FR_OK)
         return false;
+    playback->file_open = true;
 
-    uint32_t size = m1app_file_size(&file);
+    uint32_t size = m1app_file_size(&playback->file);
     if (size < 14U || size > MIDI_MAX_FILE_SIZE)
         goto done;
-    data = pvPortMalloc(size);
-    if (!data)
+    playback->file_data = pvPortMalloc(size);
+    if (!playback->file_data)
         goto done;
 
     uint32_t offset = 0;
     while (offset < size) {
         UINT bytes_read = 0;
-        if (f_read(&file, data + offset, size - offset, &bytes_read) != FR_OK ||
-            bytes_read == 0U)
+        if (f_read(&playback->file, playback->file_data + offset,
+                   size - offset, &bytes_read) != FR_OK || bytes_read == 0U)
             goto done;
         offset += bytes_read;
     }
-    if (!midi_file_scan(data, size, &playback->info) ||
+    if (!midi_file_scan(playback->file_data, size, &playback->info) ||
         playback->info.note_count == 0U ||
         playback->info.event_count == 0U ||
         playback->info.event_count > MIDI_MAX_EVENTS)
         goto done;
 
-    events = pvPortMalloc(playback->info.event_count * sizeof(*events));
-    if (!events)
+    playback->events = pvPortMalloc(playback->info.event_count * sizeof(*playback->events));
+    if (!playback->events)
         goto done;
-    if (!midi_file_parse(data, size, events, playback->info.event_count,
-                         &playback->info))
+    if (!midi_file_parse(playback->file_data, size, playback->events,
+                         playback->info.event_count, &playback->info))
         goto done;
 
-    playback->events = events;
     playback->total_us = (uint64_t)playback->info.duration_ms * 1000U;
-    events = NULL;
     ok = true;
 
 done:
-    if (events)
-        vPortFree(events);
-    if (data)
-        vPortFree(data);
-    f_close(&file);
+    playback->file_open = false;
+    f_close(&playback->file);
+    if (playback->file_data) {
+        vPortFree(playback->file_data);
+        playback->file_data = NULL;
+    }
+    if (!ok && playback->events) {
+        vPortFree(playback->events);
+        playback->events = NULL;
+    }
     return ok;
 }
 
@@ -482,16 +493,42 @@ static uint32_t midi_poll_timeout_ms(const midi_playback_t *playback, uint64_t n
                                          MIDI_POLL_MS;
 }
 
+static void music_player_cleanup(void)
+{
+    m1_buzzer_tone_stop();
+    if (s_midi_playback) {
+        if (s_midi_playback->file_open) {
+            s_midi_playback->file_open = false;
+            f_close(&s_midi_playback->file);
+        }
+        if (s_midi_playback->file_data) {
+            vPortFree(s_midi_playback->file_data);
+            s_midi_playback->file_data = NULL;
+        }
+        if (s_midi_playback->events) {
+            vPortFree(s_midi_playback->events);
+            s_midi_playback->events = NULL;
+        }
+        s_midi_playback = NULL;
+    }
+    if (s_fmf_notes) {
+        vPortFree(s_fmf_notes);
+        s_fmf_notes = NULL;
+    }
+}
+
 static bool music_play_midi_file(const char *path)
 {
     midi_playback_t playback;
     memset(&playback, 0, sizeof(playback));
     playback.tempo = MIDI_DEFAULT_TEMPO_US;
+    s_midi_playback = &playback;
 
     if (!midi_load_file(path, &playback)) {
         m1_buzzer_tone_stop();
         m1_message_box(&m1_u8g2, "Music Player", "Cannot play MIDI",
                        "Invalid or too large", " OK ");
+        s_midi_playback = NULL;
         return false;
     }
 
@@ -527,6 +564,7 @@ static bool music_play_midi_file(const char *path)
             playback.aborted = true;
     }
     vPortFree(playback.events);
+    s_midi_playback = NULL;
     return !playback.aborted;
 }
 
@@ -551,6 +589,7 @@ static bool music_play_file(const char *path)
 /*============================================================================*/
 void music_player_run(void)
 {
+    m1app_set_cleanup_callback(music_player_cleanup);
     f_mkdir(MUSIC_PLAYER_DIR);
     for (;;)
     {

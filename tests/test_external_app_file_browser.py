@@ -74,6 +74,15 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
                        "HAL_FDCAN_AddMessageToTxFifoQ"):
             self.assertIn(symbol, self.app_api)
 
+    def test_forced_app_exit_runs_cleanup_before_delete(self):
+        self.assertIn("vTaskSuspend(s_run_ctx.task_handle);", self.app_manager)
+        cleanup = self.app_manager.index("apps_cleanup_current_app();\n                vTaskDelete")
+        self.assertGreater(cleanup, 0)
+        self.assertIn("apps_cleanup_current_app();\n    m1_buzzer_tone_stop();", self.app_manager)
+        self.assertIn("m1app_set_cleanup_callback(music_player_cleanup);", self.music)
+        self.assertIn('"m1app_set_cleanup_callback"', self.app_api)
+        self.assertIn("extern void  m1app_set_cleanup_callback", self.public_header)
+
     def test_music_player_browsers_fmf_and_midi_extensions(self):
         self.assertIn('".fmf|.mid|.midi"', self.music)
         self.assertIn("strchr(extension, '|')", self.picker)

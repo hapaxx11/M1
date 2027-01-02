@@ -206,6 +206,7 @@ extern void     m1_hard_delay(uint32_t x);      /* busy-wait (use sparingly) */
 
 extern void *m1app_malloc(size_t size);
 extern void  m1app_free(void *ptr);
+extern void  m1app_set_cleanup_callback(void (*callback)(void));
 extern void *pvPortMalloc(size_t size);
 extern void  vPortFree(void *ptr);
 

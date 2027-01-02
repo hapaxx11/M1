@@ -27,6 +27,7 @@
 #include "main.h"
 #include "m1_elf_loader.h"
 #include "m1_app_api.h"
+#include "m1_app_manager.h"
 #include "m1_games.h"
 #include "m1_log_debug.h"
 #include "u8g2.h"
@@ -231,6 +232,7 @@ void m1_app_api_init(void)
         /* ===== Virtual keyboard ===== */
         { "m1_vkb_get_text",     (void *)m1_vkb_get_text },
         { "m1app_set_keyboard_service_callback", (void *)m1app_set_keyboard_service_callback },
+        { "m1app_set_cleanup_callback", (void *)m1app_set_cleanup_callback },
 
         /* ===== Audio / Buzzer ===== */
         { "m1_buzzer_notification",  (void *)m1_buzzer_notification },

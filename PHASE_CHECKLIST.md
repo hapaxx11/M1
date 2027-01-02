@@ -18,12 +18,12 @@
 
 ### Phase 3 — Forced-exit cleanup
 - **Description**: Add an external-app cleanup callback for app-owned audio and allocated resources and cover forced exit.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Clean up external app resources on forced exit`
 
 ### Phase 4 — HIL safety
 - **Description**: Use exclusive fixture creation, robust cleanup, and verified app/file selection without depending on hidden entries.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Harden MIDI HIL fixture handling`
 
 ### Phase 5 — Verification and PR update

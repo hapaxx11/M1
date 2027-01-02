@@ -74,6 +74,7 @@ typedef struct {
     elf_app_t elf;
     TaskHandle_t task_handle;
     TaskHandle_t caller_handle;
+    void (*cleanup_callback)(void);
     volatile bool running;
 } app_run_ctx_t;
 
@@ -91,6 +92,7 @@ static void apps_draw_list(const char *title, uint16_t count, uint16_t selection
 static void apps_draw_message(const char *line1, const char *line2);
 static elf_load_status_t apps_run(const char *path);
 static void app_task_wrapper(void *param);
+static void apps_cleanup_current_app(void);
 
 /*************** F U N C T I O N   I M P L E M E N T A T I O N ****************/
 
@@ -107,6 +109,18 @@ void m1_app_manager_init(void)
     M1_LOG_I(TAG, "App manager initialized");
 }
 
+void m1app_set_cleanup_callback(void (*callback)(void))
+{
+    s_run_ctx.cleanup_callback = callback;
+}
+
+static void apps_cleanup_current_app(void)
+{
+    void (*callback)(void) = s_run_ctx.cleanup_callback;
+    s_run_ctx.cleanup_callback = NULL;
+    if (callback != NULL)
+        callback();
+}
 
 /*============================================================================*/
 /*
@@ -509,6 +523,8 @@ static void app_task_wrapper(void *param)
     /* Call the app's main function */
     int32_t result = entry(NULL);
 
+    apps_cleanup_current_app();
+    m1_buzzer_tone_stop();
     M1_LOG_I(TAG, "App returned %ld", (long)result);
 
     /* Signal the caller that we're done */
@@ -601,6 +617,8 @@ static elf_load_status_t apps_run(const char *path)
 
             if (s_run_ctx.task_handle != NULL)
             {
+                vTaskSuspend(s_run_ctx.task_handle);
+                apps_cleanup_current_app();
                 vTaskDelete(s_run_ctx.task_handle);
                 s_run_ctx.task_handle = NULL;
             }
@@ -610,6 +628,8 @@ static elf_load_status_t apps_run(const char *path)
 
     /* Cleanup */
     s_run_ctx.task_handle = NULL;
+    apps_cleanup_current_app();
+    m1_buzzer_tone_stop();
     m1app_set_keyboard_service_callback(NULL);
     m1_uart_app_deinit();
     elf_unload_app(&s_run_ctx.elf);

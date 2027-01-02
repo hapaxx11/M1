@@ -19,6 +19,8 @@
 /* Initialize the app manager (call once at startup) */
 void m1_app_manager_init(void);
 
+void m1app_set_cleanup_callback(void (*callback)(void));
+
 /* Quick check: returns true if at least one .m1app file exists in /apps/.
  * Cheap (stops at the first match) — safe to call from menu_main_init(). */
 bool m1_apps_any_available(void);
