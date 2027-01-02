@@ -84,7 +84,7 @@ project discussion, and related project resources:
 ### Flipper Zero Compatibility
 - Import and use Flipper Zero `.sub`, `.rfid`, `.nfc`, and `.ir` files directly
 - Drop Flipper files onto the SD card and use them on the M1
-- Flipper Music Format (`.fmf`) playback via the Music Player
+- Flipper Music Format (`.fmf`) and Standard MIDI File (`.mid` / `.midi`) playback via the Music Player
 - Furi compatibility layer for near-direct protocol porting from Flipper
 
 ### Sub-GHz Enhancements
@@ -180,7 +180,7 @@ project discussion, and related project resources:
 
 ### Games & Entertainment
 - The built-in Games menu has been removed. All ten games, including the Hapax-original Queens puzzle, launch through **Apps → Games**.
-- **Music Player** — external app under **Apps → Media**, plays Flipper Music Format (`.fmf`) files from `SD:/Music/`.
+- **Music Player** — external app under **Apps → Media**, plays Flipper Music Format (`.fmf`) and Standard MIDI File (`.mid` / `.midi`) songs from `SD:/Music/`, with MIDI pause/resume and octave transposition.
 - **Hex Viewer** — external app under **Apps → Tools**. Clock has been removed.
 
 ### WiFi

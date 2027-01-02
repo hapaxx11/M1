@@ -357,6 +357,16 @@ void test_parse_complex_token(void)
     TEST_ASSERT_EQUAL(2, note.dots);
 }
 
+void test_music_file_type_from_path(void)
+{
+    TEST_ASSERT_EQUAL(MUSIC_FILE_FMF, music_file_type_from_path("0:/Music/test.fmf"));
+    TEST_ASSERT_EQUAL(MUSIC_FILE_MIDI, music_file_type_from_path("0:/Music/test.mid"));
+    TEST_ASSERT_EQUAL(MUSIC_FILE_MIDI, music_file_type_from_path("0:/Music/test.MiDi"));
+    TEST_ASSERT_EQUAL(MUSIC_FILE_UNKNOWN, music_file_type_from_path("0:/Music/test.txt"));
+    TEST_ASSERT_EQUAL(MUSIC_FILE_UNKNOWN, music_file_type_from_path("0:/Music/test"));
+    TEST_ASSERT_EQUAL(MUSIC_FILE_UNKNOWN, music_file_type_from_path(NULL));
+}
+
 /*============================================================================*/
 /* main                                                                       */
 /*============================================================================*/
@@ -407,6 +417,8 @@ int main(void)
     RUN_TEST(test_parse_all_notes);
     RUN_TEST(test_parse_cursor_advance);
     RUN_TEST(test_parse_complex_token);
+
+    RUN_TEST(test_music_file_type_from_path);
 
     return UNITY_END();
 }

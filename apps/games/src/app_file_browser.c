@@ -9,24 +9,34 @@
 #define APP_FILE_MAX_ENTRIES 256u
 #define APP_FILE_NAME_MAX 192u
 
-static bool app_file_extension_matches(const char *name, const char *extension)
+static bool app_file_extension_matches(const char *name, const char *extensions)
 {
-    if (!extension || !extension[0])
+    if (!extensions || !extensions[0])
         return true;
     const size_t name_len = strlen(name);
-    const size_t ext_len = strlen(extension);
-    if (name_len < ext_len)
-        return false;
-    const char *tail = name + name_len - ext_len;
-    for (size_t i = 0; i < ext_len; i++) {
-        char a = tail[i];
-        char b = extension[i];
-        if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
-        if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
-        if (a != b)
+    const char *extension = extensions;
+    for (;;) {
+        const char *end = strchr(extension, '|');
+        const size_t ext_len = end ? (size_t)(end - extension) : strlen(extension);
+        if (name_len >= ext_len) {
+            const char *tail = name + name_len - ext_len;
+            size_t i = 0;
+            while (i < ext_len) {
+                char a = tail[i];
+                char b = extension[i];
+                if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+                if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
+                if (a != b)
+                    break;
+                i++;
+            }
+            if (i == ext_len)
+                return true;
+        }
+        if (!end)
             return false;
+        extension = end + 1;
     }
-    return true;
 }
 
 static uint16_t app_file_count(const char *dir, const char *extension)

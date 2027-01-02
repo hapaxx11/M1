@@ -267,7 +267,7 @@ and must use a bounded guided validation, not an automated single-device case.
 Sniffer start/stop/re-entry and Send Frame/Saved lifecycle without transmitting,
 checks native RPC while Meshtastic still owns USART1, then stages a temporary
 root-installed legacy app and verifies its category, launch, BACK, and deletion.
-It requires those bundled app assets on the SD card; `misc-menu-audit` covers the
+It requires those bundled app assets on the SD card; `music-player-midi` selects a synthetic MIDI fixture by its RPC directory index and verifies pause stability, octave transpose/restoration while paused, resume, stop, exit, and cleanup; `misc-menu-audit` covers the
 built-in Games and Apps entries without executing user scripts or apps.
 
 PR descriptions carry specific unchecked cases between `M1_HIL_RESULTS`

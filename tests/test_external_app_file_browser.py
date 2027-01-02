@@ -44,6 +44,12 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
                        "u8g2_font_resoledmedium_tr", "u8g2_font_spleen5x8_mf"):
             self.assertNotIn(f'"{symbol}"', self.app_api)
 
+    def test_small_font_declaration_matches_exported_symbol(self):
+        self.assertIn("extern const uint8_t u8g2_font_NokiaSmallPlain_tf[];",
+                      self.public_header)
+        self.assertNotIn("#define u8g2_font_NokiaSmallPlain_tf", self.public_header)
+        self.assertIn('"u8g2_font_NokiaSmallPlain_tf"', self.app_api)
+
     def test_legacy_root_apps_remain_visible(self):
         self.assertIn("if (apps_any_in_dir(APPS_DIR))", self.app_manager)
         self.assertIn('"Games", "Media", "GPIO", "Tools", "Legacy"', self.app_manager)
@@ -67,6 +73,10 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
                        "HAL_FDCAN_ConfigGlobalFilter", "HAL_FDCAN_GetRxMessage",
                        "HAL_FDCAN_AddMessageToTxFifoQ"):
             self.assertIn(symbol, self.app_api)
+
+    def test_music_player_browsers_fmf_and_midi_extensions(self):
+        self.assertIn('".fmf|.mid|.midi"', self.music)
+        self.assertIn("strchr(extension, '|')", self.picker)
 
     def test_picker_left_right_labels_match_navigation(self):
         self.assertIn('arrowleft_8x8, "Prev"', self.picker)

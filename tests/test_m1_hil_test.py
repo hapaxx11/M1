@@ -80,6 +80,17 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual("External game app launch and exit lifecycle", case.title)
         self.assertIs(case.run, hil.run_external_game_apps)
 
+    def test_music_player_midi_case_is_registered(self):
+        case = next(case for case in hil.CASES if case.test_id == "music-player-midi")
+        self.assertEqual("Music Player MIDI transport and lifecycle", case.title)
+        self.assertIs(case.run, hil.run_music_player_midi)
+        fixture = hil.midi_hil_fixture()
+        self.assertEqual(b"MThd", fixture[:4])
+        self.assertEqual(b"MTrk", fixture[14:18])
+        self.assertEqual(35, len(fixture))
+        self.assertEqual(13, struct.unpack(">I", fixture[18:22])[0])
+        self.assertEqual(9600, (0x4B << 7) | 0)
+
     def test_wifi_audit_covers_the_static_scene_tree(self):
         self.assertEqual(49, len(wifi_audit.TOP_LEVEL_TARGETS))
         self.assertEqual(2, len(wifi_audit.TARGET_ACTIONS))
@@ -3274,6 +3285,56 @@ class TestExternalAppValidation(unittest.TestCase):
         ):
             with self.assertRaisesRegex(AssertionError, "missing symbol"):
                 hil.run_external_game_apps(client, pathlib.Path("."))
+
+    def test_music_player_midi_selects_fixture_and_verifies_transport(self):
+        client = mock.MagicMock()
+        events = []
+        client.list_files.side_effect = lambda path: (
+            [("music_player.m1app", False)] if path == "0:/apps/Media" else
+            [] if not client.write_file.called else
+            [("example.fmf", False), ("_hil_midi.mid", False)]
+        )
+        client.info.side_effect = lambda: events.append("info")
+
+        def title_change(_client, _artifacts, name, _previous, _timeout):
+            return {
+                "music-midi-category": b"category",
+                "music-midi-browser": b"browser",
+                "music-midi-playing": b"playing",
+                "music-midi-paused": b"paused",
+                "music-midi-resumed": b"resumed",
+                "music-midi-stopped": b"browser",
+                "music-midi-exited": b"category",
+            }[name]
+
+        with (
+            mock.patch.object(hil, "_reboot_main", return_value=client),
+            mock.patch.object(hil, "_open_apps_menu", return_value=True),
+            mock.patch.object(hil, "capture", side_effect=(
+                lambda _client, _artifacts, name:
+                b"root" if name == "music-midi-categories" else b"paused"
+            )),
+            mock.patch.object(hil, "capture_until_title_change",
+                              side_effect=title_change),
+            mock.patch.object(hil, "capture_until_change",
+                              side_effect=(b"shifted", b"paused")),
+            mock.patch.object(hil, "title_crc", side_effect=lambda frame: {
+                b"root": 0, b"category": 1, b"browser": 2,
+                b"playing": 3, b"resumed": 3, b"paused": 4, b"shifted": 4,
+            }[frame]),
+            mock.patch.object(hil, "click",
+                              side_effect=lambda _client, button, count=1:
+                              events.append((button, count))),
+            mock.patch.object(hil.time, "sleep"),
+        ):
+            result = hil.run_music_player_midi(client, pathlib.Path("."))
+
+        client.write_file.assert_called_once_with(hil.MIDI_HIL_PATH,
+                                                  hil.midi_hil_fixture())
+        client.delete_file.assert_called_once_with(hil.MIDI_HIL_PATH)
+        self.assertIn(("down", 1), events)
+        self.assertIn("info", events)
+        self.assertIn("octave transpose", result)
 
 
 class TestSubghzCli(unittest.TestCase):

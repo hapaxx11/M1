@@ -9,6 +9,7 @@ add_library(music_player_app_objects OBJECT
     src/main_music_player.c
     src/music_player.c
     src/music_parser.c
+    src/midi_parser.c
     ${CMAKE_SOURCE_DIR}/apps/games/src/app_file_browser.c
     ${CMAKE_SOURCE_DIR}/apps/games/src/game_compat.c
 )

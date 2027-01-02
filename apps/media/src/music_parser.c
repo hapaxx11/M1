@@ -11,6 +11,35 @@
  */
 
 #include "music_parser.h"
+#include <string.h>
+
+static bool music_extension_equals(const char *extension, const char *expected)
+{
+    while (*extension && *expected) {
+        char a = *extension++;
+        char b = *expected++;
+        if (a >= 'A' && a <= 'Z')
+            a = (char)(a - 'A' + 'a');
+        if (a != b)
+            return false;
+    }
+    return *extension == *expected;
+}
+
+music_file_type_t music_file_type_from_path(const char *path)
+{
+    if (!path)
+        return MUSIC_FILE_UNKNOWN;
+    const char *extension = strrchr(path, '.');
+    if (!extension)
+        return MUSIC_FILE_UNKNOWN;
+    if (music_extension_equals(extension, ".fmf"))
+        return MUSIC_FILE_FMF;
+    if (music_extension_equals(extension, ".mid") ||
+        music_extension_equals(extension, ".midi"))
+        return MUSIC_FILE_MIDI;
+    return MUSIC_FILE_UNKNOWN;
+}
 
 /*============================================================================*/
 /* Octave 4 frequency table (equal temperament, A4 = 440 Hz, rounded)        */

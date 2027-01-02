@@ -1490,6 +1490,112 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
     return "all 14 external apps plus CAN children and legacy root launch passed; RPC remained active in Meshtastic"
 
 
+MIDI_HIL_PATH = "0:/Music/_hil_midi.mid"
+
+
+def midi_hil_fixture() -> bytes:
+    return (
+        b"MThd\x00\x00\x00\x06\x00\x00\x00\x01\x01\xE0"
+        b"MTrk\x00\x00\x00\x0D"
+        b"\x00\x90\x3C\x40"
+        b"\xCB\x00\x80\x3C\x00"
+        b"\x00\xFF\x2F\x00"
+    )
+
+
+def run_music_player_midi(client: M1Hil, artifacts: Path) -> str:
+    client = _reboot_main(client)
+    try:
+        apps = client.list_files("0:/apps/Media")
+    except RpcNackError as error:
+        raise HILSkip("Music Player app is not installed") from error
+    if not any(name == "music_player.m1app" and not is_dir for name, is_dir in apps):
+        raise HILSkip("Music Player app is not installed")
+
+    uploaded = False
+    opened = False
+    try:
+        client.make_dir("0:/Music")
+        entries = client.list_files("0:/Music")
+        if any(name == "_hil_midi.mid" for name, _is_dir in entries):
+            raise AssertionError("reserved MIDI fixture already exists")
+        client.write_file(MIDI_HIL_PATH, midi_hil_fixture())
+        uploaded = True
+        entries = client.list_files("0:/Music")
+        playable = [
+            name for name, is_dir in entries
+            if not is_dir and name.lower().endswith((".fmf", ".mid", ".midi"))
+        ]
+        fixture_index = playable.index("_hil_midi.mid")
+
+        if not _open_apps_menu(client):
+            raise HILSkip("external apps are not installed")
+        opened = True
+        root = capture(client, artifacts, "music-midi-categories")
+        click(client, "down")
+        click(client, "ok")
+        category = capture_until_title_change(
+            client, artifacts, "music-midi-category", root, 8.0
+        )
+        click(client, "ok")
+        browser = capture_until_title_change(
+            client, artifacts, "music-midi-browser", category, 8.0
+        )
+        click(client, "down", fixture_index)
+        click(client, "ok")
+        playing = capture_until_title_change(
+            client, artifacts, "music-midi-playing", browser, 8.0
+        )
+        if zlib.crc32(playing) == EXTERNAL_APP_MISSING_SYMBOL_FRAME_CRC:
+            raise AssertionError("Music Player reported a missing symbol")
+
+        click(client, "ok")
+        paused = capture_until_title_change(
+            client, artifacts, "music-midi-paused", playing, 3.0
+        )
+        time.sleep(0.35)
+        stable = capture(client, artifacts, "music-midi-pause-stable")
+        if stable != paused:
+            raise AssertionError("MIDI playback advanced while paused")
+
+        click(client, "right")
+        shifted = capture_until_change(
+            client, artifacts, "music-midi-octave-up", paused, 3.0
+        )
+        if title_crc(shifted) != title_crc(paused):
+            raise AssertionError("octave control changed the playback state")
+        click(client, "left")
+        restored = capture_until_change(
+            client, artifacts, "music-midi-octave-restored", shifted, 3.0
+        )
+        if restored != paused:
+            raise AssertionError("octave down did not restore the paused display")
+
+        click(client, "ok")
+        resumed = capture_until_title_change(
+            client, artifacts, "music-midi-resumed", paused, 3.0
+        )
+        click(client, "back")
+        returned = capture_until_title_change(
+            client, artifacts, "music-midi-stopped", resumed, 3.0
+        )
+        if title_crc(returned) != title_crc(browser):
+            raise AssertionError("BACK did not return to the music browser")
+        click(client, "back")
+        category_return = capture_until_title_change(
+            client, artifacts, "music-midi-exited", returned, 3.0
+        )
+        if title_crc(category_return) != title_crc(category):
+            raise AssertionError("BACK did not return to the Media category")
+        client.info()
+        return "MIDI selection, pause, octave transpose, resume, stop, exit, and cleanup passed"
+    finally:
+        if opened:
+            click(client, "back", 3)
+        if uploaded:
+            client.delete_file(MIDI_HIL_PATH)
+
+
 SD_UPDATE_NAME = "0_hil_cancel_image.bin"
 
 
@@ -3018,6 +3124,7 @@ CASES = (
     HilCase("stm32-ota-catalog", "STM32 Hapax and SiN360 OTA catalog navigation", run_stm32_ota_catalog),
     HilCase("esp32-ota-catalog", "ESP32 Hapax and SiN360 OTA catalog navigation", run_esp32_ota_catalog),
     HilCase("external-game-apps", "External game app launch and exit lifecycle", run_external_game_apps),
+    HilCase("music-player-midi", "Music Player MIDI transport and lifecycle", run_music_player_midi),
     HilCase("misc-menu-audit", "Remaining non-SubGhz menu responsiveness", run_misc_menu_audit),
     HilCase("subghz-menu-audit", "Recursive SubGhz menu responsiveness", run_subghz_menu_audit),
     HilCase("tx-menu-audit", "Authorized transmit-scene UX audit", run_tx_menu_audit),

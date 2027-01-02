@@ -3,7 +3,7 @@
 /*
  * music_player.c
  *
- * Flipper Music Format (.fmf) player for M1.
+ * Flipper Music Format (.fmf) and Standard MIDI File player for M1.
  *
  * Ported from Flipper Zero firmware (GPLv3):
  *   https://github.com/flipperdevices/flipperzero-good-faps/tree/dev/music_player
@@ -28,21 +28,46 @@
 
 #include "music_player.h"
 #include "music_parser.h"
+#include "midi_parser.h"
 #include "m1_games.h"
+#include "m1_button_bar.h"
 #include "app_file_browser.h"
 
 /*************************** D E F I N E S ************************************/
 
 #define MP_FILETYPE         "Flipper Music Format"
 #define MP_MAX_NOTES        512
-#define MP_NOTE_GAP_MS      10    /* silence between notes (ms) */
+#define MP_NOTE_GAP_MS      10
+#define MIDI_MAX_FILE_SIZE  (128UL * 1024UL)
+#define MIDI_MAX_EVENTS     8192UL
+#define MIDI_POLL_MS        20U
+#define MIDI_OCTAVE_LIMIT   3
 
 /********************* F U N C T I O N   P R O T O T Y P E S ******************/
+
+typedef struct {
+    midi_event_t *events;
+    midi_song_info_t info;
+    uint64_t position_us;
+    uint64_t target_us;
+    uint64_t total_us;
+    uint32_t event_index;
+    uint32_t current_tick;
+    uint32_t tempo;
+    uint8_t active_notes[128];
+    uint8_t current_note;
+    int8_t octave;
+    bool has_note;
+    bool paused;
+    bool aborted;
+} midi_playback_t;
 
 static bool     music_parse_fmf(const char *path,
                                 uint32_t *bpm_out, uint32_t *def_dur_out,
                                 uint32_t *def_oct_out,
                                 MusicNote_t *notes, uint16_t *count_out);
+static bool     music_play_fmf_file(const char *path);
+static bool     music_play_midi_file(const char *path);
 static bool     music_play_file(const char *path);
 
 /*************** F U N C T I O N   I M P L E M E N T A T I O N ****************/
@@ -148,7 +173,7 @@ done:
  * @retval true if playback completed normally, false if aborted or parse error
  */
 /*============================================================================*/
-static bool music_play_file(const char *path)
+static bool music_play_fmf_file(const char *path)
 {
     MusicNote_t *notes = pvPortMalloc(MP_MAX_NOTES * sizeof(MusicNote_t));
     if (!notes)
@@ -262,12 +287,274 @@ static bool music_play_file(const char *path)
     return !aborted;
 }
 
+static bool midi_load_file(const char *path, midi_playback_t *playback)
+{
+    FIL file;
+    uint8_t *data = NULL;
+    midi_event_t *events = NULL;
+    bool ok = false;
+
+    if (f_open(&file, path, FA_READ | FA_OPEN_EXISTING) != FR_OK)
+        return false;
+
+    uint32_t size = m1app_file_size(&file);
+    if (size < 14U || size > MIDI_MAX_FILE_SIZE)
+        goto done;
+    data = pvPortMalloc(size);
+    if (!data)
+        goto done;
+
+    uint32_t offset = 0;
+    while (offset < size) {
+        UINT bytes_read = 0;
+        if (f_read(&file, data + offset, size - offset, &bytes_read) != FR_OK ||
+            bytes_read == 0U)
+            goto done;
+        offset += bytes_read;
+    }
+    if (!midi_file_scan(data, size, &playback->info) ||
+        playback->info.note_count == 0U ||
+        playback->info.event_count == 0U ||
+        playback->info.event_count > MIDI_MAX_EVENTS)
+        goto done;
+
+    events = pvPortMalloc(playback->info.event_count * sizeof(*events));
+    if (!events)
+        goto done;
+    if (!midi_file_parse(data, size, events, playback->info.event_count,
+                         &playback->info))
+        goto done;
+
+    playback->events = events;
+    playback->total_us = (uint64_t)playback->info.duration_ms * 1000U;
+    events = NULL;
+    ok = true;
+
+done:
+    if (events)
+        vPortFree(events);
+    if (data)
+        vPortFree(data);
+    f_close(&file);
+    return ok;
+}
+
+static void midi_format_time(char out[16], uint64_t microseconds)
+{
+    uint32_t seconds = (uint32_t)(microseconds / 1000000U);
+    snprintf(out, 16, "%lu:%02lu", (unsigned long)(seconds / 60U),
+             (unsigned long)(seconds % 60U));
+}
+
+static void midi_playback_draw(const char *path, const midi_playback_t *playback)
+{
+    char display_name[22];
+    char note_name[5] = "---";
+    char note_line[28];
+    char elapsed[16];
+    char total[16];
+    char time_line[36];
+    const char *filename = strrchr(path, '/');
+    filename = filename ? filename + 1 : path;
+    strncpy(display_name, filename, sizeof(display_name) - 1U);
+    display_name[sizeof(display_name) - 1U] = '\0';
+
+    if (playback->has_note)
+        midi_note_name(playback->current_note, playback->octave, note_name);
+    snprintf(note_line, sizeof(note_line), "Note: %s  Oct: %c%d", note_name,
+             playback->octave < 0 ? '-' : '+', abs(playback->octave));
+    midi_format_time(elapsed, playback->position_us);
+    midi_format_time(total, playback->total_us);
+    snprintf(time_line, sizeof(time_line), "%s / %s", elapsed, total);
+
+    uint8_t progress = 0;
+    if (playback->total_us > 0) {
+        uint64_t position = playback->position_us > playback->total_us ?
+                            playback->total_us : playback->position_us;
+        progress = (uint8_t)((position * 122U) / playback->total_us);
+    }
+
+    m1_u8g2_firstpage();
+    u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+    u8g2_DrawStr(&m1_u8g2, 2, 9, playback->paused ? "Paused" : "Now Playing");
+    u8g2_DrawHLine(&m1_u8g2, 0, 10, M1_LCD_DISPLAY_WIDTH);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
+    u8g2_DrawStr(&m1_u8g2, 2, 22, display_name);
+    u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
+    u8g2_DrawStr(&m1_u8g2, 2, 32, note_line);
+    u8g2_DrawFrame(&m1_u8g2, 2, 36, 124, 7);
+    if (progress > 0)
+        u8g2_DrawBox(&m1_u8g2, 3, 37, progress, 5);
+    u8g2_DrawStr(&m1_u8g2, 2, 49, time_line);
+    m1_button_bar_draw(arrowleft_8x8, "-Oct", ok_circle_8x8,
+                       playback->paused ? "Play" : "Pause",
+                       arrowright_8x8, "+Oct");
+    m1_u8g2_nextpage();
+}
+
+static void midi_start_note(midi_playback_t *playback, uint8_t note)
+{
+    playback->current_note = note;
+    playback->has_note = true;
+    if (!playback->paused) {
+        uint8_t transposed = midi_transpose_note(note, playback->octave);
+        m1_buzzer_tone_start(music_semitone_to_freq(transposed));
+    }
+}
+
+static void midi_stop_note(midi_playback_t *playback, uint8_t note)
+{
+    if (playback->active_notes[note] > 0)
+        playback->active_notes[note]--;
+    if (!playback->has_note || playback->current_note != note ||
+        playback->active_notes[note] > 0)
+        return;
+
+    for (uint8_t i = 128; i > 0; i--) {
+        uint8_t candidate = i - 1U;
+        if (playback->active_notes[candidate] > 0) {
+            midi_start_note(playback, candidate);
+            return;
+        }
+    }
+    playback->has_note = false;
+    m1_buzzer_tone_stop();
+}
+
+static void midi_process_event(midi_playback_t *playback, const midi_event_t *event)
+{
+    if (event->type == MIDI_EVENT_TEMPO) {
+        playback->tempo = event->value;
+    } else if (event->channel != 9U) {
+        if (event->type == MIDI_EVENT_NOTE_ON) {
+            if (playback->active_notes[event->note] < UINT8_MAX)
+                playback->active_notes[event->note]++;
+            midi_start_note(playback, event->note);
+        } else if (event->type == MIDI_EVENT_NOTE_OFF) {
+            midi_stop_note(playback, event->note);
+        }
+    }
+}
+
+static void midi_handle_button(midi_playback_t *playback, game_button_t button)
+{
+    if (button == GAME_BTN_BACK) {
+        playback->aborted = true;
+    } else if (button == GAME_BTN_OK) {
+        playback->paused = !playback->paused;
+        if (playback->paused)
+            m1_buzzer_tone_stop();
+        else if (playback->has_note)
+            midi_start_note(playback, playback->current_note);
+    } else if ((button == GAME_BTN_LEFT || button == GAME_BTN_RIGHT)) {
+        int8_t change = button == GAME_BTN_LEFT ? -1 : 1;
+        if ((change < 0 && playback->octave > -MIDI_OCTAVE_LIMIT) ||
+            (change > 0 && playback->octave < MIDI_OCTAVE_LIMIT)) {
+            playback->octave += change;
+            if (!playback->paused && playback->has_note)
+                midi_start_note(playback, playback->current_note);
+        }
+    }
+}
+
+static void midi_wait_until(const char *path, midi_playback_t *playback)
+{
+    uint32_t last_draw = HAL_GetTick() - 200U;
+    while (!playback->aborted && (playback->paused ||
+                                  playback->position_us < playback->target_us)) {
+        uint32_t wait_ms = MIDI_POLL_MS;
+        if (playback->paused) {
+            wait_ms = 100U;
+        } else {
+            uint64_t remaining_us = playback->target_us - playback->position_us;
+            uint64_t remaining_ms = (remaining_us + 999U) / 1000U;
+            if (remaining_ms < wait_ms)
+                wait_ms = remaining_ms > 0 ? (uint32_t)remaining_ms : 1U;
+        }
+
+        bool was_paused = playback->paused;
+        uint32_t started = HAL_GetTick();
+        game_button_t button = game_poll_button(wait_ms);
+        uint32_t now = HAL_GetTick();
+        uint32_t elapsed = now - started;
+        if (elapsed > wait_ms)
+            elapsed = wait_ms;
+        if (!was_paused) {
+            playback->position_us += (uint64_t)elapsed * 1000U;
+            if (playback->position_us > playback->target_us)
+                playback->position_us = playback->target_us;
+        }
+        midi_handle_button(playback, button);
+        if (button != GAME_BTN_NONE || now - last_draw >= 200U) {
+            midi_playback_draw(path, playback);
+            last_draw = now;
+        }
+    }
+}
+
+static bool music_play_midi_file(const char *path)
+{
+    midi_playback_t playback;
+    memset(&playback, 0, sizeof(playback));
+    playback.tempo = MIDI_DEFAULT_TEMPO_US;
+
+    if (!midi_load_file(path, &playback)) {
+        m1_buzzer_tone_stop();
+        m1_message_box(&m1_u8g2, "Music Player", "Cannot play MIDI",
+                       "Invalid or too large", " OK ");
+        return false;
+    }
+
+    midi_playback_draw(path, &playback);
+    while (!playback.aborted && playback.event_index < playback.info.event_count) {
+        uint32_t tick = playback.events[playback.event_index].tick;
+        playback.target_us += midi_ticks_to_us(tick - playback.current_tick,
+                                               playback.info.division, playback.tempo);
+        playback.current_tick = tick;
+        midi_wait_until(path, &playback);
+        if (playback.aborted)
+            break;
+        do {
+            midi_process_event(&playback,
+                               &playback.events[playback.event_index++]);
+        } while (playback.event_index < playback.info.event_count &&
+                 playback.events[playback.event_index].tick == tick);
+        midi_playback_draw(path, &playback);
+    }
+
+    if (!playback.aborted && playback.position_us < playback.total_us) {
+        playback.target_us = playback.total_us;
+        midi_wait_until(path, &playback);
+    }
+    m1_buzzer_tone_stop();
+    if (!playback.aborted) {
+        playback.position_us = playback.total_us;
+        midi_playback_draw(path, &playback);
+        if (game_poll_button(750) == GAME_BTN_BACK)
+            playback.aborted = true;
+    }
+    vPortFree(playback.events);
+    return !playback.aborted;
+}
+
+static bool music_play_file(const char *path)
+{
+    music_file_type_t type = music_file_type_from_path(path);
+    if (type == MUSIC_FILE_FMF)
+        return music_play_fmf_file(path);
+    if (type == MUSIC_FILE_MIDI)
+        return music_play_midi_file(path);
+    m1_message_box(&m1_u8g2, "Music Player", "Unsupported file", path, " OK ");
+    return false;
+}
+
 /*============================================================================*/
 /**
  * @brief  Music Player entry point.
  *         Presents a file browser rooted at SD:/Music, lets the user choose
- *         a .fmf file, plays it, then returns to the browser.  Pressing BACK
- *         in the browser exits to the main menu.
+ *         a supported file, plays it, then returns to the browser. Pressing
+ *         BACK in the browser exits to the main menu.
  */
 /*============================================================================*/
 void music_player_run(void)
@@ -276,7 +563,7 @@ void music_player_run(void)
     for (;;)
     {
         char filepath[128];
-        if (!app_file_browser_pick(MUSIC_PLAYER_DIR, ".fmf",
+        if (!app_file_browser_pick(MUSIC_PLAYER_DIR, ".fmf|.mid|.midi",
                                    filepath, sizeof(filepath)))
             return;
         music_play_file(filepath);

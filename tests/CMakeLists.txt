@@ -4845,6 +4845,21 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME music_parser COMMAND test_music_parser)
 
+# ── MIDI parser (Standard MIDI File parsing and timing) ──
+add_executable(test_midi_parser
+    test_midi_parser.c
+    ${M1_ROOT}/apps/media/src/midi_parser.c
+)
+target_include_directories(test_midi_parser PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/apps/media/src
+)
+target_link_libraries(test_midi_parser PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_midi_parser PRIVATE sanitizers)
+endif()
+add_test(NAME midi_parser COMMAND test_midi_parser)
+
 # ── Sub-GHz TX/RX lifecycle state machine ──
 add_executable(test_subghz_txrx_state
     test_subghz_txrx_state.c

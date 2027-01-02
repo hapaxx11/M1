@@ -1,0 +1,1 @@
+- **Music Player: MIDI playback** — play Standard MIDI File type 0 and 1 songs from `SD:/Music/` alongside FMF files, with multi-track tempo handling, pause/resume, octave transposition, note/time/progress display, and `music-player-midi` HIL coverage.

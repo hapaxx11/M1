@@ -59,7 +59,7 @@ See [`documentation/mbt.md`](documentation/mbt.md) for STM32CubeIDE and SRecord 
 | `m1-assets-essential.zip` | **Required from v0.9.11.0**: external apps, NFC resources, universal IR controls, Models DB, source notices, and licenses |
 | `m1-assets.zip` | Optional full IR remote library plus all essential assets; no random Sub-GHz captures or sample playlists |
 | `apps/games/*.m1app` | Relocatable 2048, Coin Flip, Dice, Flappy, Pong, Queens, RPS, Snake, Tetris, and T-Rex apps; also included in `m1-assets.zip` |
-| `apps/media/music_player.m1app` | External FMF Music Player in the Media category |
+| `apps/media/music_player.m1app` | External FMF and MIDI Music Player in the Media category |
 | `apps/tools/hex_viewer.m1app` | External Hex Viewer in the Tools category |
 
 ## Coding Standards

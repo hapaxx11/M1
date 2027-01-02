@@ -34,6 +34,12 @@
 /* Types                                                                      */
 /*============================================================================*/
 
+typedef enum {
+    MUSIC_FILE_UNKNOWN = 0,
+    MUSIC_FILE_FMF,
+    MUSIC_FILE_MIDI,
+} music_file_type_t;
+
 /** A single parsed note from an FMF Notes line. */
 typedef struct {
     uint8_t semitone;   /**< Absolute semitone (0 = C0); 0xFF = pause */
@@ -44,6 +50,8 @@ typedef struct {
 /*============================================================================*/
 /* Pure functions                                                             */
 /*============================================================================*/
+
+music_file_type_t music_file_type_from_path(const char *path);
 
 /**
  * @brief  Convert an absolute semitone number to a buzzer frequency in Hz.

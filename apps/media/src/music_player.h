@@ -3,9 +3,8 @@
 /*
  * music_player.h
  *
- * Flipper Music Format (.fmf) player for M1.
- * Parses BPM/Duration/Octave/Notes from an SD card file and plays
- * the note sequence through the M1 buzzer.
+ * Flipper Music Format (.fmf) and Standard MIDI File player for M1.
+ * Plays notes through the M1 buzzer.
  *
  * File format (Flipper Music Format v0):
  *   Filetype: Flipper Music Format
@@ -31,7 +30,7 @@
 /* SD card directory for music files */
 #define MUSIC_PLAYER_DIR    "0:/Music"
 
-/* Entry point — browse SD:/Music, select a .fmf file, play it */
+/* Entry point — browse and play supported files from SD:/Music */
 void music_player_run(void);
 
 #endif /* MUSIC_PLAYER_H_ */
