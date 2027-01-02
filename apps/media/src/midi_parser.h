@@ -41,6 +41,7 @@ bool midi_file_parse(const uint8_t *data, size_t size,
                      midi_song_info_t *info);
 uint64_t midi_ticks_to_us(uint32_t ticks, uint16_t division, uint32_t tempo_us);
 uint8_t midi_transpose_note(uint8_t note, int8_t octave);
+uint8_t midi_note_to_fmf_semitone(uint8_t note);
 void midi_note_name(uint8_t note, int8_t octave, char out[5]);
 
 #endif

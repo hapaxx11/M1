@@ -4860,6 +4860,22 @@ if(TARGET sanitizers)
 endif()
 add_test(NAME midi_parser COMMAND test_midi_parser)
 
+# ── MIDI playback (channel voice tracking and monotonic clock) ──
+add_executable(test_midi_playback
+    test_midi_playback.c
+    ${M1_ROOT}/apps/media/src/midi_voice.c
+    ${M1_ROOT}/apps/media/src/midi_clock.c
+)
+target_include_directories(test_midi_playback PRIVATE
+    ${STUBS_DIR}
+    ${M1_ROOT}/apps/media/src
+)
+target_link_libraries(test_midi_playback PRIVATE unity)
+if(TARGET sanitizers)
+    target_link_libraries(test_midi_playback PRIVATE sanitizers)
+endif()
+add_test(NAME midi_playback COMMAND test_midi_playback)
+
 # ── Sub-GHz TX/RX lifecycle state machine ──
 add_executable(test_subghz_txrx_state
     test_subghz_txrx_state.c

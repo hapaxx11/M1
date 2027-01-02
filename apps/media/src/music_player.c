@@ -29,6 +29,8 @@
 #include "music_player.h"
 #include "music_parser.h"
 #include "midi_parser.h"
+#include "midi_voice.h"
+#include "midi_clock.h"
 #include "m1_games.h"
 #include "m1_button_bar.h"
 #include "app_file_browser.h"
@@ -38,8 +40,8 @@
 #define MP_FILETYPE         "Flipper Music Format"
 #define MP_MAX_NOTES        512
 #define MP_NOTE_GAP_MS      10
-#define MIDI_MAX_FILE_SIZE  (128UL * 1024UL)
-#define MIDI_MAX_EVENTS     8192UL
+#define MIDI_MAX_FILE_SIZE  (64UL * 1024UL)
+#define MIDI_MAX_EVENTS     4096UL
 #define MIDI_POLL_MS        20U
 #define MIDI_OCTAVE_LIMIT   3
 
@@ -54,11 +56,9 @@ typedef struct {
     uint32_t event_index;
     uint32_t current_tick;
     uint32_t tempo;
-    uint8_t active_notes[128];
-    uint8_t current_note;
+    midi_voice_t voice;
+    midi_clock_t clock;
     int8_t octave;
-    bool has_note;
-    bool paused;
     bool aborted;
 } midi_playback_t;
 
@@ -359,8 +359,9 @@ static void midi_playback_draw(const char *path, const midi_playback_t *playback
     strncpy(display_name, filename, sizeof(display_name) - 1U);
     display_name[sizeof(display_name) - 1U] = '\0';
 
-    if (playback->has_note)
-        midi_note_name(playback->current_note, playback->octave, note_name);
+    if (playback->voice.current != MIDI_VOICE_NONE)
+        midi_note_name(midi_voice_current_note(&playback->voice),
+                       playback->octave, note_name);
     snprintf(note_line, sizeof(note_line), "Note: %s  Oct: %c%d", note_name,
              playback->octave < 0 ? '-' : '+', abs(playback->octave));
     midi_format_time(elapsed, playback->position_us);
@@ -377,7 +378,7 @@ static void midi_playback_draw(const char *path, const midi_playback_t *playback
     m1_u8g2_firstpage();
     u8g2_SetDrawColor(&m1_u8g2, M1_DISP_DRAW_COLOR_TXT);
     u8g2_SetFont(&m1_u8g2, M1_DISP_SUB_MENU_FONT_N);
-    u8g2_DrawStr(&m1_u8g2, 2, 9, playback->paused ? "Paused" : "Now Playing");
+    u8g2_DrawStr(&m1_u8g2, 2, 9, playback->clock.paused ? "Paused" : "Now Playing");
     u8g2_DrawHLine(&m1_u8g2, 0, 10, M1_LCD_DISPLAY_WIDTH);
     u8g2_SetFont(&m1_u8g2, M1_DISP_FUNC_MENU_FONT_N);
     u8g2_DrawStr(&m1_u8g2, 2, 22, display_name);
@@ -388,53 +389,36 @@ static void midi_playback_draw(const char *path, const midi_playback_t *playback
         u8g2_DrawBox(&m1_u8g2, 3, 37, progress, 5);
     u8g2_DrawStr(&m1_u8g2, 2, 49, time_line);
     m1_button_bar_draw(arrowleft_8x8, "-Oct", ok_circle_8x8,
-                       playback->paused ? "Play" : "Pause",
+                       playback->clock.paused ? "Play" : "Pause",
                        arrowright_8x8, "+Oct");
     m1_u8g2_nextpage();
 }
 
-static void midi_start_note(midi_playback_t *playback, uint8_t note)
+static void midi_output_current_note(midi_playback_t *playback)
 {
-    playback->current_note = note;
-    playback->has_note = true;
-    if (!playback->paused) {
-        uint8_t transposed = midi_transpose_note(note, playback->octave);
-        m1_buzzer_tone_start(music_semitone_to_freq(transposed));
-    }
-}
-
-static void midi_stop_note(midi_playback_t *playback, uint8_t note)
-{
-    if (playback->active_notes[note] > 0)
-        playback->active_notes[note]--;
-    if (!playback->has_note || playback->current_note != note ||
-        playback->active_notes[note] > 0)
+    if (playback->clock.paused || playback->voice.current == MIDI_VOICE_NONE) {
+        m1_buzzer_tone_stop();
         return;
-
-    for (uint8_t i = 128; i > 0; i--) {
-        uint8_t candidate = i - 1U;
-        if (playback->active_notes[candidate] > 0) {
-            midi_start_note(playback, candidate);
-            return;
-        }
     }
-    playback->has_note = false;
-    m1_buzzer_tone_stop();
+    uint8_t transposed = midi_transpose_note(
+        midi_voice_current_note(&playback->voice), playback->octave);
+    uint8_t semitone = midi_note_to_fmf_semitone(transposed);
+    m1_buzzer_tone_start(music_semitone_to_freq(semitone));
 }
 
 static void midi_process_event(midi_playback_t *playback, const midi_event_t *event)
 {
     if (event->type == MIDI_EVENT_TEMPO) {
         playback->tempo = event->value;
-    } else if (event->channel != 9U) {
-        if (event->type == MIDI_EVENT_NOTE_ON) {
-            if (playback->active_notes[event->note] < UINT8_MAX)
-                playback->active_notes[event->note]++;
-            midi_start_note(playback, event->note);
-        } else if (event->type == MIDI_EVENT_NOTE_OFF) {
-            midi_stop_note(playback, event->note);
-        }
+        return;
     }
+    if (event->channel == 9U)
+        return;
+    if (event->type == MIDI_EVENT_NOTE_ON)
+        midi_voice_note_on(&playback->voice, event->channel, event->note);
+    else if (event->type == MIDI_EVENT_NOTE_OFF)
+        midi_voice_note_off(&playback->voice, event->channel, event->note);
+    midi_output_current_note(playback);
 }
 
 static void midi_handle_button(midi_playback_t *playback, game_button_t button)
@@ -442,55 +426,60 @@ static void midi_handle_button(midi_playback_t *playback, game_button_t button)
     if (button == GAME_BTN_BACK) {
         playback->aborted = true;
     } else if (button == GAME_BTN_OK) {
-        playback->paused = !playback->paused;
-        if (playback->paused)
-            m1_buzzer_tone_stop();
-        else if (playback->has_note)
-            midi_start_note(playback, playback->current_note);
-    } else if ((button == GAME_BTN_LEFT || button == GAME_BTN_RIGHT)) {
+        midi_clock_set_paused(&playback->clock, !playback->clock.paused,
+                               HAL_GetTick());
+        midi_output_current_note(playback);
+    } else if (button == GAME_BTN_LEFT || button == GAME_BTN_RIGHT) {
         int8_t change = button == GAME_BTN_LEFT ? -1 : 1;
         if ((change < 0 && playback->octave > -MIDI_OCTAVE_LIMIT) ||
             (change > 0 && playback->octave < MIDI_OCTAVE_LIMIT)) {
             playback->octave += change;
-            if (!playback->paused && playback->has_note)
-                midi_start_note(playback, playback->current_note);
+            midi_output_current_note(playback);
         }
     }
 }
 
-static void midi_wait_until(const char *path, midi_playback_t *playback)
+static void midi_schedule_next_event(midi_playback_t *playback)
 {
-    uint32_t last_draw = HAL_GetTick() - 200U;
-    while (!playback->aborted && (playback->paused ||
-                                  playback->position_us < playback->target_us)) {
-        uint32_t wait_ms = MIDI_POLL_MS;
-        if (playback->paused) {
-            wait_ms = 100U;
-        } else {
-            uint64_t remaining_us = playback->target_us - playback->position_us;
-            uint64_t remaining_ms = (remaining_us + 999U) / 1000U;
-            if (remaining_ms < wait_ms)
-                wait_ms = remaining_ms > 0 ? (uint32_t)remaining_ms : 1U;
-        }
+    if (playback->event_index >= playback->info.event_count)
+        return;
+    uint32_t next_tick = playback->events[playback->event_index].tick;
+    playback->target_us += midi_ticks_to_us(next_tick - playback->current_tick,
+                                            playback->info.division, playback->tempo);
+    playback->current_tick = next_tick;
+}
 
-        bool was_paused = playback->paused;
-        uint32_t started = HAL_GetTick();
-        game_button_t button = game_poll_button(wait_ms);
-        uint32_t now = HAL_GetTick();
-        uint32_t elapsed = now - started;
-        if (elapsed > wait_ms)
-            elapsed = wait_ms;
-        if (!was_paused) {
-            playback->position_us += (uint64_t)elapsed * 1000U;
-            if (playback->position_us > playback->target_us)
-                playback->position_us = playback->target_us;
-        }
-        midi_handle_button(playback, button);
-        if (button != GAME_BTN_NONE || now - last_draw >= 200U) {
-            midi_playback_draw(path, playback);
-            last_draw = now;
-        }
+static bool midi_dispatch_due_events(midi_playback_t *playback, uint64_t now_us)
+{
+    bool dispatched = false;
+    while (playback->event_index < playback->info.event_count &&
+           playback->target_us <= now_us) {
+        uint32_t tick = playback->events[playback->event_index].tick;
+        do {
+            midi_process_event(playback,
+                               &playback->events[playback->event_index++]);
+        } while (playback->event_index < playback->info.event_count &&
+                 playback->events[playback->event_index].tick == tick);
+        midi_schedule_next_event(playback);
+        dispatched = true;
     }
+    return dispatched;
+}
+
+static uint32_t midi_poll_timeout_ms(const midi_playback_t *playback, uint64_t now_us)
+{
+    if (playback->clock.paused)
+        return 100U;
+    uint64_t remaining_us;
+    if (playback->event_index < playback->info.event_count && playback->target_us > now_us)
+        remaining_us = playback->target_us - now_us;
+    else if (playback->total_us > now_us)
+        remaining_us = playback->total_us - now_us;
+    else
+        return 1U;
+    uint64_t remaining_ms = (remaining_us + 999U) / 1000U;
+    return remaining_ms < MIDI_POLL_MS ? (remaining_ms > 0 ? (uint32_t)remaining_ms : 1U) :
+                                         MIDI_POLL_MS;
 }
 
 static bool music_play_midi_file(const char *path)
@@ -506,27 +495,30 @@ static bool music_play_midi_file(const char *path)
         return false;
     }
 
+    midi_voice_init(&playback.voice);
     midi_playback_draw(path, &playback);
-    while (!playback.aborted && playback.event_index < playback.info.event_count) {
-        uint32_t tick = playback.events[playback.event_index].tick;
-        playback.target_us += midi_ticks_to_us(tick - playback.current_tick,
-                                               playback.info.division, playback.tempo);
-        playback.current_tick = tick;
-        midi_wait_until(path, &playback);
-        if (playback.aborted)
+    midi_clock_init(&playback.clock, HAL_GetTick());
+    midi_schedule_next_event(&playback);
+    uint64_t last_draw_us = 0;
+    while (!playback.aborted) {
+        uint64_t now_us = midi_clock_read_us(&playback.clock, HAL_GetTick());
+        playback.position_us = now_us;
+        bool dispatched = midi_dispatch_due_events(&playback, now_us);
+        now_us = midi_clock_read_us(&playback.clock, HAL_GetTick());
+        playback.position_us = now_us;
+        if (playback.event_index >= playback.info.event_count && now_us >= playback.total_us)
             break;
-        do {
-            midi_process_event(&playback,
-                               &playback.events[playback.event_index++]);
-        } while (playback.event_index < playback.info.event_count &&
-                 playback.events[playback.event_index].tick == tick);
-        midi_playback_draw(path, &playback);
+
+        game_button_t button = game_poll_button(midi_poll_timeout_ms(&playback, now_us));
+        midi_handle_button(&playback, button);
+        now_us = midi_clock_read_us(&playback.clock, HAL_GetTick());
+        playback.position_us = now_us;
+        if (dispatched || button != GAME_BTN_NONE || now_us - last_draw_us >= 200000U) {
+            midi_playback_draw(path, &playback);
+            last_draw_us = now_us;
+        }
     }
 
-    if (!playback.aborted && playback.position_us < playback.total_us) {
-        playback.target_us = playback.total_us;
-        midi_wait_until(path, &playback);
-    }
     m1_buzzer_tone_stop();
     if (!playback.aborted) {
         playback.position_us = playback.total_us;

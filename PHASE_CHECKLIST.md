@@ -13,12 +13,12 @@
 
 ### Phase 2 — Playback correctness and memory
 - **Description**: Reduce peak allocation, correct pitch/channel voice tracking, and schedule against the monotonic clock.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Fix MIDI playback timing and memory use`
 
 ### Phase 3 — Forced-exit cleanup
 - **Description**: Add an external-app cleanup callback for app-owned audio and allocated resources and cover forced exit.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Clean up external app resources on forced exit`
 
 ### Phase 4 — HIL safety

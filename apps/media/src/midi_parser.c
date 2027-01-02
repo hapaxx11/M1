@@ -351,6 +351,11 @@ uint8_t midi_transpose_note(uint8_t note, int8_t octave)
     return (uint8_t)transposed;
 }
 
+uint8_t midi_note_to_fmf_semitone(uint8_t note)
+{
+    return note < 12U ? 0 : note - 12U;
+}
+
 void midi_note_name(uint8_t note, int8_t octave, char out[5])
 {
     static const char names[12][3] = {

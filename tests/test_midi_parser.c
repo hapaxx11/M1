@@ -316,6 +316,15 @@ static void test_octave_transpose_clamps_to_midi_range(void)
     TEST_ASSERT_EQUAL_UINT8(127, midi_transpose_note(127, 1));
 }
 
+static void test_midi_note_to_fmf_semitone_is_octave_correct(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(57, midi_note_to_fmf_semitone(69));
+    TEST_ASSERT_EQUAL_UINT8(48, midi_note_to_fmf_semitone(60));
+    TEST_ASSERT_EQUAL_UINT8(0, midi_note_to_fmf_semitone(0));
+    TEST_ASSERT_EQUAL_UINT8(0, midi_note_to_fmf_semitone(11));
+    TEST_ASSERT_EQUAL_UINT8(115, midi_note_to_fmf_semitone(127));
+}
+
 static void test_note_names_use_midi_octave_numbers(void)
 {
     char name[5];
@@ -351,6 +360,7 @@ int main(void)
     RUN_TEST(test_truncated_and_mutated_inputs_stay_bounded);
     RUN_TEST(test_tick_timing);
     RUN_TEST(test_octave_transpose_clamps_to_midi_range);
+    RUN_TEST(test_midi_note_to_fmf_semitone_is_octave_correct);
     RUN_TEST(test_note_names_use_midi_octave_numbers);
     return UNITY_END();
 }
