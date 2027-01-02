@@ -12,8 +12,9 @@ progress.
 
 MIDI type 0 and 1 files support running status, multiple tracks, SysEx/meta
 messages, and tempo changes. Playback is monophonic through the buzzer;
-percussion-channel notes are skipped. Files are limited to 128 KiB and 8,192
-retained tempo/note events. Malformed or larger files are rejected.
+percussion-channel notes are skipped. Files are limited to 64 KiB and 4,096
+retained tempo/note events. The worst-case combined file/event allocation is
+128 KiB. Malformed or larger files are rejected.
 
 The app uses the firmware's file browser and buzzer through the external-app
 SDK. `external-game-apps` covers launch/exit, and `music-player-midi` covers

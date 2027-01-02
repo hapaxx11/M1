@@ -8,6 +8,7 @@
 
 #define APP_FILE_MAX_ENTRIES 256u
 #define APP_FILE_NAME_MAX 192u
+#define APP_FILE_HIDDEN_SYSTEM_ATTRIB 0x06u
 
 static bool app_file_extension_matches(const char *name, const char *extensions)
 {
@@ -44,9 +45,11 @@ static uint16_t app_file_count(const char *dir, const char *extension)
     char name[APP_FILE_NAME_MAX];
     uint16_t index = 0;
     uint16_t count = 0;
+    uint8_t attrib = 0;
     while (index < APP_FILE_MAX_ENTRIES &&
-           m1app_dir_read(dir, index++, name, sizeof(name), NULL, NULL)) {
-        if (app_file_extension_matches(name, extension))
+           m1app_dir_read(dir, index++, name, sizeof(name), &attrib, NULL)) {
+        if ((attrib & APP_FILE_HIDDEN_SYSTEM_ATTRIB) == 0 &&
+            app_file_extension_matches(name, extension))
             count++;
     }
     return count;
@@ -57,9 +60,11 @@ static bool app_file_at(const char *dir, const char *extension,
 {
     uint16_t index = 0;
     uint16_t matched = 0;
+    uint8_t attrib = 0;
     while (index < APP_FILE_MAX_ENTRIES &&
-           m1app_dir_read(dir, index++, name, name_max, NULL, NULL)) {
-        if (!app_file_extension_matches(name, extension))
+           m1app_dir_read(dir, index++, name, name_max, &attrib, NULL)) {
+        if ((attrib & APP_FILE_HIDDEN_SYSTEM_ATTRIB) != 0 ||
+            !app_file_extension_matches(name, extension))
             continue;
         if (matched++ == wanted)
             return true;

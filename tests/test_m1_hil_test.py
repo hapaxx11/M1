@@ -24,6 +24,7 @@ import m1_subghz_menu_audit as subghz_audit  # noqa: E402
 import m1_tx_menu_audit as tx_audit  # noqa: E402
 import m1_ux_audit  # noqa: E402
 import m1_wifi_menu_audit as wifi_audit  # noqa: E402
+from tests.test_build_web_assets import make_app  # noqa: E402
 
 
 class TestRegistry(unittest.TestCase):
@@ -89,7 +90,25 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual(b"MTrk", fixture[14:18])
         self.assertEqual(35, len(fixture))
         self.assertEqual(13, struct.unpack(">I", fixture[18:22])[0])
+        self.assertEqual(b"\xCB\x00", fixture[26:28])
         self.assertEqual(9600, (0x4B << 7) | 0)
+
+    def test_midi_hil_reads_manifest_names_for_app_selection(self):
+        app = bytearray(make_app())
+        app[56:96] = struct.pack("<IHH32s", 0x4D314150, 2, 2048,
+                                b"Music Player" + bytes(20))
+        self.assertEqual("Music Player", hil.m1_app_manifest_name(bytes(app)))
+        self.assertIsNone(hil.m1_app_manifest_name(b"not an ELF"))
+
+        client = mock.MagicMock()
+        client.list_files.return_value = [
+            ("z_app.m1app", False), ("music_player.m1app", False),
+        ]
+        other = bytearray(make_app())
+        other[56:96] = struct.pack("<IHH32s", 0x4D314150, 2, 2048,
+                                  b"A App" + bytes(27))
+        client.read_file.side_effect = (bytes(other), bytes(app))
+        self.assertEqual(1, hil.m1_app_row_index(client, "Media", "Music Player"))
 
     def test_wifi_audit_covers_the_static_scene_tree(self):
         self.assertEqual(49, len(wifi_audit.TOP_LEVEL_TARGETS))
@@ -3310,6 +3329,9 @@ class TestExternalAppValidation(unittest.TestCase):
         with (
             mock.patch.object(hil, "_reboot_main", return_value=client),
             mock.patch.object(hil, "_open_apps_menu", return_value=True),
+            mock.patch.object(hil, "m1_app_row_index", return_value=1),
+            mock.patch.object(hil, "midi_fixture_name_crc",
+                              return_value=hil.MIDI_HIL_NAME_CRC),
             mock.patch.object(hil, "capture", side_effect=(
                 lambda _client, _artifacts, name:
                 b"root" if name == "music-midi-categories" else b"paused"
@@ -3330,11 +3352,40 @@ class TestExternalAppValidation(unittest.TestCase):
             result = hil.run_music_player_midi(client, pathlib.Path("."))
 
         client.write_file.assert_called_once_with(hil.MIDI_HIL_PATH,
-                                                  hil.midi_hil_fixture())
+                                                  hil.midi_hil_fixture(), exclusive=True)
         client.delete_file.assert_called_once_with(hil.MIDI_HIL_PATH)
         self.assertIn(("down", 1), events)
         self.assertIn("info", events)
         self.assertIn("octave transpose", result)
+
+    def test_music_player_midi_deletes_fixture_when_back_cleanup_fails(self):
+        client = mock.MagicMock()
+        client.list_files.return_value = [("_hil_midi.mid", False)]
+        with (
+            mock.patch.object(hil, "_reboot_main", return_value=client),
+            mock.patch.object(hil, "_open_apps_menu", return_value=True),
+            mock.patch.object(hil, "m1_app_row_index", return_value=0),
+            mock.patch.object(hil, "capture", return_value=b"root"),
+            mock.patch.object(hil, "capture_until_title_change",
+                              side_effect=RuntimeError("capture failed")),
+            mock.patch.object(hil, "click", side_effect=RuntimeError("BACK failed")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "BACK failed"):
+                hil.run_music_player_midi(client, pathlib.Path("."))
+        client.delete_file.assert_called_once_with(hil.MIDI_HIL_PATH)
+
+    def test_exclusive_file_creation_uses_new_command_and_cleans_partial_files(self):
+        client = driver.M1Hil.__new__(driver.M1Hil)
+        client.request = mock.MagicMock()
+        client.write_file("0:/Music/_hil_midi.mid", b"midi", exclusive=True)
+        self.assertEqual(0x3D, client.request.call_args_list[0].args[0])
+
+        client = driver.M1Hil.__new__(driver.M1Hil)
+        client.request = mock.MagicMock(side_effect=(None, RuntimeError("write failed")))
+        client.delete_file = mock.MagicMock()
+        with self.assertRaisesRegex(RuntimeError, "write failed"):
+            client.write_file("0:/Music/_hil_midi.mid", b"midi", exclusive=True)
+        client.delete_file.assert_called_once_with("0:/Music/_hil_midi.mid")
 
 
 class TestSubghzCli(unittest.TestCase):

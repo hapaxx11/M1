@@ -1491,6 +1491,60 @@ def run_external_game_apps(client: M1Hil, artifacts: Path) -> str:
 
 
 MIDI_HIL_PATH = "0:/Music/_hil_midi.mid"
+MIDI_HIL_NAME_CRC = 0x7709689A
+
+
+def m1_app_manifest_name(data: bytes) -> str | None:
+    if len(data) < 52 or data[:4] != b"\x7fELF" or data[4:6] != b"\x01\x01":
+        return None
+    try:
+        header = struct.unpack_from("<16sHHIIIIIHHHHHH", data)
+        section_offset = header[6]
+        section_count = header[12]
+        string_index = header[13]
+        if section_count == 0 or string_index >= section_count:
+            return None
+        sections = [struct.unpack_from("<IIIIIIIIII", data, section_offset + i * 40)
+                    for i in range(section_count)]
+        string_section = sections[string_index]
+        strings = data[string_section[4]:string_section[4] + string_section[5]]
+        for section in sections:
+            name_end = strings.find(b"\0", section[0])
+            if name_end < 0 or strings[section[0]:name_end] != b".m1meta" or section[5] < 40:
+                continue
+            magic, _api, _stack = struct.unpack_from("<IHH", data, section[4])
+            if magic != 0x4D314150:
+                return None
+            name = data[section[4] + 8:section[4] + 40].split(b"\0", 1)[0]
+            return name.decode("ascii")
+    except (IndexError, UnicodeError, ValueError, struct.error):
+        return None
+    return None
+
+
+def m1_app_row_index(client: M1Hil, category: str, display_name: str) -> int | None:
+    directory = f"0:/apps/{category}"
+    names = []
+    for filename, is_dir in client.list_files(directory)[:16]:
+        if is_dir or not filename.endswith(".m1app"):
+            continue
+        data = client.read_file(f"{directory}/{filename}")
+        names.append(m1_app_manifest_name(data) or filename[:-6])
+    names.sort()
+    try:
+        return names.index(display_name)
+    except ValueError:
+        return None
+
+
+def midi_fixture_name_crc(framebuffer: bytes) -> int:
+    if len(framebuffer) != 1024:
+        raise ValueError("expected a 1024-byte framebuffer")
+    region = bytes(
+        (framebuffer[x + (y // 8) * 128] >> (y % 8)) & 1
+        for y in range(16, 32) for x in range(128)
+    )
+    return zlib.crc32(region)
 
 
 def midi_hil_fixture() -> bytes:
@@ -1506,22 +1560,19 @@ def midi_hil_fixture() -> bytes:
 def run_music_player_midi(client: M1Hil, artifacts: Path) -> str:
     client = _reboot_main(client)
     try:
-        apps = client.list_files("0:/apps/Media")
+        music_player_index = m1_app_row_index(client, "Media", "Music Player")
     except RpcNackError as error:
         raise HILSkip("Music Player app is not installed") from error
-    if not any(name == "music_player.m1app" and not is_dir for name, is_dir in apps):
+    if music_player_index is None:
         raise HILSkip("Music Player app is not installed")
 
     uploaded = False
     opened = False
     try:
         client.make_dir("0:/Music")
-        entries = client.list_files("0:/Music")
-        if any(name == "_hil_midi.mid" for name, _is_dir in entries):
-            raise AssertionError("reserved MIDI fixture already exists")
-        client.write_file(MIDI_HIL_PATH, midi_hil_fixture())
+        client.write_file(MIDI_HIL_PATH, midi_hil_fixture(), exclusive=True)
         uploaded = True
-        entries = client.list_files("0:/Music")
+        entries = client.list_files("0:/Music")[:256]
         playable = [
             name for name, is_dir in entries
             if not is_dir and name.lower().endswith((".fmf", ".mid", ".midi"))
@@ -1537,11 +1588,15 @@ def run_music_player_midi(client: M1Hil, artifacts: Path) -> str:
         category = capture_until_title_change(
             client, artifacts, "music-midi-category", root, 8.0
         )
+        click(client, "down", music_player_index)
         click(client, "ok")
         browser = capture_until_title_change(
             client, artifacts, "music-midi-browser", category, 8.0
         )
         click(client, "down", fixture_index)
+        highlighted = capture(client, artifacts, "music-midi-highlighted")
+        if midi_fixture_name_crc(highlighted) != MIDI_HIL_NAME_CRC:
+            raise AssertionError("highlighted file is not the MIDI fixture")
         click(client, "ok")
         playing = capture_until_title_change(
             client, artifacts, "music-midi-playing", browser, 8.0
@@ -1590,10 +1645,12 @@ def run_music_player_midi(client: M1Hil, artifacts: Path) -> str:
         client.info()
         return "MIDI selection, pause, octave transpose, resume, stop, exit, and cleanup passed"
     finally:
-        if opened:
-            click(client, "back", 3)
-        if uploaded:
-            client.delete_file(MIDI_HIL_PATH)
+        try:
+            if opened:
+                click(client, "back", 3)
+        finally:
+            if uploaded:
+                client.delete_file(MIDI_HIL_PATH)
 
 
 SD_UPDATE_NAME = "0_hil_cancel_image.bin"

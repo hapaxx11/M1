@@ -221,7 +221,7 @@ static void rpc_handle_button_release(const S_RPC_Frame *f);
 static void rpc_handle_button_click(const S_RPC_Frame *f);
 static void rpc_handle_file_list(const S_RPC_Frame *f, bool include_hidden_system);
 static void rpc_handle_file_read(const S_RPC_Frame *f);
-static void rpc_handle_file_write_start(const S_RPC_Frame *f);
+static void rpc_handle_file_write_start(const S_RPC_Frame *f, bool exclusive);
 static void rpc_handle_file_write_data(const S_RPC_Frame *f);
 static void rpc_handle_file_write_finish(const S_RPC_Frame *f);
 static void rpc_handle_file_delete(const S_RPC_Frame *f);
@@ -777,6 +777,7 @@ static void rpc_dispatch_frame(const S_RPC_Frame *frame)
      * block long enough to cause USB CDC timeouts or watchdog resets.
      * The rpc_task has 16KB stack and doesn't block the USB endpoint. */
     case RPC_CMD_FILE_WRITE_START:
+    case RPC_CMD_FILE_WRITE_NEW:
     case RPC_CMD_FILE_WRITE_DATA:
     case RPC_CMD_FILE_WRITE_FINISH:
     case RPC_CMD_FILE_DELETE:
@@ -1789,7 +1790,7 @@ static void rpc_handle_file_read(const S_RPC_Frame *f)
  *
  * Payload: [total_size:4 LE] [path string]
  */
-static void rpc_handle_file_write_start(const S_RPC_Frame *f)
+static void rpc_handle_file_write_start(const S_RPC_Frame *f, bool exclusive)
 {
     m1_wdt_reset();
 
@@ -1829,9 +1830,9 @@ static void rpc_handle_file_write_start(const S_RPC_Frame *f)
     char path[256];
     rpc_build_sd_path(path, sizeof(path), &f->payload[4], f->len - 4);
 
-    /* Open file for writing (create/truncate) */
+    /* Open file for writing (create/truncate, or exclusive fixture creation) */
     FRESULT res = f_open(&s_file_write.file, path,
-                         FA_WRITE | FA_CREATE_ALWAYS);
+                         FA_WRITE | (exclusive ? FA_CREATE_NEW : FA_CREATE_ALWAYS));
     if (res != FR_OK)
     {
         m1_rpc_send_nack(f->seq, RPC_ERR_FILE_NOT_FOUND);
@@ -3367,7 +3368,8 @@ void m1_rpc_task(void *param)
 
             switch (frame.cmd)
             {
-            case RPC_CMD_FILE_WRITE_START:  rpc_handle_file_write_start(&frame);  break;
+            case RPC_CMD_FILE_WRITE_START:  rpc_handle_file_write_start(&frame, false); break;
+            case RPC_CMD_FILE_WRITE_NEW:    rpc_handle_file_write_start(&frame, true);  break;
             case RPC_CMD_FILE_WRITE_DATA:   rpc_handle_file_write_data(&frame);   break;
             case RPC_CMD_FILE_WRITE_FINISH: rpc_handle_file_write_finish(&frame); break;
             case RPC_CMD_FILE_DELETE:       rpc_handle_file_delete(&frame);       break;

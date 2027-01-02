@@ -69,6 +69,7 @@
 #define RPC_CMD_FILE_LIST_ALL_RESP 0x3A
 #define RPC_CMD_SD_UNMOUNT      0x3B
 #define RPC_CMD_SD_MOUNT        0x3C
+#define RPC_CMD_FILE_WRITE_NEW  0x3D
 
 /* ── Firmware Commands (0x40–0x4F) ── */
 #define RPC_CMD_FW_INFO         0x40

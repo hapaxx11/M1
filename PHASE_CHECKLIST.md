@@ -23,10 +23,10 @@
 
 ### Phase 4 — HIL safety
 - **Description**: Use exclusive fixture creation, robust cleanup, and verified app/file selection without depending on hidden entries.
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete
 - **Commit**: `Harden MIDI HIL fixture handling`
 
 ### Phase 5 — Verification and PR update
 - **Description**: Run focused and complete host tests, rebuild firmware/apps, inspect RAM and symbols, and push the review fixes to PR #884.
-- **Status**: 🔲 Not started
+- **Status**: 🔄 In progress
 - **Commit**: `Update MIDI review validation`

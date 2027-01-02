@@ -205,15 +205,27 @@ class M1Hil:
                 return bytes(data)
             sequence = (sequence + 1) & 0xFF
 
-    def write_file(self, path: str, data: bytes, chunk_size: int = 256) -> None:
+    def write_file(self, path: str, data: bytes, chunk_size: int = 256,
+                   exclusive: bool = False) -> None:
         if not path or chunk_size < 1 or chunk_size > 1024:
             raise ValueError("invalid file path or chunk size")
         encoded_path = path.encode("ascii")
-        self.request(0x34, payload=struct.pack("<I", len(data)) + encoded_path, timeout=15)
-        for offset in range(0, len(data), chunk_size):
-            chunk = data[offset : offset + chunk_size]
-            self.request(0x35, payload=struct.pack("<I", offset) + chunk, timeout=15)
-        self.request(0x36, timeout=15)
+        command = 0x3D if exclusive else 0x34
+        created = False
+        try:
+            self.request(command, payload=struct.pack("<I", len(data)) + encoded_path, timeout=15)
+            created = exclusive
+            for offset in range(0, len(data), chunk_size):
+                chunk = data[offset : offset + chunk_size]
+                self.request(0x35, payload=struct.pack("<I", offset) + chunk, timeout=15)
+            self.request(0x36, timeout=15)
+        except Exception:
+            if created:
+                try:
+                    self.delete_file(path)
+                except Exception:
+                    pass
+            raise
 
     def click(self, button: int, count: int = 1, delay: float = 0.45) -> None:
         for _ in range(count):

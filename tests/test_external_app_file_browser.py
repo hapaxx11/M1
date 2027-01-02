@@ -12,6 +12,8 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
         cls.dir_api = (cls.root / "m1_csrc/m1_app_dir.c").read_text()
         cls.app_api = (cls.root / "m1_csrc/m1_app_api.c").read_text()
         cls.app_manager = (cls.root / "m1_csrc/m1_app_manager.c").read_text()
+        cls.rpc = (cls.root / "m1_csrc/m1_rpc.c").read_text()
+        cls.rpc_header = (cls.root / "m1_csrc/m1_rpc.h").read_text()
         cls.can_app = (cls.root / "apps/can/src/can.c").read_text()
         cls.can_main = (cls.root / "apps/can/src/main_can.c").read_text()
         cls.public_header = (cls.root / "apps/meshtastic/include/m1app.h").read_text()
@@ -30,6 +32,8 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
         self.assertIn("info.fattrib & AM_DIR", self.dir_api)
 
     def test_picker_uses_bounded_app_native_iteration_and_input(self):
+        self.assertIn("APP_FILE_MAX_ENTRIES 256u", self.picker)
+        self.assertIn("APP_FILE_HIDDEN_SYSTEM_ATTRIB 0x06u", self.picker)
         self.assertIn("game_poll_button", self.picker)
         self.assertIn("m1app_dir_read", self.picker)
         self.assertIn("APP_FILE_MAX_ENTRIES 256u", self.picker)
@@ -73,6 +77,15 @@ class ExternalAppFileBrowserTests(unittest.TestCase):
                        "HAL_FDCAN_ConfigGlobalFilter", "HAL_FDCAN_GetRxMessage",
                        "HAL_FDCAN_AddMessageToTxFifoQ"):
             self.assertIn(symbol, self.app_api)
+
+    def test_exclusive_fixture_creation_uses_fatfs_create_new(self):
+        self.assertIn("RPC_CMD_FILE_WRITE_NEW  0x3D", self.rpc_header)
+        self.assertIn("case RPC_CMD_FILE_WRITE_NEW:", self.rpc)
+        self.assertIn("exclusive ? FA_CREATE_NEW : FA_CREATE_ALWAYS", self.rpc)
+
+    def test_picker_skips_hidden_system_files_like_rpc(self):
+        self.assertIn("APP_FILE_HIDDEN_SYSTEM_ATTRIB 0x06u", self.picker)
+        self.assertEqual(2, self.picker.count("attrib & APP_FILE_HIDDEN_SYSTEM_ATTRIB"))
 
     def test_forced_app_exit_runs_cleanup_before_delete(self):
         self.assertIn("vTaskSuspend(s_run_ctx.task_handle);", self.app_manager)
