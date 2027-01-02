@@ -40,13 +40,21 @@ static const uint8_t multi_track_song[] = {
     0x00,0xFF,0x2F,0x00,
 };
 
+static const uint8_t same_tick_tempo_song[] = {
+    'M','T','h','d', 0,0,0,6, 0,0, 0,1, 0x01,0xE0,
+    'M','T','r','k', 0,0,0,18,
+    0x00,0xFF,0x51,0x03,0x07,0xA1,0x20,
+    0x00,0xFF,0x51,0x03,0x03,0xD0,0x90,
+    0x00,0xFF,0x2F,0x00,
+};
+
 static const uint8_t sysex_meta_song[] = {
     'M','T','h','d', 0,0,0,6, 0,0, 0,1, 0x01,0xE0,
-    'M','T','r','k', 0,0,0,27,
+    'M','T','r','k', 0,0,0,28,
     0x00,0xF0,0x03,0x01,0x02,0x03,
     0x00,0x90,0x3C,0x40,
     0x00,0xFF,0x01,0x01,0x41,
-    0x00,0x3C,0x00,
+    0x00,0x80,0x3C,0x00,
     0x00,0xF7,0x02,0x01,0x02,
     0x00,0xFF,0x2F,0x00,
 };
@@ -94,12 +102,12 @@ static void test_running_status_and_zero_velocity_note_off(void)
     midi_song_info_t info;
     assert_parse(running_song, sizeof(running_song), events, 4, &info);
     TEST_ASSERT_EQUAL_UINT32(2, info.note_count);
-    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[0].type);
-    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[1].type);
+    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_ON, events[0].type);
+    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_ON, events[1].type);
     TEST_ASSERT_EQUAL_UINT8(60, events[0].note);
     TEST_ASSERT_EQUAL_UINT8(62, events[1].note);
-    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_ON, events[2].type);
-    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_ON, events[3].type);
+    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[2].type);
+    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[3].type);
     TEST_ASSERT_EQUAL_UINT8(62, events[3].note);
 }
 
@@ -121,18 +129,61 @@ static void test_multi_track_sort_and_tempo_duration(void)
     TEST_ASSERT_EQUAL_UINT32(960, events[5].tick);
     TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_TEMPO, events[2].type);
     TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[3].type);
-    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[4].type);
-    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_ON, events[5].type);
+    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_ON, events[4].type);
+    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[5].type);
 }
 
-static void test_sysex_and_meta_preserve_running_status(void)
+static void test_sysex_and_meta_allow_fresh_channel_status(void)
 {
     midi_event_t events[2];
     midi_song_info_t info;
     assert_parse(sysex_meta_song, sizeof(sysex_meta_song), events, 2, &info);
     TEST_ASSERT_EQUAL_UINT32(1, info.note_count);
-    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[0].type);
-    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_ON, events[1].type);
+    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_ON, events[0].type);
+    TEST_ASSERT_EQUAL_UINT8(MIDI_EVENT_NOTE_OFF, events[1].type);
+}
+
+static void test_same_tick_events_keep_source_order(void)
+{
+    midi_event_t events[2];
+    midi_song_info_t info;
+    assert_parse(same_tick_tempo_song, sizeof(same_tick_tempo_song), events, 2, &info);
+    TEST_ASSERT_EQUAL_UINT32(500000, events[0].value);
+    TEST_ASSERT_EQUAL_UINT32(250000, events[1].value);
+    TEST_ASSERT_EQUAL_UINT32(0, events[0].order);
+    TEST_ASSERT_EQUAL_UINT32(1, events[1].order);
+}
+
+static void test_meta_and_sysex_cancel_running_status(void)
+{
+    uint8_t data[sizeof(sysex_meta_song)];
+    midi_song_info_t info;
+    memcpy(data, sysex_meta_song, sizeof(data));
+    data[29] = 0x3C;
+    TEST_ASSERT_FALSE(midi_file_scan(data, sizeof(data), &info));
+    memcpy(data, sysex_meta_song, sizeof(data));
+    data[38] = 0x3C;
+    TEST_ASSERT_FALSE(midi_file_scan(data, sizeof(data), &info));
+}
+
+static void test_end_of_track_is_required_at_chunk_boundary(void)
+{
+    uint8_t data[sizeof(simple_song) + 1];
+    midi_song_info_t info;
+    memcpy(data, simple_song, sizeof(simple_song));
+    data[21] = 16;
+    TEST_ASSERT_FALSE(midi_file_scan(data, sizeof(simple_song) - 4, &info));
+
+    memcpy(data, simple_song, 29);
+    memcpy(data + 29, simple_song + 38, 4);
+    memcpy(data + 33, simple_song + 29, 9);
+    TEST_ASSERT_FALSE(midi_file_scan(data, sizeof(simple_song), &info));
+
+    memcpy(data, simple_song, sizeof(simple_song));
+    data[21] = 21;
+    data[41] = 1;
+    data[42] = 0;
+    TEST_ASSERT_FALSE(midi_file_scan(data, sizeof(simple_song) + 1, &info));
 }
 
 static void test_unknown_chunks_are_skipped(void)
@@ -204,18 +255,23 @@ static void test_rejects_truncated_track_and_bad_chunk_length(void)
 
 static void test_rejects_invalid_running_status_and_tempo(void)
 {
-    uint8_t data[sizeof(running_song)];
+    uint8_t running_data[sizeof(running_song)];
+    uint8_t tempo_data[sizeof(simple_song)];
+    uint8_t short_tempo[sizeof(simple_song) - 1];
     midi_song_info_t info;
-    memcpy(data, running_song, sizeof(data));
-    data[23] = 0;
-    TEST_ASSERT_FALSE(midi_file_scan(data, sizeof(data), &info));
+    memcpy(running_data, running_song, sizeof(running_data));
+    running_data[23] = 0;
+    TEST_ASSERT_FALSE(midi_file_scan(running_data, sizeof(running_data), &info));
 
-    memcpy(data, simple_song, sizeof(data));
-    data[25] = 2;
-    TEST_ASSERT_FALSE(midi_file_scan(data, sizeof(data), &info));
-    memcpy(data, simple_song, sizeof(data));
-    data[26] = data[27] = data[28] = 0;
-    TEST_ASSERT_FALSE(midi_file_scan(data, sizeof(data), &info));
+    memcpy(short_tempo, simple_song, 28);
+    memcpy(short_tempo + 28, simple_song + 29, sizeof(simple_song) - 29);
+    short_tempo[21] = 19;
+    short_tempo[25] = 2;
+    TEST_ASSERT_FALSE(midi_file_scan(short_tempo, sizeof(short_tempo), &info));
+
+    memcpy(tempo_data, simple_song, sizeof(tempo_data));
+    tempo_data[26] = tempo_data[27] = tempo_data[28] = 0;
+    TEST_ASSERT_FALSE(midi_file_scan(tempo_data, sizeof(tempo_data), &info));
 }
 
 static void test_rejects_unterminated_varlen(void)
@@ -281,7 +337,10 @@ int main(void)
     RUN_TEST(test_simple_song_scan_and_parse);
     RUN_TEST(test_running_status_and_zero_velocity_note_off);
     RUN_TEST(test_multi_track_sort_and_tempo_duration);
-    RUN_TEST(test_sysex_and_meta_preserve_running_status);
+    RUN_TEST(test_sysex_and_meta_allow_fresh_channel_status);
+    RUN_TEST(test_same_tick_events_keep_source_order);
+    RUN_TEST(test_meta_and_sysex_cancel_running_status);
+    RUN_TEST(test_end_of_track_is_required_at_chunk_boundary);
     RUN_TEST(test_unknown_chunks_are_skipped);
     RUN_TEST(test_parse_rejects_insufficient_capacity);
     RUN_TEST(test_empty_track_has_zero_duration);

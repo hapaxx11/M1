@@ -7,6 +7,7 @@
 typedef struct {
     midi_event_t *events;
     uint32_t capacity;
+    uint32_t order;
     midi_song_info_t *info;
 } midi_output_t;
 
@@ -70,17 +71,21 @@ static bool midi_emit(midi_output_t *output, uint32_t tick, uint8_t type,
                       uint32_t value)
 {
     uint32_t index = output->info->event_count;
+    if ((output->order & 0x00FFFFFFUL) == 0x00FFFFFFUL)
+        return false;
     if (output->events) {
         if (index >= output->capacity)
             return false;
         midi_event_t *event = &output->events[index];
         event->tick = tick;
+        event->order = output->order;
         event->value = value;
         event->type = type;
         event->channel = channel;
         event->note = note;
         event->velocity = velocity;
     }
+    output->order++;
     output->info->event_count = index + 1;
     if (type == MIDI_EVENT_NOTE_ON)
         output->info->note_count++;
@@ -101,6 +106,7 @@ static bool midi_parse_track(const uint8_t *data, size_t size,
     midi_track_reader_t reader = {data, 0, size};
     uint32_t tick = 0;
     uint8_t running_status = 0;
+    bool end_of_track = false;
 
     while (reader.position < reader.end) {
         uint32_t delta = 0;
@@ -144,6 +150,7 @@ static bool midi_parse_track(const uint8_t *data, size_t size,
         if (status == 0xFFU) {
             uint8_t meta_type = 0;
             uint32_t length = 0;
+            running_status = 0;
             if (!midi_read_byte(&reader, &meta_type) ||
                 !midi_read_varlen(&reader, &length) ||
                 (size_t)length > reader.end - reader.position)
@@ -158,12 +165,18 @@ static bool midi_parse_track(const uint8_t *data, size_t size,
                                              0, 0, 0, tempo))
                     return false;
             }
+            if (meta_type == 0x2FU) {
+                if (length != 0 || reader.position != reader.end)
+                    return false;
+                end_of_track = true;
+            }
             reader.position += length;
             continue;
         }
 
         if (status == 0xF0U || status == 0xF7U) {
             uint32_t length = 0;
+            running_status = 0;
             if (!midi_read_varlen(&reader, &length) || !midi_skip(&reader, length))
                 return false;
             continue;
@@ -185,6 +198,8 @@ static bool midi_parse_track(const uint8_t *data, size_t size,
         }
     }
 
+    if (!end_of_track)
+        return false;
     if (tick > output->info->duration_ticks)
         output->info->duration_ticks = tick;
     return true;
@@ -194,14 +209,8 @@ static int midi_event_compare(const midi_event_t *a, const midi_event_t *b)
 {
     if (a->tick != b->tick)
         return a->tick < b->tick ? -1 : 1;
-    if (a->type != b->type)
-        return a->type < b->type ? -1 : 1;
-    if (a->channel != b->channel)
-        return a->channel < b->channel ? -1 : 1;
-    if (a->note != b->note)
-        return a->note < b->note ? -1 : 1;
-    if (a->value != b->value)
-        return a->value < b->value ? -1 : 1;
+    if (a->order != b->order)
+        return a->order < b->order ? -1 : 1;
     return 0;
 }
 
@@ -300,6 +309,7 @@ static bool midi_parse_pass(const uint8_t *data, size_t size,
             return false;
         uint32_t length = midi_read_be32(data + offset + 4U);
         offset += 8U;
+        output->order = (uint32_t)track << 24;
         if ((size_t)length > size - offset ||
             !midi_parse_track(data + offset, length, output))
             return false;
@@ -310,7 +320,7 @@ static bool midi_parse_pass(const uint8_t *data, size_t size,
 
 bool midi_file_scan(const uint8_t *data, size_t size, midi_song_info_t *info)
 {
-    midi_output_t output = {NULL, 0, info};
+    midi_output_t output = {NULL, 0, 0, info};
     return midi_parse_pass(data, size, &output);
 }
 
@@ -320,7 +330,7 @@ bool midi_file_parse(const uint8_t *data, size_t size,
 {
     if (!events)
         return false;
-    midi_output_t output = {events, capacity, info};
+    midi_output_t output = {events, capacity, 0, info};
     if (!midi_parse_pass(data, size, &output))
         return false;
     midi_sort_events(events, info->event_count);

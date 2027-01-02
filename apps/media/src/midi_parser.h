@@ -17,6 +17,7 @@ typedef enum {
 
 typedef struct {
     uint32_t tick;
+    uint32_t order;
     uint32_t value;
     uint8_t type;
     uint8_t channel;
